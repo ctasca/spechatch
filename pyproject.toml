@@ -1,6 +1,6 @@
 [project]
 name = "spechatch"
-version = "0.1.0"
+version = "0.2.0"
 description = "Add your description here"
 readme = "README.md"
 authors = [
@@ -9,10 +9,11 @@ authors = [
 requires-python = ">=3.11"
 dependencies = [
     "pydantic-settings>=2.16.3",
+    "pyyaml>=6.0.4",
 ]
 
 [project.scripts]
-spechatch = "spechatch:main"
+spechatch = "spechatch.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.13.6,<0.14.0"]
@@ -23,6 +24,7 @@ dev = [
     "mypy>=2.4.1",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
+    "types-pyyaml>=6.0.12.20261122",
 ]
 
 [tool.pytest.ini_options]
