@@ -96,3 +96,53 @@ def test_cli_secret_put_interactive_getpass(
         run_cli(["secret", "get", "API_KEY", "--reveal"], cwd=tmp_path, global_env=global_env) == 0
     )
     assert "shk_prompted_secret_42" in capsys.readouterr().out
+
+
+def test_cli_secret_auto_uses_project_secret_prefix_and_shared_flag(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    global_env = tmp_path / "home_cfg" / ".env"
+    repo_dir = tmp_path / "normify-repo"
+    repo_dir.mkdir()
+
+    # Initialize repo -> auto-populates secret_prefix: NORMIFY
+    assert run_cli(["init", "--project", "normify"], cwd=repo_dir) == 0
+    capsys.readouterr()
+
+    # Default put uses SPECHATCH_NORMIFY_API_KEY
+    assert (
+        run_cli(
+            ["secret", "put", "API_KEY", "shk_normify_key_1234"],
+            cwd=repo_dir,
+            global_env=global_env,
+        )
+        == 0
+    )
+    assert "Saved SPECHATCH_NORMIFY_API_KEY" in capsys.readouterr().out
+
+    # --shared put writes unprefixed SPECHATCH_API_KEY
+    assert (
+        run_cli(
+            ["secret", "put", "API_KEY", "shk_shared_key_5678", "--shared"],
+            cwd=repo_dir,
+            global_env=global_env,
+        )
+        == 0
+    )
+    assert "Saved SPECHATCH_API_KEY" in capsys.readouterr().out
+
+    # get inside normify resolves project-specific key; --shared resolves shared key
+    assert (
+        run_cli(["secret", "get", "API_KEY", "--reveal"], cwd=repo_dir, global_env=global_env) == 0
+    )
+    assert "SPECHATCH_NORMIFY_API_KEY=shk_normify_key_1234" in capsys.readouterr().out
+
+    assert (
+        run_cli(
+            ["secret", "get", "API_KEY", "--shared", "--reveal"],
+            cwd=repo_dir,
+            global_env=global_env,
+        )
+        == 0
+    )
+    assert "SPECHATCH_API_KEY=shk_shared_key_5678" in capsys.readouterr().out

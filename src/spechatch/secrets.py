@@ -39,13 +39,30 @@ def local_secrets_path(cwd: Path) -> Path:
     return cwd / ".spechatch" / ".env"
 
 
-def normalize_secret_key(raw_key: str) -> str:
-    """Normalize and validate a secret key to uppercase `SPECHATCH_*` form."""
+def normalize_secret_key(
+    raw_key: str,
+    *,
+    secret_prefix: str | None = None,
+) -> str:
+    """Normalize and validate a secret key to `SPECHATCH_[<PREFIX>_]<KEY>` form."""
     cleaned = raw_key.strip().upper()
     if not cleaned:
         raise SecretError("Secret key must not be empty.")
-    if not cleaned.startswith("SPECHATCH_"):
+
+    if secret_prefix:
+        clean_prefix = secret_prefix.strip().upper().strip("_")
+        if not clean_prefix or not _KEY_RE.match(clean_prefix):
+            raise SecretError(f"Invalid secret_prefix '{secret_prefix}'.")
+        target_ns = f"SPECHATCH_{clean_prefix}_"
+        if cleaned.startswith(target_ns):
+            pass
+        elif cleaned.startswith("SPECHATCH_"):
+            cleaned = f"{target_ns}{cleaned[len('SPECHATCH_') :]}"
+        else:
+            cleaned = f"{target_ns}{cleaned}"
+    elif not cleaned.startswith("SPECHATCH_"):
         cleaned = f"SPECHATCH_{cleaned}"
+
     if not _KEY_RE.match(cleaned):
         raise SecretError(
             f"Invalid secret key '{raw_key}'. Use alphanumeric characters and underscores only."
@@ -133,9 +150,15 @@ def ensure_local_env_gitignored(cwd: Path) -> bool:
     return True
 
 
-def put_secret(raw_key: str, value: str, *, path: Path) -> str:
+def put_secret(
+    raw_key: str,
+    value: str,
+    *,
+    path: Path,
+    secret_prefix: str | None = None,
+) -> str:
     """Create or update a secret in `path` with mode 0600. Returns normalized key."""
-    key = normalize_secret_key(raw_key)
+    key = normalize_secret_key(raw_key, secret_prefix=secret_prefix)
     if not value:
         raise SecretError(
             "Secret value must not be empty. Use 'spechatch secret delete' to remove."
@@ -163,9 +186,15 @@ def put_secret(raw_key: str, value: str, *, path: Path) -> str:
     return key
 
 
-def edit_secret(raw_key: str, value: str, *, path: Path) -> str:
+def edit_secret(
+    raw_key: str,
+    value: str,
+    *,
+    path: Path,
+    secret_prefix: str | None = None,
+) -> str:
     """Update an existing secret in `path`; raises SecretError if the key does not exist."""
-    key = normalize_secret_key(raw_key)
+    key = normalize_secret_key(raw_key, secret_prefix=secret_prefix)
     _, entries = _read_env_file(path)
     if key not in entries:
         raise SecretError(
@@ -174,9 +203,14 @@ def edit_secret(raw_key: str, value: str, *, path: Path) -> str:
     return put_secret(key, value, path=path)
 
 
-def delete_secret(raw_key: str, *, path: Path) -> str:
+def delete_secret(
+    raw_key: str,
+    *,
+    path: Path,
+    secret_prefix: str | None = None,
+) -> str:
     """Remove an existing secret from `path`; raises SecretError if not found."""
-    key = normalize_secret_key(raw_key)
+    key = normalize_secret_key(raw_key, secret_prefix=secret_prefix)
     lines, entries = _read_env_file(path)
     if key not in entries:
         raise SecretError(f"Secret '{key}' not found in {path}.")
@@ -222,10 +256,15 @@ def get_secret(
     global_path: Path,
     local_path: Path,
     scope: SecretScope = "all",
+    secret_prefix: str | None = None,
 ) -> SecretEntry | None:
-    """Look up a single secret key respecting local > global precedence."""
-    key = normalize_secret_key(raw_key)
-    for entry in list_secrets(global_path=global_path, local_path=local_path, scope=scope):
-        if entry.key == key:
-            return entry
-    return None
+    """Look up a single secret key, checking project-prefixed key first then shared fallback."""
+    entries = {
+        e.key: e for e in list_secrets(global_path=global_path, local_path=local_path, scope=scope)
+    }
+    if secret_prefix:
+        prefixed_key = normalize_secret_key(raw_key, secret_prefix=secret_prefix)
+        if prefixed_key in entries:
+            return entries[prefixed_key]
+    shared_key = normalize_secret_key(raw_key)
+    return entries.get(shared_key)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any, Literal
 
@@ -10,6 +11,17 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 StatusCategory = Literal["open", "active", "complete", "closed"]
 EnforcementMode = Literal["advisory", "strict"]
+_SECRET_PREFIX_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
+
+
+def default_secret_prefix(project: str) -> str:
+    """Derive a clean uppercase env-var prefix segment from a project slug."""
+    cleaned = re.sub(r"[^A-Z0-9]+", "_", project.strip().upper()).strip("_")
+    if not cleaned:
+        return "PROJECT"
+    if cleaned[0].isdigit():
+        return f"P_{cleaned}"
+    return cleaned
 
 
 class ConfigError(Exception):
@@ -205,6 +217,7 @@ class ProjectConfig(BaseModel):
 
     schema_version: Literal[1] = 1
     project: str = Field(min_length=1)
+    secret_prefix: str | None = None
     mode: EnforcementMode = "strict"
     paths: PathsConfig = Field(default_factory=PathsConfig)
     artifacts: dict[str, list[str]] = Field(default_factory=_default_artifacts)
@@ -217,6 +230,20 @@ class ProjectConfig(BaseModel):
 
     @model_validator(mode="after")
     def _validate_counters(self) -> ProjectConfig:
+        if self.secret_prefix is not None:
+            cleaned = self.secret_prefix.strip().upper()
+            if not _SECRET_PREFIX_RE.match(cleaned):
+                raise ValueError(
+                    f"Invalid secret_prefix '{self.secret_prefix}'. Must match ^[A-Z][A-Z0-9_]*$."
+                )
+            self.secret_prefix = cleaned
+        if self.secret_prefix is not None:
+            cleaned = self.secret_prefix.strip().upper()
+            if not _SECRET_PREFIX_RE.match(cleaned):
+                raise ValueError(
+                    f"Invalid secret_prefix '{self.secret_prefix}'. Must match ^[A-Z][A-Z0-9_]*$."
+                )
+            self.secret_prefix = cleaned
         for name, cfg in self.counters.items():
             if cfg.counter is not None and cfg.counter not in self.counters:
                 raise ValueError(f"Counter '{name}' references unknown counter '{cfg.counter}'.")
@@ -225,7 +252,7 @@ class ProjectConfig(BaseModel):
 
 def default_project_config(project: str) -> ProjectConfig:
     """Create a ProjectConfig populated with built-in defaults."""
-    return ProjectConfig(project=project)
+    return ProjectConfig(project=project, secret_prefix=default_secret_prefix(project))
 
 
 def load_project_config(path: Path) -> ProjectConfig:

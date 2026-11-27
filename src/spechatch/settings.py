@@ -54,12 +54,40 @@ def _is_readable_file(path: Path) -> bool:
         return False
 
 
+def _load_prefixed_overrides(
+    secret_prefix: str,
+    readable_files: tuple[Path, ...],
+) -> dict[str, object]:
+    """Load `SPECHATCH_<PREFIX>_*` overrides via pydantic-settings without raw os.getenv."""
+    clean_prefix = secret_prefix.strip().upper().strip("_")
+    if not clean_prefix:
+        return {}
+
+    class _PrefixedOverrides(BaseSettings):
+        model_config = SettingsConfigDict(
+            env_prefix=f"SPECHATCH_{clean_prefix}_",
+            env_file_encoding="utf-8",
+            extra="ignore",
+        )
+
+        url: str | None = None
+        api_key: str | None = None
+        api_token: str | None = None
+        database_url: str | None = None
+        table_prefix: str | None = None
+        auth_enabled: bool | None = None
+
+    loaded = _PrefixedOverrides(_env_file=readable_files or None)  # type: ignore[call-arg]
+    return {k: v for k, v in loaded.model_dump().items() if v is not None}
+
+
 def load_settings(
     *,
     cwd: Path | None = None,
     global_env: Path | None = None,
+    secret_prefix: str | None = None,
 ) -> SpechatchSettings:
-    """Load SpechatchSettings with precedence: env > .spechatch/.env > .env > global .env."""
+    """Load SpechatchSettings with project-prefixed > shared precedence across env & .env files."""
     work_dir = (cwd or Path.cwd()).resolve()
     global_path = global_env if global_env is not None else global_secrets_path()
     candidates = (
@@ -68,7 +96,13 @@ def load_settings(
         local_secrets_path(work_dir),
     )
     readable_files = tuple(p for p in candidates if _is_readable_file(p))
-    return SpechatchSettings(_env_file=readable_files or None)  # type: ignore[call-arg]
+    base = SpechatchSettings(_env_file=readable_files or None)  # type: ignore[call-arg]
+
+    if secret_prefix:
+        overrides = _load_prefixed_overrides(secret_prefix, readable_files)
+        if overrides:
+            return base.model_copy(update=overrides)
+    return base
 
 
 @lru_cache(maxsize=1)

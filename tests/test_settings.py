@@ -82,3 +82,33 @@ def test_settings_multi_env_file_precedence(
     monkeypatch.setenv("SPECHATCH_API_KEY", "shk_process_env_wins")
     settings_env = load_settings(cwd=repo, global_env=global_env)
     assert settings_env.effective_api_key == "shk_process_env_wins"
+
+
+def test_settings_secret_prefix_override_and_fallback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for var in (
+        "SPECHATCH_URL",
+        "SPECHATCH_API_KEY",
+        "SPECHATCH_NORMIFY_API_KEY",
+        "SPECHATCH_NORMIFY_URL",
+    ):
+        monkeypatch.delenv(var, raising=False)
+
+    global_env = tmp_path / "global.env"
+    global_env.write_text(
+        "SPECHATCH_URL=https://shared.internal\n"
+        "SPECHATCH_API_KEY=shk_shared\n"
+        "SPECHATCH_NORMIFY_API_KEY=shk_normify_only\n",
+        encoding="utf-8",
+    )
+
+    # Project NORMIFY gets its own API key while inheriting shared URL
+    s_normify = load_settings(cwd=tmp_path, global_env=global_env, secret_prefix="NORMIFY")
+    assert s_normify.effective_api_key == "shk_normify_only"
+    assert s_normify.url == "https://shared.internal"
+
+    # Project ACME falls back to shared API key and URL
+    s_acme = load_settings(cwd=tmp_path, global_env=global_env, secret_prefix="ACME")
+    assert s_acme.effective_api_key == "shk_shared"
+    assert s_acme.url == "https://shared.internal"

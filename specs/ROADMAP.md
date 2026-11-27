@@ -24,3 +24,9 @@
 | :--- | :--- | :--- | :--- | :--- |
 | `BUG-0001` | [Replace roadmap milestone with version and include time in timestamps](bugfixes/BUG-0001-replace-roadmap-milestone-with-version-and-include-time-in-t.md) | `done` | `0.4.1` | 2026-11-27 14:58 |
 | `BUG-0002` | [Group roadmap by kind and remove duplicate epic rows](bugfixes/BUG-0002-group-roadmap-by-kind-and-remove-duplicate-epic-rows.md) | `done` | `0.5.1` | 2026-11-27 15:31 |
+
+## Hotfixes
+
+| ID | Title | Status | Version | Updated |
+| :--- | :--- | :--- | :--- | :--- |
+| `HF-0001` | [Add project secret_prefix for multi-project global secrets](hotfixes/HF-0001-add-project-secret-prefix-for-multi-project-global-secrets.md) | `done` | `0.6.1` | 2026-11-27 15:56 |

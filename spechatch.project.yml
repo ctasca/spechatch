@@ -1,6 +1,7 @@
 # spechatch.project.yml (repo root; override path via SPECHATCH_CONFIG)
 schema_version: 1
 project: spechatch
+secret_prefix: SPECHATCH
 mode: strict
 paths:
   specs_dir: specs

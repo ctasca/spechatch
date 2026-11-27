@@ -307,6 +307,18 @@ def _cmd_roadmap(args: argparse.Namespace, cwd: Path) -> int:
     return 1
 
 
+def _resolve_secret_prefix(args: argparse.Namespace, cwd: Path) -> str | None:
+    if getattr(args, "shared", False):
+        return None
+    config_path = _resolve_config_path(args.config, cwd)
+    if not config_path.is_file():
+        return None
+    try:
+        return load_project_config(config_path).secret_prefix
+    except ConfigError:
+        return None
+
+
 def _cmd_secret(
     args: argparse.Namespace,
     cwd: Path,
@@ -316,6 +328,7 @@ def _cmd_secret(
     global_path = global_env if global_env is not None else global_secrets_path()
     local_path = local_secrets_path(cwd)
     action = args.subcommand
+    secret_prefix = _resolve_secret_prefix(args, cwd)
 
     try:
         if action in ("put", "edit"):
@@ -324,9 +337,13 @@ def _cmd_secret(
             if value is None:
                 value = getpass.getpass(f"Enter value for {args.key}: ")
             if action == "put":
-                norm_key = put_secret(args.key, value, path=target_path)
+                norm_key = put_secret(
+                    args.key, value, path=target_path, secret_prefix=secret_prefix
+                )
             else:
-                norm_key = edit_secret(args.key, value, path=target_path)
+                norm_key = edit_secret(
+                    args.key, value, path=target_path, secret_prefix=secret_prefix
+                )
 
             if args.local and ensure_local_env_gitignored(cwd):
                 print("Added .spechatch/.env to .gitignore")
@@ -336,7 +353,7 @@ def _cmd_secret(
 
         if action == "delete":
             target_path = local_path if args.local else global_path
-            norm_key = delete_secret(args.key, path=target_path)
+            norm_key = delete_secret(args.key, path=target_path, secret_prefix=secret_prefix)
             scope_label = "local" if args.local else "global"
             print(f"Deleted {norm_key} ({scope_label}: {target_path})")
             return 0
@@ -352,6 +369,7 @@ def _cmd_secret(
                 global_path=global_path,
                 local_path=local_path,
                 scope=scope,
+                secret_prefix=secret_prefix,
             )
             if entry is None:
                 print(f"Error: Secret '{args.key}' not found.", file=sys.stderr)
@@ -554,6 +572,11 @@ def build_parser() -> argparse.ArgumentParser:
             action="store_true",
             help="Store in repo-local .spechatch/.env instead of ~/.config/spechatch/.env.",
         )
+        p.add_argument(
+            "--shared",
+            action="store_true",
+            help="Store as unprefixed shared SPECHATCH_<KEY> instead of using secret_prefix.",
+        )
 
     sec_del = secret_sub.add_parser("delete", help="Remove a secret key from the store.")
     sec_del.add_argument("key", help="Secret key name to delete.")
@@ -561,6 +584,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--local",
         action="store_true",
         help="Delete from repo-local .spechatch/.env instead of ~/.config/spechatch/.env.",
+    )
+    sec_del.add_argument(
+        "--shared",
+        action="store_true",
+        help="Delete unprefixed shared SPECHATCH_<KEY> instead of using secret_prefix.",
     )
 
     sec_get = secret_sub.add_parser("get", help="Display a stored secret (masked by default).")
@@ -572,6 +600,11 @@ def build_parser() -> argparse.ArgumentParser:
         dest="global_only",
         action="store_true",
         help="Read user-global store only.",
+    )
+    sec_get.add_argument(
+        "--shared",
+        action="store_true",
+        help="Read unprefixed shared SPECHATCH_<KEY> instead of using secret_prefix.",
     )
     sec_get.add_argument("--reveal", action="store_true", help="Print plaintext value.")
 

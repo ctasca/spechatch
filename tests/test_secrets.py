@@ -87,3 +87,37 @@ def test_ensure_local_env_gitignored_is_idempotent(tmp_path: Path) -> None:
 
     # Second call is a no-op
     assert ensure_local_env_gitignored(tmp_path) is False
+
+
+def test_secret_prefix_isolation_and_shared_fallback(tmp_path: Path) -> None:
+    global_file = tmp_path / "global.env"
+    local_file = tmp_path / "local.env"
+
+    assert normalize_secret_key("api_key", secret_prefix="normify") == "SPECHATCH_NORMIFY_API_KEY"
+    assert (
+        normalize_secret_key("SPECHATCH_API_KEY", secret_prefix="normify")
+        == "SPECHATCH_NORMIFY_API_KEY"
+    )
+    assert (
+        normalize_secret_key("SPECHATCH_NORMIFY_API_KEY", secret_prefix="normify")
+        == "SPECHATCH_NORMIFY_API_KEY"
+    )
+
+    # Store shared fallback + project-specific keys in the same global file
+    put_secret("api_key", "shk_shared_fallback_1111", path=global_file)
+    put_secret("api_key", "shk_normify_specific_2222", path=global_file, secret_prefix="NORMIFY")
+
+    normify_entry = get_secret(
+        "api_key", global_path=global_file, local_path=local_file, secret_prefix="NORMIFY"
+    )
+    assert normify_entry is not None
+    assert normify_entry.key == "SPECHATCH_NORMIFY_API_KEY"
+    assert normify_entry.value == "shk_normify_specific_2222"
+
+    # Unconfigured project falls back cleanly to shared SPECHATCH_API_KEY
+    acme_entry = get_secret(
+        "api_key", global_path=global_file, local_path=local_file, secret_prefix="ACME"
+    )
+    assert acme_entry is not None
+    assert acme_entry.key == "SPECHATCH_API_KEY"
+    assert acme_entry.value == "shk_shared_fallback_1111"
