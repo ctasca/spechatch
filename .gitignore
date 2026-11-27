@@ -8,12 +8,10 @@ __pycache__/
 !.agents/rules/
 !.agents/skills/
 .agents/skills/*
-!.agents/skills/spec-driven-development/
-.agents/skills/spec-driven-development/*
-!.agents/skills/spec-driven-development/SKILL.md
-!.agents/skills/gather-sdd-context/
-.agents/skills/gather-sdd-context/*
-!.agents/skills/gather-sdd-context/SKILL.md
+!.agents/skills/spechatch-driven-development/
+!.agents/skills/spechatch-context/
+!.agents/skills/spechatch-sync-cursor/
+!.agents/skills/git-workflow/
 .cursor/*
 !.cursor/rules/
 .vscode

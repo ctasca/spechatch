@@ -8,6 +8,15 @@ from collections.abc import Sequence
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
+from spechatch.agents import (
+    AgentAssetStatus,
+    AgentSyncError,
+    SyncReport,
+    list_rules,
+    list_skills,
+    sync_rules,
+    sync_skills,
+)
 from spechatch.config import (
     ConfigError,
     default_project_config,
@@ -29,6 +38,33 @@ def _get_version() -> str:
 def _resolve_config_path(cli_config: str | None, cwd: Path) -> Path:
     raw = Path(cli_config) if cli_config else get_settings().config
     return raw if raw.is_absolute() else cwd / raw
+
+
+def _print_sync_report(report: SyncReport, cwd: Path, *, dry_run: bool) -> None:
+    prefix = "[dry-run] " if dry_run else ""
+    if not report.items:
+        print(f"{prefix}No files targeted.")
+        return
+    for item in report.items:
+        try:
+            rel = item.path.relative_to(cwd)
+        except ValueError:
+            rel = item.path
+        print(f"{prefix}{item.action:18s} {rel}")
+        if item.diff:
+            print(item.diff, end="" if item.diff.endswith("\n") else "\n")
+
+
+def _print_asset_statuses(statuses: list[AgentAssetStatus], cwd: Path) -> None:
+    if not statuses:
+        print("No configured items.")
+        return
+    for item in statuses:
+        try:
+            rel = item.path.relative_to(cwd)
+        except ValueError:
+            rel = item.path
+        print(f"[{item.kind:5s}] {item.status:10s} {item.name} ({rel})")
 
 
 def _cmd_init(args: argparse.Namespace, cwd: Path) -> int:
@@ -86,6 +122,82 @@ def _cmd_constitute(args: argparse.Namespace, cwd: Path) -> int:
     return 0
 
 
+def _cmd_agent_group(
+    group: str,
+    args: argparse.Namespace,
+    cwd: Path,
+) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    action = args.subcommand
+    try:
+        if action == "list":
+            statuses: list[AgentAssetStatus] = []
+            if group in ("skills", "agents"):
+                statuses.extend(list_skills(config, cwd))
+            if group in ("rules", "agents"):
+                statuses.extend(list_rules(config, cwd))
+            _print_asset_statuses(statuses, cwd)
+            return 0
+
+        if action == "sync":
+            combined = SyncReport()
+            if group in ("skills", "agents"):
+                combined.items.extend(
+                    sync_skills(
+                        config,
+                        cwd,
+                        dry_run=args.dry_run,
+                        show_diff=args.diff,
+                        force=args.force,
+                    ).items
+                )
+            if group in ("rules", "agents"):
+                combined.items.extend(
+                    sync_rules(
+                        config,
+                        cwd,
+                        dry_run=args.dry_run,
+                        show_diff=args.diff,
+                        force=args.force,
+                    ).items
+                )
+            _print_sync_report(combined, cwd, dry_run=args.dry_run or args.diff)
+            return 0
+    except AgentSyncError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    print(f"Error: specify 'list' or 'sync' after 'spechatch {group}'.", file=sys.stderr)
+    return 1
+
+
+def _add_list_sync_subparsers(parent: argparse.ArgumentParser, label: str) -> None:
+    sub = parent.add_subparsers(dest="subcommand")
+    sub.add_parser("list", help=f"Show sync status for configured {label}.")
+    sync_p = sub.add_parser("sync", help=f"Render and sync configured {label}.")
+    sync_p.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Show planned actions without modifying any files.",
+    )
+    sync_p.add_argument(
+        "--diff",
+        action="store_true",
+        help="Show unified diffs without modifying any files.",
+    )
+    sync_p.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite existing unmanaged files.",
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="spechatch",
@@ -139,6 +251,24 @@ def build_parser() -> argparse.ArgumentParser:
         help="Overwrite an existing constitution file.",
     )
 
+    skills_parser = subparsers.add_parser(
+        "skills",
+        help="List or sync bundled SDD agent skills.",
+    )
+    _add_list_sync_subparsers(skills_parser, "skills")
+
+    rules_parser = subparsers.add_parser(
+        "rules",
+        help="List or sync bundled rule packs, command entrypoints, and Cursor mirrors.",
+    )
+    _add_list_sync_subparsers(rules_parser, "rules")
+
+    agents_parser = subparsers.add_parser(
+        "agents",
+        help="List or sync both skills and rules together.",
+    )
+    _add_list_sync_subparsers(agents_parser, "skills and rules")
+
     return parser
 
 
@@ -152,6 +282,8 @@ def run_cli(argv: Sequence[str] | None = None, *, cwd: Path | None = None) -> in
         return _cmd_init(args, work_dir)
     if args.command == "constitute":
         return _cmd_constitute(args, work_dir)
+    if args.command in ("skills", "rules", "agents"):
+        return _cmd_agent_group(args.command, args, work_dir)
 
     parser.print_help()
     return 0

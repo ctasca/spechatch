@@ -1,0 +1,555 @@
+"""Bundled SDD skills & rule packs renderer, non-destructive syncer, and Cursor mirror."""
+
+from __future__ import annotations
+
+import difflib
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from spechatch.config import ProjectConfig
+
+MANAGED_MARKER = "<!-- managed-by: spechatch -->"
+
+AVAILABLE_SKILLS: tuple[str, ...] = (
+    "spechatch-driven-development",
+    "spechatch-context",
+    "spechatch-sync-cursor",
+)
+
+AVAILABLE_RULE_PACKS: tuple[str, ...] = (
+    "spechatch-core",
+    "gitflow",
+    "quality-gate",
+    "release",
+)
+
+SyncAction = Literal["create", "update", "unchanged", "delete", "skipped_unmanaged"]
+FileStatus = Literal["synced", "drifted", "missing", "unmanaged"]
+
+
+class AgentSyncError(Exception):
+    """Raised when an unknown skill or rule pack is requested."""
+
+
+class SyncItemResult(BaseModel):
+    """Outcome for a single file during a sync operation."""
+
+    path: Path
+    action: SyncAction
+    diff: str | None = None
+
+
+class SyncReport(BaseModel):
+    """Aggregated outcomes from a sync_skills or sync_rules run."""
+
+    items: list[SyncItemResult] = Field(default_factory=list)
+
+
+class AgentAssetStatus(BaseModel):
+    """Live sync status of a configured skill or rule."""
+
+    name: str
+    kind: Literal["skill", "rule"]
+    path: Path
+    status: FileStatus
+
+
+def _format_commands_block(config: ProjectConfig) -> list[str]:
+    if not config.commands.entrypoints:
+        return ["- Use the repository's configured build/test commands."]
+
+    lines: list[str] = []
+    for ep in config.commands.entrypoints:
+        if ep.targets:
+            for target_name, target_cfg in ep.targets.items():
+                cmd = ep.invoke.replace("{target}", target_name)
+                desc = f" — {target_cfg.description}" if target_cfg.description else ""
+                confirm = (
+                    " *(requires user confirmation)*" if target_cfg.require_confirmation else ""
+                )
+                lines.append(f"- `{cmd}`{desc}{confirm}")
+        else:
+            lines.append(f"- `{ep.invoke}` (see `{ep.file}`)")
+    return lines
+
+
+def _find_entrypoint_command(
+    config: ProjectConfig, target_name: str, fallback: str
+) -> tuple[str, bool]:
+    for ep in config.commands.entrypoints:
+        if target_name in ep.targets:
+            target_cfg = ep.targets[target_name]
+            return ep.invoke.replace("{target}", target_name), target_cfg.require_confirmation
+    return fallback, target_name == "check"
+
+
+def _render_skill_sdd(config: ProjectConfig) -> str:
+    kinds_list = ", ".join(f"`{k}` (`{v}`)" for k, v in config.paths.kinds.items())
+    req_tests = ", ".join(f"`{k}`" for k in config.tests.required) or "none"
+    cmd_lines = "\n".join(_format_commands_block(config))
+
+    return f"""---
+name: spechatch-driven-development
+description: "End-to-end Spec-Driven Development (SDD) workflow for {config.project} using spechatch: constitution guardrails, specify, clarify, plan, atomic tasks, implementation, verification, and roadmap sync."
+---
+{MANAGED_MARKER}
+
+# Spec-Driven Development (`{config.project}`)
+
+Follow this phased SDD workflow for every feature, bugfix, hotfix, or architectural change in `{config.project}`.
+
+## Project Layout (from `spechatch.project.yml`)
+- **Constitution:** `{config.paths.constitution_file}`
+- **Specs Directory:** `{config.paths.specs_dir}`
+- **Roadmap File:** `{config.paths.roadmap_file}`
+- **Enforcement Mode:** `{config.mode}`
+- **Configured Kinds:** {kinds_list}
+- **Test-Required Kinds:** {req_tests}
+
+## Workflow Phases
+1. **Constitution (Phase 0):** Read `{config.paths.constitution_file}` before drafting or editing specs.
+2. **Specify (Phase 1):** Define clear intent, scope/non-goals, and testable acceptance criteria (EARS `WHEN ... SHALL ...` or `Given/When/Then`) in `{config.paths.specs_dir}`.
+3. **Clarify (Phase 2):** Surface and resolve edge cases, empty states, and error handling — leave zero unresolved `[NEEDS CLARIFICATION]` markers before planning.
+4. **Plan & Tasks (Phases 3–4):** Translate intent into `plan.md` (architecture, contracts, tests) and `tasks.md` (small, dependency-ordered chunks), then pause for human checkpoint approval.
+5. **Implement & Verify (Phases 5–6):** Execute tasks on a feature branch, run linked tests, check off acceptance criteria, and update `{config.paths.roadmap_file}` before committing.
+
+## Canonical Project Commands
+{cmd_lines}
+"""
+
+
+def _render_skill_context(config: ProjectConfig) -> str:
+    return f"""---
+name: spechatch-context
+description: "Start-of-session Spec-Driven Development (SDD) orientation for {config.project}: loads constitution guardrails, active specs, roadmap state, git branch status, and repo rules."
+---
+{MANAGED_MARKER}
+
+# Gather SDD Context (`{config.project}`)
+
+Run this quick orientation checklist at the start of any work session:
+
+1. **Constitution Guardrails:** Read `{config.paths.constitution_file}` to load immutable stack, architecture, and security constraints.
+2. **Git State:** Run `git status` and `git branch` to confirm you are on an appropriate feature/chore/fix branch (not `main` or `develop`).
+3. **Active Specs & Roadmap:** Inspect `{config.paths.roadmap_file}` (if present) and active spec folders under `{config.paths.specs_dir}` to see in-progress, blocked, or recently completed work.
+4. **Repository Rules:** Review active rules in `.agents/rules/` so all workflow gates (testing, branching, SemVer, command entrypoints) are respected.
+"""
+
+
+def _render_skill_sync_cursor(config: ProjectConfig) -> str:
+    return f"""---
+name: spechatch-sync-cursor
+description: "Use when creating, modifying, updating, or deleting rule files in .agents/rules to synchronize them into .cursor/rules/*.mdc (via spechatch rules sync or direct mirroring)."
+---
+{MANAGED_MARKER}
+
+# Sync Rules to Cursor (`{config.project}`)
+
+Keep Antigravity rules (`.agents/rules/*.md`) and Cursor rules (`.cursor/rules/*.mdc`) in lockstep.
+
+## Preferred Method
+Run the deterministic `spechatch` CLI sync command after creating, updating, or deleting any rule in `.agents/rules/`:
+
+```bash
+uv run spechatch rules sync
+```
+
+This mirrors every `.agents/rules/<name>.md` file (including project-owned custom rules) to `.cursor/rules/<name>.mdc` with identical frontmatter and content, and prunes `.cursor/rules/*.mdc` mirrors for deleted rules.
+
+## Manual Fallback
+If the CLI is unavailable:
+1. Copy `.agents/rules/<name>.md` verbatim to `.cursor/rules/<name>.mdc`.
+2. Delete `.cursor/rules/<name>.mdc` whenever `.agents/rules/<name>.md` is removed.
+"""
+
+
+def render_skill(name: str, config: ProjectConfig) -> str:
+    """Render a bundled skill's SKILL.md content parameterized from ProjectConfig."""
+    if name == "spechatch-driven-development":
+        return _render_skill_sdd(config)
+    if name == "spechatch-context":
+        return _render_skill_context(config)
+    if name == "spechatch-sync-cursor":
+        return _render_skill_sync_cursor(config)
+    available = ", ".join(AVAILABLE_SKILLS)
+    raise AgentSyncError(f"Unknown bundled skill '{name}'. Available skills: {available}")
+
+
+def _render_rule_spec_first(config: ProjectConfig) -> str:
+    kinds_lines = "\n".join(
+        f"- `{kind}` → `{config.paths.specs_dir}/{subdir}` (artifacts: {', '.join(config.artifacts.get(kind, ['single']))})"
+        for kind, subdir in config.paths.kinds.items()
+    )
+    return f"""---
+trigger: always_on
+---
+{MANAGED_MARKER}
+
+Author and revise specifications under `{config.paths.specs_dir}` before implementing code changes in `{config.project}`.
+
+## Rules:
+- Always read `{config.paths.constitution_file}` before drafting a new spec or architectural plan.
+- Place each spec in its configured folder under `{config.paths.specs_dir}`:
+{kinds_lines}
+- Resolve ambiguities, edge cases, and error handling before starting implementation.
+- For post-merge behavioral changes, revise the spec first so specifications stay aligned with code.
+"""
+
+
+def _render_rule_roadmap(config: ProjectConfig) -> str:
+    complete_statuses = [
+        name for name, defn in config.statuses.definitions.items() if defn.category == "complete"
+    ]
+    complete_list = ", ".join(f"`{s}`" for s in complete_statuses) or "`done`"
+    req_tests = ", ".join(f"`{k}`" for k in config.tests.required) or "none"
+
+    return f"""---
+trigger: model_decision
+description: Register completed specs in {config.paths.roadmap_file} with SemVer version, spec link, description, and completion timestamp, and check off completed acceptance criteria.
+---
+{MANAGED_MARKER}
+
+Whenever a spec implementation under `{config.paths.specs_dir}` reaches a complete status ({complete_list}), update the spec and register it in `{config.paths.roadmap_file}` (creating the file if needed).
+
+## Rules:
+- Check off (`- [x]`) all completed acceptance criteria and task items in the spec before committing.
+- For test-required kinds ({req_tests}), ensure all linked tests pass before marking the spec complete.
+- Record an entry in `{config.paths.roadmap_file}` with:
+  1. **Version**: The SemVer version in which the spec shipped.
+  2. **Spec**: Relative link to the spec file or folder.
+  3. **Description**: Concise summary of what was implemented.
+  4. **Completed At**: Completion timestamp (`YYYY-MM-DD HH:MM` or ISO 8601).
+"""
+
+
+def _render_rule_incubator_lifecycle(config: ProjectConfig) -> str:
+    human_gated = [
+        name for name, defn in config.statuses.definitions.items() if defn.requires_human_approval
+    ]
+    human_list = ", ".join(f"`{s}`" for s in human_gated) or "none"
+    return f"""---
+trigger: always_on
+---
+{MANAGED_MARKER}
+
+Follow the `spechatch` spec lifecycle for `{config.project}` (enforcement mode: `{config.mode}`).
+
+## Rules:
+- Use `spechatch` CLI/MCP commands for spec allocation, status transitions, and roadmap syncing rather than inventing ad-hoc IDs or editing generated tables by hand.
+- Respect human approval checkpoints before transitioning specs into human-gated statuses ({human_list}).
+- Keep `spechatch.project.yml` as the single source of truth for paths, counters, statuses, and canonical commands.
+"""
+
+
+def _render_rule_gitflow(config: ProjectConfig) -> str:
+    return f"""---
+trigger: always_on
+---
+{MANAGED_MARKER}
+
+Never make implementations directly on `main` or `develop` in `{config.project}`.
+
+## Rules:
+- Always branch out from `develop` using GitFlow naming (`feature/...`, `bugfix/...`, `hotfix/...`, `chore/...`).
+- Keep commits atomic and formatted with Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`).
+"""
+
+
+def _render_rule_quality_gate(config: ProjectConfig) -> str:
+    check_cmd, require_conf = _find_entrypoint_command(config, "check", "make check")
+    confirm_line = (
+        "- **Always ask the user for confirmation before executing** "
+        f"`{check_cmd}` (do not run it automatically without confirmation)."
+        if require_conf
+        else f"- Run `{check_cmd}` before every commit."
+    )
+    return f"""---
+trigger: always_on
+---
+{MANAGED_MARKER}
+
+Always verify quality gates using `{check_cmd}` before creating a git commit in `{config.project}`.
+
+## Rules:
+{confirm_line}
+- Ensure linting, type checking, and tests all pass with 0 issues before committing.
+"""
+
+
+def _render_rule_release(config: ProjectConfig) -> str:
+    bump_cmd, _ = _find_entrypoint_command(config, "bump-version", "make bump-version")
+    return f"""---
+trigger: always_on
+---
+{MANAGED_MARKER}
+
+Keep the application SemVer version synchronized across manifests before committing releases in `{config.project}`.
+
+## Rules:
+- Determine the SemVer bump (`patch`, `minor`, or `major`) and run `{bump_cmd}` before committing.
+- Stage all updated version manifests (`pyproject.toml`, `uv.lock`, `README.md`) together in the commit.
+"""
+
+
+def render_rule_pack(pack: str, config: ProjectConfig) -> dict[str, str]:
+    """Render all rule files belonging to a named rule pack."""
+    if pack == "spechatch-core":
+        return {
+            "spechatch-spec-first.md": _render_rule_spec_first(config),
+            "spechatch-roadmap.md": _render_rule_roadmap(config),
+            "spechatch-incubator-lifecycle.md": _render_rule_incubator_lifecycle(config),
+        }
+    if pack == "gitflow":
+        return {"spechatch-gitflow.md": _render_rule_gitflow(config)}
+    if pack == "quality-gate":
+        return {"spechatch-quality-gate.md": _render_rule_quality_gate(config)}
+    if pack == "release":
+        return {"spechatch-release.md": _render_rule_release(config)}
+
+    available = ", ".join(AVAILABLE_RULE_PACKS)
+    raise AgentSyncError(f"Unknown rule pack '{pack}'. Available packs: {available}")
+
+
+def render_command_entrypoints_rule(config: ProjectConfig) -> str | None:
+    """Render the always_on command-entrypoint enforcement rule, if configured."""
+    if not config.commands.entrypoints:
+        return None
+
+    strict_directive = (
+        "You **MUST** execute project tasks exclusively through the declared canonical entrypoint(s) below and NEVER invoke raw underlying commands directly."
+        if config.commands.strict
+        else "Prefer executing project tasks through the declared canonical entrypoint(s) below."
+    )
+
+    sections: list[str] = [
+        "---",
+        "trigger: always_on",
+        "---",
+        MANAGED_MARKER,
+        "",
+        f"Canonical command entrypoints for `{config.project}` (generated from `spechatch.project.yml`).",
+        "",
+        "## Rules:",
+        f"- {strict_directive}",
+        "- Inspect the entrypoint file before running a task; if a workflow is missing, propose adding a target rather than bypassing it.",
+        "",
+    ]
+
+    for ep in config.commands.entrypoints:
+        sections.append(f"### `{ep.name}` (`{ep.file}`)")
+        if ep.forbid_raw:
+            forbidden = ", ".join(f"`{cmd}`" for cmd in ep.forbid_raw)
+            sections.append(f"- **Do not run raw:** {forbidden}")
+        if ep.targets:
+            for target_name, target_cfg in ep.targets.items():
+                cmd = ep.invoke.replace("{target}", target_name)
+                desc = f" — {target_cfg.description}" if target_cfg.description else ""
+                confirm = (
+                    " *(ask user for confirmation first)*"
+                    if target_cfg.require_confirmation
+                    else ""
+                )
+                sections.append(f"- `{cmd}`{desc}{confirm}")
+        sections.append("")
+
+    return "\n".join(sections)
+
+
+def _compute_diff(old: str, new: str, path: Path) -> str:
+    return "".join(
+        difflib.unified_diff(
+            old.splitlines(keepends=True),
+            new.splitlines(keepends=True),
+            fromfile=f"a/{path}",
+            tofile=f"b/{path}",
+        )
+    )
+
+
+def _write_managed_file(
+    path: Path,
+    content: str,
+    *,
+    dry_run: bool,
+    show_diff: bool,
+    force: bool,
+) -> SyncItemResult:
+    if not path.exists():
+        if not dry_run:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding="utf-8")
+        diff = _compute_diff("", content, path) if show_diff else None
+        return SyncItemResult(path=path, action="create", diff=diff)
+
+    existing = path.read_text(encoding="utf-8")
+    if existing == content:
+        return SyncItemResult(path=path, action="unchanged")
+
+    if MANAGED_MARKER not in existing and not force:
+        return SyncItemResult(path=path, action="skipped_unmanaged")
+
+    if not dry_run:
+        path.write_text(content, encoding="utf-8")
+    diff = _compute_diff(existing, content, path) if show_diff else None
+    return SyncItemResult(path=path, action="update", diff=diff)
+
+
+def _inspect_file_status(path: Path, expected: str) -> FileStatus:
+    if not path.exists():
+        return "missing"
+    existing = path.read_text(encoding="utf-8")
+    if existing == expected:
+        return "synced"
+    if MANAGED_MARKER not in existing:
+        return "unmanaged"
+    return "drifted"
+
+
+def sync_skills(
+    config: ProjectConfig,
+    cwd: Path,
+    *,
+    dry_run: bool = False,
+    show_diff: bool = False,
+    force: bool = False,
+) -> SyncReport:
+    """Render and sync configured bundled skills into `.agents/skills/`."""
+    report = SyncReport()
+    # Validate all skill names even if antigravity target is disabled.
+    rendered: dict[str, str] = {
+        skill_name: render_skill(skill_name, config) for skill_name in config.agents.skills
+    }
+
+    if "antigravity" not in config.agents.targets:
+        return report
+
+    effective_dry_run = dry_run or show_diff
+    for skill_name, content in rendered.items():
+        target = cwd / ".agents" / "skills" / skill_name / "SKILL.md"
+        result = _write_managed_file(
+            target,
+            content,
+            dry_run=effective_dry_run,
+            show_diff=show_diff,
+            force=force,
+        )
+        report.items.append(result)
+
+    return report
+
+
+def _desired_managed_rules(config: ProjectConfig) -> dict[str, str]:
+    rules: dict[str, str] = {}
+    for pack in config.agents.rule_packs:
+        rules.update(render_rule_pack(pack, config))
+    entrypoints_rule = render_command_entrypoints_rule(config)
+    if entrypoints_rule is not None:
+        rules["spechatch-command-entrypoints.md"] = entrypoints_rule
+    return rules
+
+
+def sync_rules(
+    config: ProjectConfig,
+    cwd: Path,
+    *,
+    dry_run: bool = False,
+    show_diff: bool = False,
+    force: bool = False,
+) -> SyncReport:
+    """Render and sync configured rule packs + command entrypoints, and mirror to Cursor."""
+    report = SyncReport()
+    desired_rules = _desired_managed_rules(config)
+    effective_dry_run = dry_run or show_diff
+
+    rules_dir = cwd / ".agents" / "rules"
+    # Track in-memory rule contents so dry-run Cursor mirroring is exact.
+    projected_rules: dict[str, str] = {}
+    if rules_dir.is_dir():
+        for existing_md in sorted(rules_dir.glob("*.md")):
+            projected_rules[existing_md.name] = existing_md.read_text(encoding="utf-8")
+
+    if "antigravity" in config.agents.targets:
+        for filename, content in desired_rules.items():
+            target = rules_dir / filename
+            result = _write_managed_file(
+                target,
+                content,
+                dry_run=effective_dry_run,
+                show_diff=show_diff,
+                force=force,
+            )
+            report.items.append(result)
+            if result.action in ("create", "update", "unchanged"):
+                projected_rules[filename] = content
+
+    if "cursor" in config.agents.targets:
+        cursor_dir = cwd / ".cursor" / "rules"
+        desired_mdc_stems: set[str] = set()
+        for md_name, md_content in sorted(projected_rules.items()):
+            stem = Path(md_name).stem
+            desired_mdc_stems.add(stem)
+            mdc_path = cursor_dir / f"{stem}.mdc"
+            if not mdc_path.exists():
+                if not effective_dry_run:
+                    cursor_dir.mkdir(parents=True, exist_ok=True)
+                    mdc_path.write_text(md_content, encoding="utf-8")
+                diff = _compute_diff("", md_content, mdc_path) if show_diff else None
+                report.items.append(SyncItemResult(path=mdc_path, action="create", diff=diff))
+            else:
+                existing_mdc = mdc_path.read_text(encoding="utf-8")
+                if existing_mdc == md_content:
+                    report.items.append(SyncItemResult(path=mdc_path, action="unchanged"))
+                else:
+                    if not effective_dry_run:
+                        mdc_path.write_text(md_content, encoding="utf-8")
+                    diff = _compute_diff(existing_mdc, md_content, mdc_path) if show_diff else None
+                    report.items.append(SyncItemResult(path=mdc_path, action="update", diff=diff))
+
+        if cursor_dir.is_dir():
+            for existing_mdc_path in sorted(cursor_dir.glob("*.mdc")):
+                if existing_mdc_path.stem not in desired_mdc_stems:
+                    old_text = existing_mdc_path.read_text(encoding="utf-8")
+                    if not effective_dry_run:
+                        existing_mdc_path.unlink()
+                    diff = _compute_diff(old_text, "", existing_mdc_path) if show_diff else None
+                    report.items.append(
+                        SyncItemResult(path=existing_mdc_path, action="delete", diff=diff)
+                    )
+
+    return report
+
+
+def list_skills(config: ProjectConfig, cwd: Path) -> list[AgentAssetStatus]:
+    """Inspect status of all configured bundled skills."""
+    statuses: list[AgentAssetStatus] = []
+    for skill_name in config.agents.skills:
+        expected = render_skill(skill_name, config)
+        path = cwd / ".agents" / "skills" / skill_name / "SKILL.md"
+        statuses.append(
+            AgentAssetStatus(
+                name=skill_name,
+                kind="skill",
+                path=path,
+                status=_inspect_file_status(path, expected),
+            )
+        )
+    return statuses
+
+
+def list_rules(config: ProjectConfig, cwd: Path) -> list[AgentAssetStatus]:
+    """Inspect status of all configured managed rules."""
+    desired = _desired_managed_rules(config)
+    statuses: list[AgentAssetStatus] = []
+    for filename, expected in desired.items():
+        path = cwd / ".agents" / "rules" / filename
+        statuses.append(
+            AgentAssetStatus(
+                name=filename,
+                kind="rule",
+                path=path,
+                status=_inspect_file_status(path, expected),
+            )
+        )
+    return statuses
