@@ -1,0 +1,380 @@
+"""Spec discovery, frontmatter parsing, content hashing, counter allocation, and creation."""
+
+from __future__ import annotations
+
+import hashlib
+import re
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+import yaml
+from pydantic import BaseModel, Field
+
+from spechatch.config import CounterConfig, ProjectConfig
+from spechatch.templates import TemplateContext, render_spec_artifacts
+
+_FRONTMATTER_RE = re.compile(r"\A---\s*\n(.*?)\n---\s*(?:\n|\Z)", re.DOTALL)
+_TASK_CHECKBOX_RE = re.compile(r"^\s*-\s*\[([ xX])\]\s+", re.MULTILINE)
+
+
+class SpecError(Exception):
+    """Raised on invalid spec operations (unknown kind, duplicate ID, missing spec)."""
+
+
+class SpecRecord(BaseModel):
+    """Normalized metadata for a spec discovered on disk."""
+
+    id: str
+    kind: str
+    title: str
+    status: str
+    path: Path
+    primary_file: Path
+    epic_id: str | None = None
+    depends_on: list[str] = Field(default_factory=list)
+    milestone: str | None = None
+    authors: list[str] = Field(default_factory=list)
+    created: str | None = None
+    updated: str | None = None
+    tests_required: bool | None = None
+    linked_tests: dict[str, list[str]] = Field(default_factory=dict)
+    tasks_done: int = 0
+    tasks_total: int = 0
+    content_hash: str = ""
+
+
+def slugify(title: str) -> str:
+    """Convert a spec title into a lowercase kebab-case slug."""
+    cleaned = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
+    if not cleaned:
+        return "untitled"
+    return cleaned[:60].rstrip("-") or "untitled"
+
+
+def parse_frontmatter(text: str) -> tuple[dict[str, Any] | None, str]:
+    """Extract YAML frontmatter dict and body text from a Markdown document."""
+    match = _FRONTMATTER_RE.match(text)
+    if not match:
+        return None, text
+    raw_yaml = match.group(1)
+    body = text[match.end() :]
+    data = yaml.safe_load(raw_yaml)
+    if not isinstance(data, dict):
+        return None, body
+    return data, body
+
+
+def compute_content_hash(spec_path: Path) -> str:
+    """Compute a deterministic 16-char SHA-256 hash across all Markdown files in a spec."""
+    hasher = hashlib.sha256()
+    if spec_path.is_file():
+        hasher.update(spec_path.name.encode("utf-8"))
+        hasher.update(b"\x00")
+        hasher.update(spec_path.read_bytes())
+    elif spec_path.is_dir():
+        for file_path in sorted(p for p in spec_path.rglob("*.md") if p.is_file()):
+            rel = file_path.relative_to(spec_path).as_posix()
+            hasher.update(rel.encode("utf-8"))
+            hasher.update(b"\x00")
+            hasher.update(file_path.read_bytes())
+            hasher.update(b"\x00")
+    return hasher.hexdigest()[:16]
+
+
+def count_tasks(spec_path: Path) -> tuple[int, int]:
+    """Count completed and total checklist items in a spec's `tasks.md`, if present."""
+    tasks_file = spec_path / "tasks.md" if spec_path.is_dir() else None
+    if tasks_file is None or not tasks_file.is_file():
+        return 0, 0
+    text = tasks_file.read_text(encoding="utf-8")
+    matches = _TASK_CHECKBOX_RE.findall(text)
+    total = len(matches)
+    done = sum(1 for m in matches if m.lower() == "x")
+    return done, total
+
+
+def _resolve_effective_counter(config: ProjectConfig, kind: str) -> tuple[str, CounterConfig]:
+    counter_name = kind if kind in config.counters else "global"
+    if counter_name not in config.counters:
+        return "global", CounterConfig(prefix="", start=1, pad=6, step=1)
+
+    cfg = config.counters[counter_name]
+    visited: set[str] = {counter_name}
+    while cfg.counter is not None and cfg.counter != counter_name:
+        target = cfg.counter
+        if target in visited or target not in config.counters:
+            break
+        visited.add(target)
+        counter_name = target
+        cfg = config.counters[counter_name]
+
+    return counter_name, cfg
+
+
+def allocate_next_id(
+    config: ProjectConfig,
+    kind: str,
+    existing: list[SpecRecord],
+    *,
+    offline: bool = False,
+    slug: str = "",
+    today: date | None = None,
+) -> str:
+    """Compute the next sequential ID from configured counters, or an offline DRAFT ID."""
+    current_date = today or date.today()
+    if offline:
+        base = f"DRAFT-{current_date.strftime('%Y%m%d')}-{slug or 'untitled'}"
+        used_ids = {s.id for s in existing}
+        if base not in used_ids:
+            return base
+        suffix = 2
+        while f"{base}-{suffix}" in used_ids:
+            suffix += 1
+        return f"{base}-{suffix}"
+
+    eff_name, counter_cfg = _resolve_effective_counter(config, kind)
+    prefix = counter_cfg.prefix or ""
+    start = counter_cfg.start if counter_cfg.start is not None else 1
+    pad = counter_cfg.pad if counter_cfg.pad is not None else 6
+    step = counter_cfg.step if counter_cfg.step is not None else 1
+
+    highest: int | None = None
+    for spec in existing:
+        spec_eff_name, _ = _resolve_effective_counter(config, spec.kind)
+        if spec_eff_name != eff_name:
+            continue
+        if prefix and not spec.id.startswith(prefix):
+            continue
+        numeric_part = spec.id[len(prefix) :]
+        if numeric_part.isdigit():
+            val = int(numeric_part)
+            if highest is None or val > highest:
+                highest = val
+
+    next_num = start if highest is None else max(start, highest + step)
+    return f"{prefix}{next_num:0{pad}d}"
+
+
+def _extract_linked_tests(tests_section: Any) -> tuple[bool | None, dict[str, list[str]]]:
+    if not isinstance(tests_section, dict):
+        return None, {}
+    req_raw = tests_section.get("required")
+    req = bool(req_raw) if isinstance(req_raw, bool) else None
+    linked: dict[str, list[str]] = {}
+    for key, val in tests_section.items():
+        if key in ("required", "command"):
+            continue
+        if isinstance(val, list):
+            linked[str(key)] = [str(item) for item in val]
+    return req, linked
+
+
+def _parse_spec_file(
+    primary_file: Path,
+    spec_path: Path,
+) -> tuple[SpecRecord | None, str | None]:
+    try:
+        text = primary_file.read_text(encoding="utf-8")
+    except OSError as exc:
+        return None, f"{primary_file}: failed to read ({exc})"
+
+    try:
+        fm, _ = parse_frontmatter(text)
+    except yaml.YAMLError as exc:
+        return None, f"{primary_file}: invalid YAML frontmatter ({exc})"
+
+    if fm is None:
+        return None, f"{primary_file}: missing YAML frontmatter"
+
+    spec_id = str(fm.get("id", "")).strip()
+    kind = str(fm.get("kind", "")).strip()
+    title = str(fm.get("title", "")).strip()
+    status = str(fm.get("status", "")).strip()
+    if not spec_id or not kind or not title or not status:
+        return (
+            None,
+            f"{primary_file}: frontmatter must define non-empty 'id', 'kind', 'title', and 'status'",
+        )
+
+    tests_required, linked_tests = _extract_linked_tests(fm.get("tests"))
+    tasks_done, tasks_total = count_tasks(spec_path)
+    depends_raw = fm.get("depends_on") or []
+    authors_raw = fm.get("authors") or []
+
+    record = SpecRecord(
+        id=spec_id,
+        kind=kind,
+        title=title,
+        status=status,
+        path=spec_path,
+        primary_file=primary_file,
+        epic_id=str(fm["epic_id"]).strip() if fm.get("epic_id") else None,
+        depends_on=[str(d) for d in depends_raw] if isinstance(depends_raw, list) else [],
+        milestone=str(fm["milestone"]).strip() if fm.get("milestone") else None,
+        authors=[str(a) for a in authors_raw] if isinstance(authors_raw, list) else [],
+        created=str(fm["created"]) if fm.get("created") is not None else None,
+        updated=str(fm["updated"]) if fm.get("updated") is not None else None,
+        tests_required=tests_required,
+        linked_tests=linked_tests,
+        tasks_done=tasks_done,
+        tasks_total=tasks_total,
+        content_hash=compute_content_hash(spec_path),
+    )
+    return record, None
+
+
+def _find_primary_file_in_dir(spec_dir: Path, artifacts: list[str]) -> Path | None:
+    if artifacts and artifacts != ["single"]:
+        first = spec_dir / artifacts[0]
+        if first.is_file():
+            return first
+    for candidate_name in ("specification.md", "EPIC.md", "SPEC.md"):
+        candidate = spec_dir / candidate_name
+        if candidate.is_file():
+            return candidate
+    md_files = sorted(p for p in spec_dir.glob("*.md") if p.is_file())
+    return md_files[0] if md_files else None
+
+
+def discover_specs(
+    config: ProjectConfig,
+    cwd: Path,
+) -> tuple[list[SpecRecord], list[str]]:
+    """Discover all specs across configured kind directories under `paths.specs_dir`."""
+    specs_root = (cwd / config.paths.specs_dir).resolve()
+    if not specs_root.is_dir():
+        return [], []
+
+    reserved_files = {
+        (cwd / config.paths.constitution_file).resolve(),
+        (cwd / config.paths.roadmap_file).resolve(),
+    }
+    kind_subdirs = {
+        (specs_root / subdir).resolve()
+        for subdir in config.paths.kinds.values()
+        if subdir not in ("", ".")
+    }
+
+    records: list[SpecRecord] = []
+    errors: list[str] = []
+    seen_primary: set[Path] = set()
+
+    for kind, subdir in config.paths.kinds.items():
+        base_dir = specs_root if subdir in ("", ".") else (specs_root / subdir)
+        if not base_dir.is_dir():
+            continue
+
+        artifacts = config.artifacts.get(kind, ["single"])
+        for entry in sorted(base_dir.iterdir()):
+            resolved_entry = entry.resolve()
+            if resolved_entry in reserved_files:
+                continue
+            if entry.is_dir():
+                if base_dir.resolve() == specs_root and resolved_entry in kind_subdirs:
+                    continue
+                primary = _find_primary_file_in_dir(entry, artifacts)
+                if primary is None:
+                    continue
+                resolved_primary = primary.resolve()
+                if resolved_primary in seen_primary:
+                    continue
+                seen_primary.add(resolved_primary)
+                rec, err = _parse_spec_file(primary, entry)
+            elif entry.is_file() and entry.suffix == ".md":
+                if resolved_entry in seen_primary:
+                    continue
+                seen_primary.add(resolved_entry)
+                rec, err = _parse_spec_file(entry, entry)
+            else:
+                continue
+
+            if err is not None:
+                errors.append(err)
+            elif rec is not None:
+                records.append(rec)
+
+    records.sort(key=lambda r: (r.id, r.kind))
+    return records, errors
+
+
+def create_spec(
+    config: ProjectConfig,
+    cwd: Path,
+    *,
+    kind: str,
+    title: str,
+    epic_id: str | None = None,
+    depends_on: list[str] | None = None,
+    milestone: str | None = None,
+    authors: list[str] | None = None,
+    offline: bool = False,
+    explicit_id: str | None = None,
+    today: date | None = None,
+) -> SpecRecord:
+    """Allocate an ID and scaffold a new spec on disk."""
+    if kind not in config.paths.kinds:
+        valid = ", ".join(config.paths.kinds.keys())
+        raise SpecError(f"Unknown spec kind '{kind}'. Valid kinds: {valid}")
+
+    existing, _ = discover_specs(config, cwd)
+    slug = slugify(title)
+    current_date = today or date.today()
+    date_str = current_date.isoformat()
+
+    spec_id = (
+        explicit_id.strip()
+        if explicit_id
+        else allocate_next_id(
+            config,
+            kind,
+            existing,
+            offline=offline,
+            slug=slug,
+            today=current_date,
+        )
+    )
+    if any(s.id == spec_id for s in existing):
+        raise SpecError(f"Spec ID '{spec_id}' already exists.")
+
+    ctx = TemplateContext(
+        id=spec_id,
+        kind=kind,
+        title=title.strip(),
+        status=config.statuses.default,
+        created=date_str,
+        updated=date_str,
+        epic_id=epic_id,
+        depends_on=list(depends_on or []),
+        milestone=milestone,
+        authors=list(authors or []),
+        tests_required=kind in config.tests.required,
+    )
+
+    rendered = render_spec_artifacts(config, cwd, ctx)
+    subdir = config.paths.kinds[kind]
+    base_dir = (
+        cwd / config.paths.specs_dir
+        if subdir in ("", ".")
+        else cwd / config.paths.specs_dir / subdir
+    )
+    base_dir.mkdir(parents=True, exist_ok=True)
+
+    folder_or_stem = spec_id if spec_id.startswith("DRAFT-") else f"{spec_id}-{slug}"
+    if "" in rendered:
+        target_file = base_dir / f"{folder_or_stem}.md"
+        target_file.write_text(rendered[""], encoding="utf-8")
+        spec_path = target_file
+        primary_file = target_file
+    else:
+        spec_dir = base_dir / folder_or_stem
+        spec_dir.mkdir(parents=True, exist_ok=True)
+        for filename, content in rendered.items():
+            (spec_dir / filename).write_text(content, encoding="utf-8")
+        spec_path = spec_dir
+        primary_file = spec_dir / next(iter(rendered.keys()))
+
+    record, err = _parse_spec_file(primary_file, spec_path)
+    if err is not None or record is None:
+        raise SpecError(f"Created spec failed validation: {err}")
+    return record

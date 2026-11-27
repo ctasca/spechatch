@@ -24,8 +24,11 @@ from spechatch.config import (
     render_project_config_yaml,
 )
 from spechatch.constitution import render_constitution_markdown
+from spechatch.roadmap import diff_roadmap, sync_roadmap
+from spechatch.runner import validate_specs
 from spechatch.scanner import build_config_from_scan, scan_repository
 from spechatch.settings import get_settings
+from spechatch.specs import SpecError, create_spec
 
 
 def _get_version() -> str:
@@ -177,6 +180,119 @@ def _cmd_agent_group(
     return 1
 
 
+def _cmd_new(args: argparse.Namespace, cwd: Path) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    depends_on = (
+        [item.strip() for item in args.depends_on.split(",") if item.strip()]
+        if args.depends_on
+        else []
+    )
+    authors = [args.author.strip()] if args.author else []
+
+    try:
+        record = create_spec(
+            config,
+            cwd,
+            kind=args.kind,
+            title=args.title,
+            epic_id=args.epic,
+            depends_on=depends_on,
+            milestone=args.milestone,
+            authors=authors,
+            offline=args.offline,
+            explicit_id=args.id,
+        )
+    except SpecError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        rel = record.path.relative_to(cwd)
+    except ValueError:
+        rel = record.path
+    print(f"Created {record.kind} {record.id} at {rel}")
+    return 0
+
+
+def _cmd_test(args: argparse.Namespace, cwd: Path) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        results = validate_specs(
+            config,
+            cwd,
+            spec_id=args.spec_id,
+            run_linked=args.run_linked,
+        )
+    except SpecError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if not results:
+        print(f"No specs found under '{config.paths.specs_dir}'.")
+        return 0
+
+    failed_count = 0
+    for res in results:
+        label = "PASS" if res.passed else "FAIL"
+        print(f"[{label}] {res.spec_id} ({res.kind}, status={res.status})")
+        for issue in res.issues:
+            print(f"  - [{issue.code}] {issue.message}")
+        if not res.passed:
+            failed_count += 1
+
+    print(
+        f"Checked {len(results)} spec(s): {len(results) - failed_count} passed, {failed_count} failed (mode={config.mode})."
+    )
+    return 1 if failed_count > 0 else 0
+
+
+def _cmd_roadmap(args: argparse.Namespace, cwd: Path) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if args.subcommand == "sync":
+        roadmap_path, changed, diff_text = sync_roadmap(config, cwd, dry_run=args.dry_run)
+        prefix = "[dry-run] " if args.dry_run else ""
+        try:
+            rel = roadmap_path.relative_to(cwd)
+        except ValueError:
+            rel = roadmap_path
+        if changed:
+            print(f"{prefix}Updated {rel}")
+            if args.dry_run and diff_text:
+                print(diff_text, end="" if diff_text.endswith("\n") else "\n")
+        else:
+            print(f"{prefix}Unchanged {rel}")
+        return 0
+
+    if args.subcommand == "diff":
+        has_drift, diff_text = diff_roadmap(config, cwd)
+        if not has_drift:
+            print(f"{config.paths.roadmap_file} is up to date.")
+            return 0
+        print(diff_text, end="" if diff_text.endswith("\n") else "\n")
+        return 1
+
+    print("Error: specify 'sync' or 'diff' after 'spechatch roadmap'.", file=sys.stderr)
+    return 1
+
+
 def _add_list_sync_subparsers(parent: argparse.ArgumentParser, label: str) -> None:
     sub = parent.add_subparsers(dest="subcommand")
     sub.add_parser("list", help=f"Show sync status for configured {label}.")
@@ -269,6 +385,56 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_list_sync_subparsers(agents_parser, "skills and rules")
 
+    new_parser = subparsers.add_parser(
+        "new",
+        help="Scaffold a new spec using configured counters and templates.",
+    )
+    new_parser.add_argument("kind", help="Spec kind (e.g. spec, epic, bugfix, hotfix, brainstorm).")
+    new_parser.add_argument("title", help="Human-readable spec title.")
+    new_parser.add_argument("--epic", default=None, help="Owning epic ID (e.g. E-0001).")
+    new_parser.add_argument(
+        "--depends-on",
+        default=None,
+        help="Comma-separated upstream spec IDs.",
+    )
+    new_parser.add_argument("--milestone", default=None, help="Target milestone (e.g. v0.2.0).")
+    new_parser.add_argument("--author", default=None, help="Author handle.")
+    new_parser.add_argument(
+        "--offline",
+        action="store_true",
+        help="Allocate a non-colliding DRAFT-YYYYMMDD-<slug> ID without advancing counters.",
+    )
+    new_parser.add_argument("--id", default=None, help="Explicit spec ID override.")
+
+    test_parser = subparsers.add_parser(
+        "test",
+        help="Validate spec frontmatter, artifacts, Clarify markers, and linked tests.",
+    )
+    test_parser.add_argument(
+        "spec_id",
+        nargs="?",
+        default=None,
+        help="Optional spec ID to validate (defaults to all specs).",
+    )
+    test_parser.add_argument(
+        "--run-linked",
+        action="store_true",
+        help="Also execute linked test commands declared in spec frontmatter.",
+    )
+
+    roadmap_parser = subparsers.add_parser(
+        "roadmap",
+        help="Render or diff the deterministic roadmap file from specs on disk.",
+    )
+    roadmap_sub = roadmap_parser.add_subparsers(dest="subcommand")
+    rm_sync = roadmap_sub.add_parser("sync", help="Write deterministic roadmap file.")
+    rm_sync.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Preview roadmap diff without writing to disk.",
+    )
+    roadmap_sub.add_parser("diff", help="Check for drift between disk specs and roadmap file.")
+
     return parser
 
 
@@ -284,6 +450,12 @@ def run_cli(argv: Sequence[str] | None = None, *, cwd: Path | None = None) -> in
         return _cmd_constitute(args, work_dir)
     if args.command in ("skills", "rules", "agents"):
         return _cmd_agent_group(args.command, args, work_dir)
+    if args.command == "new":
+        return _cmd_new(args, work_dir)
+    if args.command == "test":
+        return _cmd_test(args, work_dir)
+    if args.command == "roadmap":
+        return _cmd_roadmap(args, work_dir)
 
     parser.print_help()
     return 0
