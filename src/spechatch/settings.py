@@ -26,11 +26,25 @@ class SpechatchSettings(BaseSettings):
     database_url: str | None = None
     table_prefix: str = "spechatch_"
     auth_enabled: bool = False
+    admin_username: str | None = None
+    admin_password: str | None = None
+    bootstrap_api_key: str | None = None
 
     @property
     def effective_api_key(self) -> str | None:
         """Return the active API credential (`SPECHATCH_API_KEY` or legacy `SPECHATCH_API_TOKEN`)."""
         return self.api_key or self.api_token
+
+    @property
+    def effective_database_url(self) -> str:
+        """Return configured `SPECHATCH_DATABASE_URL` or local SQLite fallback."""
+        return self.database_url or "sqlite:///spechatch.db"
+
+
+def prefixed_table_name(base_name: str, *, prefix: str | None = None) -> str:
+    """Apply `SPECHATCH_TABLE_PREFIX` to a logical table name."""
+    active_prefix = prefix if prefix is not None else get_settings().table_prefix
+    return f"{active_prefix}{base_name}"
 
 
 def _is_readable_file(path: Path) -> bool:

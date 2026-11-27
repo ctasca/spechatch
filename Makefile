@@ -21,21 +21,21 @@ help:
 
 test:
 	@printf "$(BLUE)==> Running pytest...$(RESET)\n"
-	uv run pytest
+	uv run --extra incubator pytest
 
 lint:
 	@printf "$(BLUE)==> Checking with ruff...$(RESET)\n"
-	uv run ruff check
-	uv run ruff format --check
+	uv run --extra incubator ruff check
+	uv run --extra incubator ruff format --check
 
 format:
 	@printf "$(BLUE)==> Formatting and fixing with ruff...$(RESET)\n"
-	uv run ruff check --fix
-	uv run ruff format
+	uv run --extra incubator ruff check --fix
+	uv run --extra incubator ruff format
 
 typecheck:
 	@printf "$(BLUE)==> Running mypy type checking...$(RESET)\n"
-	uv run mypy src/spechatch
+	uv run --extra incubator mypy src/spechatch
 
 check: lint typecheck test
 	@printf "$(GREEN)==> All checks passed!$(RESET)\n"
