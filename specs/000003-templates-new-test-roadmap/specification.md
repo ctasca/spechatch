@@ -3,11 +3,11 @@ id: "000003"
 kind: spec
 title: Built-In Spec Templates, `spechatch new`, Validator (`spechatch test`), and Roadmap (`sync` / `diff`)
 status: done
-milestone: v0.1.0
+version: "0.4.0"
 authors:
   - carlo.tasca
-created: 2026-11-27
-updated: 2026-11-27
+created: "2026-11-27 14:31"
+updated: "2026-11-27 14:49"
 tests:
   required: true
   pytest:

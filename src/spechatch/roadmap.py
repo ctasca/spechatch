@@ -58,16 +58,16 @@ def render_roadmap(
             [
                 "## Epics",
                 "",
-                "| ID | Title | Progress | Status | Milestone |",
+                "| ID | Title | Progress | Status | Version |",
                 "| :--- | :--- | :--- | :--- | :--- |",
             ]
         )
         for epic in epics:
             link = _relative_link(roadmap_path, epic.primary_file)
             progress = _epic_progress(epic, specs, config)
-            milestone = epic.milestone or "-"
+            version_col = f"`{epic.version}`" if epic.version else "-"
             lines.append(
-                f"| `{epic.id}` | [{epic.title}]({link}) | {progress} | `{epic.status}` | {milestone} |"
+                f"| `{epic.id}` | [{epic.title}]({link}) | {progress} | `{epic.status}` | {version_col} |"
             )
         lines.append("")
 
@@ -75,7 +75,7 @@ def render_roadmap(
         [
             "## Specs",
             "",
-            "| ID | Kind | Title | Status | Epic | Milestone | Tasks | Updated |",
+            "| ID | Kind | Title | Status | Epic | Version | Tasks | Updated |",
             "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
         ]
     )
@@ -83,12 +83,12 @@ def render_roadmap(
     for spec in specs:
         link = _relative_link(roadmap_path, spec.primary_file)
         epic_col = f"`{spec.epic_id}`" if spec.epic_id else "-"
-        milestone_col = spec.milestone or "-"
+        version_col = f"`{spec.version}`" if spec.version else "-"
         tasks_col = f"{spec.tasks_done}/{spec.tasks_total}" if spec.tasks_total > 0 else "-"
         updated_col = spec.updated or "-"
         lines.append(
             f"| `{spec.id}` | `{spec.kind}` | [{spec.title}]({link}) | `{spec.status}` "
-            f"| {epic_col} | {milestone_col} | {tasks_col} | {updated_col} |"
+            f"| {epic_col} | {version_col} | {tasks_col} | {updated_col} |"
         )
 
     lines.append("")

@@ -203,7 +203,7 @@ def _cmd_new(args: argparse.Namespace, cwd: Path) -> int:
             title=args.title,
             epic_id=args.epic,
             depends_on=depends_on,
-            milestone=args.milestone,
+            version=args.spec_version,
             authors=authors,
             offline=args.offline,
             explicit_id=args.id,
@@ -397,7 +397,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Comma-separated upstream spec IDs.",
     )
-    new_parser.add_argument("--milestone", default=None, help="Target milestone (e.g. v0.2.0).")
+    new_parser.add_argument(
+        "--version",
+        dest="spec_version",
+        default=None,
+        help="Target or shipped SemVer version (e.g. 0.4.1).",
+    )
     new_parser.add_argument("--author", default=None, help="Author handle.")
     new_parser.add_argument(
         "--offline",

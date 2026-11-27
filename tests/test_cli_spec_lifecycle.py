@@ -11,7 +11,7 @@ def test_cli_full_local_spec_lifecycle(tmp_path: Path, capsys: pytest.CaptureFix
     assert run_cli(["init", "--project", "demo"], cwd=tmp_path) == 0
     capsys.readouterr()
 
-    assert run_cli(["new", "spec", "User Profiles", "--milestone", "v0.1.0"], cwd=tmp_path) == 0
+    assert run_cli(["new", "spec", "User Profiles", "--version", "0.1.0"], cwd=tmp_path) == 0
     out_new = capsys.readouterr().out
     assert "Created spec 000001" in out_new
 

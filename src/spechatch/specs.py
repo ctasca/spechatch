@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -33,7 +33,7 @@ class SpecRecord(BaseModel):
     primary_file: Path
     epic_id: str | None = None
     depends_on: list[str] = Field(default_factory=list)
-    milestone: str | None = None
+    version: str | None = None
     authors: list[str] = Field(default_factory=list)
     created: str | None = None
     updated: str | None = None
@@ -211,7 +211,7 @@ def _parse_spec_file(
         primary_file=primary_file,
         epic_id=str(fm["epic_id"]).strip() if fm.get("epic_id") else None,
         depends_on=[str(d) for d in depends_raw] if isinstance(depends_raw, list) else [],
-        milestone=str(fm["milestone"]).strip() if fm.get("milestone") else None,
+        version=str(fm["version"]).strip() if fm.get("version") else None,
         authors=[str(a) for a in authors_raw] if isinstance(authors_raw, list) else [],
         created=str(fm["created"]) if fm.get("created") is not None else None,
         updated=str(fm["updated"]) if fm.get("updated") is not None else None,
@@ -306,11 +306,11 @@ def create_spec(
     title: str,
     epic_id: str | None = None,
     depends_on: list[str] | None = None,
-    milestone: str | None = None,
+    version: str | None = None,
     authors: list[str] | None = None,
     offline: bool = False,
     explicit_id: str | None = None,
-    today: date | None = None,
+    now: datetime | None = None,
 ) -> SpecRecord:
     """Allocate an ID and scaffold a new spec on disk."""
     if kind not in config.paths.kinds:
@@ -319,8 +319,8 @@ def create_spec(
 
     existing, _ = discover_specs(config, cwd)
     slug = slugify(title)
-    current_date = today or date.today()
-    date_str = current_date.isoformat()
+    current_dt = now or datetime.now()
+    timestamp_str = current_dt.strftime("%Y-%m-%d %H:%M")
 
     spec_id = (
         explicit_id.strip()
@@ -331,7 +331,7 @@ def create_spec(
             existing,
             offline=offline,
             slug=slug,
-            today=current_date,
+            today=current_dt.date(),
         )
     )
     if any(s.id == spec_id for s in existing):
@@ -342,11 +342,11 @@ def create_spec(
         kind=kind,
         title=title.strip(),
         status=config.statuses.default,
-        created=date_str,
-        updated=date_str,
+        created=timestamp_str,
+        updated=timestamp_str,
         epic_id=epic_id,
         depends_on=list(depends_on or []),
-        milestone=milestone,
+        version=version,
         authors=list(authors or []),
         tests_required=kind in config.tests.required,
     )

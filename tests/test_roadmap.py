@@ -10,13 +10,11 @@ from spechatch.specs import create_spec
 def test_roadmap_sync_with_epics_rollup_and_diff(tmp_path: Path) -> None:
     cfg = default_project_config("demo")
 
-    create_spec(cfg, tmp_path, kind="epic", title="Auth v2", milestone="v0.2.0")
+    create_spec(cfg, tmp_path, kind="epic", title="Auth v2", version="0.2.0")
     s1 = create_spec(
-        cfg, tmp_path, kind="spec", title="JWT Tokens", epic_id="E-0001", milestone="v0.2.0"
+        cfg, tmp_path, kind="spec", title="JWT Tokens", epic_id="E-0001", version="0.2.0"
     )
-    create_spec(
-        cfg, tmp_path, kind="spec", title="RBAC Guards", epic_id="E-0001", milestone="v0.2.0"
-    )
+    create_spec(cfg, tmp_path, kind="spec", title="RBAC Guards", epic_id="E-0001", version="0.2.0")
 
     # Mark s1 as done and check off 1 of 2 tasks
     s1.primary_file.write_text(
@@ -48,7 +46,8 @@ def test_roadmap_sync_with_epics_rollup_and_diff(tmp_path: Path) -> None:
     assert "| `E-0001` |" in content
     assert "| 1/2 done |" in content
     assert "| 1/2 |" in content
-    assert "v0.2.0" in content
+    assert "`0.2.0`" in content
+    assert "| Version |" in content
 
     # Second sync is idempotent and diff is clean
     _, changed2, _ = sync_roadmap(cfg, tmp_path)

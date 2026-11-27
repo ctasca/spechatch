@@ -3,11 +3,11 @@ id: "000001"
 kind: spec
 title: Core Settings, Project Config Schema, Repo Scanner, and Init/Constitute CLI
 status: done
-milestone: v0.1.0
+version: "0.2.0"
 authors:
   - carlo.tasca
-created: 2026-11-27
-updated: 2026-11-27
+created: "2026-11-27 13:50"
+updated: "2026-11-27 14:09"
 tests:
   required: true
   pytest:

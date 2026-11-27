@@ -3,11 +3,11 @@ id: "000002"
 kind: spec
 title: Bundled Agent Skills, Rule Packs, and Cursor Sync CLI (`spechatch skills` & `spechatch rules`)
 status: done
-milestone: v0.1.0
+version: "0.3.0"
 authors:
   - carlo.tasca
-created: 2026-11-27
-updated: 2026-11-27
+created: "2026-11-27 14:16"
+updated: "2026-11-27 14:26"
 tests:
   required: true
   pytest:

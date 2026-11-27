@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -17,11 +17,14 @@ def test_create_multi_artifact_and_single_file_specs(tmp_path: Path) -> None:
         tmp_path,
         kind="spec",
         title="Auth Middleware",
-        milestone="v0.1.0",
+        version="0.1.0",
         authors=["alice"],
-        today=date(2026, 11, 27),
+        now=datetime(2026, 11, 27, 14, 30),
     )
     assert spec1.id == "000001"
+    assert spec1.version == "0.1.0"
+    assert spec1.created == "2026-11-27 14:30"
+    assert spec1.updated == "2026-11-27 14:30"
     assert spec1.path == tmp_path / "specs" / "000001-auth-middleware"
     assert (spec1.path / "specification.md").is_file()
     assert (spec1.path / "plan.md").is_file()
@@ -55,10 +58,10 @@ def test_create_multi_artifact_and_single_file_specs(tmp_path: Path) -> None:
 
 def test_offline_draft_id_and_deduplication(tmp_path: Path) -> None:
     cfg = default_project_config("demo")
-    d = date(2026, 11, 27)
+    dt = datetime(2026, 11, 27, 15, 0)
 
-    first = create_spec(cfg, tmp_path, kind="bugfix", title="Login Race", offline=True, today=d)
-    second = create_spec(cfg, tmp_path, kind="bugfix", title="Login Race", offline=True, today=d)
+    first = create_spec(cfg, tmp_path, kind="bugfix", title="Login Race", offline=True, now=dt)
+    second = create_spec(cfg, tmp_path, kind="bugfix", title="Login Race", offline=True, now=dt)
     assert first.id == "DRAFT-20261127-login-race"
     assert second.id == "DRAFT-20261127-login-race-2"
 

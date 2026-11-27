@@ -23,7 +23,7 @@ class TemplateContext:
     updated: str
     epic_id: str | None = None
     depends_on: list[str] = field(default_factory=list)
-    milestone: str | None = None
+    version: str | None = None
     authors: list[str] = field(default_factory=list)
     tests_required: bool = False
 
@@ -40,8 +40,8 @@ def render_frontmatter(ctx: TemplateContext) -> str:
         data["epic_id"] = ctx.epic_id
     if ctx.depends_on:
         data["depends_on"] = list(ctx.depends_on)
-    if ctx.milestone:
-        data["milestone"] = ctx.milestone
+    if ctx.version:
+        data["version"] = ctx.version
     if ctx.authors:
         data["authors"] = list(ctx.authors)
     data["created"] = ctx.created
@@ -286,7 +286,7 @@ def _load_override_template(
         "created": ctx.created,
         "updated": ctx.updated,
         "epic_id": ctx.epic_id or "",
-        "milestone": ctx.milestone or "",
+        "version": ctx.version or "",
     }
     return raw.format_map(format_values)
 
