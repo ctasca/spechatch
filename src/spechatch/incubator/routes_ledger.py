@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import threading
 from datetime import UTC, datetime
 
@@ -14,6 +15,7 @@ from spechatch.incubator.dependencies import (
     SessionDep,
     assert_project_access,
 )
+from spechatch.incubator.events import get_event_bus
 from spechatch.incubator.models import (
     AllocateIdRequest,
     AllocateIdResponse,
@@ -36,7 +38,32 @@ router = APIRouter(prefix="/api/spechatch/v1/projects/{slug}", tags=["ledger"])
 _ALLOCATION_LOCK = threading.Lock()
 
 
-def _to_roadmap_view(row: SpecLedgerRow) -> RoadmapRowView:
+def parse_json_list(raw: str | None) -> list[str]:
+    """Safely parse a JSON string list stored in SQLite/PostgreSQL TEXT columns."""
+    if not raw:
+        return []
+    try:
+        parsed = json.loads(raw)
+        if isinstance(parsed, list):
+            return [str(item) for item in parsed]
+    except json.JSONDecodeError:
+        pass
+    return []
+
+
+def is_lease_active(row: SpecLedgerRow, *, now: datetime | None = None) -> bool:
+    """Return True if the spec row has a non-expired soft advisory lease."""
+    if not row.claimed_by or row.lease_expires_at is None:
+        return False
+    current = now or datetime.now(UTC)
+    exp = row.lease_expires_at
+    if exp.tzinfo is None:
+        exp = exp.replace(tzinfo=UTC)
+    return exp > current
+
+
+def to_roadmap_view(row: SpecLedgerRow, *, now: datetime | None = None) -> RoadmapRowView:
+    active_lease = is_lease_active(row, now=now)
     return RoadmapRowView(
         id=row.id,
         spec_id=row.spec_id,
@@ -44,9 +71,14 @@ def _to_roadmap_view(row: SpecLedgerRow) -> RoadmapRowView:
         title=row.title,
         status=row.status,
         epic_id=row.epic_id,
+        depends_on=parse_json_list(row.depends_on_json),
         version=row.version,
         owner=row.owner,
         content_hash=row.content_hash,
+        constitution_hash=row.constitution_hash,
+        rev=row.rev,
+        claimed_by=row.claimed_by if active_lease else None,
+        lease_expires_at=row.lease_expires_at if active_lease else None,
         tasks_done=row.tasks_done,
         tasks_total=row.tasks_total,
         test_status=row.test_status,
@@ -57,12 +89,47 @@ def _to_roadmap_view(row: SpecLedgerRow) -> RoadmapRowView:
     )
 
 
+def _assert_acyclic_dependencies(
+    session: SessionDep,
+    project_id: str,
+    spec_id: str,
+    new_deps: list[str],
+) -> None:
+    """Reject self-dependencies or cycles in the project's `depends_on` DAG."""
+    if spec_id in new_deps:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Dependency cycle detected: spec '{spec_id}' cannot depend on itself.",
+        )
+    if not new_deps:
+        return
+
+    rows = session.exec(select(SpecLedgerRow).where(SpecLedgerRow.project_id == project_id)).all()
+    graph: dict[str, list[str]] = {r.spec_id: parse_json_list(r.depends_on_json) for r in rows}
+    graph[spec_id] = list(new_deps)
+
+    visited: set[str] = set()
+    stack: list[str] = list(new_deps)
+    while stack:
+        current = stack.pop()
+        if current == spec_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Dependency cycle detected involving spec '{spec_id}'.",
+            )
+        if current in visited:
+            continue
+        visited.add(current)
+        stack.extend(graph.get(current, ()))
+
+
 def _upsert_roadmap_row(
     session: SessionDep,
     project_id: str,
     payload: UpsertRoadmapRequest,
     default_owner: str,
 ) -> SpecLedgerRow:
+    _assert_acyclic_dependencies(session, project_id, payload.spec_id, payload.depends_on)
     now = datetime.now(UTC)
     row = session.exec(
         select(SpecLedgerRow).where(
@@ -71,6 +138,7 @@ def _upsert_roadmap_row(
         )
     ).first()
 
+    deps_json = json.dumps(payload.depends_on)
     if row is None:
         row = SpecLedgerRow(
             id=new_id("spc"),
@@ -80,9 +148,11 @@ def _upsert_roadmap_row(
             title=payload.title,
             status=payload.status,
             epic_id=payload.epic_id,
+            depends_on_json=deps_json,
             version=payload.version,
             owner=payload.owner or default_owner,
             content_hash=payload.content_hash,
+            constitution_hash=payload.constitution_hash,
             tasks_done=payload.tasks_done,
             tasks_total=payload.tasks_total,
             created_at=now,
@@ -93,11 +163,14 @@ def _upsert_roadmap_row(
         row.title = payload.title
         row.status = payload.status
         row.epic_id = payload.epic_id
+        row.depends_on_json = deps_json
         row.version = payload.version
         if payload.owner is not None:
             row.owner = payload.owner
         if payload.content_hash is not None:
             row.content_hash = payload.content_hash
+        if payload.constitution_hash is not None:
+            row.constitution_hash = payload.constitution_hash
         row.tasks_done = payload.tasks_done
         row.tasks_total = payload.tasks_total
         row.updated_at = now
@@ -199,7 +272,14 @@ def upsert_roadmap(
     row = _upsert_roadmap_row(session, project.id, payload, default_owner=principal.username)
     session.commit()
     session.refresh(row)
-    return _to_roadmap_view(row)
+    get_event_bus().publish(
+        event="roadmap.upserted",
+        project_slug=project.slug,
+        spec_id=row.spec_id,
+        actor=principal.username,
+        data={"status": row.status, "kind": row.kind},
+    )
+    return to_roadmap_view(row)
 
 
 @router.get("/roadmap", response_model=list[RoadmapRowView])
@@ -215,7 +295,8 @@ def get_roadmap(
         .where(SpecLedgerRow.project_id == project.id)
         .order_by(col(SpecLedgerRow.spec_id), col(SpecLedgerRow.kind))
     ).all()
-    return [_to_roadmap_view(r) for r in rows]
+    now = datetime.now(UTC)
+    return [to_roadmap_view(r, now=now) for r in rows]
 
 
 @router.post(
@@ -266,6 +347,14 @@ def record_spec_test(
     session.commit()
     session.refresh(run)
 
+    get_event_bus().publish(
+        event="spec.tested",
+        project_slug=project.slug,
+        spec_id=spec_id,
+        actor=principal.username,
+        data={"result": run.result, "content_hash": run.content_hash},
+    )
+
     return TestRunView(
         id=run.id,
         spec_id=run.spec_id,
@@ -307,7 +396,13 @@ def abandon_spec(
     session.add(row)
     session.commit()
     session.refresh(row)
-    return _to_roadmap_view(row)
+    get_event_bus().publish(
+        event="spec.abandoned",
+        project_slug=project.slug,
+        spec_id=spec_id,
+        actor=principal.username,
+    )
+    return to_roadmap_view(row)
 
 
 @router.post("/bootstrap", response_model=BootstrapResponse)

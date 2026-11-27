@@ -6,7 +6,7 @@
 
 | ID | Title | Progress | Status | Version | Updated |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `E-0001` | [Multi-Project Incubator Server, Auth, and Local Secrets](epics/E-0001-multi-project-incubator-server-auth-and-local-secrets/EPIC.md) | 3/3 done | `in_progress` | - | 2026-11-27 15:18 |
+| `E-0001` | [Multi-Project Incubator Server, Auth, and Local Secrets](epics/E-0001-multi-project-incubator-server-auth-and-local-secrets/EPIC.md) | 4/4 done | `done` | `0.8.0` | 2026-11-27 16:51 |
 
 ## Specs
 
@@ -18,6 +18,7 @@
 | `000004` | [Local Secret Management CLI and Multi-Env Settings](000004-local-secret-management-cli-and-multi-env-settings/specification.md) | `done` | `E-0001` | `0.5.0` | 5/5 | 2026-11-27 15:22 |
 | `000005` | [Incubator Database, Auth, Projects, Memberships, and API Keys](000005-incubator-database-auth-projects-memberships-and-api-keys/specification.md) | `done` | `E-0001` | `0.6.0` | 5/5 | 2026-11-27 15:41 |
 | `000006` | [Incubator Core Ledger API, Atomic IDs, Client, Serve, and Neon Dockerfile](000006-incubator-core-ledger-api-atomic-ids-client-serve-and-neon-d/specification.md) | `done` | `E-0001` | `0.7.0` | 5/5 | 2026-11-27 16:22 |
+| `000007` | [Human Checkpoints, Living Revisions, Soft Leases, Epics DAG, Context, SSE, and Offline Sync](000007-human-checkpoints-living-revisions-soft-leases-epics-dag-con/specification.md) | `done` | `E-0001` | `0.8.0` | 4/4 | 2026-11-27 16:51 |
 
 ## Bugfixes
 

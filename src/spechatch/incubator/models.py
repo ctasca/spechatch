@@ -196,6 +196,15 @@ class SpecLedgerRow(SQLModel, table=True):
     tasks_total: int = Field(default=0, nullable=False)
     test_status: str = Field(default="none", max_length=32, nullable=False)
     test_content_hash: str | None = Field(default=None, max_length=64, nullable=True)
+    depends_on_json: str = Field(default="[]", nullable=False)
+    rev: int = Field(default=1, nullable=False)
+    claimed_by: str | None = Field(default=None, max_length=128, nullable=True)
+    lease_expires_at: datetime | None = Field(
+        default=None,
+        sa_type=DateTime(timezone=True),
+        nullable=True,
+    )
+    constitution_hash: str | None = Field(default=None, max_length=64, nullable=True)
     abandoned_at: datetime | None = Field(
         default=None,
         sa_type=DateTime(timezone=True),
@@ -235,6 +244,52 @@ class SpecTestRun(SQLModel, table=True):
     )
 
 
+class SpecApproval(SQLModel, table=True):
+    """Immutable human checkpoint sign-off bound to phase, content_hash, and constitution_hash."""
+
+    __tablename__: ClassVar[Any] = prefixed_table_name("spec_approvals")
+    __logical_name__: ClassVar[str] = "spec_approvals"
+
+    id: str = Field(primary_key=True, max_length=64)
+    project_id: str = Field(index=True, max_length=64, nullable=False)
+    spec_id: str = Field(index=True, max_length=64, nullable=False)
+    phase: str = Field(max_length=32, nullable=False)
+    actor_id: str = Field(max_length=64, nullable=False)
+    actor_username: str = Field(max_length=128, nullable=False)
+    actor_type: str = Field(max_length=32, nullable=False)
+    content_hash: str | None = Field(default=None, max_length=64, nullable=True)
+    constitution_hash: str | None = Field(default=None, max_length=64, nullable=True)
+    comment: str | None = Field(default=None, nullable=True)
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(UTC),
+        sa_type=DateTime(timezone=True),
+        nullable=False,
+    )
+
+
+class SpecRevision(SQLModel, table=True):
+    """Living specification revision entry with structured Change Deltas."""
+
+    __tablename__: ClassVar[Any] = prefixed_table_name("spec_revisions")
+    __logical_name__: ClassVar[str] = "spec_revisions"
+
+    id: str = Field(primary_key=True, max_length=64)
+    project_id: str = Field(index=True, max_length=64, nullable=False)
+    spec_id: str = Field(index=True, max_length=64, nullable=False)
+    rev: int = Field(nullable=False)
+    actor_id: str = Field(max_length=64, nullable=False)
+    summary: str = Field(nullable=False)
+    delta_added_json: str = Field(default="[]", nullable=False)
+    delta_modified_json: str = Field(default="[]", nullable=False)
+    delta_removed_json: str = Field(default="[]", nullable=False)
+    previous_content_hash: str | None = Field(default=None, max_length=64, nullable=True)
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(UTC),
+        sa_type=DateTime(timezone=True),
+        nullable=False,
+    )
+
+
 _PREFIXED_MODELS: tuple[tuple[type[SQLModel], str], ...] = (
     (User, "users"),
     (ApiKey, "api_keys"),
@@ -245,6 +300,8 @@ _PREFIXED_MODELS: tuple[tuple[type[SQLModel], str], ...] = (
     (IdempotencyRecord, "idempotency_records"),
     (SpecLedgerRow, "spec_ledger"),
     (SpecTestRun, "spec_test_runs"),
+    (SpecApproval, "spec_approvals"),
+    (SpecRevision, "spec_revisions"),
 )
 
 
@@ -394,9 +451,11 @@ class UpsertRoadmapRequest(BaseModel):
     title: str = PydanticField(min_length=1, max_length=512)
     status: str = PydanticField(default="draft", min_length=1, max_length=64)
     epic_id: str | None = None
+    depends_on: list[str] = PydanticField(default_factory=list)
     version: str | None = None
     owner: str | None = None
     content_hash: str | None = None
+    constitution_hash: str | None = None
     tasks_done: int = PydanticField(default=0, ge=0)
     tasks_total: int = PydanticField(default=0, ge=0)
 
@@ -408,9 +467,14 @@ class RoadmapRowView(BaseModel):
     title: str
     status: str
     epic_id: str | None = None
+    depends_on: list[str] = PydanticField(default_factory=list)
     version: str | None = None
     owner: str | None = None
     content_hash: str | None = None
+    constitution_hash: str | None = None
+    rev: int = 1
+    claimed_by: str | None = None
+    lease_expires_at: datetime | None = None
     tasks_done: int
     tasks_total: int
     test_status: str
@@ -457,3 +521,100 @@ class BootstrapResponse(BaseModel):
     project_slug: str
     counters_seeded: int
     specs_upserted: int
+
+
+ApprovalPhase = Literal["specify", "clarify", "plan", "tasks", "implement"]
+
+
+class ApprovalCreateRequest(BaseModel):
+    phase: ApprovalPhase
+    content_hash: str | None = None
+    constitution_hash: str | None = None
+    comment: str | None = None
+
+
+class ApprovalView(BaseModel):
+    id: str
+    spec_id: str
+    phase: str
+    actor_id: str
+    actor_username: str
+    actor_type: str
+    content_hash: str | None = None
+    constitution_hash: str | None = None
+    comment: str | None = None
+    created_at: datetime
+
+
+class ReviseRequest(BaseModel):
+    summary: str = PydanticField(min_length=1)
+    added: list[str] = PydanticField(default_factory=list)
+    modified: list[str] = PydanticField(default_factory=list)
+    removed: list[str] = PydanticField(default_factory=list)
+
+
+class RevisionView(BaseModel):
+    id: str
+    spec_id: str
+    rev: int
+    actor_id: str
+    summary: str
+    added: list[str] = PydanticField(default_factory=list)
+    modified: list[str] = PydanticField(default_factory=list)
+    removed: list[str] = PydanticField(default_factory=list)
+    previous_content_hash: str | None = None
+    created_at: datetime
+
+
+class ClaimRequest(BaseModel):
+    ttl_seconds: int = PydanticField(default=1800, ge=60, le=86400)
+    force: bool = False
+
+
+class ClaimView(BaseModel):
+    spec_id: str
+    claimed_by: str | None = None
+    lease_expires_at: datetime | None = None
+    active: bool = False
+
+
+class EpicProgressView(BaseModel):
+    epic_id: str
+    title: str
+    status: str
+    derived_status: str
+    total: int
+    done: int
+    active: int
+    open: int
+    closed: int
+    ready: int
+    blocked: int
+    children: list[RoadmapRowView] = PydanticField(default_factory=list)
+
+
+class EpicNextResponse(BaseModel):
+    epic_id: str
+    ready: list[RoadmapRowView] = PydanticField(default_factory=list)
+
+
+class ContextResponse(BaseModel):
+    project_slug: str
+    project_name: str
+    active_specs: list[RoadmapRowView] = PydanticField(default_factory=list)
+    active_leases: list[ClaimView] = PydanticField(default_factory=list)
+    focus_spec: RoadmapRowView | None = None
+    parent_epic: EpicProgressView | None = None
+    upstream_dependencies: list[RoadmapRowView] = PydanticField(default_factory=list)
+    active_siblings: list[RoadmapRowView] = PydanticField(default_factory=list)
+    constitution_hash: str | None = None
+
+
+class IncubatorEvent(BaseModel):
+    event: str
+    project_slug: str
+    spec_id: str | None = None
+    actor: str
+    next_action: str | None = None
+    data: dict[str, Any] = PydanticField(default_factory=dict)
+    timestamp: datetime

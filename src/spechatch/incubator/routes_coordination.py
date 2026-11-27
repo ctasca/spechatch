@@ -1,0 +1,574 @@
+"""Coordination routes: human checkpoints, living revisions, soft leases, epics DAG, context, SSE."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
+
+from fastapi import APIRouter, HTTPException, Query, status
+from fastapi.responses import StreamingResponse
+from sqlmodel import col, select
+
+from spechatch.incubator.crypto import new_id
+from spechatch.incubator.dependencies import (
+    PrincipalDep,
+    SessionDep,
+    assert_project_access,
+)
+from spechatch.incubator.events import get_event_bus
+from spechatch.incubator.models import (
+    ApprovalCreateRequest,
+    ApprovalView,
+    ClaimRequest,
+    ClaimView,
+    ContextResponse,
+    EpicNextResponse,
+    EpicProgressView,
+    ReviseRequest,
+    RevisionView,
+    RoadmapRowView,
+    SpecApproval,
+    SpecLedgerRow,
+    SpecRevision,
+)
+from spechatch.incubator.routes_ledger import (
+    is_lease_active,
+    parse_json_list,
+    to_roadmap_view,
+)
+from spechatch.settings import get_settings
+
+router = APIRouter(prefix="/api/spechatch/v1/projects/{slug}", tags=["coordination"])
+
+_COMPLETE_STATUSES = {"done", "shipped", "promoted"}
+_CLOSED_STATUSES = {"deferred", "abandoned", "superseded"}
+_ACTIVE_STATUSES = {"in_progress", "in_review", "blocked"}
+
+
+def _status_category(status_name: str) -> str:
+    lowered = status_name.lower()
+    if lowered in _COMPLETE_STATUSES:
+        return "complete"
+    if lowered in _CLOSED_STATUSES:
+        return "closed"
+    if lowered in _ACTIVE_STATUSES:
+        return "active"
+    return "open"
+
+
+def _get_spec_or_404(
+    session: SessionDep, project_id: str, slug: str, spec_id: str
+) -> SpecLedgerRow:
+    row = session.exec(
+        select(SpecLedgerRow).where(
+            SpecLedgerRow.project_id == project_id,
+            SpecLedgerRow.spec_id == spec_id,
+        )
+    ).first()
+    if row is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Spec '{spec_id}' not found in project '{slug}'.",
+        )
+    return row
+
+
+def _to_approval_view(row: SpecApproval) -> ApprovalView:
+    return ApprovalView(
+        id=row.id,
+        spec_id=row.spec_id,
+        phase=row.phase,
+        actor_id=row.actor_id,
+        actor_username=row.actor_username,
+        actor_type=row.actor_type,
+        content_hash=row.content_hash,
+        constitution_hash=row.constitution_hash,
+        comment=row.comment,
+        created_at=row.created_at,
+    )
+
+
+def _to_revision_view(row: SpecRevision) -> RevisionView:
+    return RevisionView(
+        id=row.id,
+        spec_id=row.spec_id,
+        rev=row.rev,
+        actor_id=row.actor_id,
+        summary=row.summary,
+        added=parse_json_list(row.delta_added_json),
+        modified=parse_json_list(row.delta_modified_json),
+        removed=parse_json_list(row.delta_removed_json),
+        previous_content_hash=row.previous_content_hash,
+        created_at=row.created_at,
+    )
+
+
+def _compute_epic_progress(
+    epic_row: SpecLedgerRow,
+    all_rows: list[SpecLedgerRow],
+    *,
+    now: datetime,
+) -> tuple[EpicProgressView, list[RoadmapRowView]]:
+    by_id = {r.spec_id: r for r in all_rows}
+    children = [r for r in all_rows if r.epic_id == epic_row.spec_id]
+
+    done_count = 0
+    active_count = 0
+    open_count = 0
+    closed_count = 0
+    ready_rows: list[RoadmapRowView] = []
+    blocked_count = 0
+
+    for child in children:
+        cat = _status_category(child.status)
+        if cat == "complete":
+            done_count += 1
+        elif cat == "closed":
+            closed_count += 1
+        elif cat == "active":
+            active_count += 1
+            if child.status.lower() == "blocked":
+                blocked_count += 1
+        else:
+            open_count += 1
+            deps = parse_json_list(child.depends_on_json)
+            deps_satisfied = all(
+                (dep in by_id and _status_category(by_id[dep].status) == "complete") for dep in deps
+            )
+            if deps_satisfied and not is_lease_active(child, now=now):
+                ready_rows.append(to_roadmap_view(child, now=now))
+            elif not deps_satisfied:
+                blocked_count += 1
+
+    required_total = len(children) - closed_count
+    if required_total > 0 and done_count == required_total:
+        derived_status = "ready_to_close"
+    elif active_count > 0 or done_count > 0:
+        derived_status = "in_progress"
+    else:
+        derived_status = "draft"
+
+    progress = EpicProgressView(
+        epic_id=epic_row.spec_id,
+        title=epic_row.title,
+        status=epic_row.status,
+        derived_status=derived_status,
+        total=len(children),
+        done=done_count,
+        active=active_count,
+        open=open_count,
+        closed=closed_count,
+        ready=len(ready_rows),
+        blocked=blocked_count,
+        children=[to_roadmap_view(c, now=now) for c in children],
+    )
+    return progress, ready_rows
+
+
+# ==============================================================================
+# Human Checkpoints (`approvals`)
+# ==============================================================================
+
+
+@router.post(
+    "/specs/{spec_id}/approvals",
+    response_model=ApprovalView,
+    status_code=status.HTTP_201_CREATED,
+)
+def approve_spec(
+    slug: str,
+    spec_id: str,
+    payload: ApprovalCreateRequest,
+    session: SessionDep,
+    principal: PrincipalDep,
+) -> ApprovalView:
+    """Record a human checkpoint approval bound to `phase`, `content_hash`, and `constitution_hash`."""
+    project = assert_project_access(session, principal, slug, min_role="maintainer")
+    if get_settings().auth_enabled and principal.actor_type != "human":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Human checkpoint approvals require a 'human' API key (agent/ci keys are forbidden).",
+        )
+
+    row = _get_spec_or_404(session, project.id, slug, spec_id)
+    now = datetime.now(UTC)
+
+    approval = SpecApproval(
+        id=new_id("apr"),
+        project_id=project.id,
+        spec_id=spec_id,
+        phase=payload.phase,
+        actor_id=principal.id,
+        actor_username=principal.username,
+        actor_type=principal.actor_type,
+        content_hash=payload.content_hash or row.content_hash,
+        constitution_hash=payload.constitution_hash or row.constitution_hash,
+        comment=payload.comment,
+        created_at=now,
+    )
+    if payload.constitution_hash:
+        row.constitution_hash = payload.constitution_hash
+    row.updated_at = now
+    session.add(approval)
+    session.add(row)
+    session.commit()
+    session.refresh(approval)
+
+    get_event_bus().publish(
+        event="spec.approved",
+        project_slug=project.slug,
+        spec_id=spec_id,
+        actor=principal.username,
+        next_action=f"Proceed past '{payload.phase}' phase",
+        data={"phase": payload.phase, "content_hash": approval.content_hash},
+    )
+    return _to_approval_view(approval)
+
+
+@router.get("/specs/{spec_id}/approvals", response_model=list[ApprovalView])
+def list_spec_approvals(
+    slug: str,
+    spec_id: str,
+    session: SessionDep,
+    principal: PrincipalDep,
+) -> list[ApprovalView]:
+    """List immutable checkpoint approvals for a spec."""
+    project = assert_project_access(session, principal, slug, min_role="viewer")
+    _get_spec_or_404(session, project.id, slug, spec_id)
+    rows = session.exec(
+        select(SpecApproval)
+        .where(SpecApproval.project_id == project.id, SpecApproval.spec_id == spec_id)
+        .order_by(col(SpecApproval.created_at))
+    ).all()
+    return [_to_approval_view(r) for r in rows]
+
+
+# ==============================================================================
+# Living Revisions (`revise` / `revisions`)
+# ==============================================================================
+
+
+@router.post(
+    "/specs/{spec_id}/revise",
+    response_model=RevisionView,
+    status_code=status.HTTP_201_CREATED,
+)
+def revise_spec(
+    slug: str,
+    spec_id: str,
+    payload: ReviseRequest,
+    session: SessionDep,
+    principal: PrincipalDep,
+) -> RevisionView:
+    """Open a new living revision (`rev + 1`) with Change Deltas and reopen completed specs."""
+    project = assert_project_access(session, principal, slug, min_role="developer")
+    row = _get_spec_or_404(session, project.id, slug, spec_id)
+    now = datetime.now(UTC)
+
+    next_rev = row.rev + 1
+    revision = SpecRevision(
+        id=new_id("rev"),
+        project_id=project.id,
+        spec_id=spec_id,
+        rev=next_rev,
+        actor_id=principal.id,
+        summary=payload.summary,
+        delta_added_json=json.dumps(payload.added),
+        delta_modified_json=json.dumps(payload.modified),
+        delta_removed_json=json.dumps(payload.removed),
+        previous_content_hash=row.content_hash,
+        created_at=now,
+    )
+    row.rev = next_rev
+    if _status_category(row.status) == "complete":
+        row.status = "in_progress"
+    row.updated_at = now
+
+    session.add(revision)
+    session.add(row)
+    session.commit()
+    session.refresh(revision)
+
+    get_event_bus().publish(
+        event="spec.revised",
+        project_slug=project.slug,
+        spec_id=spec_id,
+        actor=principal.username,
+        next_action=f"Update tests and re-approve rev {next_rev}",
+        data={"rev": next_rev, "summary": payload.summary},
+    )
+    return _to_revision_view(revision)
+
+
+@router.get("/specs/{spec_id}/revisions", response_model=list[RevisionView])
+def list_spec_revisions(
+    slug: str,
+    spec_id: str,
+    session: SessionDep,
+    principal: PrincipalDep,
+) -> list[RevisionView]:
+    """List revision history and Change Deltas for a spec."""
+    project = assert_project_access(session, principal, slug, min_role="viewer")
+    _get_spec_or_404(session, project.id, slug, spec_id)
+    rows = session.exec(
+        select(SpecRevision)
+        .where(SpecRevision.project_id == project.id, SpecRevision.spec_id == spec_id)
+        .order_by(col(SpecRevision.rev))
+    ).all()
+    return [_to_revision_view(r) for r in rows]
+
+
+# ==============================================================================
+# Soft Advisory Leases (`claim`)
+# ==============================================================================
+
+
+@router.post("/specs/{spec_id}/claim", response_model=ClaimView)
+def claim_spec(
+    slug: str,
+    spec_id: str,
+    payload: ClaimRequest,
+    session: SessionDep,
+    principal: PrincipalDep,
+) -> ClaimView:
+    """Acquire or renew a soft advisory TTL lease on a spec."""
+    project = assert_project_access(session, principal, slug, min_role="developer")
+    row = _get_spec_or_404(session, project.id, slug, spec_id)
+    now = datetime.now(UTC)
+
+    if is_lease_active(row, now=now) and row.claimed_by != principal.username and not payload.force:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Spec '{spec_id}' is currently leased by '{row.claimed_by}' "
+                f"until {row.lease_expires_at}."
+            ),
+        )
+
+    expires_at = now + timedelta(seconds=payload.ttl_seconds)
+    row.claimed_by = principal.username
+    row.lease_expires_at = expires_at
+    row.updated_at = now
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+
+    get_event_bus().publish(
+        event="spec.claimed",
+        project_slug=project.slug,
+        spec_id=spec_id,
+        actor=principal.username,
+        next_action="Implement and submit tests before lease expires",
+        data={"ttl_seconds": payload.ttl_seconds},
+    )
+    return ClaimView(
+        spec_id=spec_id,
+        claimed_by=row.claimed_by,
+        lease_expires_at=row.lease_expires_at,
+        active=True,
+    )
+
+
+@router.delete("/specs/{spec_id}/claim", response_model=ClaimView)
+def release_claim(
+    slug: str,
+    spec_id: str,
+    session: SessionDep,
+    principal: PrincipalDep,
+) -> ClaimView:
+    """Release an active soft advisory lease on a spec."""
+    project = assert_project_access(session, principal, slug, min_role="developer")
+    row = _get_spec_or_404(session, project.id, slug, spec_id)
+    row.claimed_by = None
+    row.lease_expires_at = None
+    row.updated_at = datetime.now(UTC)
+    session.add(row)
+    session.commit()
+
+    get_event_bus().publish(
+        event="spec.released",
+        project_slug=project.slug,
+        spec_id=spec_id,
+        actor=principal.username,
+        next_action="Spec is available for another agent or developer",
+    )
+    return ClaimView(spec_id=spec_id, claimed_by=None, lease_expires_at=None, active=False)
+
+
+# ==============================================================================
+# Epics DAG & Progress Roll-Up
+# ==============================================================================
+
+
+@router.get("/epics/{epic_id}", response_model=EpicProgressView)
+def get_epic_progress(
+    slug: str,
+    epic_id: str,
+    session: SessionDep,
+    principal: PrincipalDep,
+) -> EpicProgressView:
+    """Return dynamic progress roll-up for an epic based on its child specs."""
+    project = assert_project_access(session, principal, slug, min_role="viewer")
+    epic_row = _get_spec_or_404(session, project.id, slug, epic_id)
+    all_rows = list(
+        session.exec(
+            select(SpecLedgerRow)
+            .where(SpecLedgerRow.project_id == project.id)
+            .order_by(col(SpecLedgerRow.spec_id))
+        ).all()
+    )
+    progress, _ = _compute_epic_progress(epic_row, all_rows, now=datetime.now(UTC))
+    return progress
+
+
+@router.get("/epics/{epic_id}/next", response_model=EpicNextResponse)
+def get_epic_next(
+    slug: str,
+    epic_id: str,
+    session: SessionDep,
+    principal: PrincipalDep,
+) -> EpicNextResponse:
+    """Return all unblocked, unleased child specs ready for parallel dispatch."""
+    project = assert_project_access(session, principal, slug, min_role="viewer")
+    epic_row = _get_spec_or_404(session, project.id, slug, epic_id)
+    all_rows = list(
+        session.exec(
+            select(SpecLedgerRow)
+            .where(SpecLedgerRow.project_id == project.id)
+            .order_by(col(SpecLedgerRow.spec_id))
+        ).all()
+    )
+    _, ready_rows = _compute_epic_progress(epic_row, all_rows, now=datetime.now(UTC))
+    return EpicNextResponse(epic_id=epic_id, ready=ready_rows)
+
+
+# ==============================================================================
+# Agent Orientation Context
+# ==============================================================================
+
+
+@router.get("/context", response_model=ContextResponse)
+def get_project_context(
+    slug: str,
+    session: SessionDep,
+    principal: PrincipalDep,
+    spec_id: str | None = Query(default=None),
+) -> ContextResponse:
+    """Return active specs, active leases, optional focus spec/epic/upstream context."""
+    project = assert_project_access(session, principal, slug, min_role="viewer")
+    now = datetime.now(UTC)
+    all_rows = list(
+        session.exec(
+            select(SpecLedgerRow)
+            .where(SpecLedgerRow.project_id == project.id)
+            .order_by(col(SpecLedgerRow.spec_id))
+        ).all()
+    )
+    by_id = {r.spec_id: r for r in all_rows}
+
+    active_specs = [
+        to_roadmap_view(r, now=now) for r in all_rows if _status_category(r.status) == "active"
+    ]
+    active_leases = [
+        ClaimView(
+            spec_id=r.spec_id,
+            claimed_by=r.claimed_by,
+            lease_expires_at=r.lease_expires_at,
+            active=True,
+        )
+        for r in all_rows
+        if is_lease_active(r, now=now)
+    ]
+
+    focus_view: RoadmapRowView | None = None
+    parent_epic_view: EpicProgressView | None = None
+    upstream_views: list[RoadmapRowView] = []
+    active_siblings: list[RoadmapRowView] = []
+    constitution_hash: str | None = None
+
+    for r in all_rows:
+        if r.constitution_hash:
+            constitution_hash = r.constitution_hash
+
+    if spec_id:
+        focus = by_id.get(spec_id)
+        if focus is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Spec '{spec_id}' not found in project '{slug}'.",
+            )
+        focus_view = to_roadmap_view(focus, now=now)
+        if focus.constitution_hash:
+            constitution_hash = focus.constitution_hash
+        for dep_id in parse_json_list(focus.depends_on_json):
+            if dep_id in by_id:
+                upstream_views.append(to_roadmap_view(by_id[dep_id], now=now))
+        if focus.epic_id and focus.epic_id in by_id:
+            parent_epic_view, _ = _compute_epic_progress(by_id[focus.epic_id], all_rows, now=now)
+            active_siblings = [
+                to_roadmap_view(r, now=now)
+                for r in all_rows
+                if r.epic_id == focus.epic_id
+                and r.spec_id != focus.spec_id
+                and _status_category(r.status) == "active"
+            ]
+
+    return ContextResponse(
+        project_slug=project.slug,
+        project_name=project.name,
+        active_specs=active_specs,
+        active_leases=active_leases,
+        focus_spec=focus_view,
+        parent_epic=parent_epic_view,
+        upstream_dependencies=upstream_views,
+        active_siblings=active_siblings,
+        constitution_hash=constitution_hash,
+    )
+
+
+# ==============================================================================
+# Typed Server-Sent Events (`GET /events`)
+# ==============================================================================
+
+
+@router.get("/events")
+async def stream_events(
+    slug: str,
+    session: SessionDep,
+    principal: PrincipalDep,
+    replay: int = Query(default=10, ge=0, le=50),
+    max_events: int | None = Query(default=None, ge=1, le=100),
+) -> StreamingResponse:
+    """Stream typed Server-Sent Events (SSE) for a project's coordination mutations."""
+    project = assert_project_access(session, principal, slug, min_role="viewer")
+    bus = get_event_bus()
+
+    async def _event_generator() -> AsyncIterator[str]:
+        sent = 0
+        if replay > 0:
+            for item in bus.recent(project.slug, limit=replay):
+                yield f"event: {item.event}\ndata: {item.model_dump_json()}\n\n"
+                sent += 1
+                if max_events is not None and sent >= max_events:
+                    return
+
+        if max_events is not None and sent >= max_events:
+            return
+
+        queue = bus.subscribe(project.slug)
+        try:
+            while True:
+                try:
+                    item = await asyncio.wait_for(queue.get(), timeout=15.0)
+                    yield f"event: {item.event}\ndata: {item.model_dump_json()}\n\n"
+                    sent += 1
+                    if max_events is not None and sent >= max_events:
+                        return
+                except TimeoutError:
+                    yield ": keep-alive\n\n"
+        finally:
+            bus.unsubscribe(project.slug, queue)
+
+    return StreamingResponse(_event_generator(), media_type="text/event-stream")

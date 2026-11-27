@@ -53,8 +53,25 @@ def test_alembic_upgrade_and_downgrade_default_prefix(
         "spechatch_idempotency_records",
         "spechatch_spec_ledger",
         "spechatch_spec_test_runs",
+        "spechatch_spec_approvals",
+        "spechatch_spec_revisions",
         "spechatch_alembic_version",
     }.issubset(tables)
+
+    ledger_cols = {c["name"] for c in inspect(engine).get_columns("spechatch_spec_ledger")}
+    assert {
+        "depends_on_json",
+        "rev",
+        "claimed_by",
+        "lease_expires_at",
+        "constitution_hash",
+    }.issubset(ledger_cols)
+
+    downgrade_migrations("0002_ledger_and_counters", database_url=db_url)
+    tables_mid = set(inspect(engine).get_table_names())
+    assert "spechatch_spec_approvals" not in tables_mid
+    assert "spechatch_spec_revisions" not in tables_mid
+    assert "spechatch_spec_ledger" in tables_mid
 
     downgrade_migrations("base", database_url=db_url)
     tables_after = set(inspect(engine).get_table_names())

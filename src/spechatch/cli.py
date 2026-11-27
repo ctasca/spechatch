@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import json
 import sys
 from collections.abc import Sequence
 from importlib.metadata import PackageNotFoundError, version
@@ -46,8 +47,11 @@ from spechatch.settings import get_settings
 from spechatch.specs import (
     SpecError,
     _resolve_effective_counter,
+    append_revision_delta,
+    compute_constitution_hash,
     create_spec,
     discover_specs,
+    rewrite_spec_id_on_disk,
     slugify,
 )
 
@@ -326,6 +330,243 @@ def _cmd_serve(args: argparse.Namespace) -> int:
         port=args.port,
         reload=args.reload,
     )
+    return 0
+
+
+def _cmd_approve(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    specs, _ = discover_specs(config, cwd)
+    matched = next((s for s in specs if s.id == args.spec_id), None)
+    content_hash = matched.content_hash if matched else None
+    const_hash = compute_constitution_hash(config, cwd)
+
+    client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+    try:
+        res = client.approve_spec(
+            config.project,
+            args.spec_id,
+            phase=args.phase,
+            content_hash=content_hash,
+            constitution_hash=const_hash,
+            comment=args.comment,
+        )
+    except IncubatorClientError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    print(
+        f"Approved {res['spec_id']} phase '{res['phase']}' "
+        f"by {res['actor_username']} ({res['actor_type']})"
+    )
+    return 0
+
+
+def _cmd_revise(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+    try:
+        res = client.revise_spec(
+            config.project,
+            args.spec_id,
+            summary=args.summary,
+            added=list(args.added or []),
+            modified=list(args.modified or []),
+            removed=list(args.removed or []),
+        )
+    except IncubatorClientError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    specs, _ = discover_specs(config, cwd)
+    matched = next((s for s in specs if s.id == args.spec_id), None)
+    if matched is not None and not args.no_local_delta:
+        append_revision_delta(
+            matched,
+            rev=int(res["rev"]),
+            summary=args.summary,
+            added=list(args.added or []),
+            modified=list(args.modified or []),
+            removed=list(args.removed or []),
+        )
+
+    print(f"Revised {res['spec_id']} -> rev {res['rev']}: {res['summary']}")
+    return 0
+
+
+def _cmd_claim(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+    try:
+        if args.release:
+            res = client.release_claim(config.project, args.spec_id)
+            print(f"Released lease on {res['spec_id']}")
+        else:
+            res = client.claim_spec(
+                config.project,
+                args.spec_id,
+                ttl_seconds=args.ttl,
+                force=args.force,
+            )
+            print(
+                f"Claimed {res['spec_id']} as {res['claimed_by']} "
+                f"(expires {res['lease_expires_at']})"
+            )
+    except IncubatorClientError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def _cmd_epic(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+    try:
+        if args.subcommand == "status":
+            res = client.get_epic_progress(config.project, args.epic_id)
+            print(
+                f"{res['epic_id']} — {res['title']} "
+                f"({res['done']}/{res['total']} done · {res['active']} active · "
+                f"{res['ready']} ready · {res['blocked']} blocked · derived={res['derived_status']})"
+            )
+            return 0
+        if args.subcommand == "next":
+            res = client.get_epic_next(config.project, args.epic_id)
+            ready = res.get("ready", [])
+            if not ready:
+                print(f"No unblocked, unleased child specs ready for {args.epic_id}.")
+                return 0
+            for item in ready:
+                print(
+                    f"{item['spec_id']} ({item['kind']}, status={item['status']}): {item['title']}"
+                )
+            return 0
+    except IncubatorClientError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    print("Error: specify 'status' or 'next' after 'spechatch epic'.", file=sys.stderr)
+    return 1
+
+
+def _cmd_context(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+    try:
+        res = client.get_context(config.project, spec_id=args.spec_id)
+    except IncubatorClientError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    const_path = cwd / config.paths.constitution_file
+    if const_path.is_file():
+        res["local_constitution_file"] = str(config.paths.constitution_file)
+        res["local_constitution_hash"] = compute_constitution_hash(config, cwd)
+
+    if args.as_json:
+        print(json.dumps(res, indent=2))
+        return 0
+
+    print(f"Project: {res['project_slug']} ({res['project_name']})")
+    print(f"Active specs: {len(res['active_specs'])} | Active leases: {len(res['active_leases'])}")
+    for item in res["active_specs"]:
+        lease_note = f" [claimed by {item['claimed_by']}]" if item.get("claimed_by") else ""
+        print(f"  - {item['spec_id']} ({item['status']}): {item['title']}{lease_note}")
+    if res.get("parent_epic"):
+        ep = res["parent_epic"]
+        print(f"Parent Epic: {ep['epic_id']} ({ep['done']}/{ep['total']} done)")
+    return 0
+
+
+def _cmd_sync(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    specs, _ = discover_specs(config, cwd)
+    drafts = [s for s in specs if s.id.startswith("DRAFT-")]
+    if not drafts:
+        print("No offline DRAFT specs found to reconcile.")
+        return 0
+
+    client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+    const_hash = compute_constitution_hash(config, cwd)
+    reconciled = 0
+
+    for draft in drafts:
+        eff_name, ctr_cfg = _resolve_effective_counter(config, draft.kind)
+        idem_key = f"sync:{config.project}:{draft.id}"
+        try:
+            alloc = client.allocate_id(
+                config.project,
+                counter_name=eff_name,
+                prefix=ctr_cfg.prefix or "",
+                start=ctr_cfg.start if ctr_cfg.start is not None else 1,
+                pad=ctr_cfg.pad if ctr_cfg.pad is not None else 6,
+                step=ctr_cfg.step if ctr_cfg.step is not None else 1,
+                idempotency_key=idem_key,
+            )
+        except IncubatorClientError as exc:
+            print(f"Error allocating ID for {draft.id}: {exc}", file=sys.stderr)
+            return 1
+
+        new_id = str(alloc["id"])
+        all_current, _ = discover_specs(config, cwd)
+        try:
+            updated_rec, new_path = rewrite_spec_id_on_disk(draft, new_id, all_specs=all_current)
+        except SpecError as exc:
+            print(f"Error rewriting {draft.id}: {exc}", file=sys.stderr)
+            return 1
+
+        try:
+            client.upsert_roadmap(
+                config.project,
+                spec=updated_rec,
+                constitution_hash=const_hash,
+            )
+        except IncubatorClientError as exc:
+            print(
+                f"Warning: reconciled {draft.id} -> {new_id} locally but roadmap upsert failed: {exc}",
+                file=sys.stderr,
+            )
+
+        reconciled += 1
+        print(f"Reconciled {draft.id} -> {new_id} ({new_path.relative_to(cwd)})")
+
+    sync_roadmap(config, cwd)
+    print(f"Reconciled {reconciled} offline draft(s) and synced {config.paths.roadmap_file}.")
     return 0
 
 
@@ -638,6 +879,75 @@ def build_parser() -> argparse.ArgumentParser:
     serve_parser.add_argument("--port", type=int, default=8787, help="Bind port (default 8787).")
     serve_parser.add_argument("--reload", action="store_true", help="Enable auto-reload for dev.")
 
+    approve_parser = subparsers.add_parser(
+        "approve",
+        help="Record a human checkpoint approval for a spec phase on the incubator.",
+    )
+    approve_parser.add_argument("spec_id", help="Spec ID to approve.")
+    approve_parser.add_argument(
+        "--phase",
+        required=True,
+        choices=["specify", "clarify", "plan", "tasks", "implement"],
+        help="SDD lifecycle phase being approved.",
+    )
+    approve_parser.add_argument("--comment", default=None, help="Optional reviewer note.")
+
+    revise_parser = subparsers.add_parser(
+        "revise",
+        help="Open a new living revision with a Change Delta for an existing spec.",
+    )
+    revise_parser.add_argument("spec_id", help="Spec ID to revise.")
+    revise_parser.add_argument("--summary", required=True, help="Revision summary.")
+    revise_parser.add_argument("--added", action="append", default=None, help="Added requirement.")
+    revise_parser.add_argument(
+        "--modified", action="append", default=None, help="Modified requirement."
+    )
+    revise_parser.add_argument(
+        "--removed", action="append", default=None, help="Removed requirement."
+    )
+    revise_parser.add_argument(
+        "--no-local-delta",
+        action="store_true",
+        help="Do not append the Change Delta section to the local markdown file.",
+    )
+
+    claim_parser = subparsers.add_parser(
+        "claim",
+        help="Acquire, renew, or release a soft advisory TTL lease on a spec.",
+    )
+    claim_parser.add_argument("spec_id", help="Spec ID to claim or release.")
+    claim_parser.add_argument(
+        "--ttl", type=int, default=1800, help="Lease TTL in seconds (default 1800)."
+    )
+    claim_parser.add_argument(
+        "--force", action="store_true", help="Override an existing active lease."
+    )
+    claim_parser.add_argument(
+        "--release", action="store_true", help="Release the active lease on this spec."
+    )
+
+    epic_parser = subparsers.add_parser(
+        "epic",
+        help="Inspect epic roll-up progress and unblocked child specs.",
+    )
+    epic_sub = epic_parser.add_subparsers(dest="subcommand")
+    epic_st = epic_sub.add_parser("status", help="Show dynamic progress roll-up for an epic.")
+    epic_st.add_argument("epic_id", help="Epic ID (e.g. E-0001).")
+    epic_nx = epic_sub.add_parser("next", help="List unblocked, unleased child specs ready next.")
+    epic_nx.add_argument("epic_id", help="Epic ID (e.g. E-0001).")
+
+    ctx_parser = subparsers.add_parser(
+        "context",
+        help="Fetch project orientation context (active specs, leases, epic/upstream deps).",
+    )
+    ctx_parser.add_argument("--spec", dest="spec_id", default=None, help="Optional focus spec ID.")
+    ctx_parser.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    subparsers.add_parser(
+        "sync",
+        help="Reconcile offline DRAFT-* specs with the incubator and allocate sequential IDs.",
+    )
+
     test_parser = subparsers.add_parser(
         "test",
         help="Validate spec frontmatter, artifacts, Clarify markers, and linked tests.",
@@ -758,6 +1068,18 @@ def run_cli(
         return _cmd_bootstrap(args, work_dir, global_env=global_env)
     if args.command == "serve":
         return _cmd_serve(args)
+    if args.command == "approve":
+        return _cmd_approve(args, work_dir, global_env=global_env)
+    if args.command == "revise":
+        return _cmd_revise(args, work_dir, global_env=global_env)
+    if args.command == "claim":
+        return _cmd_claim(args, work_dir, global_env=global_env)
+    if args.command == "epic":
+        return _cmd_epic(args, work_dir, global_env=global_env)
+    if args.command == "context":
+        return _cmd_context(args, work_dir, global_env=global_env)
+    if args.command == "sync":
+        return _cmd_sync(args, work_dir, global_env=global_env)
     if args.command == "test":
         return _cmd_test(args, work_dir)
     if args.command == "roadmap":

@@ -378,3 +378,109 @@ def create_spec(
     if err is not None or record is None:
         raise SpecError(f"Created spec failed validation: {err}")
     return record
+
+
+def compute_constitution_hash(config: ProjectConfig, cwd: Path) -> str | None:
+    """Return SHA-256 hex digest of the configured `constitution.md` if present."""
+    const_path = cwd / config.paths.constitution_file
+    if not const_path.is_file():
+        return None
+    return hashlib.sha256(const_path.read_bytes()).hexdigest()
+
+
+def rewrite_spec_id_on_disk(
+    spec: SpecRecord,
+    new_id: str,
+    *,
+    all_specs: list[SpecRecord],
+) -> tuple[SpecRecord, Path]:
+    """Rename a `DRAFT-*` spec on disk to `new_id`, updating frontmatter, headings, and refs."""
+    old_id = spec.id
+    slug = slugify(spec.title)
+    new_stem = f"{new_id}-{slug}"
+
+    if spec.path.is_dir():
+        new_path = spec.path.parent / new_stem
+        spec.path.rename(new_path)
+        new_primary = new_path / spec.primary_file.name
+        files_to_update = sorted(p for p in new_path.rglob("*.md") if p.is_file())
+    else:
+        new_path = spec.path.parent / f"{new_stem}.md"
+        spec.path.rename(new_path)
+        new_primary = new_path
+        files_to_update = [new_path]
+
+    # Update frontmatter & headings inside the renamed spec
+    for md_file in files_to_update:
+        text = md_file.read_text(encoding="utf-8")
+        fm, body = parse_frontmatter(text)
+        if fm and str(fm.get("id", "")).strip() == old_id:
+            fm["id"] = new_id
+            fm["updated"] = datetime.now().strftime("%Y-%m-%d %H:%M")
+            dumped = yaml.safe_dump(fm, sort_keys=False, allow_unicode=True).strip()
+            updated_body = body.replace(f"# {old_id}", f"# {new_id}")
+            md_file.write_text(f"---\n{dumped}\n---\n{updated_body}", encoding="utf-8")
+        else:
+            md_file.write_text(text.replace(f"# {old_id}", f"# {new_id}"), encoding="utf-8")
+
+    # Update cross-references (`depends_on` / `epic_id`) in all other specs
+    for other in all_specs:
+        if other.id == old_id or not other.primary_file.is_file():
+            continue
+        text = other.primary_file.read_text(encoding="utf-8")
+        if old_id not in text:
+            continue
+        fm, body = parse_frontmatter(text)
+        changed = False
+        if fm:
+            if fm.get("epic_id") == old_id:
+                fm["epic_id"] = new_id
+                changed = True
+            deps = fm.get("depends_on")
+            if isinstance(deps, list) and old_id in [str(d) for d in deps]:
+                fm["depends_on"] = [new_id if str(d) == old_id else d for d in deps]
+                changed = True
+            if changed:
+                dumped = yaml.safe_dump(fm, sort_keys=False, allow_unicode=True).strip()
+                other.primary_file.write_text(f"---\n{dumped}\n---\n{body}", encoding="utf-8")
+
+    updated_rec, err = _parse_spec_file(new_primary, new_path)
+    if err is not None or updated_rec is None:
+        raise SpecError(f"Rewritten spec '{new_id}' failed validation: {err}")
+    return updated_rec, new_path
+
+
+def append_revision_delta(
+    spec: SpecRecord,
+    *,
+    rev: int,
+    summary: str,
+    added: list[str] | None = None,
+    modified: list[str] | None = None,
+    removed: list[str] | None = None,
+) -> None:
+    """Append a structured Change Delta block for `rev` to the spec's primary markdown file."""
+    text = spec.primary_file.read_text(encoding="utf-8")
+    lines = [
+        "",
+        f"## Revision {rev} — Change Delta ({datetime.now().strftime('%Y-%m-%d %H:%M')})",
+        "",
+        f"**Summary:** {summary}",
+        "",
+    ]
+    if added:
+        lines.append("### Added")
+        lines.extend(f"- {item}" for item in added)
+        lines.append("")
+    if modified:
+        lines.append("### Modified")
+        lines.extend(f"- {item}" for item in modified)
+        lines.append("")
+    if removed:
+        lines.append("### Removed")
+        lines.extend(f"- {item}" for item in removed)
+        lines.append("")
+
+    block = "\n".join(lines).rstrip() + "\n"
+    sep = "" if text.endswith("\n") else "\n"
+    spec.primary_file.write_text(text + sep + block, encoding="utf-8")

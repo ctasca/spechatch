@@ -2,13 +2,19 @@
 id: E-0001
 kind: epic
 title: Multi-Project Incubator Server, Auth, and Local Secrets
-status: in_progress
+status: done
+version: 0.8.0
 authors:
   - carlo.tasca
 created: "2026-11-27 15:18"
-updated: "2026-11-27 15:18"
+updated: "2026-11-27 16:51"
 tests:
   required: true
+  pytest:
+    - tests/test_incubator_auth_and_projects.py
+    - tests/test_incubator_ledger.py
+    - tests/test_incubator_coordination.py
+    - tests/test_cli_coordination_and_sync.py
 ---
 
 # E-0001 — Multi-Project Incubator Server, Auth, and Local Secrets
@@ -37,6 +43,6 @@ Deliver `spechatch`'s Phase 2 **Multi-Project Incubator Server** so a single com
 
 ## 4. Integration Acceptance Criteria
 
-- [ ] **IAC-1:** WHEN a superuser creates a project, assigns a developer, and issues a `human` API key, THE SYSTEM SHALL allow the developer to store that key via `spechatch secret put`, allocate atomic IDs, record test results, and approve checkpoints for that project while denying access to unassigned projects (`403`).
-- [ ] **IAC-2:** WHEN an `agent` or `ci` API key attempts to sign off a human-gated checkpoint (`POST /specs/{id}/approvals`), THE SYSTEM SHALL reject the request with `403 Forbidden`.
-- [ ] **IAC-3:** WHEN `SPECHATCH_AUTH_ENABLED=false` is set for solo local Docker usage, THE SYSTEM SHALL run all incubator endpoints cleanly with zero auth friction.
+- [x] **IAC-1:** WHEN a superuser creates a project, assigns a developer, and issues a `human` API key, THE SYSTEM SHALL allow the developer to store that key via `spechatch secret put`, allocate atomic IDs, record test results, and approve checkpoints for that project while denying access to unassigned projects (`403`).
+- [x] **IAC-2:** WHEN an `agent` or `ci` API key attempts to sign off a human-gated checkpoint (`POST /specs/{id}/approvals`), THE SYSTEM SHALL reject the request with `403 Forbidden`.
+- [x] **IAC-3:** WHEN `SPECHATCH_AUTH_ENABLED=false` is set for solo local Docker usage, THE SYSTEM SHALL run all incubator endpoints cleanly with zero auth friction.

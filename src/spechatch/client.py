@@ -134,6 +134,7 @@ class IncubatorClient:
         *,
         spec: SpecRecord,
         owner: str | None = None,
+        constitution_hash: str | None = None,
     ) -> dict[str, Any]:
         result: dict[str, Any] = self._request(
             "POST",
@@ -144,9 +145,11 @@ class IncubatorClient:
                 "title": spec.title,
                 "status": spec.status,
                 "epic_id": spec.epic_id,
+                "depends_on": spec.depends_on,
                 "version": spec.version,
                 "owner": owner or (spec.authors[0] if spec.authors else None),
                 "content_hash": spec.content_hash,
+                "constitution_hash": constitution_hash,
                 "tasks_done": spec.tasks_done,
                 "tasks_total": spec.tasks_total,
             },
@@ -241,6 +244,7 @@ class IncubatorClient:
                 "title": s.title,
                 "status": s.status,
                 "epic_id": s.epic_id,
+                "depends_on": s.depends_on,
                 "version": s.version,
                 "owner": s.authors[0] if s.authors else None,
                 "content_hash": s.content_hash,
@@ -255,4 +259,103 @@ class IncubatorClient:
             f"/api/spechatch/v1/projects/{config.project}/bootstrap",
             payload={"counters": counters_payload, "specs": specs_payload},
         )
+        return result
+
+    def approve_spec(
+        self,
+        project_slug: str,
+        spec_id: str,
+        *,
+        phase: str,
+        content_hash: str | None = None,
+        constitution_hash: str | None = None,
+        comment: str | None = None,
+    ) -> dict[str, Any]:
+        result: dict[str, Any] = self._request(
+            "POST",
+            f"/api/spechatch/v1/projects/{project_slug}/specs/{spec_id}/approvals",
+            payload={
+                "phase": phase,
+                "content_hash": content_hash,
+                "constitution_hash": constitution_hash,
+                "comment": comment,
+            },
+        )
+        return result
+
+    def list_approvals(self, project_slug: str, spec_id: str) -> list[dict[str, Any]]:
+        result: list[dict[str, Any]] = self._request(
+            "GET",
+            f"/api/spechatch/v1/projects/{project_slug}/specs/{spec_id}/approvals",
+        )
+        return result
+
+    def revise_spec(
+        self,
+        project_slug: str,
+        spec_id: str,
+        *,
+        summary: str,
+        added: list[str] | None = None,
+        modified: list[str] | None = None,
+        removed: list[str] | None = None,
+    ) -> dict[str, Any]:
+        result: dict[str, Any] = self._request(
+            "POST",
+            f"/api/spechatch/v1/projects/{project_slug}/specs/{spec_id}/revise",
+            payload={
+                "summary": summary,
+                "added": added or [],
+                "modified": modified or [],
+                "removed": removed or [],
+            },
+        )
+        return result
+
+    def claim_spec(
+        self,
+        project_slug: str,
+        spec_id: str,
+        *,
+        ttl_seconds: int = 1800,
+        force: bool = False,
+    ) -> dict[str, Any]:
+        result: dict[str, Any] = self._request(
+            "POST",
+            f"/api/spechatch/v1/projects/{project_slug}/specs/{spec_id}/claim",
+            payload={"ttl_seconds": ttl_seconds, "force": force},
+        )
+        return result
+
+    def release_claim(self, project_slug: str, spec_id: str) -> dict[str, Any]:
+        result: dict[str, Any] = self._request(
+            "DELETE",
+            f"/api/spechatch/v1/projects/{project_slug}/specs/{spec_id}/claim",
+        )
+        return result
+
+    def get_epic_progress(self, project_slug: str, epic_id: str) -> dict[str, Any]:
+        result: dict[str, Any] = self._request(
+            "GET",
+            f"/api/spechatch/v1/projects/{project_slug}/epics/{epic_id}",
+        )
+        return result
+
+    def get_epic_next(self, project_slug: str, epic_id: str) -> dict[str, Any]:
+        result: dict[str, Any] = self._request(
+            "GET",
+            f"/api/spechatch/v1/projects/{project_slug}/epics/{epic_id}/next",
+        )
+        return result
+
+    def get_context(
+        self,
+        project_slug: str,
+        *,
+        spec_id: str | None = None,
+    ) -> dict[str, Any]:
+        path = f"/api/spechatch/v1/projects/{project_slug}/context"
+        if spec_id:
+            path = f"{path}?spec_id={spec_id}"
+        result: dict[str, Any] = self._request("GET", path)
         return result
