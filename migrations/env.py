@@ -8,6 +8,7 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 from sqlmodel import SQLModel
 
+from spechatch.incubator.database import normalize_database_url
 from spechatch.incubator.models import apply_model_table_prefix
 from spechatch.settings import get_settings
 
@@ -18,7 +19,7 @@ def _resolve_url_and_prefix() -> tuple[str, str]:
     settings = get_settings()
     prefix = apply_model_table_prefix(settings.table_prefix)
     configured_url = config.get_main_option("sqlalchemy.url")
-    url = configured_url or settings.effective_database_url
+    url = normalize_database_url(configured_url or settings.effective_database_url)
     return url, prefix
 
 

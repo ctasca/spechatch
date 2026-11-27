@@ -146,3 +146,37 @@ def test_cli_secret_auto_uses_project_secret_prefix_and_shared_flag(
         == 0
     )
     assert "SPECHATCH_API_KEY=shk_shared_key_5678" in capsys.readouterr().out
+
+    # --local omits secret_prefix (repo-local .spechatch/.env is already isolated) and overrides global prefixed
+    assert (
+        run_cli(
+            ["secret", "put", "API_KEY", "shk_local_override_9999", "--local"],
+            cwd=repo_dir,
+            global_env=global_env,
+        )
+        == 0
+    )
+    out_local = capsys.readouterr().out
+    assert "Saved SPECHATCH_API_KEY (local:" in out_local
+
+    assert (
+        run_cli(["secret", "get", "API_KEY", "--reveal"], cwd=repo_dir, global_env=global_env) == 0
+    )
+    assert "SPECHATCH_API_KEY=shk_local_override_9999 [local]" in capsys.readouterr().out
+
+    # --local DATABASE_URL writes unprefixed SPECHATCH_DATABASE_URL without needing --shared
+    assert (
+        run_cli(
+            [
+                "secret",
+                "put",
+                "DATABASE_URL",
+                "postgresql://user:pw@ep.neon.tech/neondb",
+                "--local",
+            ],
+            cwd=repo_dir,
+            global_env=global_env,
+        )
+        == 0
+    )
+    assert "Saved SPECHATCH_DATABASE_URL (local:" in capsys.readouterr().out

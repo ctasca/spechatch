@@ -1,4 +1,4 @@
-"""Database engine, session dependency, and Alembic migration runner."""
+"""Database engine, Neon PostgreSQL URL normalization, session dependency, and Alembic runner."""
 
 from __future__ import annotations
 
@@ -19,20 +19,37 @@ _ENGINES: dict[str, Engine] = {}
 _ENGINE_LOCK = threading.Lock()
 
 
+def normalize_database_url(url: str) -> str:
+    """Normalize Neon / PostgreSQL URLs to use the psycopg v3 SQLAlchemy driver."""
+    stripped = url.strip()
+    if stripped.startswith("postgres://"):
+        return "postgresql+psycopg://" + stripped[len("postgres://") :]
+    if stripped.startswith("postgresql://"):
+        return "postgresql+psycopg://" + stripped[len("postgresql://") :]
+    return stripped
+
+
 def get_db_engine(database_url: str | None = None) -> Engine:
     """Return a cached SQLAlchemy/SQLModel engine for the configured database URL.
 
     Schema creation and migrations are handled exclusively by Alembic (never `create_all`).
     """
     apply_model_table_prefix()
-    url = database_url or get_settings().effective_database_url
+    raw_url = database_url or get_settings().effective_database_url
+    url = normalize_database_url(raw_url)
     with _ENGINE_LOCK:
         if url not in _ENGINES:
             connect_args: dict[str, Any] = {}
+            engine_kwargs: dict[str, Any] = {}
             if url.startswith("sqlite"):
                 connect_args["check_same_thread"] = False
                 connect_args["timeout"] = 30
-            engine = create_engine(url, connect_args=connect_args)
+            else:
+                # Serverless Neon PostgreSQL resilience (idle compute suspend recovery)
+                engine_kwargs["pool_pre_ping"] = True
+                engine_kwargs["pool_recycle"] = 300
+
+            engine = create_engine(url, connect_args=connect_args, **engine_kwargs)
             if url.startswith("sqlite"):
 
                 @event.listens_for(engine, "connect")
@@ -66,8 +83,8 @@ def get_alembic_config(database_url: str | None = None) -> Config:
     ini_path = repo_root / "alembic.ini"
     cfg = Config(str(ini_path) if ini_path.is_file() else None)
     cfg.set_main_option("script_location", str(repo_root / "migrations"))
-    url = database_url or get_settings().effective_database_url
-    cfg.set_main_option("sqlalchemy.url", url)
+    raw_url = database_url or get_settings().effective_database_url
+    cfg.set_main_option("sqlalchemy.url", normalize_database_url(raw_url))
     return cfg
 
 

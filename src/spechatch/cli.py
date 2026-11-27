@@ -18,6 +18,7 @@ from spechatch.agents import (
     sync_rules,
     sync_skills,
 )
+from spechatch.client import IncubatorClient, IncubatorClientError, make_idempotency_key
 from spechatch.config import (
     ConfigError,
     default_project_config,
@@ -42,7 +43,13 @@ from spechatch.secrets import (
     put_secret,
 )
 from spechatch.settings import get_settings
-from spechatch.specs import SpecError, create_spec
+from spechatch.specs import (
+    SpecError,
+    _resolve_effective_counter,
+    create_spec,
+    discover_specs,
+    slugify,
+)
 
 
 def _get_version() -> str:
@@ -194,7 +201,7 @@ def _cmd_agent_group(
     return 1
 
 
-def _cmd_new(args: argparse.Namespace, cwd: Path) -> int:
+def _cmd_new(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
     config_path = _resolve_config_path(args.config, cwd)
     try:
         config = load_project_config(config_path)
@@ -208,6 +215,39 @@ def _cmd_new(args: argparse.Namespace, cwd: Path) -> int:
         else []
     )
     authors = [args.author.strip()] if args.author else []
+    explicit_id = args.id
+    remote_client: IncubatorClient | None = None
+
+    if args.remote and not args.offline and not explicit_id:
+        if args.kind not in config.paths.kinds:
+            valid = ", ".join(config.paths.kinds.keys())
+            print(f"Error: Unknown spec kind '{args.kind}'. Valid kinds: {valid}", file=sys.stderr)
+            return 1
+        eff_name, counter_cfg = _resolve_effective_counter(config, args.kind)
+        remote_client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+        idem_key = make_idempotency_key(
+            config.project,
+            args.kind,
+            slugify(args.title),
+            authors[0] if authors else "",
+        )
+        try:
+            alloc = remote_client.allocate_id(
+                config.project,
+                counter_name=eff_name,
+                prefix=counter_cfg.prefix or "",
+                start=counter_cfg.start if counter_cfg.start is not None else 1,
+                pad=counter_cfg.pad if counter_cfg.pad is not None else 6,
+                step=counter_cfg.step if counter_cfg.step is not None else 1,
+                idempotency_key=idem_key,
+            )
+            explicit_id = str(alloc["id"])
+        except IncubatorClientError as exc:
+            print(
+                f"Error: {exc}\nTip: Pass --offline to create a local DRAFT spec without the incubator.",
+                file=sys.stderr,
+            )
+            return 1
 
     try:
         record = create_spec(
@@ -220,17 +260,72 @@ def _cmd_new(args: argparse.Namespace, cwd: Path) -> int:
             version=args.spec_version,
             authors=authors,
             offline=args.offline,
-            explicit_id=args.id,
+            explicit_id=explicit_id,
         )
     except SpecError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
+
+    if remote_client is not None:
+        try:
+            remote_client.upsert_roadmap(config.project, spec=record)
+        except IncubatorClientError as exc:
+            print(
+                f"Warning: created local spec but failed to upsert roadmap: {exc}", file=sys.stderr
+            )
 
     try:
         rel = record.path.relative_to(cwd)
     except ValueError:
         rel = record.path
     print(f"Created {record.kind} {record.id} at {rel}")
+    return 0
+
+
+def _cmd_bootstrap(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    specs, parse_errors = discover_specs(config, cwd)
+    for err in parse_errors:
+        print(f"Warning: {err}", file=sys.stderr)
+
+    client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+    try:
+        res = client.bootstrap(config, specs)
+    except IncubatorClientError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    print(
+        f"Bootstrapped project '{res['project_slug']}': "
+        f"{res['counters_seeded']} counter(s) seeded, {res['specs_upserted']} spec(s) synced."
+    )
+    return 0
+
+
+def _cmd_serve(args: argparse.Namespace) -> int:
+    try:
+        import uvicorn
+    except ImportError:
+        print(
+            "Error: incubator server dependencies are not installed. "
+            "Install them with 'uv sync --extra incubator' or 'pip install spechatch[incubator]'.",
+            file=sys.stderr,
+        )
+        return 1
+
+    uvicorn.run(
+        "spechatch.incubator.app:create_app",
+        factory=True,
+        host=args.host,
+        port=args.port,
+        reload=args.reload,
+    )
     return 0
 
 
@@ -308,7 +403,7 @@ def _cmd_roadmap(args: argparse.Namespace, cwd: Path) -> int:
 
 
 def _resolve_secret_prefix(args: argparse.Namespace, cwd: Path) -> str | None:
-    if getattr(args, "shared", False):
+    if getattr(args, "shared", False) or getattr(args, "local", False):
         return None
     config_path = _resolve_config_path(args.config, cwd)
     if not config_path.is_file():
@@ -523,7 +618,25 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Allocate a non-colliding DRAFT-YYYYMMDD-<slug> ID without advancing counters.",
     )
+    new_parser.add_argument(
+        "--remote",
+        action="store_true",
+        help="Allocate the spec ID atomically from the configured incubator server.",
+    )
     new_parser.add_argument("--id", default=None, help="Explicit spec ID override.")
+
+    subparsers.add_parser(
+        "bootstrap",
+        help="Seed incubator counters and ledger rows from existing specs on disk.",
+    )
+
+    serve_parser = subparsers.add_parser(
+        "serve",
+        help="Start the FastAPI spechatch incubator server.",
+    )
+    serve_parser.add_argument("--host", default="127.0.0.1", help="Bind host (default 127.0.0.1).")
+    serve_parser.add_argument("--port", type=int, default=8787, help="Bind port (default 8787).")
+    serve_parser.add_argument("--reload", action="store_true", help="Enable auto-reload for dev.")
 
     test_parser = subparsers.add_parser(
         "test",
@@ -640,7 +753,11 @@ def run_cli(
     if args.command in ("skills", "rules", "agents"):
         return _cmd_agent_group(args.command, args, work_dir)
     if args.command == "new":
-        return _cmd_new(args, work_dir)
+        return _cmd_new(args, work_dir, global_env=global_env)
+    if args.command == "bootstrap":
+        return _cmd_bootstrap(args, work_dir, global_env=global_env)
+    if args.command == "serve":
+        return _cmd_serve(args)
     if args.command == "test":
         return _cmd_test(args, work_dir)
     if args.command == "roadmap":

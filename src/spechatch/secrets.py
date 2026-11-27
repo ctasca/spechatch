@@ -258,13 +258,22 @@ def get_secret(
     scope: SecretScope = "all",
     secret_prefix: str | None = None,
 ) -> SecretEntry | None:
-    """Look up a single secret key, checking project-prefixed key first then shared fallback."""
-    entries = {
-        e.key: e for e in list_secrets(global_path=global_path, local_path=local_path, scope=scope)
-    }
-    if secret_prefix:
-        prefixed_key = normalize_secret_key(raw_key, secret_prefix=secret_prefix)
-        if prefixed_key in entries:
-            return entries[prefixed_key]
+    """Look up a secret: local store overrides global; prefixed beats unprefixed within each store."""
     shared_key = normalize_secret_key(raw_key)
-    return entries.get(shared_key)
+    prefixed_key = (
+        normalize_secret_key(raw_key, secret_prefix=secret_prefix) if secret_prefix else None
+    )
+
+    stores: list[tuple[SecretSource, Path]] = []
+    if scope in ("all", "local"):
+        stores.append(("local", local_path))
+    if scope in ("all", "global"):
+        stores.append(("global", global_path))
+
+    for source, path in stores:
+        _, entries = _read_env_file(path)
+        if prefixed_key and prefixed_key in entries:
+            return SecretEntry(key=prefixed_key, value=entries[prefixed_key], source=source)
+        if shared_key in entries:
+            return SecretEntry(key=shared_key, value=entries[shared_key], source=source)
+    return None

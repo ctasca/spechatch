@@ -9,9 +9,26 @@ from spechatch.incubator.database import (
     clear_engine_cache,
     downgrade_migrations,
     get_db_engine,
+    normalize_database_url,
     run_migrations,
 )
 from spechatch.settings import get_settings
+
+
+def test_normalize_database_url_for_neon() -> None:
+    assert (
+        normalize_database_url("postgresql://user:pass@ep-cool.neon.tech/neondb?sslmode=require")
+        == "postgresql+psycopg://user:pass@ep-cool.neon.tech/neondb?sslmode=require"
+    )
+    assert (
+        normalize_database_url("postgres://user:pass@ep-cool.neon.tech/neondb")
+        == "postgresql+psycopg://user:pass@ep-cool.neon.tech/neondb"
+    )
+    assert (
+        normalize_database_url("postgresql+psycopg://user:pass@host/db")
+        == "postgresql+psycopg://user:pass@host/db"
+    )
+    assert normalize_database_url("sqlite:///local.db") == "sqlite:///local.db"
 
 
 def test_alembic_upgrade_and_downgrade_default_prefix(
@@ -32,13 +49,18 @@ def test_alembic_upgrade_and_downgrade_default_prefix(
         "spechatch_projects",
         "spechatch_project_memberships",
         "spechatch_auth_audit_events",
+        "spechatch_spec_counters",
+        "spechatch_idempotency_records",
+        "spechatch_spec_ledger",
+        "spechatch_spec_test_runs",
         "spechatch_alembic_version",
     }.issubset(tables)
 
     downgrade_migrations("base", database_url=db_url)
     tables_after = set(inspect(engine).get_table_names())
     assert "spechatch_users" not in tables_after
-    assert "spechatch_projects" not in tables_after
+    assert "spechatch_spec_counters" not in tables_after
+    assert "spechatch_spec_ledger" not in tables_after
 
     clear_engine_cache()
     get_settings.cache_clear()

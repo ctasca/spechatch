@@ -121,3 +121,13 @@ def test_secret_prefix_isolation_and_shared_fallback(tmp_path: Path) -> None:
     assert acme_entry is not None
     assert acme_entry.key == "SPECHATCH_API_KEY"
     assert acme_entry.value == "shk_shared_fallback_1111"
+
+    # Repo-local unprefixed key overrides global project-prefixed key
+    put_secret("api_key", "shk_local_unprefixed_3333", path=local_file)
+    local_override = get_secret(
+        "api_key", global_path=global_file, local_path=local_file, secret_prefix="NORMIFY"
+    )
+    assert local_override is not None
+    assert local_override.key == "SPECHATCH_API_KEY"
+    assert local_override.value == "shk_local_unprefixed_3333"
+    assert local_override.source == "local"

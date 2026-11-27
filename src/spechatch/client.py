@@ -1,0 +1,258 @@
+"""Zero-dependency stdlib HTTP client for communicating with a spechatch incubator server."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+from spechatch.config import ProjectConfig
+from spechatch.settings import load_settings
+from spechatch.specs import SpecRecord, _resolve_effective_counter
+
+
+class IncubatorClientError(Exception):
+    """Raised when an HTTP request to the spechatch incubator fails."""
+
+    def __init__(self, message: str, *, status_code: int | None = None) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
+
+def make_idempotency_key(project: str, kind: str, slug: str, actor: str = "") -> str:
+    """Derive a deterministic Idempotency-Key for retried `POST /ids` calls."""
+    raw = f"{project}:{kind}:{slug}:{actor}".encode()
+    return hashlib.sha256(raw).hexdigest()[:32]
+
+
+class IncubatorClient:
+    """Thin stdlib `urllib.request` client for the spechatch incubator HTTP API."""
+
+    def __init__(
+        self,
+        *,
+        base_url: str,
+        api_key: str | None = None,
+        timeout: float = 10.0,
+    ) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.api_key = api_key
+        self.timeout = timeout
+
+    @classmethod
+    def from_project(
+        cls,
+        config: ProjectConfig,
+        *,
+        cwd: Path | None = None,
+        global_env: Path | None = None,
+        timeout: float = 10.0,
+    ) -> IncubatorClient:
+        """Construct an IncubatorClient using project-prefixed > shared settings."""
+        settings = load_settings(
+            cwd=cwd,
+            global_env=global_env,
+            secret_prefix=config.secret_prefix,
+        )
+        return cls(
+            base_url=settings.url,
+            api_key=settings.effective_api_key,
+            timeout=timeout,
+        )
+
+    def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        payload: dict[str, Any] | None = None,
+        extra_headers: dict[str, str] | None = None,
+    ) -> Any:
+        url = f"{self.base_url}{path}"
+        headers: dict[str, str] = {"Accept": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        if extra_headers:
+            headers.update(extra_headers)
+
+        data: bytes | None = None
+        if payload is not None:
+            data = json.dumps(payload).encode("utf-8")
+            headers["Content-Type"] = "application/json"
+
+        req = urllib.request.Request(url, data=data, headers=headers, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                body = resp.read().decode("utf-8")
+                return json.loads(body) if body else None
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace")
+            raise IncubatorClientError(
+                f"Incubator HTTP {exc.code} on {method} {path}: {detail}",
+                status_code=exc.code,
+            ) from exc
+        except urllib.error.URLError as exc:
+            raise IncubatorClientError(
+                f"Could not reach incubator at {self.base_url}: {exc.reason}"
+            ) from exc
+
+    def health(self) -> dict[str, Any]:
+        result: dict[str, Any] = self._request("GET", "/api/spechatch/v1/health")
+        return result
+
+    def allocate_id(
+        self,
+        project_slug: str,
+        *,
+        counter_name: str,
+        prefix: str = "",
+        start: int = 1,
+        pad: int = 6,
+        step: int = 1,
+        idempotency_key: str,
+    ) -> dict[str, Any]:
+        result: dict[str, Any] = self._request(
+            "POST",
+            f"/api/spechatch/v1/projects/{project_slug}/ids",
+            payload={
+                "counter_name": counter_name,
+                "prefix": prefix,
+                "start": start,
+                "pad": pad,
+                "step": step,
+            },
+            extra_headers={"Idempotency-Key": idempotency_key},
+        )
+        return result
+
+    def upsert_roadmap(
+        self,
+        project_slug: str,
+        *,
+        spec: SpecRecord,
+        owner: str | None = None,
+    ) -> dict[str, Any]:
+        result: dict[str, Any] = self._request(
+            "POST",
+            f"/api/spechatch/v1/projects/{project_slug}/roadmap",
+            payload={
+                "spec_id": spec.id,
+                "kind": spec.kind,
+                "title": spec.title,
+                "status": spec.status,
+                "epic_id": spec.epic_id,
+                "version": spec.version,
+                "owner": owner or (spec.authors[0] if spec.authors else None),
+                "content_hash": spec.content_hash,
+                "tasks_done": spec.tasks_done,
+                "tasks_total": spec.tasks_total,
+            },
+        )
+        return result
+
+    def get_roadmap(self, project_slug: str) -> list[dict[str, Any]]:
+        result: list[dict[str, Any]] = self._request(
+            "GET",
+            f"/api/spechatch/v1/projects/{project_slug}/roadmap",
+        )
+        return result
+
+    def record_test(
+        self,
+        project_slug: str,
+        spec_id: str,
+        *,
+        result_status: str,
+        content_hash: str | None = None,
+        commit_sha: str | None = None,
+        executed_count: int = 0,
+        failed_count: int = 0,
+    ) -> dict[str, Any]:
+        result: dict[str, Any] = self._request(
+            "POST",
+            f"/api/spechatch/v1/projects/{project_slug}/specs/{spec_id}/tests",
+            payload={
+                "result": result_status,
+                "content_hash": content_hash,
+                "commit_sha": commit_sha,
+                "executed_count": executed_count,
+                "failed_count": failed_count,
+            },
+        )
+        return result
+
+    def abandon_spec(self, project_slug: str, spec_id: str) -> dict[str, Any]:
+        result: dict[str, Any] = self._request(
+            "POST",
+            f"/api/spechatch/v1/projects/{project_slug}/specs/{spec_id}/abandon",
+            payload={},
+        )
+        return result
+
+    def bootstrap(
+        self,
+        config: ProjectConfig,
+        specs: list[SpecRecord],
+    ) -> dict[str, Any]:
+        """Compute highest existing counter values from `specs` and seed the incubator."""
+        counter_max: dict[str, int] = {}
+        counter_meta: dict[str, tuple[str, int, int, int]] = {}
+
+        for kind in config.paths.kinds:
+            eff_name, cfg = _resolve_effective_counter(config, kind)
+            prefix = cfg.prefix or ""
+            start = cfg.start if cfg.start is not None else 1
+            pad = cfg.pad if cfg.pad is not None else 6
+            step = cfg.step if cfg.step is not None else 1
+            counter_meta[eff_name] = (prefix, start, pad, step)
+
+        for spec in specs:
+            eff_name, cfg = _resolve_effective_counter(config, spec.kind)
+            prefix = cfg.prefix or ""
+            if prefix and not spec.id.startswith(prefix):
+                continue
+            num_part = spec.id[len(prefix) :]
+            if num_part.isdigit():
+                val = int(num_part)
+                if eff_name not in counter_max or val > counter_max[eff_name]:
+                    counter_max[eff_name] = val
+
+        counters_payload: list[dict[str, Any]] = []
+        for eff_name, (prefix, start, pad, step) in sorted(counter_meta.items()):
+            highest = counter_max.get(eff_name)
+            next_val = start if highest is None else max(start, highest + step)
+            counters_payload.append(
+                {
+                    "counter_name": eff_name,
+                    "prefix": prefix,
+                    "next_value": next_val,
+                    "pad": pad,
+                    "step": step,
+                }
+            )
+
+        specs_payload = [
+            {
+                "spec_id": s.id,
+                "kind": s.kind,
+                "title": s.title,
+                "status": s.status,
+                "epic_id": s.epic_id,
+                "version": s.version,
+                "owner": s.authors[0] if s.authors else None,
+                "content_hash": s.content_hash,
+                "tasks_done": s.tasks_done,
+                "tasks_total": s.tasks_total,
+            }
+            for s in specs
+        ]
+
+        result: dict[str, Any] = self._request(
+            "POST",
+            f"/api/spechatch/v1/projects/{config.project}/bootstrap",
+            payload={"counters": counters_payload, "specs": specs_payload},
+        )
+        return result

@@ -112,3 +112,43 @@ def test_settings_secret_prefix_override_and_fallback(
     s_acme = load_settings(cwd=tmp_path, global_env=global_env, secret_prefix="ACME")
     assert s_acme.effective_api_key == "shk_shared"
     assert s_acme.url == "https://shared.internal"
+
+    # Repo-local unprefixed .spechatch/.env overrides global project-prefixed key
+    repo = tmp_path / "normify-repo"
+    local_dir = repo / ".spechatch"
+    local_dir.mkdir(parents=True)
+    (local_dir / ".env").write_text("SPECHATCH_API_KEY=shk_local_unprefixed\n", encoding="utf-8")
+
+    s_local = load_settings(cwd=repo, global_env=global_env, secret_prefix="NORMIFY")
+    assert s_local.effective_api_key == "shk_local_unprefixed"
+    assert s_local.url == "https://shared.internal"
+
+    # Process env overrides repo-local .spechatch/.env
+    monkeypatch.setenv("SPECHATCH_API_KEY", "shk_env_wins")
+    s_env = load_settings(cwd=repo, global_env=global_env, secret_prefix="NORMIFY")
+    assert s_env.effective_api_key == "shk_env_wins"
+
+
+def test_settings_auto_detects_secret_prefix_from_project_config(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for var in ("SPECHATCH_DATABASE_URL", "SPECHATCH_NORMIFY_DATABASE_URL"):
+        monkeypatch.delenv(var, raising=False)
+
+    global_env = tmp_path / "global.env"
+    global_env.write_text(
+        "SPECHATCH_DATABASE_URL=postgresql://shared/db\n"
+        "SPECHATCH_NORMIFY_DATABASE_URL=postgresql://normify/neondb?sslmode=require\n",
+        encoding="utf-8",
+    )
+
+    repo = tmp_path / "normify-repo"
+    repo.mkdir()
+    (repo / "spechatch.project.yml").write_text(
+        "version: 1\nproject: normify\nsecret_prefix: NORMIFY\n",
+        encoding="utf-8",
+    )
+
+    # Without passing secret_prefix, load_settings auto-detects NORMIFY from spechatch.project.yml
+    settings = load_settings(cwd=repo, global_env=global_env)
+    assert settings.database_url == "postgresql://normify/neondb?sslmode=require"

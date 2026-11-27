@@ -1,0 +1,227 @@
+from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from spechatch.incubator.app import create_app
+from spechatch.incubator.database import clear_engine_cache
+from spechatch.settings import get_settings
+
+
+def _make_client(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    auth_enabled: bool = True,
+    bootstrap_key: str = "shk_ledger_admin_secret_0001",
+) -> TestClient:
+    db_url = f"sqlite:///{tmp_path / 'ledger.db'}"
+    monkeypatch.setenv("SPECHATCH_DATABASE_URL", db_url)
+    monkeypatch.setenv("SPECHATCH_TABLE_PREFIX", "spechatch_")
+    monkeypatch.setenv("SPECHATCH_AUTH_ENABLED", "true" if auth_enabled else "false")
+    monkeypatch.setenv("SPECHATCH_ADMIN_USERNAME", "admin")
+    monkeypatch.setenv("SPECHATCH_ADMIN_PASSWORD", "adminpassword123")
+    monkeypatch.setenv("SPECHATCH_BOOTSTRAP_API_KEY", bootstrap_key)
+    get_settings.cache_clear()
+    clear_engine_cache()
+    return TestClient(create_app(run_startup=True))
+
+
+def test_atomic_idempotent_ids_roadmap_tests_abandon_and_rbac(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    admin_key = "shk_ledger_admin_secret_0001"
+    admin_headers = {"Authorization": f"Bearer {admin_key}"}
+
+    with _make_client(tmp_path, monkeypatch, auth_enabled=True, bootstrap_key=admin_key) as client:
+        # Create project + developer + viewer
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects",
+                headers=admin_headers,
+                json={"slug": "normify", "name": "Normify"},
+            ).status_code
+            == 201
+        )
+        dev_id = client.post(
+            "/api/spechatch/v1/users",
+            headers=admin_headers,
+            json={"username": "dev", "password": "devpassword123", "full_name": "Dev"},
+        ).json()["id"]
+        viewer_id = client.post(
+            "/api/spechatch/v1/users",
+            headers=admin_headers,
+            json={"username": "viewer", "password": "viewerpassword1", "full_name": "Viewer"},
+        ).json()["id"]
+
+        client.post(
+            "/api/spechatch/v1/projects/normify/members",
+            headers=admin_headers,
+            json={"user_id": dev_id, "role": "developer"},
+        )
+        client.post(
+            "/api/spechatch/v1/projects/normify/members",
+            headers=admin_headers,
+            json={"user_id": viewer_id, "role": "viewer"},
+        )
+
+        dev_key = client.post(
+            f"/api/spechatch/v1/users/{dev_id}/api-keys",
+            headers=admin_headers,
+            json={"name": "dev-cli", "actor_type": "human"},
+        ).json()["api_key"]
+        viewer_key = client.post(
+            f"/api/spechatch/v1/users/{viewer_id}/api-keys",
+            headers=admin_headers,
+            json={"name": "viewer-cli", "actor_type": "human"},
+        ).json()["api_key"]
+
+        dev_headers = {"Authorization": f"Bearer {dev_key}"}
+        viewer_headers = {"Authorization": f"Bearer {viewer_key}"}
+
+        # Missing Idempotency-Key returns 400
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects/normify/ids",
+                headers=dev_headers,
+                json={"counter_name": "global"},
+            ).status_code
+            == 400
+        )
+
+        # Viewer gets 403 on POST /ids
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects/normify/ids",
+                headers={**viewer_headers, "Idempotency-Key": "k-viewer"},
+                json={"counter_name": "global"},
+            ).status_code
+            == 403
+        )
+
+        # Allocate ID + idempotent retry returns exact same ID
+        r1 = client.post(
+            "/api/spechatch/v1/projects/normify/ids",
+            headers={**dev_headers, "Idempotency-Key": "req-001"},
+            json={"counter_name": "global", "prefix": "", "start": 1, "pad": 6, "step": 1},
+        )
+        assert r1.status_code == 201
+        assert r1.json() == {"id": "000001", "counter_name": "global", "reused": False}
+
+        r1_retry = client.post(
+            "/api/spechatch/v1/projects/normify/ids",
+            headers={**dev_headers, "Idempotency-Key": "req-001"},
+            json={"counter_name": "global", "prefix": "", "start": 1, "pad": 6, "step": 1},
+        )
+        assert r1_retry.status_code == 201
+        assert r1_retry.json() == {"id": "000001", "counter_name": "global", "reused": True}
+
+        # Concurrent allocations produce strictly unique IDs
+        def _alloc(idx: int) -> str:
+            resp = client.post(
+                "/api/spechatch/v1/projects/normify/ids",
+                headers={**dev_headers, "Idempotency-Key": f"concurrent-{idx}"},
+                json={"counter_name": "global", "prefix": "", "start": 1, "pad": 6, "step": 1},
+            )
+            assert resp.status_code == 201
+            return str(resp.json()["id"])
+
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            ids = list(pool.map(_alloc, range(10)))
+        assert len(set(ids)) == 10
+        assert sorted(ids) == [f"{n:06d}" for n in range(2, 12)]
+
+        # Upsert roadmap row + viewer can read it
+        r_up = client.post(
+            "/api/spechatch/v1/projects/normify/roadmap",
+            headers=dev_headers,
+            json={
+                "spec_id": "000001",
+                "kind": "spec",
+                "title": "Core Engine",
+                "status": "in_progress",
+                "content_hash": "abcdef0123456789",
+                "tasks_done": 2,
+                "tasks_total": 4,
+            },
+        )
+        assert r_up.status_code == 200
+        assert r_up.json()["spec_id"] == "000001"
+
+        r_rm = client.get("/api/spechatch/v1/projects/normify/roadmap", headers=viewer_headers)
+        assert r_rm.status_code == 200
+        assert len(r_rm.json()) == 1
+
+        # Record test run bound to content_hash
+        r_test = client.post(
+            "/api/spechatch/v1/projects/normify/specs/000001/tests",
+            headers=dev_headers,
+            json={
+                "result": "pass",
+                "content_hash": "abcdef0123456789",
+                "commit_sha": "deadbeef",
+                "executed_count": 12,
+                "failed_count": 0,
+            },
+        )
+        assert r_test.status_code == 201
+        assert r_test.json()["result"] == "pass"
+
+        # Abandon spec 000001 -> marked abandoned, ID is never reused
+        r_ab = client.post(
+            "/api/spechatch/v1/projects/normify/specs/000001/abandon",
+            headers=dev_headers,
+        )
+        assert r_ab.status_code == 200
+        assert r_ab.json()["status"] == "abandoned"
+        assert r_ab.json()["abandoned_at"] is not None
+
+        # Next ID is 000012 (never reuses 000001)
+        r_next = client.post(
+            "/api/spechatch/v1/projects/normify/ids",
+            headers={**dev_headers, "Idempotency-Key": "after-abandon"},
+            json={"counter_name": "global"},
+        )
+        assert r_next.json()["id"] == "000012"
+
+        # Bootstrap advances counters past seeded values
+        r_boot = client.post(
+            "/api/spechatch/v1/projects/normify/bootstrap",
+            headers=admin_headers,
+            json={
+                "counters": [
+                    {
+                        "counter_name": "bugfix",
+                        "prefix": "BUG-",
+                        "next_value": 5,
+                        "pad": 4,
+                        "step": 1,
+                    }
+                ],
+                "specs": [
+                    {
+                        "spec_id": "BUG-0004",
+                        "kind": "bugfix",
+                        "title": "Old Bug",
+                        "status": "done",
+                        "version": "0.1.1",
+                    }
+                ],
+            },
+        )
+        assert r_boot.status_code == 200
+        assert r_boot.json()["counters_seeded"] == 1
+        assert r_boot.json()["specs_upserted"] == 1
+
+        r_bug = client.post(
+            "/api/spechatch/v1/projects/normify/ids",
+            headers={**dev_headers, "Idempotency-Key": "bug-after-boot"},
+            json={"counter_name": "bugfix", "prefix": "BUG-", "start": 1, "pad": 4, "step": 1},
+        )
+        assert r_bug.json()["id"] == "BUG-0005"
+
+    clear_engine_cache()
+    get_settings.cache_clear()

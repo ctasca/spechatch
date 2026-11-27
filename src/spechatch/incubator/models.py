@@ -135,12 +135,116 @@ class AuthAuditEvent(SQLModel, table=True):
     status_code: int = Field(default=200, nullable=False)
 
 
+class SpecCounter(SQLModel, table=True):
+    """Per-project atomic counter sequence state."""
+
+    __tablename__: ClassVar[Any] = prefixed_table_name("spec_counters")
+    __logical_name__: ClassVar[str] = "spec_counters"
+    __table_args__ = (UniqueConstraint("project_id", "counter_name"),)
+
+    id: str = Field(primary_key=True, max_length=64)
+    project_id: str = Field(index=True, max_length=64, nullable=False)
+    counter_name: str = Field(max_length=64, nullable=False)
+    prefix: str = Field(default="", max_length=32, nullable=False)
+    next_value: int = Field(default=1, nullable=False)
+    pad: int = Field(default=6, nullable=False)
+    step: int = Field(default=1, nullable=False)
+    updated_at: datetime = Field(
+        default_factory=lambda: datetime.now(UTC),
+        sa_type=DateTime(timezone=True),
+        nullable=False,
+    )
+
+
+class IdempotencyRecord(SQLModel, table=True):
+    """Deduplicates retried `POST /ids` allocations per project."""
+
+    __tablename__: ClassVar[Any] = prefixed_table_name("idempotency_records")
+    __logical_name__: ClassVar[str] = "idempotency_records"
+    __table_args__ = (UniqueConstraint("project_id", "idempotency_key"),)
+
+    id: str = Field(primary_key=True, max_length=64)
+    project_id: str = Field(index=True, max_length=64, nullable=False)
+    idempotency_key: str = Field(max_length=256, nullable=False)
+    counter_name: str = Field(max_length=64, nullable=False)
+    allocated_id: str = Field(max_length=64, nullable=False)
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(UTC),
+        sa_type=DateTime(timezone=True),
+        nullable=False,
+    )
+
+
+class SpecLedgerRow(SQLModel, table=True):
+    """Live per-project spec roadmap row stored in the incubator ledger."""
+
+    __tablename__: ClassVar[Any] = prefixed_table_name("spec_ledger")
+    __logical_name__: ClassVar[str] = "spec_ledger"
+    __table_args__ = (UniqueConstraint("project_id", "spec_id"),)
+
+    id: str = Field(primary_key=True, max_length=64)
+    project_id: str = Field(index=True, max_length=64, nullable=False)
+    spec_id: str = Field(max_length=64, nullable=False)
+    kind: str = Field(index=True, max_length=64, nullable=False)
+    title: str = Field(max_length=512, nullable=False)
+    status: str = Field(index=True, max_length=64, nullable=False)
+    epic_id: str | None = Field(default=None, index=True, max_length=64, nullable=True)
+    version: str | None = Field(default=None, max_length=64, nullable=True)
+    owner: str | None = Field(default=None, max_length=128, nullable=True)
+    content_hash: str | None = Field(default=None, max_length=64, nullable=True)
+    tasks_done: int = Field(default=0, nullable=False)
+    tasks_total: int = Field(default=0, nullable=False)
+    test_status: str = Field(default="none", max_length=32, nullable=False)
+    test_content_hash: str | None = Field(default=None, max_length=64, nullable=True)
+    abandoned_at: datetime | None = Field(
+        default=None,
+        sa_type=DateTime(timezone=True),
+        nullable=True,
+    )
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(UTC),
+        sa_type=DateTime(timezone=True),
+        nullable=False,
+    )
+    updated_at: datetime = Field(
+        default_factory=lambda: datetime.now(UTC),
+        sa_type=DateTime(timezone=True),
+        nullable=False,
+    )
+
+
+class SpecTestRun(SQLModel, table=True):
+    """Recorded spec test execution bound to a content_hash."""
+
+    __tablename__: ClassVar[Any] = prefixed_table_name("spec_test_runs")
+    __logical_name__: ClassVar[str] = "spec_test_runs"
+
+    id: str = Field(primary_key=True, max_length=64)
+    project_id: str = Field(index=True, max_length=64, nullable=False)
+    spec_id: str = Field(index=True, max_length=64, nullable=False)
+    result: str = Field(max_length=32, nullable=False)
+    content_hash: str | None = Field(default=None, max_length=64, nullable=True)
+    commit_sha: str | None = Field(default=None, max_length=64, nullable=True)
+    executed_count: int = Field(default=0, nullable=False)
+    failed_count: int = Field(default=0, nullable=False)
+    actor_id: str = Field(max_length=64, nullable=False)
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(UTC),
+        sa_type=DateTime(timezone=True),
+        nullable=False,
+    )
+
+
 _PREFIXED_MODELS: tuple[tuple[type[SQLModel], str], ...] = (
     (User, "users"),
     (ApiKey, "api_keys"),
     (Project, "projects"),
     (ProjectMembership, "project_memberships"),
     (AuthAuditEvent, "auth_audit_events"),
+    (SpecCounter, "spec_counters"),
+    (IdempotencyRecord, "idempotency_records"),
+    (SpecLedgerRow, "spec_ledger"),
+    (SpecTestRun, "spec_test_runs"),
 )
 
 
@@ -265,3 +369,91 @@ class AuditEventView(BaseModel):
     resource: str
     client_ip: str | None = None
     status_code: int
+
+
+TestOutcome = Literal["pass", "fail", "skipped"]
+
+
+class AllocateIdRequest(BaseModel):
+    counter_name: str = PydanticField(default="global", min_length=1, max_length=64)
+    prefix: str = PydanticField(default="", max_length=32)
+    start: int = PydanticField(default=1, ge=0)
+    pad: int = PydanticField(default=6, ge=1, le=16)
+    step: int = PydanticField(default=1, ge=1)
+
+
+class AllocateIdResponse(BaseModel):
+    id: str
+    counter_name: str
+    reused: bool = False
+
+
+class UpsertRoadmapRequest(BaseModel):
+    spec_id: str = PydanticField(min_length=1, max_length=64)
+    kind: str = PydanticField(min_length=1, max_length=64)
+    title: str = PydanticField(min_length=1, max_length=512)
+    status: str = PydanticField(default="draft", min_length=1, max_length=64)
+    epic_id: str | None = None
+    version: str | None = None
+    owner: str | None = None
+    content_hash: str | None = None
+    tasks_done: int = PydanticField(default=0, ge=0)
+    tasks_total: int = PydanticField(default=0, ge=0)
+
+
+class RoadmapRowView(BaseModel):
+    id: str
+    spec_id: str
+    kind: str
+    title: str
+    status: str
+    epic_id: str | None = None
+    version: str | None = None
+    owner: str | None = None
+    content_hash: str | None = None
+    tasks_done: int
+    tasks_total: int
+    test_status: str
+    test_content_hash: str | None = None
+    abandoned_at: datetime | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class RecordTestRequest(BaseModel):
+    result: TestOutcome
+    content_hash: str | None = None
+    commit_sha: str | None = None
+    executed_count: int = PydanticField(default=0, ge=0)
+    failed_count: int = PydanticField(default=0, ge=0)
+
+
+class TestRunView(BaseModel):
+    id: str
+    spec_id: str
+    result: str
+    content_hash: str | None = None
+    commit_sha: str | None = None
+    executed_count: int
+    failed_count: int
+    actor_id: str
+    created_at: datetime
+
+
+class BootstrapCounterSeed(BaseModel):
+    counter_name: str = PydanticField(min_length=1, max_length=64)
+    prefix: str = PydanticField(default="", max_length=32)
+    next_value: int = PydanticField(ge=1)
+    pad: int = PydanticField(default=6, ge=1, le=16)
+    step: int = PydanticField(default=1, ge=1)
+
+
+class BootstrapRequest(BaseModel):
+    counters: list[BootstrapCounterSeed] = PydanticField(default_factory=list)
+    specs: list[UpsertRoadmapRequest] = PydanticField(default_factory=list)
+
+
+class BootstrapResponse(BaseModel):
+    project_slug: str
+    counters_seeded: int
+    specs_upserted: int

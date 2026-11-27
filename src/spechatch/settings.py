@@ -5,7 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
 from spechatch.secrets import global_secrets_path, local_secrets_path
 
@@ -54,31 +54,81 @@ def _is_readable_file(path: Path) -> bool:
         return False
 
 
-def _load_prefixed_overrides(
-    secret_prefix: str,
-    readable_files: tuple[Path, ...],
-) -> dict[str, object]:
-    """Load `SPECHATCH_<PREFIX>_*` overrides via pydantic-settings without raw os.getenv."""
-    clean_prefix = secret_prefix.strip().upper().strip("_")
-    if not clean_prefix:
-        return {}
+class _OptionalSettingsFields(BaseSettings):
+    """Optional mirror of SpechatchSettings fields for per-layer pydantic-settings loading."""
 
-    class _PrefixedOverrides(BaseSettings):
+    url: str | None = None
+    config: Path | None = None
+    api_key: str | None = None
+    api_token: str | None = None
+    database_url: str | None = None
+    table_prefix: str | None = None
+    auth_enabled: bool | None = None
+    admin_username: str | None = None
+    admin_password: str | None = None
+    bootstrap_api_key: str | None = None
+
+
+def _load_dotenv_layer(env_prefix: str, env_file: Path) -> dict[str, object]:
+    """Load only a single `.env` file layer via pydantic-settings (no process env)."""
+
+    class _DotEnvOnly(_OptionalSettingsFields):
         model_config = SettingsConfigDict(
-            env_prefix=f"SPECHATCH_{clean_prefix}_",
+            env_prefix=env_prefix,
             env_file_encoding="utf-8",
             extra="ignore",
         )
 
-        url: str | None = None
-        api_key: str | None = None
-        api_token: str | None = None
-        database_url: str | None = None
-        table_prefix: str | None = None
-        auth_enabled: bool | None = None
+        @classmethod
+        def settings_customise_sources(
+            cls,
+            settings_cls: type[BaseSettings],
+            init_settings: PydanticBaseSettingsSource,
+            env_settings: PydanticBaseSettingsSource,
+            dotenv_settings: PydanticBaseSettingsSource,
+            file_secret_settings: PydanticBaseSettingsSource,
+        ) -> tuple[PydanticBaseSettingsSource, ...]:
+            return (dotenv_settings,)
 
-    loaded = _PrefixedOverrides(_env_file=readable_files or None)  # type: ignore[call-arg]
+    loaded = _DotEnvOnly(_env_file=env_file)  # type: ignore[call-arg]
     return {k: v for k, v in loaded.model_dump().items() if v is not None}
+
+
+def _load_env_layer(env_prefix: str) -> dict[str, object]:
+    """Load only process environment variables for `env_prefix` via pydantic-settings."""
+
+    class _EnvOnly(_OptionalSettingsFields):
+        model_config = SettingsConfigDict(
+            env_prefix=env_prefix,
+            extra="ignore",
+        )
+
+        @classmethod
+        def settings_customise_sources(
+            cls,
+            settings_cls: type[BaseSettings],
+            init_settings: PydanticBaseSettingsSource,
+            env_settings: PydanticBaseSettingsSource,
+            dotenv_settings: PydanticBaseSettingsSource,
+            file_secret_settings: PydanticBaseSettingsSource,
+        ) -> tuple[PydanticBaseSettingsSource, ...]:
+            return (env_settings,)
+
+    loaded = _EnvOnly()
+    return {k: v for k, v in loaded.model_dump().items() if v is not None}
+
+
+def _detect_secret_prefix(work_dir: Path) -> str | None:
+    """Auto-detect `secret_prefix` from `spechatch.project.yml` in `work_dir` if present."""
+    config_file = work_dir / "spechatch.project.yml"
+    if not _is_readable_file(config_file):
+        return None
+    try:
+        from spechatch.config import load_project_config
+
+        return load_project_config(config_file).secret_prefix
+    except Exception:
+        return None
 
 
 def load_settings(
@@ -87,7 +137,13 @@ def load_settings(
     global_env: Path | None = None,
     secret_prefix: str | None = None,
 ) -> SpechatchSettings:
-    """Load SpechatchSettings with project-prefixed > shared precedence across env & .env files."""
+    """Load SpechatchSettings with strict layer precedence: env > .spechatch/.env > .env > global.
+
+    Within each layer, project-prefixed `SPECHATCH_<PREFIX>_*` keys override shared `SPECHATCH_*`
+    keys, while a higher-precedence layer (e.g., repo-local `.spechatch/.env`) always overrides
+    lower-precedence layers (e.g., global `~/.config/spechatch/.env`). When `secret_prefix` is
+    omitted (`None`), it is auto-detected from `spechatch.project.yml` in `cwd` if present.
+    """
     work_dir = (cwd or Path.cwd()).resolve()
     global_path = global_env if global_env is not None else global_secrets_path()
     candidates = (
@@ -96,13 +152,22 @@ def load_settings(
         local_secrets_path(work_dir),
     )
     readable_files = tuple(p for p in candidates if _is_readable_file(p))
-    base = SpechatchSettings(_env_file=readable_files or None)  # type: ignore[call-arg]
 
-    if secret_prefix:
-        overrides = _load_prefixed_overrides(secret_prefix, readable_files)
-        if overrides:
-            return base.model_copy(update=overrides)
-    return base
+    resolved_prefix = _detect_secret_prefix(work_dir) if secret_prefix is None else secret_prefix
+    clean_prefix = resolved_prefix.strip().upper().strip("_") if resolved_prefix else ""
+    prefixed_env = f"SPECHATCH_{clean_prefix}_" if clean_prefix else None
+
+    merged: dict[str, object] = {}
+    for env_file in readable_files:
+        merged.update(_load_dotenv_layer("SPECHATCH_", env_file))
+        if prefixed_env:
+            merged.update(_load_dotenv_layer(prefixed_env, env_file))
+
+    merged.update(_load_env_layer("SPECHATCH_"))
+    if prefixed_env:
+        merged.update(_load_env_layer(prefixed_env))
+
+    return SpechatchSettings.model_validate(merged)
 
 
 @lru_cache(maxsize=1)
