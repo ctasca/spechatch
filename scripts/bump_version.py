@@ -150,7 +150,9 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    current, new_version, updated_files = bump_all_manifests(target=args.target, sync=not args.no_sync)
+    current, new_version, updated_files = bump_all_manifests(
+        target=args.target, sync=not args.no_sync
+    )
     print(f"Successfully bumped version: {current} -> {new_version}")
     print("Updated files:")
     for file_path in updated_files:
