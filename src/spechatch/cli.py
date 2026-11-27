@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import getpass
 import sys
 from collections.abc import Sequence
 from importlib.metadata import PackageNotFoundError, version
@@ -27,6 +28,19 @@ from spechatch.constitution import render_constitution_markdown
 from spechatch.roadmap import diff_roadmap, sync_roadmap
 from spechatch.runner import validate_specs
 from spechatch.scanner import build_config_from_scan, scan_repository
+from spechatch.secrets import (
+    SecretError,
+    SecretScope,
+    delete_secret,
+    edit_secret,
+    ensure_local_env_gitignored,
+    get_secret,
+    global_secrets_path,
+    list_secrets,
+    local_secrets_path,
+    mask_secret,
+    put_secret,
+)
 from spechatch.settings import get_settings
 from spechatch.specs import SpecError, create_spec
 
@@ -293,6 +307,88 @@ def _cmd_roadmap(args: argparse.Namespace, cwd: Path) -> int:
     return 1
 
 
+def _cmd_secret(
+    args: argparse.Namespace,
+    cwd: Path,
+    *,
+    global_env: Path | None = None,
+) -> int:
+    global_path = global_env if global_env is not None else global_secrets_path()
+    local_path = local_secrets_path(cwd)
+    action = args.subcommand
+
+    try:
+        if action in ("put", "edit"):
+            target_path = local_path if args.local else global_path
+            value = args.value
+            if value is None:
+                value = getpass.getpass(f"Enter value for {args.key}: ")
+            if action == "put":
+                norm_key = put_secret(args.key, value, path=target_path)
+            else:
+                norm_key = edit_secret(args.key, value, path=target_path)
+
+            if args.local and ensure_local_env_gitignored(cwd):
+                print("Added .spechatch/.env to .gitignore")
+            scope_label = "local" if args.local else "global"
+            print(f"Saved {norm_key} ({scope_label}: {target_path})")
+            return 0
+
+        if action == "delete":
+            target_path = local_path if args.local else global_path
+            norm_key = delete_secret(args.key, path=target_path)
+            scope_label = "local" if args.local else "global"
+            print(f"Deleted {norm_key} ({scope_label}: {target_path})")
+            return 0
+
+        if action == "get":
+            scope: SecretScope = "all"
+            if args.local:
+                scope = "local"
+            elif args.global_only:
+                scope = "global"
+            entry = get_secret(
+                args.key,
+                global_path=global_path,
+                local_path=local_path,
+                scope=scope,
+            )
+            if entry is None:
+                print(f"Error: Secret '{args.key}' not found.", file=sys.stderr)
+                return 1
+            shown = entry.value if args.reveal else mask_secret(entry.value)
+            print(f"{entry.key}={shown} [{entry.source}]")
+            return 0
+
+        if action == "list":
+            list_scope: SecretScope = "all"
+            if args.local:
+                list_scope = "local"
+            elif args.global_only:
+                list_scope = "global"
+            entries = list_secrets(
+                global_path=global_path,
+                local_path=local_path,
+                scope=list_scope,
+            )
+            if not entries:
+                print("No secrets stored.")
+                return 0
+            for entry in entries:
+                shown = entry.value if args.reveal else mask_secret(entry.value)
+                print(f"[{entry.source:6s}] {entry.key}={shown}")
+            return 0
+    except SecretError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    print(
+        "Error: specify 'put', 'edit', 'get', 'list', or 'delete' after 'spechatch secret'.",
+        file=sys.stderr,
+    )
+    return 1
+
+
 def _add_list_sync_subparsers(parent: argparse.ArgumentParser, label: str) -> None:
     sub = parent.add_subparsers(dest="subcommand")
     sub.add_parser("list", help=f"Show sync status for configured {label}.")
@@ -440,10 +536,65 @@ def build_parser() -> argparse.ArgumentParser:
     )
     roadmap_sub.add_parser("diff", help="Check for drift between disk specs and roadmap file.")
 
+    secret_parser = subparsers.add_parser(
+        "secret",
+        help="Manage local (.spechatch/.env) and global (~/.config/spechatch/.env) secrets.",
+    )
+    secret_sub = secret_parser.add_subparsers(dest="subcommand")
+
+    for sub_name, sub_help in (
+        ("put", "Create or update a secret key (prompts securely if value omitted)."),
+        ("edit", "Update an existing secret key (fails if missing)."),
+    ):
+        p = secret_sub.add_parser(sub_name, help=sub_help)
+        p.add_argument("key", help="Secret key name (e.g. API_KEY or SPECHATCH_API_KEY).")
+        p.add_argument("value", nargs="?", default=None, help="Secret value (omit to prompt).")
+        p.add_argument(
+            "--local",
+            action="store_true",
+            help="Store in repo-local .spechatch/.env instead of ~/.config/spechatch/.env.",
+        )
+
+    sec_del = secret_sub.add_parser("delete", help="Remove a secret key from the store.")
+    sec_del.add_argument("key", help="Secret key name to delete.")
+    sec_del.add_argument(
+        "--local",
+        action="store_true",
+        help="Delete from repo-local .spechatch/.env instead of ~/.config/spechatch/.env.",
+    )
+
+    sec_get = secret_sub.add_parser("get", help="Display a stored secret (masked by default).")
+    sec_get.add_argument("key", help="Secret key name.")
+    sec_get_scope = sec_get.add_mutually_exclusive_group()
+    sec_get_scope.add_argument("--local", action="store_true", help="Read repo-local store only.")
+    sec_get_scope.add_argument(
+        "--global",
+        dest="global_only",
+        action="store_true",
+        help="Read user-global store only.",
+    )
+    sec_get.add_argument("--reveal", action="store_true", help="Print plaintext value.")
+
+    sec_list = secret_sub.add_parser("list", help="List stored secrets (masked by default).")
+    sec_list_scope = sec_list.add_mutually_exclusive_group()
+    sec_list_scope.add_argument("--local", action="store_true", help="List repo-local store only.")
+    sec_list_scope.add_argument(
+        "--global",
+        dest="global_only",
+        action="store_true",
+        help="List user-global store only.",
+    )
+    sec_list.add_argument("--reveal", action="store_true", help="Print plaintext values.")
+
     return parser
 
 
-def run_cli(argv: Sequence[str] | None = None, *, cwd: Path | None = None) -> int:
+def run_cli(
+    argv: Sequence[str] | None = None,
+    *,
+    cwd: Path | None = None,
+    global_env: Path | None = None,
+) -> int:
     """Execute the spechatch CLI and return an exit status code."""
     parser = build_parser()
     args = parser.parse_args(list(argv) if argv is not None else None)
@@ -461,6 +612,8 @@ def run_cli(argv: Sequence[str] | None = None, *, cwd: Path | None = None) -> in
         return _cmd_test(args, work_dir)
     if args.command == "roadmap":
         return _cmd_roadmap(args, work_dir)
+    if args.command == "secret":
+        return _cmd_secret(args, work_dir, global_env=global_env)
 
     parser.print_help()
     return 0

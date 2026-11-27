@@ -4,37 +4,81 @@ from pathlib import Path
 
 import pytest
 
-from spechatch.settings import SpechatchSettings, get_settings
+from spechatch.settings import SpechatchSettings, get_settings, load_settings
 
 
-def test_settings_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_settings_defaults(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     for var in (
         "SPECHATCH_URL",
         "SPECHATCH_CONFIG",
+        "SPECHATCH_API_KEY",
         "SPECHATCH_API_TOKEN",
         "SPECHATCH_DATABASE_URL",
+        "SPECHATCH_TABLE_PREFIX",
+        "SPECHATCH_AUTH_ENABLED",
     ):
         monkeypatch.delenv(var, raising=False)
-    get_settings.cache_clear()
 
-    settings = get_settings()
+    settings = load_settings(cwd=tmp_path, global_env=tmp_path / "no-global.env")
     assert isinstance(settings, SpechatchSettings)
     assert settings.url == "http://127.0.0.1:8787"
     assert settings.config == Path("spechatch.project.yml")
+    assert settings.api_key is None
     assert settings.api_token is None
+    assert settings.effective_api_key is None
     assert settings.database_url is None
+    assert settings.table_prefix == "spechatch_"
+    assert settings.auth_enabled is False
 
 
 def test_settings_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SPECHATCH_URL", "https://spechatch.internal")
     monkeypatch.setenv("SPECHATCH_CONFIG", "custom/project.yml")
-    monkeypatch.setenv("SPECHATCH_API_TOKEN", "secret-token")
+    monkeypatch.setenv("SPECHATCH_API_KEY", "shk_env_key")
     monkeypatch.setenv("SPECHATCH_DATABASE_URL", "postgresql://localhost/spechatch")
+    monkeypatch.setenv("SPECHATCH_TABLE_PREFIX", "custom_")
+    monkeypatch.setenv("SPECHATCH_AUTH_ENABLED", "true")
     get_settings.cache_clear()
 
     settings = get_settings()
     assert settings.url == "https://spechatch.internal"
     assert settings.config == Path("custom/project.yml")
-    assert settings.api_token == "secret-token"
+    assert settings.effective_api_key == "shk_env_key"
     assert settings.database_url == "postgresql://localhost/spechatch"
+    assert settings.table_prefix == "custom_"
+    assert settings.auth_enabled is True
     get_settings.cache_clear()
+
+
+def test_settings_multi_env_file_precedence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for var in ("SPECHATCH_URL", "SPECHATCH_API_KEY", "SPECHATCH_API_TOKEN"):
+        monkeypatch.delenv(var, raising=False)
+
+    global_env = tmp_path / "global.env"
+    global_env.write_text(
+        "SPECHATCH_URL=https://global.internal\nSPECHATCH_API_KEY=shk_global\n",
+        encoding="utf-8",
+    )
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / ".env").write_text("SPECHATCH_URL=https://root.internal\n", encoding="utf-8")
+
+    local_dir = repo / ".spechatch"
+    local_dir.mkdir()
+    (local_dir / ".env").write_text(
+        "SPECHATCH_API_KEY=shk_local_wins\n",
+        encoding="utf-8",
+    )
+
+    # local (.spechatch/.env) overrides root (.env) overrides global
+    settings = load_settings(cwd=repo, global_env=global_env)
+    assert settings.url == "https://root.internal"
+    assert settings.effective_api_key == "shk_local_wins"
+
+    # Process env overrides everything
+    monkeypatch.setenv("SPECHATCH_API_KEY", "shk_process_env_wins")
+    settings_env = load_settings(cwd=repo, global_env=global_env)
+    assert settings_env.effective_api_key == "shk_process_env_wins"
