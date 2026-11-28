@@ -1,6 +1,6 @@
 # spechatch
 
-![Version](https://img.shields.io/badge/version-0.15.0-6366f1)
+![Version](https://img.shields.io/badge/version-0.15.1-6366f1)
 ![Python](https://img.shields.io/badge/python-3.11%2B-3776ab)
 
 **Spec-Driven Development (SDD) CLI & Multi-Project Incubator Server** for human + AI agent teams.

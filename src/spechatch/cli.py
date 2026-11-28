@@ -1821,7 +1821,22 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sec_list.add_argument("--reveal", action="store_true", help="Print plaintext values.")
 
+    _sort_subparsers_alphabetically(parser)
     return parser
+
+
+def _sort_subparsers_alphabetically(parser: argparse.ArgumentParser) -> None:
+    """Sort argparse subcommands alphabetically in both usage choices and help listings."""
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            if isinstance(action.choices, dict):
+                sorted_choices = dict(sorted(action.choices.items(), key=lambda kv: kv[0]))
+                action.choices = sorted_choices
+                action._name_parser_map = sorted_choices
+            action._choices_actions.sort(key=lambda item: item.dest)
+            for sub in action.choices.values():
+                if isinstance(sub, argparse.ArgumentParser):
+                    _sort_subparsers_alphabetically(sub)
 
 
 def run_cli(

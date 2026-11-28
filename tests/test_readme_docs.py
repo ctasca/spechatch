@@ -53,3 +53,19 @@ def test_readme_version_badge_matches_pyproject() -> None:
 
     badge = f"![Version](https://img.shields.io/badge/version-{expected_version}-6366f1)"
     assert badge in readme, f"Expected version badge '{badge}' in README.md"
+
+
+def test_cli_help_commands_are_sorted_alphabetically() -> None:
+    parser = build_parser()
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            choice_keys = list(action.choices.keys())
+            assert choice_keys == sorted(choice_keys)
+            help_keys = [item.dest for item in action._choices_actions]
+            assert help_keys == sorted(help_keys)
+            for sub in action.choices.values():
+                if isinstance(sub, argparse.ArgumentParser):
+                    for sub_action in sub._actions:
+                        if isinstance(sub_action, argparse._SubParsersAction):
+                            sub_keys = list(sub_action.choices.keys())
+                            assert sub_keys == sorted(sub_keys)
