@@ -407,3 +407,23 @@ class IncubatorClient:
             f"/api/spechatch/v1/projects/{project_slug}/webhooks/{webhook_id}",
         )
         return result
+
+    def get_project_settings(self, project_slug: str) -> dict[str, Any]:
+        result: dict[str, Any] = self._request(
+            "GET",
+            f"/api/spechatch/v1/projects/{project_slug}/settings",
+        )
+        return result
+
+    def update_project_settings(
+        self,
+        project_slug: str,
+        *,
+        updates: dict[str, Any],
+    ) -> dict[str, Any]:
+        result: dict[str, Any] = self._request(
+            "PATCH",
+            f"/api/spechatch/v1/projects/{project_slug}/settings",
+            payload=updates,
+        )
+        return result

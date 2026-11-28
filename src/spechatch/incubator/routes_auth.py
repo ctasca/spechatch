@@ -34,6 +34,7 @@ from spechatch.incubator.models import (
     Project,
     ProjectMembership,
     ProjectMemberView,
+    ProjectSettings,
     ProjectView,
     User,
     UserView,
@@ -295,15 +296,17 @@ def create_project(
             detail=f"Project '{payload.slug}' already exists.",
         )
 
+    now = datetime.now(UTC)
     project = Project(
         id=new_id("prj"),
         slug=payload.slug,
         name=payload.name,
         description=payload.description,
         is_active=True,
-        created_at=datetime.now(UTC),
+        created_at=now,
     )
     session.add(project)
+    session.add(ProjectSettings(project_id=project.id, updated_at=now))
     session.commit()
     session.refresh(project)
 

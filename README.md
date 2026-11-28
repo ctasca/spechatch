@@ -1,6 +1,6 @@
 # spechatch
 
-![Version](https://img.shields.io/badge/version-0.11.1-6366f1)
+![Version](https://img.shields.io/badge/version-0.12.0-6366f1)
 ![Python](https://img.shields.io/badge/python-3.11%2B-3776ab)
 
 **Spec-Driven Development (SDD) CLI & Multi-Project Incubator Server** for human + AI agent teams.
@@ -259,9 +259,17 @@ Start the FastAPI incubator server (requires `[incubator]` extra). Automatically
 
 | Option | Description |
 | :--- | :--- |
-| `--host HOST` | Bind host (default `127.0.0.1`). |
+| `--host HOST` | Bind host (default `127.0.0.1`). Non-loopback binds require `SPECHATCH_AUTH_ENABLED=true` unless `--allow-insecure-open-mode` is passed. |
 | `--port PORT` | Bind port (default `8787`). |
 | `--reload` | Enable uvicorn auto-reload for local development. |
+| `--allow-insecure-open-mode` | Explicitly allow non-loopback binding with `SPECHATCH_AUTH_ENABLED=false`. |
+
+#### `spechatch admin <init|reset-password|transfer-superuser>`
+DB-direct operator bootstrap and break-glass recovery commands against `SPECHATCH_DATABASE_URL` (requires `[incubator]` extra; all actions are logged to `auth_audit_events`):
+
+- `spechatch admin init [--username USER] [--full-name NAME] [--key-name LABEL]` — One-time creation of the initial `superuser` and one-time `shk_*` `human` API key (refuses to run if a `superuser` already exists).
+- `spechatch admin reset-password <username> [--rotate-key] [--key-name LABEL]` — Resets the user's Argon2id password via `getpass`; with `--rotate-key`, revokes all prior API keys and mints a fresh one-time `shk_*` key.
+- `spechatch admin transfer-superuser --from <old_user> --to <new_user> [--full-name NAME] [--key-name LABEL]` — Demotes and deactivates `<old_user>` (revoking all their API keys immediately) and promotes or creates `<new_user>` as `superuser` with a fresh one-time `shk_*` key.
 
 #### `spechatch bootstrap`
 Idempotently seed the incubator server's counters (`highest + 1`) and ledger rows from existing local `specs/` on disk.
@@ -406,6 +414,7 @@ All endpoints live under `/api/spechatch/v1`.
 | | `GET /audit` | `superuser` | Query immutable `auth_audit_events` log. |
 | **Projects** | `POST /projects`, `GET /projects` | `superuser` / member | Create or list accessible projects. |
 | | `POST /projects/{slug}/members`, `GET /projects/{slug}/members`, `DELETE /projects/{slug}/members/{user_id}` | `maintainer+` | Manage project memberships & roles. |
+| | `GET /projects/{slug}/settings`, `PATCH /projects/{slug}/settings` | `viewer+` / `owner` | Read or update DB-authoritative project governance settings (enforcement mode, human approvals, lease TTL caps, constitution hash). |
 | **Ledger** | `POST /projects/{slug}/ids` | `developer+` | Atomic monotonic ID allocation (requires `Idempotency-Key` header). |
 | | `POST /projects/{slug}/roadmap`, `GET /projects/{slug}/roadmap` | `developer+` / `viewer+` | Upsert (with DAG cycle detection) or list live roadmap rows. |
 | | `POST /projects/{slug}/specs/{id}/tests` | `developer+` | Record a spec test run bound to `content_hash`. |

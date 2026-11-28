@@ -6,6 +6,7 @@ import asyncio
 import json
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
@@ -28,6 +29,9 @@ from spechatch.incubator.models import (
     EpicProgressView,
     IngestTestsRequest,
     IngestTestsResponse,
+    ProjectSettings,
+    ProjectSettingsUpdateRequest,
+    ProjectSettingsView,
     ProjectWebhook,
     ReviseRequest,
     RevisionView,
@@ -193,7 +197,12 @@ def approve_spec(
 ) -> ApprovalView:
     """Record a human checkpoint approval bound to `phase`, `content_hash`, and `constitution_hash`."""
     project = assert_project_access(session, principal, slug, min_role="maintainer")
-    if get_settings().auth_enabled and principal.actor_type != "human":
+    proj_settings = _get_or_create_project_settings(session, project.id)
+    if (
+        get_settings().auth_enabled
+        and proj_settings.require_human_approval
+        and principal.actor_type != "human"
+    ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Human checkpoint approvals require a 'human' API key (agent/ci keys are forbidden).",
@@ -342,6 +351,15 @@ def claim_spec(
 ) -> ClaimView:
     """Acquire or renew a soft advisory TTL lease on a spec."""
     project = assert_project_access(session, principal, slug, min_role="developer")
+    proj_settings = _get_or_create_project_settings(session, project.id)
+    if payload.ttl_seconds > proj_settings.max_lease_ttl_seconds:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"Requested lease TTL ({payload.ttl_seconds}s) exceeds project maximum "
+                f"({proj_settings.max_lease_ttl_seconds}s)."
+            ),
+        )
     row = _get_spec_or_404(session, project.id, slug, spec_id)
     now = datetime.now(UTC)
 
@@ -494,10 +512,11 @@ def get_project_context(
     parent_epic_view: EpicProgressView | None = None
     upstream_views: list[RoadmapRowView] = []
     active_siblings: list[RoadmapRowView] = []
-    constitution_hash: str | None = None
+    proj_settings = _get_or_create_project_settings(session, project.id)
+    constitution_hash: str | None = proj_settings.active_constitution_hash
 
     for r in all_rows:
-        if r.constitution_hash:
+        if r.constitution_hash and constitution_hash is None:
             constitution_hash = r.constitution_hash
 
     if spec_id:
@@ -751,3 +770,94 @@ def delete_webhook(
         )
     session.delete(hook)
     session.commit()
+
+
+# ==============================================================================
+# DB-Backed Project Governance Settings (`/settings`)
+# ==============================================================================
+
+
+def _get_or_create_project_settings(session: SessionDep, project_id: str) -> ProjectSettings:
+    row = session.get(ProjectSettings, project_id)
+    if row is None:
+        row = ProjectSettings(project_id=project_id, updated_at=datetime.now(UTC))
+        session.add(row)
+        session.commit()
+        session.refresh(row)
+    return row
+
+
+def _to_project_settings_view(row: ProjectSettings) -> ProjectSettingsView:
+    mode: Literal["strict", "advisory"] = (
+        "advisory" if row.enforcement_mode == "advisory" else "strict"
+    )
+    return ProjectSettingsView(
+        project_id=row.project_id,
+        enforcement_mode=mode,
+        require_human_approval=row.require_human_approval,
+        required_approval_phases=parse_json_list(row.required_approval_phases_json),
+        require_tests_for_complete=row.require_tests_for_complete,
+        default_lease_ttl_seconds=row.default_lease_ttl_seconds,
+        max_lease_ttl_seconds=row.max_lease_ttl_seconds,
+        active_constitution_hash=row.active_constitution_hash,
+        updated_at=row.updated_at,
+    )
+
+
+@router.get("/settings", response_model=ProjectSettingsView)
+def get_project_settings(
+    slug: str,
+    session: SessionDep,
+    principal: PrincipalDep,
+) -> ProjectSettingsView:
+    """Return DB-authoritative governance settings for a project (`viewer+`)."""
+    project = assert_project_access(session, principal, slug, min_role="viewer")
+    row = _get_or_create_project_settings(session, project.id)
+    return _to_project_settings_view(row)
+
+
+@router.patch("/settings", response_model=ProjectSettingsView)
+def update_project_settings(
+    slug: str,
+    payload: ProjectSettingsUpdateRequest,
+    session: SessionDep,
+    principal: PrincipalDep,
+) -> ProjectSettingsView:
+    """Update DB-authoritative governance settings for a project (`owner` or `superuser` only)."""
+    project = assert_project_access(session, principal, slug, min_role="owner")
+    row = _get_or_create_project_settings(session, project.id)
+
+    new_default_ttl = (
+        payload.default_lease_ttl_seconds
+        if payload.default_lease_ttl_seconds is not None
+        else row.default_lease_ttl_seconds
+    )
+    new_max_ttl = (
+        payload.max_lease_ttl_seconds
+        if payload.max_lease_ttl_seconds is not None
+        else row.max_lease_ttl_seconds
+    )
+    if new_default_ttl > new_max_ttl:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="default_lease_ttl_seconds cannot exceed max_lease_ttl_seconds.",
+        )
+
+    if payload.enforcement_mode is not None:
+        row.enforcement_mode = payload.enforcement_mode
+    if payload.require_human_approval is not None:
+        row.require_human_approval = payload.require_human_approval
+    if payload.required_approval_phases is not None:
+        row.required_approval_phases_json = json.dumps(list(payload.required_approval_phases))
+    if payload.require_tests_for_complete is not None:
+        row.require_tests_for_complete = payload.require_tests_for_complete
+    row.default_lease_ttl_seconds = new_default_ttl
+    row.max_lease_ttl_seconds = new_max_ttl
+    if payload.active_constitution_hash is not None:
+        row.active_constitution_hash = payload.active_constitution_hash
+    row.updated_at = datetime.now(UTC)
+
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return _to_project_settings_view(row)

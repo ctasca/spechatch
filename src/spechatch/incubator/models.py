@@ -313,6 +313,27 @@ class ProjectWebhook(SQLModel, table=True):
     )
 
 
+class ProjectSettings(SQLModel, table=True):
+    """DB-authoritative per-project governance settings (managed by owner / superuser)."""
+
+    __tablename__: ClassVar[Any] = prefixed_table_name("project_settings")
+    __logical_name__: ClassVar[str] = "project_settings"
+
+    project_id: str = Field(primary_key=True, max_length=64)
+    enforcement_mode: str = Field(default="strict", max_length=32, nullable=False)
+    require_human_approval: bool = Field(default=True, nullable=False)
+    required_approval_phases_json: str = Field(default='["plan", "implement"]', nullable=False)
+    require_tests_for_complete: bool = Field(default=True, nullable=False)
+    default_lease_ttl_seconds: int = Field(default=1800, nullable=False)
+    max_lease_ttl_seconds: int = Field(default=7200, nullable=False)
+    active_constitution_hash: str | None = Field(default=None, max_length=64, nullable=True)
+    updated_at: datetime = Field(
+        default_factory=lambda: datetime.now(UTC),
+        sa_type=DateTime(timezone=True),
+        nullable=False,
+    )
+
+
 _PREFIXED_MODELS: tuple[tuple[type[SQLModel], str], ...] = (
     (User, "users"),
     (ApiKey, "api_keys"),
@@ -326,6 +347,7 @@ _PREFIXED_MODELS: tuple[tuple[type[SQLModel], str], ...] = (
     (SpecApproval, "spec_approvals"),
     (SpecRevision, "spec_revisions"),
     (ProjectWebhook, "project_webhooks"),
+    (ProjectSettings, "project_settings"),
 )
 
 
@@ -683,3 +705,27 @@ class WebhookView(BaseModel):
     has_secret: bool = False
     is_active: bool = True
     created_at: datetime
+
+
+class ProjectSettingsView(BaseModel):
+    project_id: str
+    enforcement_mode: Literal["strict", "advisory"] = "strict"
+    require_human_approval: bool = True
+    required_approval_phases: list[str] = PydanticField(
+        default_factory=lambda: ["plan", "implement"]
+    )
+    require_tests_for_complete: bool = True
+    default_lease_ttl_seconds: int = 1800
+    max_lease_ttl_seconds: int = 7200
+    active_constitution_hash: str | None = None
+    updated_at: datetime
+
+
+class ProjectSettingsUpdateRequest(BaseModel):
+    enforcement_mode: Literal["strict", "advisory"] | None = None
+    require_human_approval: bool | None = None
+    required_approval_phases: list[ApprovalPhase] | None = None
+    require_tests_for_complete: bool | None = None
+    default_lease_ttl_seconds: int | None = PydanticField(default=None, ge=60, le=86400)
+    max_lease_ttl_seconds: int | None = PydanticField(default=None, ge=60, le=86400)
+    active_constitution_hash: str | None = None

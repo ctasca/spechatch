@@ -457,7 +457,24 @@ def _cmd_bootstrap(args: argparse.Namespace, cwd: Path, *, global_env: Path | No
     return 0
 
 
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
 def _cmd_serve(args: argparse.Namespace) -> int:
+    settings = get_settings()
+    if (
+        not settings.auth_enabled
+        and args.host not in _LOOPBACK_HOSTS
+        and not getattr(args, "allow_insecure_open_mode", False)
+    ):
+        print(
+            f"Error: Refusing to bind '{args.host}' with SPECHATCH_AUTH_ENABLED=false "
+            "(unauthenticated superuser open mode). Set SPECHATCH_AUTH_ENABLED=true or "
+            "pass --allow-insecure-open-mode explicitly.",
+            file=sys.stderr,
+        )
+        return 1
+
     try:
         import uvicorn
     except ImportError:
@@ -475,6 +492,241 @@ def _cmd_serve(args: argparse.Namespace) -> int:
         port=args.port,
         reload=args.reload,
     )
+    return 0
+
+
+def _cmd_admin(args: argparse.Namespace) -> int:
+    if args.subcommand not in ("init", "reset-password", "transfer-superuser"):
+        print(
+            "Error: specify 'init', 'reset-password', or 'transfer-superuser' after 'spechatch admin'.",
+            file=sys.stderr,
+        )
+        return 1
+
+    try:
+        from datetime import UTC, datetime
+
+        from sqlmodel import Session, select
+
+        from spechatch.incubator.crypto import generate_api_key, hash_password, new_id
+        from spechatch.incubator.database import get_db_engine, run_migrations
+        from spechatch.incubator.dependencies import record_auth_audit_event
+        from spechatch.incubator.models import ApiKey, User
+        from spechatch.incubator.permissions import ROLE_MEMBER, ROLE_SUPERUSER
+    except ImportError:
+        print(
+            "Error: incubator server dependencies are not installed. "
+            "Install them with 'uv sync --extra incubator' or 'pip install spechatch[incubator]'.",
+            file=sys.stderr,
+        )
+        return 1
+
+    settings = get_settings()
+    run_migrations("head", database_url=settings.effective_database_url)
+    engine = get_db_engine(settings.effective_database_url)
+
+    def _prompt_password() -> str | None:
+        pw = getpass.getpass("Password (min 8 chars): ")
+        if len(pw) < 8:
+            print("Error: Password must be at least 8 characters long.", file=sys.stderr)
+            return None
+        confirm = getpass.getpass("Confirm password: ")
+        if pw != confirm:
+            print("Error: Passwords do not match.", file=sys.stderr)
+            return None
+        return pw
+
+    def _revoke_user_keys(session: Session, target_user_id: str, now: datetime) -> int:
+        keys = session.exec(
+            select(ApiKey).where(ApiKey.user_id == target_user_id, ApiKey.revoked_at == None)  # noqa: E711
+        ).all()
+        for k in keys:
+            k.revoked_at = now
+            session.add(k)
+        return len(keys)
+
+    with Session(engine) as session:
+        now = datetime.now(UTC)
+
+        if args.subcommand == "init":
+            existing_super = session.exec(select(User).where(User.role == ROLE_SUPERUSER)).first()
+            if existing_super is not None:
+                print(
+                    f"Error: A superuser ('{existing_super.username}') already exists in this database. "
+                    "Use 'spechatch admin reset-password' or 'spechatch admin transfer-superuser' for recovery.",
+                    file=sys.stderr,
+                )
+                return 1
+
+            username = (args.username or "").strip()
+            if not username:
+                entered = input("Superuser username [admin]: ").strip()
+                username = entered or "admin"
+
+            if session.exec(select(User).where(User.username == username)).first() is not None:
+                print(f"Error: User '{username}' already exists.", file=sys.stderr)
+                return 1
+
+            full_name = (args.full_name or "").strip()
+            if not full_name:
+                entered_name = input(f"Full name [{username}]: ").strip()
+                full_name = entered_name or username
+
+            password = _prompt_password()
+            if password is None:
+                return 1
+
+            user_id = new_id("usr")
+            user = User(
+                id=user_id,
+                username=username,
+                full_name=full_name,
+                role=ROLE_SUPERUSER,
+                password_hash=hash_password(password),
+                is_active=True,
+                created_at=now,
+            )
+            plaintext, prefix, key_hash = generate_api_key()
+            api_key = ApiKey(
+                id=new_id("key"),
+                user_id=user_id,
+                name=args.key_name,
+                key_prefix=prefix,
+                key_hash=key_hash,
+                actor_type="human",
+                created_at=now,
+            )
+            session.add(user)
+            session.add(api_key)
+            session.commit()
+            record_auth_audit_event(
+                session,
+                actor_id="cli:admin",
+                actor_role=ROLE_SUPERUSER,
+                auth_method="db_cli",
+                action="admin.init",
+                resource=f"user:{username}",
+                ip="127.0.0.1",
+                status_code=201,
+            )
+
+            print(f"Created superuser '{username}' (id={user_id})")
+            print(f"API key (save now — shown ONCE): {plaintext}")
+            print("Tip: store it with 'spechatch secret put API_KEY'")
+            return 0
+
+        if args.subcommand == "reset-password":
+            target = session.exec(select(User).where(User.username == args.username)).first()
+            if target is None:
+                print(f"Error: User '{args.username}' not found.", file=sys.stderr)
+                return 1
+
+            password = _prompt_password()
+            if password is None:
+                return 1
+
+            target.password_hash = hash_password(password)
+            session.add(target)
+
+            new_plaintext: str | None = None
+            revoked_count = 0
+            if args.rotate_key:
+                revoked_count = _revoke_user_keys(session, target.id, now)
+                new_plaintext, prefix, key_hash = generate_api_key()
+                session.add(
+                    ApiKey(
+                        id=new_id("key"),
+                        user_id=target.id,
+                        name=args.key_name,
+                        key_prefix=prefix,
+                        key_hash=key_hash,
+                        actor_type="human",
+                        created_at=now,
+                    )
+                )
+
+            session.commit()
+            record_auth_audit_event(
+                session,
+                actor_id="cli:admin",
+                actor_role=ROLE_SUPERUSER,
+                auth_method="db_cli",
+                action="admin.reset_password",
+                resource=f"user:{target.username}",
+                ip="127.0.0.1",
+                status_code=200,
+            )
+            print(f"Updated password for '{target.username}'.")
+            if new_plaintext is not None:
+                print(f"Revoked {revoked_count} previous API key(s).")
+                print(f"New API key (save now — shown ONCE): {new_plaintext}")
+            return 0
+
+        # transfer-superuser
+        old_user = session.exec(select(User).where(User.username == args.from_user)).first()
+        if old_user is None or old_user.role != ROLE_SUPERUSER:
+            print(f"Error: Active superuser '{args.from_user}' not found.", file=sys.stderr)
+            return 1
+        if args.from_user == args.to_user:
+            print("Error: --from and --to must be different users.", file=sys.stderr)
+            return 1
+
+        revoked_old = _revoke_user_keys(session, old_user.id, now)
+        old_user.role = ROLE_MEMBER
+        old_user.is_active = False
+        session.add(old_user)
+
+        new_user = session.exec(select(User).where(User.username == args.to_user)).first()
+        if new_user is None:
+            password = _prompt_password()
+            if password is None:
+                return 1
+            new_user_id = new_id("usr")
+            new_user = User(
+                id=new_user_id,
+                username=args.to_user,
+                full_name=(args.full_name or args.to_user).strip(),
+                role=ROLE_SUPERUSER,
+                password_hash=hash_password(password),
+                is_active=True,
+                created_at=now,
+            )
+            session.add(new_user)
+        else:
+            new_user_id = new_user.id
+            new_user.role = ROLE_SUPERUSER
+            new_user.is_active = True
+            session.add(new_user)
+
+        plaintext, prefix, key_hash = generate_api_key()
+        session.add(
+            ApiKey(
+                id=new_id("key"),
+                user_id=new_user_id,
+                name=args.key_name,
+                key_prefix=prefix,
+                key_hash=key_hash,
+                actor_type="human",
+                created_at=now,
+            )
+        )
+        session.commit()
+        record_auth_audit_event(
+            session,
+            actor_id="cli:admin",
+            actor_role=ROLE_SUPERUSER,
+            auth_method="db_cli",
+            action="admin.transfer_superuser",
+            resource=f"user:{args.from_user}->{args.to_user}",
+            ip="127.0.0.1",
+            status_code=200,
+        )
+
+    print(
+        f"Transferred superuser from '{args.from_user}' (deactivated, {revoked_old} key(s) revoked) "
+        f"to '{args.to_user}'."
+    )
+    print(f"New API key for '{args.to_user}' (save now — shown ONCE): {plaintext}")
     return 0
 
 
@@ -1156,6 +1408,61 @@ def build_parser() -> argparse.ArgumentParser:
     serve_parser.add_argument("--host", default="127.0.0.1", help="Bind host (default 127.0.0.1).")
     serve_parser.add_argument("--port", type=int, default=8787, help="Bind port (default 8787).")
     serve_parser.add_argument("--reload", action="store_true", help="Enable auto-reload for dev.")
+    serve_parser.add_argument(
+        "--allow-insecure-open-mode",
+        action="store_true",
+        help="Explicitly allow binding a non-loopback host with SPECHATCH_AUTH_ENABLED=false.",
+    )
+
+    admin_parser = subparsers.add_parser(
+        "admin",
+        help="Incubator database administration commands (initial superuser setup).",
+    )
+    admin_sub = admin_parser.add_subparsers(dest="subcommand")
+    admin_init = admin_sub.add_parser(
+        "init",
+        help="One-time interactive creation of the initial superuser and human API key.",
+    )
+    admin_init.add_argument("--username", default=None, help="Superuser username (default prompt).")
+    admin_init.add_argument("--full-name", default=None, help="Superuser full name.")
+    admin_init.add_argument(
+        "--key-name",
+        default="initial-admin-key",
+        help="Label for the initial human API key.",
+    )
+    admin_reset = admin_sub.add_parser(
+        "reset-password",
+        help="Reset a user's password directly in the DB and optionally rotate their API keys.",
+    )
+    admin_reset.add_argument("username", help="Username to reset.")
+    admin_reset.add_argument(
+        "--rotate-key",
+        action="store_true",
+        help="Revoke all existing API keys for this user and mint a fresh one-time key.",
+    )
+    admin_reset.add_argument(
+        "--key-name",
+        default="rotated-admin-key",
+        help="Label for the newly rotated API key.",
+    )
+    admin_transfer = admin_sub.add_parser(
+        "transfer-superuser",
+        help="Deactivate a departing superuser (revoking all keys) and promote/create a replacement.",
+    )
+    admin_transfer.add_argument(
+        "--from", dest="from_user", required=True, help="Departing superuser username."
+    )
+    admin_transfer.add_argument(
+        "--to", dest="to_user", required=True, help="Replacement superuser username."
+    )
+    admin_transfer.add_argument(
+        "--full-name", default=None, help="Full name if creating a brand-new replacement user."
+    )
+    admin_transfer.add_argument(
+        "--key-name",
+        default="transferred-admin-key",
+        help="Label for the replacement superuser's new API key.",
+    )
 
     approve_parser = subparsers.add_parser(
         "approve",
@@ -1365,6 +1672,8 @@ def run_cli(
         return _cmd_bootstrap(args, work_dir, global_env=global_env)
     if args.command == "serve":
         return _cmd_serve(args)
+    if args.command == "admin":
+        return _cmd_admin(args)
     if args.command == "approve":
         return _cmd_approve(args, work_dir, global_env=global_env)
     if args.command == "revise":

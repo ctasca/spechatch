@@ -161,11 +161,15 @@ def load_settings(
     for env_file in readable_files:
         merged.update(_load_dotenv_layer("SPECHATCH_", env_file))
         if prefixed_env:
-            merged.update(_load_dotenv_layer(prefixed_env, env_file))
+            prefixed_vals = _load_dotenv_layer(prefixed_env, env_file)
+            prefixed_vals.pop("auth_enabled", None)
+            merged.update(prefixed_vals)
 
     merged.update(_load_env_layer("SPECHATCH_"))
     if prefixed_env:
-        merged.update(_load_env_layer(prefixed_env))
+        prefixed_env_vals = _load_env_layer(prefixed_env)
+        prefixed_env_vals.pop("auth_enabled", None)
+        merged.update(prefixed_env_vals)
 
     return SpechatchSettings.model_validate(merged)
 
