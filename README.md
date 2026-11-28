@@ -1,6 +1,8 @@
-# spechatch
+<p>
+  <img src="media/spechatch-logo.svg" alt="spechatch — Spec-Driven Incubator" width="340" />
+</p>
 
-![Version](https://img.shields.io/badge/version-0.15.1-6366f1)
+![Version](https://img.shields.io/badge/version-0.15.2-6366f1)
 ![Python](https://img.shields.io/badge/python-3.11%2B-3776ab)
 
 **Spec-Driven Development (SDD) CLI & Multi-Project Incubator Server** for human + AI agent teams.
