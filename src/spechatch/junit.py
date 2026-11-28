@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import shlex
+import subprocess
+import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from pydantic import BaseModel, Field
 
+from spechatch.config import ProjectConfig
 from spechatch.specs import SpecRecord
 
 
@@ -157,3 +161,89 @@ def attribute_cases_to_specs(
                 )
             )
     return attributions
+
+
+def detect_git_commit_and_branch(cwd: Path) -> tuple[str | None, str | None]:
+    """Return `(short_commit_sha, current_branch)` from Git, or `(None, None)` outside a repo."""
+    commit: str | None = None
+    branch: str | None = None
+    try:
+        c_proc = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if c_proc.returncode == 0 and c_proc.stdout.strip():
+            commit = c_proc.stdout.strip()
+        b_proc = subprocess.run(
+            ["git", "branch", "--show-current"],
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if b_proc.returncode == 0 and b_proc.stdout.strip():
+            branch = b_proc.stdout.strip()
+    except OSError:
+        pass
+    return commit, branch
+
+
+def run_configured_runners(
+    config: ProjectConfig,
+    cwd: Path,
+    *,
+    runner_filter: str | None = None,
+) -> tuple[list[JUnitCase], list[str], bool]:
+    """Execute configured `tests.runners` into temp JUnit XML files and return `(cases, errors, any_failed)`."""
+    if not config.tests.runners:
+        raise JUnitParseError(
+            "No test runners configured under 'tests.runners' in spechatch.project.yml."
+        )
+
+    if runner_filter:
+        if runner_filter not in config.tests.runners:
+            valid = ", ".join(sorted(config.tests.runners.keys()))
+            raise JUnitParseError(
+                f"Unknown test runner '{runner_filter}'. Configured runners: {valid}"
+            )
+        selected = {runner_filter: config.tests.runners[runner_filter]}
+    else:
+        selected = dict(config.tests.runners)
+
+    all_cases: list[JUnitCase] = []
+    errors: list[str] = []
+    any_failed = False
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp_root = Path(tmpdir)
+        for runner_name, runner_cfg in selected.items():
+            report_path = tmp_root / f"{runner_name}.xml"
+            cmd_str = (
+                runner_cfg.command.replace("{targets}", "")
+                .replace("{report}", shlex.quote(str(report_path)))
+                .strip()
+            )
+            proc = subprocess.run(
+                cmd_str,
+                shell=True,
+                cwd=cwd,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if proc.returncode != 0:
+                any_failed = True
+
+            if report_path.is_file():
+                all_cases.extend(parse_junit_files([report_path]))
+            elif proc.returncode != 0:
+                detail = (proc.stderr or proc.stdout).strip().splitlines()
+                tail = detail[-1] if detail else f"exit code {proc.returncode}"
+                errors.append(
+                    f"Runner '{runner_name}' failed without producing JUnit XML ({tail})."
+                )
+
+    return all_cases, errors, any_failed

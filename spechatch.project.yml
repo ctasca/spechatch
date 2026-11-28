@@ -89,7 +89,7 @@ tests:
   - nice-to-have
   runners:
     pytest:
-      command: uv run pytest {targets} --junitxml={report}
+      command: uv run --extra incubator pytest {targets} --junitxml={report}
 statuses:
   default: draft
   definitions:

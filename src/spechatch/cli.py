@@ -36,7 +36,13 @@ from spechatch.hooks import (
     run_hooks,
     uninstall_git_hooks,
 )
-from spechatch.junit import JUnitParseError, attribute_cases_to_specs, parse_junit_files
+from spechatch.junit import (
+    JUnitParseError,
+    attribute_cases_to_specs,
+    detect_git_commit_and_branch,
+    parse_junit_files,
+    run_configured_runners,
+)
 from spechatch.roadmap import diff_roadmap, sync_roadmap
 from spechatch.runner import validate_specs
 from spechatch.scanner import build_config_from_scan, scan_repository
@@ -1088,7 +1094,72 @@ def _cmd_test_ingest(
     return 1 if regressed else 0
 
 
+def _cmd_test_run(
+    args: argparse.Namespace,
+    cwd: Path,
+    *,
+    global_env: Path | None = None,
+) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        cases, runner_errors, any_failed = run_configured_runners(
+            config, cwd, runner_filter=getattr(args, "runner", None)
+        )
+    except JUnitParseError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    for err in runner_errors:
+        print(f"Error: {err}", file=sys.stderr)
+
+    specs, _ = discover_specs(config, cwd)
+    attributions = attribute_cases_to_specs(cases, specs)
+    regressed = [a for a in attributions if a.failed_count > 0]
+
+    for item in attributions:
+        label = "REGRESSED" if item.failed_count > 0 else "HEALTHY"
+        print(
+            f"[{label}] {item.spec_id}: {item.executed_count} executed, {item.failed_count} failed"
+        )
+        for test_id in item.failed_tests:
+            print(f"  - {test_id}")
+
+    if args.remote and attributions:
+        auto_commit, auto_branch = detect_git_commit_and_branch(cwd)
+        commit_sha = args.commit or auto_commit
+        branch = args.branch or auto_branch
+        client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+        try:
+            res = client.ingest_tests(
+                config.project,
+                commit_sha=commit_sha,
+                branch=branch,
+                results=[a.model_dump() for a in attributions],
+            )
+            print(
+                f"Ingested {res['specs_updated']} spec(s) to incubator "
+                f"({len(res['regressed_spec_ids'])} regressed, {len(res['healthy_spec_ids'])} healthy)."
+            )
+        except IncubatorClientError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+    print(
+        f"Ran tests: {len(cases)} case(s) across {len(attributions)} spec(s): "
+        f"{len(regressed)} regressed."
+    )
+    return 1 if (any_failed or runner_errors or regressed) else 0
+
+
 def _cmd_test(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    if args.spec_id == "run":
+        return _cmd_test_run(args, cwd, global_env=global_env)
     if args.spec_id == "ingest" or args.junit:
         return _cmd_test_ingest(args, cwd, global_env=global_env)
 
@@ -1656,6 +1727,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     test_parser.add_argument("--commit", default=None, help="Git commit SHA for JUnit ingest.")
     test_parser.add_argument("--branch", default=None, help="Git branch name for JUnit ingest.")
+    test_parser.add_argument(
+        "--runner",
+        default=None,
+        help="Optional configured test runner name to execute (use with 'spechatch test run').",
+    )
     test_parser.add_argument(
         "--remote",
         action="store_true",

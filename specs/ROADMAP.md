@@ -27,6 +27,7 @@
 | `000012` | [Incubator Security Hardening, Interactive Superuser Setup, and DB-Backed Project Settings](000012-incubator-security-hardening-interactive-superuser-setup-and/specification.md) | `done` | - | `0.12.0` | 4/4 | 2026-11-28 12:37 |
 | `000013` | [Create Blueprint Scaffolding Command](000013-create-blueprint-scaffolding-command/specification.md) | `done` | - | `0.13.0` | 3/3 | 2026-11-28 13:36 |
 | `000014` | [Unified Safe Markdown Template Overrides for Specs and Constitution](000014-unified-safe-markdown-template-overrides-for-specs-and-const/specification.md) | `done` | - | `0.14.0` | 3/3 | 2026-11-28 13:51 |
+| `000015` | [Unified Test Runner and Remote Health Ingest Command](000015-unified-test-runner-and-remote-health-ingest-command/specification.md) | `done` | - | `0.15.0` | 3/3 | 2026-11-28 14:12 |
 
 ## Bugfixes
 

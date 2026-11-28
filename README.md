@@ -1,6 +1,6 @@
 # spechatch
 
-![Version](https://img.shields.io/badge/version-0.14.1-6366f1)
+![Version](https://img.shields.io/badge/version-0.15.0-6366f1)
 ![Python](https://img.shields.io/badge/python-3.11%2B-3776ab)
 
 **Spec-Driven Development (SDD) CLI & Multi-Project Incubator Server** for human + AI agent teams.
@@ -203,12 +203,17 @@ Parse `tasks.md` checkboxes and print granular completion (`tasks_done/tasks_tot
 | :--- | :--- |
 | `--remote` | Upsert updated task progress to the incubator ledger. |
 
-#### `spechatch test [spec_id]` & `spechatch test ingest`
-Validate specs locally or ingest CI JUnit XML reports for regression attribution.
+#### `spechatch test [spec_id]`, `spechatch test run` & `spechatch test ingest`
+Validate specs locally, run configured test runners with automatic JUnit attribution, or ingest pre-built CI JUnit XML reports.
 
 - **Local Spec Validation:** `spechatch test [spec_id] [--run-linked]`
   - Validates YAML frontmatter, required multi-artifacts, Clarify `[NEEDS CLARIFICATION]` markers, and dead test links.
   - `--run-linked` executes linked test commands declared in spec frontmatter and enforces the non-empty JUnit execution gate (`executed_count > 0`).
+- **One-Command Run & Health Sync (Language-Agnostic):** `spechatch test run [--runner NAME] [--commit SHA] [--branch NAME] [--remote]`
+  - Executes all configured `tests.runners` from `spechatch.project.yml` (Python, Vitest, Playwright, Go, Rust, etc.) into temporary JUnit XML file(s), auto-detects Git commit & branch, attributes results to linked specs, and with `--remote` updates live spec `health` (`untested` → `healthy` | `regressed`) in the incubator DB in one step:
+  ```bash
+  uv run --extra incubator spechatch test run --remote
+  ```
 - **CI JUnit Regression Attribution:** `spechatch test ingest --junit <path_or_glob> [--junit ...] [--commit SHA] [--branch NAME] [--remote]`
   - Parses standard JUnit XML reports (`pytest`, `vitest`, `jest`, `playwright`, `go test`, `cargo nextest`) and maps passing/failing test cases back to linked specs.
   - Exits `1` if any spec regressed; with `--remote`, pushes attribution to `POST /tests/ingest`, updates live `health` (`untested` → `healthy` | `regressed`), and triggers `spec.regressed` SSE & webhook alerts.
