@@ -32,6 +32,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | `BUG-0001` | [Replace roadmap milestone with version and include time in timestamps](bugfixes/BUG-0001-replace-roadmap-milestone-with-version-and-include-time-in-t.md) | `done` | `0.4.1` | 2026-11-27 14:58 |
 | `BUG-0002` | [Group roadmap by kind and remove duplicate epic rows](bugfixes/BUG-0002-group-roadmap-by-kind-and-remove-duplicate-epic-rows.md) | `done` | `0.5.1` | 2026-11-27 15:31 |
+| `BUG-0003` | [Expose HTTPBearer security scheme in OpenAPI for Swagger UI Authorize button](bugfixes/BUG-0003-expose-httpbearer-security-scheme-in-openapi-for-swagger-ui.md) | `done` | `0.12.2` | 2026-11-28 13:18 |
 
 ## Hotfixes
 

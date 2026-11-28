@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlmodel import Session, select
 
 from spechatch.incubator.crypto import hash_password, hash_secret, new_id, secrets_match
@@ -119,20 +120,31 @@ def resolve_principal_from_api_key(raw_key: str, session: Session) -> Principal:
     )
 
 
+_bearer_scheme = HTTPBearer(
+    auto_error=False,
+    scheme_name="BearerAuth",
+    description="Paste your `shk_...` API key.",
+)
+
+
 def get_current_principal(
     request: Request,
     session: SessionDep,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer_scheme)] = None,
 ) -> Principal:
     """FastAPI dependency resolving caller principal from Bearer API key or open mode."""
     settings = get_settings()
     if not settings.auth_enabled:
         return anonymous_principal()
 
-    auth_header = request.headers.get("authorization", "")
-    if not auth_header.lower().startswith("bearer "):
-        raise unauthorized()
+    token = ""
+    if credentials is not None and credentials.scheme.lower() == "bearer":
+        token = credentials.credentials.strip()
+    else:
+        auth_header = request.headers.get("authorization", "")
+        if auth_header.lower().startswith("bearer "):
+            token = auth_header[7:].strip()
 
-    token = auth_header[7:].strip()
     if not token:
         raise unauthorized()
 

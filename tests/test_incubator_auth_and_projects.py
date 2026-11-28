@@ -44,6 +44,12 @@ def test_auth_rbac_projects_api_keys_and_audit(
         assert r.status_code == 200
         assert r.json() == {"status": "ok", "auth_enabled": True}
 
+        # OpenAPI schema exposes BearerAuth for Swagger UI Authorize button
+        openapi = client.get("/openapi.json").json()
+        schemes = openapi.get("components", {}).get("securitySchemes", {})
+        assert "BearerAuth" in schemes
+        assert schemes["BearerAuth"]["scheme"] == "bearer"
+
         # Protected endpoint without token returns 401
         assert client.get("/api/spechatch/v1/auth/me").status_code == 401
 

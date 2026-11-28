@@ -1,6 +1,6 @@
 # spechatch
 
-![Version](https://img.shields.io/badge/version-0.12.1-6366f1)
+![Version](https://img.shields.io/badge/version-0.12.2-6366f1)
 ![Python](https://img.shields.io/badge/python-3.11%2B-3776ab)
 
 **Spec-Driven Development (SDD) CLI & Multi-Project Incubator Server** for human + AI agent teams.
@@ -402,6 +402,34 @@ All endpoints live under `/api/spechatch/v1`.
 - **Project Roles:** `owner` > `maintainer` > `developer` > `viewer`.
 - **API Keys (`Authorization: Bearer shk_...`):** Stored only as SHA-256 hash + prefix; carry `actor_type` (`human` | `agent` | `ci`). When `SPECHATCH_AUTH_ENABLED=true`, `POST /specs/{id}/approvals` requires `maintainer+` AND `actor_type == "human"`.
 - **Solo Open Mode:** With `SPECHATCH_AUTH_ENABLED=false` (default), all endpoints execute as an anonymous principal with zero auth friction.
+
+### Onboarding a New Developer (Users, Memberships & API Keys)
+
+Using your superuser `shk_*` API key (or interactively via Swagger UI at `http://127.0.0.1:8787/docs` → **Authorize**):
+
+```bash
+export ADMIN_KEY="shk_your_superuser_key"
+
+# 1. Create the user (note the returned "id": "usr_...")
+curl -s -X POST http://127.0.0.1:8787/api/spechatch/v1/users \
+  -H "Authorization: Bearer $ADMIN_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"username":"alice","password":"strong-password-123","full_name":"Alice Dev","role":"member"}'
+
+# 2. Assign the user to a project (role: owner | maintainer | developer | viewer)
+curl -s -X POST http://127.0.0.1:8787/api/spechatch/v1/projects/spechatch/members \
+  -H "Authorization: Bearer $ADMIN_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"user_id":"usr_...","role":"developer"}'
+
+# 3. Issue a personal API key for the user (actor_type: human | agent | ci)
+curl -s -X POST http://127.0.0.1:8787/api/spechatch/v1/users/usr_.../api-keys \
+  -H "Authorization: Bearer $ADMIN_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"alice-laptop","actor_type":"human"}'
+```
+
+The developer then stores the returned `shk_*` key on their machine with `spechatch secret put API_KEY`.
 
 ### Endpoints Reference
 
