@@ -84,3 +84,20 @@ def test_unknown_kind_raises_spec_error(tmp_path: Path) -> None:
     cfg = default_project_config("demo")
     with pytest.raises(SpecError, match="Unknown spec kind"):
         create_spec(cfg, tmp_path, kind="unknown", title="Nope")
+
+
+def test_override_template_safe_double_braces_with_json_code_block(tmp_path: Path) -> None:
+    cfg = default_project_config("demo")
+    tpl_dir = tmp_path / ".spechatch" / "templates"
+    tpl_dir.mkdir(parents=True)
+    (tpl_dir / "bugfix.md").write_text(
+        "---\nid: {{id}}\nkind: {{kind}}\ntitle: {{title}}\nstatus: {{status}}\n---\n\n"
+        "# Safe Bug {{id}} — {{title}}\n\n"
+        '```json\n{"example": "braces", "nested": {"ok": true}}\n```\n',
+        encoding="utf-8",
+    )
+
+    rec = create_spec(cfg, tmp_path, kind="bugfix", title="JSON Safe")
+    content = rec.primary_file.read_text(encoding="utf-8")
+    assert "# Safe Bug BUG-0001 — JSON Safe" in content
+    assert '{"example": "braces", "nested": {"ok": true}}' in content

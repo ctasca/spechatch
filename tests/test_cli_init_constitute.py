@@ -98,3 +98,33 @@ def test_custom_config_env_var(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     assert run_cli(["init", "--project", "env-proj"], cwd=tmp_path) == 0
     assert (tmp_path / "custom" / "spechatch.yml").is_file()
     get_settings.cache_clear()
+
+
+def test_constitute_supports_local_and_explicit_template_overrides(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert run_cli(["init", "--project", "acme"], cwd=tmp_path) == 0
+    capsys.readouterr()
+
+    # 1. Local override at .spechatch/templates/constitution.md
+    tpl_dir = tmp_path / ".spechatch" / "templates"
+    tpl_dir.mkdir(parents=True)
+    (tpl_dir / "constitution.md").write_text(
+        '# Local Constitution for {{project}} (mode={{mode}})\n```json\n{"keep": "braces"}\n```\n',
+        encoding="utf-8",
+    )
+    assert run_cli(["constitute"], cwd=tmp_path) == 0
+    text = (tmp_path / "specs" / "constitution.md").read_text(encoding="utf-8")
+    assert "# Local Constitution for acme (mode=strict)" in text
+    assert '{"keep": "braces"}' in text
+
+    # 2. Explicit --template overrides local template
+    custom = tmp_path / "custom_const.md"
+    custom.write_text("# Explicit {{project}} on {{date}}\n", encoding="utf-8")
+    assert run_cli(["constitute", "--template", str(custom), "--force"], cwd=tmp_path) == 0
+    text2 = (tmp_path / "specs" / "constitution.md").read_text(encoding="utf-8")
+    assert text2.startswith("# Explicit acme on ")
+
+    # 3. Missing --template fails cleanly
+    assert run_cli(["constitute", "--template", "missing.md", "--force"], cwd=tmp_path) == 1
+    assert "Constitution template not found" in capsys.readouterr().err

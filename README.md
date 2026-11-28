@@ -1,6 +1,6 @@
 # spechatch
 
-![Version](https://img.shields.io/badge/version-0.13.0-6366f1)
+![Version](https://img.shields.io/badge/version-0.14.0-6366f1)
 ![Python](https://img.shields.io/badge/python-3.11%2B-3776ab)
 
 **Spec-Driven Development (SDD) CLI & Multi-Project Incubator Server** for human + AI agent teams.
@@ -152,11 +152,12 @@ Generate `spechatch.project.yml` for the current repository.
 | `--force` | Overwrite an existing `spechatch.project.yml`. |
 
 #### `spechatch constitute`
-Generate starter `constitution.md` at `paths.constitution_file` (default `specs/constitution.md`).
+Generate starter `constitution.md` at `paths.constitution_file` (default `specs/constitution.md`). Resolves templates in order: explicit `--template` > `.spechatch/templates/constitution.md` > built-in renderer.
 
 | Option | Description |
 | :--- | :--- |
 | `--scan` | Pre-populate tech stack and tooling sections from a repository scan. |
+| `--template PATH` | Optional path to a custom Markdown template file (`{{project}}`, `{{languages}}`, `{{frameworks}}`, `{{mode}}`, `{{date}}`, etc.). |
 | `--force` | Overwrite an existing constitution file. |
 
 #### `spechatch create blueprint`

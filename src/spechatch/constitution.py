@@ -2,18 +2,59 @@
 
 from __future__ import annotations
 
+from datetime import date
+from pathlib import Path
+
 from spechatch.config import ProjectConfig
 from spechatch.scanner import RepoScanResult
+
+
+class ConstitutionError(Exception):
+    """Raised when a custom constitution template cannot be loaded."""
 
 
 def render_constitution_markdown(
     config: ProjectConfig,
     scan: RepoScanResult | None = None,
+    *,
+    cwd: Path | None = None,
+    template_path: str | None = None,
 ) -> str:
-    """Render a starter Phase 0 constitution.md grounded in config and optional scan."""
+    """Render a starter Phase 0 constitution.md grounded in config, scan, and optional template."""
     languages = ", ".join(scan.languages) if scan and scan.languages else "TBD"
     frameworks = ", ".join(scan.frameworks) if scan and scan.frameworks else "TBD"
     pkg_managers = ", ".join(scan.package_managers) if scan and scan.package_managers else "TBD"
+
+    custom_raw: str | None = None
+    if template_path is not None:
+        tpl_file = Path(template_path)
+        if not tpl_file.is_absolute() and cwd is not None:
+            tpl_file = (cwd / tpl_file).resolve()
+        if not tpl_file.is_file():
+            raise ConstitutionError(f"Constitution template not found: {tpl_file}")
+        custom_raw = tpl_file.read_text(encoding="utf-8")
+    elif cwd is not None:
+        local_override = (cwd / config.paths.templates_dir / "constitution.md").resolve()
+        if local_override.is_file():
+            custom_raw = local_override.read_text(encoding="utf-8")
+
+    if custom_raw is not None:
+        replacements = {
+            "{{project}}": config.project,
+            "{{languages}}": languages,
+            "{{frameworks}}": frameworks,
+            "{{package_managers}}": pkg_managers,
+            "{{mode}}": config.mode,
+            "{{specs_dir}}": config.paths.specs_dir,
+            "{{roadmap_file}}": config.paths.roadmap_file,
+            "{{constitution_file}}": config.paths.constitution_file,
+            "{{test_required_kinds}}": ", ".join(f"`{k}`" for k in config.tests.required),
+            "{{date}}": date.today().isoformat(),
+        }
+        rendered = custom_raw
+        for token, value in replacements.items():
+            rendered = rendered.replace(token, value)
+        return rendered
 
     lines: list[str] = [
         f"# {config.project} — Project Constitution",

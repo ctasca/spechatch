@@ -288,7 +288,11 @@ def _load_override_template(
         "epic_id": ctx.epic_id or "",
         "version": ctx.version or "",
     }
-    return raw.format_map(format_values)
+    rendered = raw
+    for key, value in format_values.items():
+        rendered = rendered.replace(f"{{{{{key}}}}}", value)
+        rendered = rendered.replace(f"{{{key}}}", value)
+    return rendered
 
 
 def render_spec_artifacts(

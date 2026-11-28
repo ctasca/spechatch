@@ -28,7 +28,7 @@ from spechatch.config import (
     load_project_config,
     render_project_config_yaml,
 )
-from spechatch.constitution import render_constitution_markdown
+from spechatch.constitution import ConstitutionError, render_constitution_markdown
 from spechatch.hooks import (
     HookError,
     HookPayload,
@@ -153,7 +153,16 @@ def _cmd_constitute(args: argparse.Namespace, cwd: Path) -> int:
         return 1
 
     scan = scan_repository(cwd) if args.scan else None
-    content = render_constitution_markdown(config, scan=scan)
+    try:
+        content = render_constitution_markdown(
+            config,
+            scan=scan,
+            cwd=cwd,
+            template_path=getattr(args, "template", None),
+        )
+    except ConstitutionError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
 
     const_path.parent.mkdir(parents=True, exist_ok=True)
     const_path.write_text(content, encoding="utf-8")
@@ -1322,6 +1331,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--scan",
         action="store_true",
         help="Scan the repository to pre-populate tech stack details in constitution.md.",
+    )
+    const_parser.add_argument(
+        "--template",
+        default=None,
+        help="Optional path to a custom constitution Markdown template file.",
     )
     const_parser.add_argument(
         "--force",
