@@ -131,3 +131,25 @@ def test_secret_prefix_isolation_and_shared_fallback(tmp_path: Path) -> None:
     assert local_override.key == "SPECHATCH_API_KEY"
     assert local_override.value == "shk_local_unprefixed_3333"
     assert local_override.source == "local"
+
+
+def test_secret_dirs_auto_create_self_gitignore(tmp_path: Path) -> None:
+    global_env = tmp_path / "home_config" / "spechatch" / ".env"
+    local_env = tmp_path / "repo" / ".spechatch" / ".env"
+
+    put_secret("api_key", "shk_global_1234", path=global_env)
+    global_gi = global_env.parent / ".gitignore"
+    assert global_gi.is_file()
+    assert global_gi.read_text(encoding="utf-8") == "# Created by spechatch automatically.\n*\n"
+
+    put_secret("api_key", "shk_local_5678", path=local_env)
+    local_gi = local_env.parent / ".gitignore"
+    assert local_gi.is_file()
+    local_gi_text = local_gi.read_text(encoding="utf-8")
+    assert "*" in local_gi_text
+    assert "!templates/" in local_gi_text
+
+    # Existing custom .gitignore is preserved untouched
+    global_gi.write_text("# custom\n.env\n", encoding="utf-8")
+    put_secret("url", "https://example.test", path=global_env)
+    assert global_gi.read_text(encoding="utf-8") == "# custom\n.env\n"

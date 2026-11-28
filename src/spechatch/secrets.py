@@ -114,6 +114,19 @@ def _read_env_file(path: Path) -> tuple[list[str], dict[str, str]]:
     return lines, entries
 
 
+_GLOBAL_DIR_GITIGNORE = "# Created by spechatch automatically.\n*\n"
+_LOCAL_DIR_GITIGNORE = "# Created by spechatch automatically.\n*\n!templates/\n!templates/**\n"
+
+
+def _ensure_dir_gitignore(directory: Path) -> None:
+    """Create a self-contained `.gitignore` inside a secrets directory if missing."""
+    gitignore_path = directory / ".gitignore"
+    if gitignore_path.exists():
+        return
+    content = _LOCAL_DIR_GITIGNORE if directory.name == ".spechatch" else _GLOBAL_DIR_GITIGNORE
+    gitignore_path.write_text(content, encoding="utf-8")
+
+
 def _write_env_lines(path: Path, lines: list[str]) -> None:
     if not path.parent.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -122,6 +135,7 @@ def _write_env_lines(path: Path, lines: list[str]) -> None:
         except OSError:
             pass
 
+    _ensure_dir_gitignore(path.parent)
     content = "\n".join(lines) + ("\n" if lines else "")
     path.write_text(content, encoding="utf-8")
     try:
