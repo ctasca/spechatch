@@ -26,13 +26,20 @@ from spechatch.incubator.models import (
     ContextResponse,
     EpicNextResponse,
     EpicProgressView,
+    IngestTestsRequest,
+    IngestTestsResponse,
+    ProjectWebhook,
     ReviseRequest,
     RevisionView,
     RoadmapRowView,
     SpecApproval,
     SpecLedgerRow,
     SpecRevision,
+    SpecTestRun,
+    WebhookCreateRequest,
+    WebhookView,
 )
+from spechatch.incubator.notifier import dispatch_webhooks
 from spechatch.incubator.routes_ledger import (
     is_lease_active,
     parse_json_list,
@@ -471,6 +478,7 @@ def get_project_context(
     active_specs = [
         to_roadmap_view(r, now=now) for r in all_rows if _status_category(r.status) == "active"
     ]
+    regressed_specs = [to_roadmap_view(r, now=now) for r in all_rows if r.health == "regressed"]
     active_leases = [
         ClaimView(
             spec_id=r.spec_id,
@@ -520,6 +528,7 @@ def get_project_context(
         project_name=project.name,
         active_specs=active_specs,
         active_leases=active_leases,
+        regressed_specs=regressed_specs,
         focus_spec=focus_view,
         parent_epic=parent_epic_view,
         upstream_dependencies=upstream_views,
@@ -572,3 +581,173 @@ async def stream_events(
             bus.unsubscribe(project.slug, queue)
 
     return StreamingResponse(_event_generator(), media_type="text/event-stream")
+
+
+# ==============================================================================
+# CI JUnit Regression Attribution (`POST /tests/ingest`)
+# ==============================================================================
+
+
+@router.post("/tests/ingest", response_model=IngestTestsResponse)
+def ingest_test_results(
+    slug: str,
+    payload: IngestTestsRequest,
+    session: SessionDep,
+    principal: PrincipalDep,
+) -> IngestTestsResponse:
+    """Ingest CI JUnit attribution results, update live spec health, and emit regression alerts."""
+    project = assert_project_access(session, principal, slug, min_role="developer")
+    now = datetime.now(UTC)
+
+    updated_count = 0
+    regressed_ids: list[str] = []
+    healthy_ids: list[str] = []
+    events_to_dispatch = []
+
+    for item in payload.results:
+        row = session.exec(
+            select(SpecLedgerRow).where(
+                SpecLedgerRow.project_id == project.id,
+                SpecLedgerRow.spec_id == item.spec_id,
+            )
+        ).first()
+        if row is None:
+            continue
+
+        result_str = "fail" if item.failed_count > 0 else "pass"
+        run = SpecTestRun(
+            id=new_id("trn"),
+            project_id=project.id,
+            spec_id=item.spec_id,
+            result=result_str,
+            content_hash=row.content_hash,
+            commit_sha=payload.commit_sha,
+            executed_count=item.executed_count,
+            failed_count=item.failed_count,
+            actor_id=principal.id,
+            created_at=now,
+        )
+        row.test_status = result_str
+        row.updated_at = now
+
+        if item.failed_count > 0:
+            row.health = "regressed"
+            row.last_regression_commit = payload.commit_sha
+            row.last_regression_branch = payload.branch
+            row.last_regression_test = item.failed_tests[0] if item.failed_tests else None
+            regressed_ids.append(item.spec_id)
+            events_to_dispatch.append(
+                get_event_bus().publish(
+                    event="spec.regressed",
+                    project_slug=project.slug,
+                    spec_id=item.spec_id,
+                    actor=principal.username,
+                    next_action=f"Investigate failing test on branch '{payload.branch or 'unknown'}'",
+                    data={
+                        "commit_sha": payload.commit_sha,
+                        "branch": payload.branch,
+                        "failed_count": item.failed_count,
+                        "failed_tests": item.failed_tests,
+                    },
+                )
+            )
+        elif item.executed_count > 0:
+            row.health = "healthy"
+            healthy_ids.append(item.spec_id)
+
+        session.add(run)
+        session.add(row)
+        updated_count += 1
+
+    session.commit()
+
+    for ev in events_to_dispatch:
+        dispatch_webhooks(session, project.id, ev)
+
+    return IngestTestsResponse(
+        project_slug=project.slug,
+        specs_updated=updated_count,
+        regressed_spec_ids=regressed_ids,
+        healthy_spec_ids=healthy_ids,
+    )
+
+
+# ==============================================================================
+# Filtered Actionable Webhooks (`/webhooks`)
+# ==============================================================================
+
+
+def _to_webhook_view(row: ProjectWebhook) -> WebhookView:
+    return WebhookView(
+        id=row.id,
+        project_id=row.project_id,
+        url=row.url,
+        events=parse_json_list(row.events_json),
+        has_secret=bool(row.secret),
+        is_active=row.is_active,
+        created_at=row.created_at,
+    )
+
+
+@router.post("/webhooks", response_model=WebhookView, status_code=status.HTTP_201_CREATED)
+def create_webhook(
+    slug: str,
+    payload: WebhookCreateRequest,
+    session: SessionDep,
+    principal: PrincipalDep,
+) -> WebhookView:
+    """Register a project-scoped filtered webhook endpoint."""
+    project = assert_project_access(session, principal, slug, min_role="maintainer")
+    hook = ProjectWebhook(
+        id=new_id("whk"),
+        project_id=project.id,
+        url=payload.url.strip(),
+        events_json=json.dumps(payload.events),
+        secret=payload.secret,
+        is_active=True,
+        created_at=datetime.now(UTC),
+    )
+    session.add(hook)
+    session.commit()
+    session.refresh(hook)
+    return _to_webhook_view(hook)
+
+
+@router.get("/webhooks", response_model=list[WebhookView])
+def list_webhooks(
+    slug: str,
+    session: SessionDep,
+    principal: PrincipalDep,
+) -> list[WebhookView]:
+    """List registered webhooks for a project (secrets are never returned)."""
+    project = assert_project_access(session, principal, slug, min_role="viewer")
+    rows = session.exec(
+        select(ProjectWebhook)
+        .where(ProjectWebhook.project_id == project.id)
+        .order_by(col(ProjectWebhook.created_at))
+    ).all()
+    return [_to_webhook_view(r) for r in rows]
+
+
+@router.delete("/webhooks/{webhook_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_webhook(
+    slug: str,
+    webhook_id: str,
+    session: SessionDep,
+    principal: PrincipalDep,
+) -> None:
+    """Delete a registered webhook from a project."""
+    project = assert_project_access(session, principal, slug, min_role="maintainer")
+    hook = session.exec(
+        select(ProjectWebhook).where(
+            ProjectWebhook.project_id == project.id,
+            ProjectWebhook.id == webhook_id,
+        )
+    ).first()
+    if hook is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Webhook '{webhook_id}' not found in project '{slug}'.",
+        )
+    session.delete(hook)
+    session.commit()

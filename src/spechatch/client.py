@@ -359,3 +359,51 @@ class IncubatorClient:
             path = f"{path}?spec_id={spec_id}"
         result: dict[str, Any] = self._request("GET", path)
         return result
+
+    def ingest_tests(
+        self,
+        project_slug: str,
+        *,
+        results: list[dict[str, Any]],
+        commit_sha: str | None = None,
+        branch: str | None = None,
+    ) -> dict[str, Any]:
+        result: dict[str, Any] = self._request(
+            "POST",
+            f"/api/spechatch/v1/projects/{project_slug}/tests/ingest",
+            payload={
+                "commit_sha": commit_sha,
+                "branch": branch,
+                "results": results,
+            },
+        )
+        return result
+
+    def create_webhook(
+        self,
+        project_slug: str,
+        *,
+        url: str,
+        events: list[str] | None = None,
+        secret: str | None = None,
+    ) -> dict[str, Any]:
+        result: dict[str, Any] = self._request(
+            "POST",
+            f"/api/spechatch/v1/projects/{project_slug}/webhooks",
+            payload={"url": url, "events": events or [], "secret": secret},
+        )
+        return result
+
+    def list_webhooks(self, project_slug: str) -> list[dict[str, Any]]:
+        result: list[dict[str, Any]] = self._request(
+            "GET",
+            f"/api/spechatch/v1/projects/{project_slug}/webhooks",
+        )
+        return result
+
+    def delete_webhook(self, project_slug: str, webhook_id: str) -> dict[str, Any]:
+        result: dict[str, Any] = self._request(
+            "DELETE",
+            f"/api/spechatch/v1/projects/{project_slug}/webhooks/{webhook_id}",
+        )
+        return result

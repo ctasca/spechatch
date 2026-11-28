@@ -3,13 +3,18 @@ id: E-0002
 kind: epic
 title: Executable Hooks, Staged Verification, Drift Guard, CI Regression Attribution,
   and Webhooks
-status: in_progress
+status: done
+version: 0.11.0
 authors:
 - carlo.tasca
 created: 2026-11-27 17:03
-updated: 2026-11-27 17:03
+updated: 2026-11-28 10:53
 tests:
   required: true
+  pytest:
+  - tests/test_hooks_and_step.py
+  - tests/test_verify_and_drift.py
+  - tests/test_junit_ingest_and_webhooks.py
 ---
 
 # E-0002 — Executable Hooks, Staged Verification, Drift Guard, CI Regression Attribution, and Webhooks
@@ -45,6 +50,6 @@ Deliver `spechatch`'s Phase 3 **Enforcement, Automation, and CI Traceability** l
 
 ## 4. Integration Acceptance Criteria
 
-- [ ] **IAC-1:** WHEN a developer runs `spechatch install-hooks` and stages a commit touching a file owned by a `done` spec without revising the spec, THE SYSTEM SHALL warn in `advisory` mode and block the commit (exit `1`) in `strict` mode.
-- [ ] **IAC-2:** WHEN CI runs `spechatch test ingest --junit report.xml --commit <sha> --branch <branch>` with a failing test linked to a `done` spec, THE SYSTEM SHALL mark that spec's `health` as `regressed` in the incubator ledger and emit a `spec.regressed` SSE/webhook notification.
-- [ ] **IAC-3:** WHEN a project configures `before-spec` / `after-spec` hooks (optionally filtered by `kinds:`) in `spechatch.project.yml`, THE SYSTEM SHALL execute matching hooks deterministically during `spechatch new` and abort on non-zero `before-spec` hook exit codes.
+- [x] **IAC-1:** WHEN a developer runs `spechatch install-hooks` and stages a commit touching a file owned by a `done` spec without revising the spec, THE SYSTEM SHALL warn in `advisory` mode and block the commit (exit `1`) in `strict` mode.
+- [x] **IAC-2:** WHEN CI runs `spechatch test ingest --junit report.xml --commit <sha> --branch <branch>` with a failing test linked to a `done` spec, THE SYSTEM SHALL mark that spec's `health` as `regressed` in the incubator ledger and emit a `spec.regressed` SSE/webhook notification.
+- [x] **IAC-3:** WHEN a project configures `before-spec` / `after-spec` hooks (optionally filtered by `kinds:`) in `spechatch.project.yml`, THE SYSTEM SHALL execute matching hooks deterministically during `spechatch new` and abort on non-zero `before-spec` hook exit codes.

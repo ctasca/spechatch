@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import glob
 import json
 import sys
 from collections.abc import Sequence
@@ -34,6 +35,7 @@ from spechatch.hooks import (
     run_hooks,
     uninstall_git_hooks,
 )
+from spechatch.junit import JUnitParseError, attribute_cases_to_specs, parse_junit_files
 from spechatch.roadmap import diff_roadmap, sync_roadmap
 from spechatch.runner import validate_specs
 from spechatch.scanner import build_config_from_scan, scan_repository
@@ -713,7 +715,83 @@ def _cmd_sync(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = 
     return 0
 
 
-def _cmd_test(args: argparse.Namespace, cwd: Path) -> int:
+def _cmd_test_ingest(
+    args: argparse.Namespace,
+    cwd: Path,
+    *,
+    global_env: Path | None = None,
+) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    raw_patterns: list[str] = list(args.junit or [])
+    if not raw_patterns:
+        print("Error: specify at least one --junit <path_or_glob> file to ingest.", file=sys.stderr)
+        return 1
+
+    xml_paths: list[Path] = []
+    for pattern in raw_patterns:
+        p = Path(pattern)
+        if p.is_absolute():
+            matched = [Path(m) for m in sorted(glob.glob(pattern, recursive=True))]
+        else:
+            matched = [Path(m) for m in sorted(glob.glob(str(cwd / pattern), recursive=True))]
+        xml_paths.extend(m for m in matched if m.is_file())
+
+    if not xml_paths:
+        print(f"Error: no JUnit XML files matched: {', '.join(raw_patterns)}", file=sys.stderr)
+        return 1
+
+    try:
+        cases = parse_junit_files(xml_paths)
+    except JUnitParseError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    specs, _ = discover_specs(config, cwd)
+    attributions = attribute_cases_to_specs(cases, specs)
+
+    regressed = [a for a in attributions if a.failed_count > 0]
+    for item in attributions:
+        label = "REGRESSED" if item.failed_count > 0 else "HEALTHY"
+        print(
+            f"[{label}] {item.spec_id}: {item.executed_count} executed, {item.failed_count} failed"
+        )
+        for test_id in item.failed_tests:
+            print(f"  - {test_id}")
+
+    if args.remote:
+        client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+        try:
+            res = client.ingest_tests(
+                config.project,
+                commit_sha=args.commit,
+                branch=args.branch,
+                results=[a.model_dump() for a in attributions],
+            )
+            print(
+                f"Ingested {res['specs_updated']} spec(s) to incubator "
+                f"({len(res['regressed_spec_ids'])} regressed, {len(res['healthy_spec_ids'])} healthy)."
+            )
+        except IncubatorClientError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+    print(
+        f"Attributed {len(cases)} test case(s) across {len(attributions)} spec(s): "
+        f"{len(regressed)} regressed."
+    )
+    return 1 if regressed else 0
+
+
+def _cmd_test(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    if args.spec_id == "ingest" or args.junit:
+        return _cmd_test_ingest(args, cwd, global_env=global_env)
+
     config_path = _resolve_config_path(args.config, cwd)
     try:
         config = load_project_config(config_path)
@@ -1163,6 +1241,19 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Also execute linked test commands declared in spec frontmatter.",
     )
+    test_parser.add_argument(
+        "--junit",
+        action="append",
+        default=None,
+        help="JUnit XML file path or glob to ingest (use with 'spechatch test ingest').",
+    )
+    test_parser.add_argument("--commit", default=None, help="Git commit SHA for JUnit ingest.")
+    test_parser.add_argument("--branch", default=None, help="Git branch name for JUnit ingest.")
+    test_parser.add_argument(
+        "--remote",
+        action="store_true",
+        help="Push JUnit attribution results to the incubator server.",
+    )
 
     roadmap_parser = subparsers.add_parser(
         "roadmap",
@@ -1287,7 +1378,7 @@ def run_cli(
     if args.command == "sync":
         return _cmd_sync(args, work_dir, global_env=global_env)
     if args.command == "test":
-        return _cmd_test(args, work_dir)
+        return _cmd_test(args, work_dir, global_env=global_env)
     if args.command == "roadmap":
         return _cmd_roadmap(args, work_dir)
     if args.command == "secret":

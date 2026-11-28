@@ -55,6 +55,7 @@ def test_alembic_upgrade_and_downgrade_default_prefix(
         "spechatch_spec_test_runs",
         "spechatch_spec_approvals",
         "spechatch_spec_revisions",
+        "spechatch_project_webhooks",
         "spechatch_alembic_version",
     }.issubset(tables)
 
@@ -65,7 +66,16 @@ def test_alembic_upgrade_and_downgrade_default_prefix(
         "claimed_by",
         "lease_expires_at",
         "constitution_hash",
+        "health",
+        "last_regression_commit",
+        "last_regression_branch",
+        "last_regression_test",
     }.issubset(ledger_cols)
+
+    downgrade_migrations("0003_coordination_and_events", database_url=db_url)
+    tables_003 = set(inspect(engine).get_table_names())
+    assert "spechatch_project_webhooks" not in tables_003
+    assert "spechatch_spec_approvals" in tables_003
 
     downgrade_migrations("0002_ledger_and_counters", database_url=db_url)
     tables_mid = set(inspect(engine).get_table_names())

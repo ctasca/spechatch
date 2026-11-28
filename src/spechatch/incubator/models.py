@@ -205,6 +205,10 @@ class SpecLedgerRow(SQLModel, table=True):
         nullable=True,
     )
     constitution_hash: str | None = Field(default=None, max_length=64, nullable=True)
+    health: str = Field(default="untested", max_length=32, nullable=False)
+    last_regression_commit: str | None = Field(default=None, max_length=64, nullable=True)
+    last_regression_branch: str | None = Field(default=None, max_length=128, nullable=True)
+    last_regression_test: str | None = Field(default=None, nullable=True)
     abandoned_at: datetime | None = Field(
         default=None,
         sa_type=DateTime(timezone=True),
@@ -290,6 +294,25 @@ class SpecRevision(SQLModel, table=True):
     )
 
 
+class ProjectWebhook(SQLModel, table=True):
+    """Project-scoped filtered webhook endpoint with optional HMAC-SHA256 signing secret."""
+
+    __tablename__: ClassVar[Any] = prefixed_table_name("project_webhooks")
+    __logical_name__: ClassVar[str] = "project_webhooks"
+
+    id: str = Field(primary_key=True, max_length=64)
+    project_id: str = Field(index=True, max_length=64, nullable=False)
+    url: str = Field(max_length=512, nullable=False)
+    events_json: str = Field(default="[]", nullable=False)
+    secret: str | None = Field(default=None, max_length=256, nullable=True)
+    is_active: bool = Field(default=True, nullable=False)
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(UTC),
+        sa_type=DateTime(timezone=True),
+        nullable=False,
+    )
+
+
 _PREFIXED_MODELS: tuple[tuple[type[SQLModel], str], ...] = (
     (User, "users"),
     (ApiKey, "api_keys"),
@@ -302,6 +325,7 @@ _PREFIXED_MODELS: tuple[tuple[type[SQLModel], str], ...] = (
     (SpecTestRun, "spec_test_runs"),
     (SpecApproval, "spec_approvals"),
     (SpecRevision, "spec_revisions"),
+    (ProjectWebhook, "project_webhooks"),
 )
 
 
@@ -479,6 +503,10 @@ class RoadmapRowView(BaseModel):
     tasks_total: int
     test_status: str
     test_content_hash: str | None = None
+    health: str = "untested"
+    last_regression_commit: str | None = None
+    last_regression_branch: str | None = None
+    last_regression_test: str | None = None
     abandoned_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
@@ -603,6 +631,7 @@ class ContextResponse(BaseModel):
     project_name: str
     active_specs: list[RoadmapRowView] = PydanticField(default_factory=list)
     active_leases: list[ClaimView] = PydanticField(default_factory=list)
+    regressed_specs: list[RoadmapRowView] = PydanticField(default_factory=list)
     focus_spec: RoadmapRowView | None = None
     parent_epic: EpicProgressView | None = None
     upstream_dependencies: list[RoadmapRowView] = PydanticField(default_factory=list)
@@ -618,3 +647,39 @@ class IncubatorEvent(BaseModel):
     next_action: str | None = None
     data: dict[str, Any] = PydanticField(default_factory=dict)
     timestamp: datetime
+
+
+class IngestSpecResult(BaseModel):
+    spec_id: str = PydanticField(min_length=1, max_length=64)
+    executed_count: int = PydanticField(default=0, ge=0)
+    failed_count: int = PydanticField(default=0, ge=0)
+    failed_tests: list[str] = PydanticField(default_factory=list)
+
+
+class IngestTestsRequest(BaseModel):
+    commit_sha: str | None = None
+    branch: str | None = None
+    results: list[IngestSpecResult] = PydanticField(default_factory=list)
+
+
+class IngestTestsResponse(BaseModel):
+    project_slug: str
+    specs_updated: int
+    regressed_spec_ids: list[str] = PydanticField(default_factory=list)
+    healthy_spec_ids: list[str] = PydanticField(default_factory=list)
+
+
+class WebhookCreateRequest(BaseModel):
+    url: str = PydanticField(min_length=1, max_length=512)
+    events: list[str] = PydanticField(default_factory=list)
+    secret: str | None = PydanticField(default=None, max_length=256)
+
+
+class WebhookView(BaseModel):
+    id: str
+    project_id: str
+    url: str
+    events: list[str] = PydanticField(default_factory=list)
+    has_secret: bool = False
+    is_active: bool = True
+    created_at: datetime
