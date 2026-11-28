@@ -1,1 +1,463 @@
 # spechatch
+
+![Version](https://img.shields.io/badge/version-0.11.1-6366f1)
+![Python](https://img.shields.io/badge/python-3.11%2B-3776ab)
+
+**Spec-Driven Development (SDD) CLI & Multi-Project Incubator Server** for human + AI agent teams.
+
+`spechatch` keeps specifications as the living source of truth across one or many repositories: it scaffolds project constitutions, bundled AI agent skills & rules (Antigravity + Cursor), monotonic spec IDs, deterministic roadmaps, pre-commit spec-to-code drift verification, JUnit CI regression attribution, and an optional stateless FastAPI + Neon PostgreSQL incubator server for multi-developer / multi-agent coordination.
+
+---
+
+## Table of Contents
+
+- [Core Features](#core-features)
+- [Installation](#installation)
+- [Quickstart](#quickstart)
+  - [1. Standalone Local SDD Workflow](#1-standalone-local-sdd-workflow)
+  - [2. Multi-Project Incubator with Neon PostgreSQL](#2-multi-project-incubator-with-neon-postgresql)
+- [CLI Reference](#cli-reference)
+  - [Global Options](#global-options)
+  - [Project & Agent Setup (`init`, `constitute`, `skills`, `rules`, `agents`)](#project--agent-setup)
+  - [Spec Authoring & Local Verification (`new`, `step`, `test`, `verify`, `roadmap`, `install-hooks`)](#spec-authoring--local-verification)
+  - [Secrets Management (`secret`)](#secrets-management)
+  - [Incubator Server & Coordination (`serve`, `bootstrap`, `sync`, `approve`, `revise`, `claim`, `epic`, `context`)](#incubator-server--coordination)
+- [Configuration (`spechatch.project.yml`)](#configuration-spechatchprojectyml)
+- [Secrets & Environment Variables (`SPECHATCH_*`)](#secrets--environment-variables-spechatch_)
+- [Incubator HTTP & SSE API](#incubator-http--sse-api)
+  - [Auth, RBAC & Open Mode](#auth-rbac--open-mode)
+  - [Endpoints Reference](#endpoints-reference)
+- [Docker Deployment](#docker-deployment)
+- [Development & Quality Gates (`Makefile`)](#development--quality-gates-makefile)
+- [Roadmap](#roadmap)
+
+---
+
+## Core Features
+
+- **Zero-Ambiguity Spec Lifecycle:** Multi-artifact specs (`specification.md`, `plan.md`, `tasks.md`) for full features, single-file stubs for `bugfix`, `hotfix`, `brainstorm`, `nice-to-have`, and `code-review`, plus first-class `epic` initiatives with flat child IDs and acyclic `depends_on` DAGs.
+- **Project Constitution & Bundled Agent Packs:** `spechatch init --scan` and `spechatch constitute --scan` ground AI agents in your repository's real stack, test runners, and canonical command entrypoints (`.agents/skills/`, `.agents/rules/`, and `.cursor/rules/*.mdc`).
+- **Deterministic Validation & Pre-Commit Drift Guard:** `spechatch test` and `spechatch verify --staged` enforce frontmatter schemas, Clarify ambiguity gates (`[NEEDS CLARIFICATION]`), dead test-link detection, non-empty JUnit execution (`executed_count > 0`), roadmap sync, and `files:`/`contracts:` spec-to-implementation drift checks (`mode: advisory | strict`).
+- **Multi-Project Incubator Server (`[incubator]` extra):** FastAPI + SQLModel + Alembic (Neon PostgreSQL-first with SQLite dev/test fallback, `SPECHATCH_TABLE_PREFIX`), Argon2id users, SHA-256 `shk_*` API keys (`actor_type: human | agent | ci`), project RBAC, atomic monotonic IDs (`Idempotency-Key`), human-only checkpoint approvals, living revisions with Change Deltas, soft advisory TTL leases, Epics DAG roll-up, live SSE streams, JUnit CI regression attribution (`health: healthy | regressed`), and HMAC-SHA256 signed filtered webhooks.
+- **Project-Scoped Local & Global Secrets:** `spechatch secret` manages `0600`-permissioned `.env` stores (`~/.config/spechatch/.env` with `SPECHATCH_<SECRET_PREFIX>_<KEY>` isolation + `.spechatch/.env` auto-gitignored overrides).
+
+---
+
+## Installation
+
+`spechatch` uses [uv](https://docs.astral.sh/uv/) and requires **Python 3.11+**.
+
+```bash
+# Clone and install core CLI + dev tools
+uv sync
+
+# Install with the FastAPI / SQLModel / Alembic / Neon PostgreSQL incubator server
+uv sync --extra incubator
+```
+
+Or install globally as a CLI tool:
+
+```bash
+uv tool install .
+# With incubator server support:
+uv tool install ".[incubator]"
+```
+
+---
+
+## Quickstart
+
+### 1. Standalone Local SDD Workflow
+
+```bash
+# 1. Scan repository and generate spechatch.project.yml
+uv run spechatch init --scan
+
+# 2. Generate starter specs/constitution.md from your repo stack
+uv run spechatch constitute --scan
+
+# 3. Sync bundled SDD skills & rules (.agents/ and .cursor/rules/*.mdc)
+uv run spechatch agents sync
+
+# 4. Scaffold an epic and a child spec
+uv run spechatch new epic "User Authentication" --author your-handle
+uv run spechatch new spec "JWT Login Flow" --epic E-0001 --version 0.2.0 --author your-handle
+
+# 5. Validate specs, sync specs/ROADMAP.md, and run pre-commit verification
+uv run spechatch test
+uv run spechatch roadmap sync
+uv run spechatch verify
+
+# 6. Optional: install the managed .git/hooks/pre-commit shim
+uv run spechatch install-hooks
+```
+
+### 2. Multi-Project Incubator with Neon PostgreSQL
+
+No local PostgreSQL Docker container is needed — connect directly to [Neon](https://neon.tech/) (or any PostgreSQL 15+ instance).
+
+**Terminal 1 — Store your Neon URL and start the server:**
+
+```bash
+# Saves SPECHATCH_<PREFIX>_DATABASE_URL into ~/.config/spechatch/.env (0600)
+# (or pass --shared to share one Neon DB across all projects)
+uv run --extra incubator spechatch secret put DATABASE_URL
+
+# Starts FastAPI + uvicorn on 127.0.0.1:8787 and runs Alembic migrations (0001-0004) automatically
+uv run --extra incubator spechatch serve
+```
+
+**Terminal 2 — Register the project and bootstrap existing specs:**
+
+```bash
+# Create the project row (SPECHATCH_AUTH_ENABLED defaults to false for local dev)
+curl -s -X POST http://127.0.0.1:8787/api/spechatch/v1/projects \
+  -H "Content-Type: application/json" \
+  -d '{"slug":"my-project","name":"My Project"}'
+
+# Seed monotonic counters (highest + 1) and import existing local specs into the ledger
+uv run --extra incubator spechatch bootstrap
+
+# Query live epic progress and agent orientation context
+uv run --extra incubator spechatch epic status E-0001
+uv run --extra incubator spechatch context
+```
+
+---
+
+## CLI Reference
+
+### Global Options
+
+```text
+spechatch [--version] [--config PATH] <command> [options]
+```
+
+| Flag | Description |
+| :--- | :--- |
+| `--version` | Print installed `spechatch` version and exit. |
+| `--config PATH` | Path to `spechatch.project.yml` (overrides `SPECHATCH_CONFIG`). |
+
+---
+
+### Project & Agent Setup
+
+#### `spechatch init`
+Generate `spechatch.project.yml` for the current repository.
+
+| Option | Description |
+| :--- | :--- |
+| `--scan` | Scan repository languages, frameworks, `Makefile`/entrypoints, test runners, and existing `specs/` layout. |
+| `--project SLUG` | Explicit project slug (defaults to scanned project name or directory name; also derives `secret_prefix`). |
+| `--force` | Overwrite an existing `spechatch.project.yml`. |
+
+#### `spechatch constitute`
+Generate starter `constitution.md` at `paths.constitution_file` (default `specs/constitution.md`).
+
+| Option | Description |
+| :--- | :--- |
+| `--scan` | Pre-populate tech stack and tooling sections from a repository scan. |
+| `--force` | Overwrite an existing constitution file. |
+
+#### `spechatch skills` / `spechatch rules` / `spechatch agents`
+Manage bundled SDD skills (`spechatch-driven-development`, `spechatch-context`, `spechatch-sync-cursor`), rule packs (`spechatch-core`, `gitflow`, `quality-gate`, `release`), canonical command entrypoint rules, and `.cursor/rules/*.mdc` mirrors.
+
+- `spechatch <skills|rules|agents> list` — Show sync status (`in_sync`, `drifted`, `missing`, `unmanaged`).
+- `spechatch <skills|rules|agents> sync [--dry-run] [--diff] [--force]` — Render and write managed files (`<!-- managed-by: spechatch -->`). Never overwrites custom unmanaged rules unless `--force` is passed.
+
+---
+
+### Spec Authoring & Local Verification
+
+#### `spechatch new <kind> <title>`
+Scaffold a new spec using configured counters and templates, executing matching `before-spec` and `after-spec` hooks.
+
+| Option | Description |
+| :--- | :--- |
+| `kind` | Spec kind configured in `paths.kinds` (`epic`, `spec`, `bugfix`, `hotfix`, `brainstorm`, `nice-to-have`, `code-review`, or custom). |
+| `title` | Human-readable spec title. |
+| `--epic ID` | Owning epic ID (e.g. `E-0001`). |
+| `--depends-on IDS` | Comma-separated upstream spec IDs (e.g. `000001,000002`). |
+| `--version VER` | Target or shipped SemVer version (e.g. `0.4.1`). |
+| `--author HANDLE` | Author handle written to frontmatter `authors:`. |
+| `--offline` | Allocate a non-colliding `DRAFT-YYYYMMDD-<slug>` ID without advancing counters (reconcile later with `spechatch sync`). |
+| `--remote` | Atomically allocate the spec ID from the incubator server (`POST /ids` with `Idempotency-Key`) and upsert to `/roadmap`. |
+| `--id ID` | Explicit spec ID override. |
+| `--no-hooks` | Skip configured `before-spec` and `after-spec` hooks. |
+
+#### `spechatch step <spec_id>`
+Parse `tasks.md` checkboxes and print granular completion (`tasks_done/tasks_total`).
+
+| Option | Description |
+| :--- | :--- |
+| `--remote` | Upsert updated task progress to the incubator ledger. |
+
+#### `spechatch test [spec_id]` & `spechatch test ingest`
+Validate specs locally or ingest CI JUnit XML reports for regression attribution.
+
+- **Local Spec Validation:** `spechatch test [spec_id] [--run-linked]`
+  - Validates YAML frontmatter, required multi-artifacts, Clarify `[NEEDS CLARIFICATION]` markers, and dead test links.
+  - `--run-linked` executes linked test commands declared in spec frontmatter and enforces the non-empty JUnit execution gate (`executed_count > 0`).
+- **CI JUnit Regression Attribution:** `spechatch test ingest --junit <path_or_glob> [--junit ...] [--commit SHA] [--branch NAME] [--remote]`
+  - Parses standard JUnit XML reports (`pytest`, `vitest`, `jest`, `playwright`, `go test`, `cargo nextest`) and maps passing/failing test cases back to linked specs.
+  - Exits `1` if any spec regressed; with `--remote`, pushes attribution to `POST /tests/ingest`, updates live `health` (`healthy` | `regressed`), and triggers `spec.regressed` SSE & webhook alerts.
+
+#### `spechatch verify`
+Unified offline pre-commit and CI gate combining spec validation, roadmap drift detection, and staged spec-to-implementation drift checks.
+
+| Option | Description |
+| :--- | :--- |
+| `--staged` | Inspect staged Git files (`git diff --cached`) against `files:` and `contracts:` ownership globs of `complete` specs. |
+| `--run-linked` | Also execute linked test commands declared in spec frontmatter. |
+| `--no-roadmap` | Skip `specs/ROADMAP.md` drift verification. |
+| `--json` | Emit a machine-readable JSON verification report. |
+
+Respects `mode` in `spechatch.project.yml`: exits `1` on findings in `strict` mode; prints warnings and exits `0` in `advisory` mode.
+
+#### `spechatch roadmap`
+- `spechatch roadmap sync [--dry-run]` — Deterministically render `specs/ROADMAP.md` grouped by kind (`Epics`, `Specs`, `Bugfixes`, `Hotfixes`, etc.) with `Version` and `YYYY-MM-DD HH:MM` timestamps.
+- `spechatch roadmap diff` — Exit `1` and show unified diff if `specs/ROADMAP.md` is out of sync with `specs/`.
+
+#### `spechatch install-hooks`
+Install or remove the managed `.git/hooks/pre-commit` shim (`# managed-by: spechatch`, chmod `0755`, supports Git worktrees) that runs `spechatch verify --staged`.
+
+| Option | Description |
+| :--- | :--- |
+| `--force` | Overwrite an existing unmanaged `.git/hooks/pre-commit` file. |
+| `--uninstall` | Remove the managed pre-commit hook (refuses to delete unmanaged hooks). |
+
+---
+
+### Secrets Management
+
+#### `spechatch secret <put|edit|get|list|delete>`
+Manage `0600`-permissioned secrets without editing `.env` files by hand or leaking credentials in shell history.
+
+| Subcommand | Description |
+| :--- | :--- |
+| `secret put <KEY> [VALUE]` | Create or update a secret (prompts securely via `getpass` when `VALUE` is omitted). |
+| `secret edit <KEY> [VALUE]` | Update an existing secret (fails if key does not exist). |
+| `secret get <KEY> [--reveal]` | Print a stored secret (masked by default; pass `--reveal` for plaintext). |
+| `secret list [--reveal]` | List stored secrets with `[global\|local]` origin. |
+| `secret delete <KEY>` | Remove a secret key from the store. |
+
+**Scope & Prefix Flags:**
+
+| Flag | Behavior |
+| :--- | :--- |
+| *(default)* | Stores in `~/.config/spechatch/.env` prefixed with the project's `secret_prefix` (`SPECHATCH_<PREFIX>_<KEY>`) so multiple projects never collide. |
+| `--shared` | Stores in `~/.config/spechatch/.env` without project prefix (`SPECHATCH_<KEY>`) as a cross-project fallback. |
+| `--local` | Stores in `<repo>/.spechatch/.env` (auto-added to `.gitignore`) without project prefix (`SPECHATCH_<KEY>`) since the file is already repo-scoped. |
+| `--global` | *(on `get` / `list`)* Restrict lookup to `~/.config/spechatch/.env`. |
+
+---
+
+### Incubator Server & Coordination
+
+#### `spechatch serve`
+Start the FastAPI incubator server (requires `[incubator]` extra). Automatically runs Alembic `upgrade head` on startup.
+
+| Option | Description |
+| :--- | :--- |
+| `--host HOST` | Bind host (default `127.0.0.1`). |
+| `--port PORT` | Bind port (default `8787`). |
+| `--reload` | Enable uvicorn auto-reload for local development. |
+
+#### `spechatch bootstrap`
+Idempotently seed the incubator server's counters (`highest + 1`) and ledger rows from existing local `specs/` on disk.
+
+#### `spechatch sync`
+Reconcile offline `DRAFT-*` specs against the incubator: atomically allocates sequential IDs (deterministic `Idempotency-Key`), renames draft folders/files, rewrites frontmatter `id:` + headings + cross-references (`depends_on` / `epic_id`), upserts to `/roadmap`, and syncs `specs/ROADMAP.md`.
+
+#### `spechatch approve <spec_id> --phase <phase> [--comment NOTE]`
+Record an immutable human checkpoint approval (`phase`: `specify | clarify | plan | tasks | implement`) bound to the spec's `content_hash` and `constitution_hash`. When `SPECHATCH_AUTH_ENABLED=true`, requires a `human` API key (`agent`/`ci` keys receive `403 Forbidden`).
+
+#### `spechatch revise <spec_id> --summary TEXT [--added ...] [--modified ...] [--removed ...] [--no-local-delta]`
+Open a new living revision (`rev + 1`) with a structured Change Delta (`Added` / `Modified` / `Removed`), append the Change Delta section to the local spec file (unless `--no-local-delta`), and reopen a `done` spec to `in_progress`.
+
+#### `spechatch claim <spec_id> [--ttl 1800] [--force] [--release]`
+Acquire, renew, or release a soft advisory TTL lease (default 30 min; `60`–`86400`s). Prevents parallel agents from picking the same spec; expired leases auto-release.
+
+#### `spechatch epic <status|next> <epic_id>`
+- `spechatch epic status <epic_id>` — Show dynamically computed child progress (`done/total`, `active`, `ready`, `blocked`, `derived_status`).
+- `spechatch epic next <epic_id>` — List unblocked, unleased child specs ready for parallel dispatch.
+
+#### `spechatch context [--spec SPEC_ID] [--json]`
+Fetch project orientation context (active specs, active leases, regressed specs, parent epic, upstream `depends_on`, active siblings, and local `constitution.md` hash).
+
+---
+
+## Configuration (`spechatch.project.yml`)
+
+Generated by `spechatch init [--scan]` and validated via Pydantic (`src/spechatch/config.py`):
+
+```yaml
+schema_version: 1
+project: my-project
+secret_prefix: MY_PROJECT          # Uppercase env-var namespace for global secrets
+mode: strict                       # advisory (warn + exit 0) | strict (block + exit 1)
+
+paths:
+  specs_dir: specs
+  constitution_file: specs/constitution.md
+  roadmap_file: specs/ROADMAP.md
+  templates_dir: .spechatch/templates
+  kinds:
+    epic: epics
+    spec: "."
+    bugfix: bugfixes
+    hotfix: hotfixes
+    brainstorm: brainstorms
+    nice-to-have: nice-to-have
+    code-review: reviews
+
+artifacts:
+  epic: [EPIC.md]
+  spec: [specification.md, plan.md, tasks.md]
+  bugfix: [single]
+  hotfix: [single]
+  brainstorm: [single]
+  nice-to-have: [single]
+  code-review: [single]
+
+counters:
+  global: { prefix: "", start: 1, pad: 6, step: 1 }
+  epic:   { counter: epic, prefix: "E-", start: 1, pad: 4, step: 1 }
+  spec:   { counter: global }
+  bugfix: { counter: bugfix, prefix: "BUG-", start: 1, pad: 4, step: 1 }
+  hotfix: { counter: hotfix, prefix: "HF-", start: 1, pad: 4, step: 1 }
+
+tests:
+  required: [epic, spec, bugfix, hotfix, code-review]
+  optional: [brainstorm, nice-to-have]
+  runners:
+    pytest:
+      command: "uv run pytest {targets} --junitxml={report}"
+
+hooks:
+  before-spec: []                  # Optional executable commands receiving JSON payload on stdin
+  after-spec: []                   # Each entry supports optional `kinds: [hotfix, ...]` filter
+
+agents:
+  targets: [antigravity, cursor]
+  skills: [spechatch-driven-development, spechatch-context, spechatch-sync-cursor]
+  rule_packs: [spechatch-core]
+
+commands:
+  strict: true
+  entrypoints:
+    - name: make
+      file: Makefile
+      invoke: "make {target}"
+      forbid_raw: [pytest, ruff, mypy]
+      targets:
+        check: { description: "Run full quality gate", require_confirmation: true }
+```
+
+---
+
+## Secrets & Environment Variables (`SPECHATCH_*`)
+
+All runtime configuration is loaded through `SpechatchSettings` (`pydantic-settings` in `src/spechatch/settings.py`) with strict layer precedence:
+
+1. **Process environment variables** (highest — CI/CD, Docker)
+2. **Repo-local `.spechatch/.env`** (`spechatch secret ... --local`, auto-gitignored)
+3. **Repo root `.env`**
+4. **User-global `~/.config/spechatch/.env`** (default `spechatch secret ...`)
+
+Within each layer, project-prefixed `SPECHATCH_<SECRET_PREFIX>_<KEY>` overrides shared `SPECHATCH_<KEY>`. When running inside a project directory, `load_settings()` automatically detects `secret_prefix` from `spechatch.project.yml`.
+
+See [.env.example](./.env.example) for a ready-to-copy template.
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `SPECHATCH_URL` | `http://127.0.0.1:8787` | Base URL of the incubator server used by CLI commands. |
+| `SPECHATCH_CONFIG` | `spechatch.project.yml` | Default path to project configuration file. |
+| `SPECHATCH_API_KEY` | *(unset)* | Bearer API key (`shk_...`) for authenticating against the incubator. |
+| `SPECHATCH_API_TOKEN` | *(unset)* | Legacy alias for `SPECHATCH_API_KEY`. |
+| `SPECHATCH_DATABASE_URL` | `sqlite:///spechatch.db` | Neon / PostgreSQL URL (`postgres://` and `postgresql://` auto-normalized to `postgresql+psycopg://` with `pool_pre_ping=True` & `pool_recycle=300`) or local SQLite fallback. |
+| `SPECHATCH_TABLE_PREFIX` | `spechatch_` | Table name prefix applied to all SQLModel tables and Alembic's `alembic_version` table for safe shared-database isolation. |
+| `SPECHATCH_AUTH_ENABLED` | `false` | Set `true` to enforce Bearer API keys, project RBAC, and `human`-only checkpoint approvals; `false` runs in solo local open mode. |
+| `SPECHATCH_ADMIN_USERNAME` | *(unset)* | Initial superuser username bootstrapped on server startup. |
+| `SPECHATCH_ADMIN_PASSWORD` | *(unset)* | Initial superuser password (hashed with Argon2id on startup). |
+| `SPECHATCH_BOOTSTRAP_API_KEY` | *(unset)* | Optional deterministic initial `shk_...` API key for the bootstrapped superuser. |
+
+---
+
+## Incubator HTTP & SSE API
+
+All endpoints live under `/api/spechatch/v1`.
+
+### Auth, RBAC & Open Mode
+
+- **Global Roles:** `superuser` (creates projects, users, and memberships), `member`.
+- **Project Roles:** `owner` > `maintainer` > `developer` > `viewer`.
+- **API Keys (`Authorization: Bearer shk_...`):** Stored only as SHA-256 hash + prefix; carry `actor_type` (`human` | `agent` | `ci`). When `SPECHATCH_AUTH_ENABLED=true`, `POST /specs/{id}/approvals` requires `maintainer+` AND `actor_type == "human"`.
+- **Solo Open Mode:** With `SPECHATCH_AUTH_ENABLED=false` (default), all endpoints execute as an anonymous principal with zero auth friction.
+
+### Endpoints Reference
+
+| Group | Method & Path | Min Role | Purpose |
+| :--- | :--- | :--- | :--- |
+| **Health** | `GET /health` | Public | Server liveness & `auth_enabled` status. |
+| **Auth & Users** | `GET /auth/me` | Authenticated | Inspect active principal, scopes, and memberships. |
+| | `POST /users`, `GET /users` | `superuser` | Create/list users (Argon2id password hashing). |
+| | `POST /users/{id}/api-keys`, `GET /users/{id}/api-keys`, `DELETE /api-keys/{id}` | `superuser` / self | Issue (one-time plaintext), list, and revoke `shk_*` API keys. |
+| | `GET /audit` | `superuser` | Query immutable `auth_audit_events` log. |
+| **Projects** | `POST /projects`, `GET /projects` | `superuser` / member | Create or list accessible projects. |
+| | `POST /projects/{slug}/members`, `GET /projects/{slug}/members`, `DELETE /projects/{slug}/members/{user_id}` | `maintainer+` | Manage project memberships & roles. |
+| **Ledger** | `POST /projects/{slug}/ids` | `developer+` | Atomic monotonic ID allocation (requires `Idempotency-Key` header). |
+| | `POST /projects/{slug}/roadmap`, `GET /projects/{slug}/roadmap` | `developer+` / `viewer+` | Upsert (with DAG cycle detection) or list live roadmap rows. |
+| | `POST /projects/{slug}/specs/{id}/tests` | `developer+` | Record a spec test run bound to `content_hash`. |
+| | `POST /projects/{slug}/specs/{id}/abandon` | `developer+` | Mark a spec `abandoned` without ever reusing its ID. |
+| | `POST /projects/{slug}/bootstrap` | `maintainer+` | Idempotently seed counters & ledger rows from an existing repo. |
+| **Coordination** | `POST /projects/{slug}/specs/{id}/approvals`, `GET .../approvals` | `maintainer+` (`human`) / `viewer+` | Record/list human checkpoint approvals bound to `content_hash` & `constitution_hash`. |
+| | `POST /projects/{slug}/specs/{id}/revise`, `GET .../revisions` | `developer+` / `viewer+` | Increment `rev`, record Change Delta, reopen `done` spec. |
+| | `POST /projects/{slug}/specs/{id}/claim`, `DELETE .../claim` | `developer+` | Acquire/renew (`409` on active foreign lease) or release soft TTL lease. |
+| | `GET /projects/{slug}/epics/{id}`, `GET .../epics/{id}/next` | `viewer+` | Dynamic epic progress roll-up & unblocked, unleased child queue. |
+| | `GET /projects/{slug}/context?spec_id=...` | `viewer+` | Agent orientation context (active specs, leases, regressed specs, epic/upstream deps). |
+| | `GET /projects/{slug}/events` | `viewer+` | Typed Server-Sent Events (`text/event-stream`). |
+| **CI & Webhooks** | `POST /projects/{slug}/tests/ingest` | `developer+` | Ingest JUnit attribution results, update live `health`, emit `spec.regressed`. |
+| | `POST /projects/{slug}/webhooks`, `GET .../webhooks`, `DELETE .../webhooks/{id}` | `maintainer+` / `viewer+` | Register, list (masked), and delete filtered HMAC-SHA256 webhooks. |
+
+---
+
+## Docker Deployment
+
+The included stateless, non-root [Dockerfile](./Dockerfile) connects directly to Neon PostgreSQL (or any external Postgres) via `SPECHATCH_DATABASE_URL`:
+
+```bash
+docker build -t spechatch-incubator .
+
+docker run --rm -p 8787:8787 \
+  -e SPECHATCH_DATABASE_URL="postgresql://user:pass@ep-example.neon.tech/neondb?sslmode=require" \
+  -e SPECHATCH_AUTH_ENABLED="true" \
+  -e SPECHATCH_ADMIN_USERNAME="admin" \
+  -e SPECHATCH_ADMIN_PASSWORD="change-me-strong-password" \
+  spechatch-incubator
+```
+
+---
+
+## Development & Quality Gates (`Makefile`)
+
+Always run project tasks through the canonical `Makefile` targets:
+
+```bash
+make lint           # uv run --extra incubator ruff check & ruff format --check
+make format         # Auto-fix lint issues and format code
+make typecheck      # uv run --extra incubator mypy src/spechatch
+make test           # uv run --extra incubator pytest
+make check          # Full quality gate: lint + typecheck + test
+make bump-version   # Bump SemVer across pyproject.toml, uv.lock, and README.md (PART=patch|minor|major)
+make build-wheel    # Build Python wheel distribution
+```
+
+---
+
+## Roadmap
+
+- **Phase 1 (`v0.1.0`–`v0.4.x`, Shipped):** Local SDD CLI, config schema, repo scanner, constitution, bundled skills/rules + Cursor mirroring, 7 spec kinds, Clarify linter, dead-link checks, deterministic `ROADMAP.md`.
+- **Phase 2 (`v0.5.0`–`v0.8.0`, Shipped — `E-0001`):** Local/global project-prefixed secrets, SQLModel + Alembic migrations (`0001`–`0003`), Neon PostgreSQL support, multi-project Auth/RBAC & `shk_*` API keys, atomic IDs, human checkpoints, living revisions, soft leases, Epics DAG, `/context`, SSE `/events`, offline `DRAFT-*` `sync`, stateless `Dockerfile`.
+- **Phase 3 (`v0.9.0`–`v0.11.0`, Shipped — `E-0002`):** Executable `before-spec`/`after-spec` hooks with `kinds:` filter, `spechatch step`, `spechatch install-hooks`, `spechatch verify --staged` with `files:`/`contracts:` drift guard & non-empty JUnit gate, `spechatch test ingest --junit` CI regression attribution, and filtered HMAC-SHA256 webhooks (migration `0004`).
+- **Phase 4 (Planned):** Native MCP server (`[mcp]` extra), Claude Code & Codex agent sync targets, configurable default author handle, and static React + Vite Web Board with JWT + TOTP MFA.

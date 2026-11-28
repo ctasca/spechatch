@@ -23,6 +23,7 @@
 | `000008` | [Executable Hook Runner, Task Step Sync, and Git Hook Installer](000008-executable-hook-runner-task-step-sync-and-git-hook-installer/specification.md) | `done` | `E-0002` | `0.9.0` | 4/4 | 2026-11-28 10:15 |
 | `000009` | [Staged Verification and Spec-Implementation Drift Guard](000009-staged-verification-and-spec-implementation-drift-guard/specification.md) | `done` | `E-0002` | `0.10.0` | 4/4 | 2026-11-28 10:33 |
 | `000010` | [JUnit CI Regression Attribution and Filtered Actionable Webhooks](000010-junit-ci-regression-attribution-and-filtered-actionable-webh/specification.md) | `done` | `E-0002` | `0.11.0` | 4/4 | 2026-11-28 10:53 |
+| `000011` | [Comprehensive README Documentation and Environment Reference](000011-comprehensive-readme-documentation-and-environment-reference/specification.md) | `done` | - | `0.11.1` | 3/3 | 2026-11-28 11:02 |
 
 ## Bugfixes
 
