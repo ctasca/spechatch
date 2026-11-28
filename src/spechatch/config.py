@@ -151,32 +151,19 @@ class StatusesConfig(BaseModel):
 
 class HookCommand(BaseModel):
     command: str
+    kinds: list[str] | None = None
 
 
 class HooksConfig(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     before_spec: list[HookCommand] = Field(
-        default_factory=lambda: [HookCommand(command="spechatch allocate")],
+        default_factory=list,
         alias="before-spec",
     )
     after_spec: list[HookCommand] = Field(
-        default_factory=lambda: [
-            HookCommand(command="spechatch roadmap upsert"),
-            HookCommand(command="spechatch notify"),
-        ],
-        alias="after-spec",
-    )
-    before_spec_step: list[HookCommand] = Field(
         default_factory=list,
-        alias="before-spec-step",
-    )
-    after_spec_step: list[HookCommand] = Field(
-        default_factory=lambda: [
-            HookCommand(command="spechatch roadmap upsert"),
-            HookCommand(command="spechatch notify"),
-        ],
-        alias="after-spec-step",
+        alias="after-spec",
     )
 
 
@@ -230,13 +217,6 @@ class ProjectConfig(BaseModel):
 
     @model_validator(mode="after")
     def _validate_counters(self) -> ProjectConfig:
-        if self.secret_prefix is not None:
-            cleaned = self.secret_prefix.strip().upper()
-            if not _SECRET_PREFIX_RE.match(cleaned):
-                raise ValueError(
-                    f"Invalid secret_prefix '{self.secret_prefix}'. Must match ^[A-Z][A-Z0-9_]*$."
-                )
-            self.secret_prefix = cleaned
         if self.secret_prefix is not None:
             cleaned = self.secret_prefix.strip().upper()
             if not _SECRET_PREFIX_RE.match(cleaned):

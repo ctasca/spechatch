@@ -141,15 +141,8 @@ statuses:
   transitions: {}
   by_kind: {}
 hooks:
-  before-spec:
-  - command: spechatch allocate
-  after-spec:
-  - command: spechatch roadmap upsert
-  - command: spechatch notify
-  before-spec-step: []
-  after-spec-step:
-  - command: spechatch roadmap upsert
-  - command: spechatch notify
+  before-spec: []
+  after-spec: []
 agents:
   targets:
   - antigravity

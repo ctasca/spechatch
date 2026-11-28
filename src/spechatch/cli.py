@@ -27,6 +27,13 @@ from spechatch.config import (
     render_project_config_yaml,
 )
 from spechatch.constitution import render_constitution_markdown
+from spechatch.hooks import (
+    HookError,
+    HookPayload,
+    install_git_hooks,
+    run_hooks,
+    uninstall_git_hooks,
+)
 from spechatch.roadmap import diff_roadmap, sync_roadmap
 from spechatch.runner import validate_specs
 from spechatch.scanner import build_config_from_scan, scan_repository
@@ -222,6 +229,26 @@ def _cmd_new(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = N
     explicit_id = args.id
     remote_client: IncubatorClient | None = None
 
+    if not getattr(args, "no_hooks", False):
+        try:
+            run_hooks(
+                config,
+                cwd,
+                "before-spec",
+                HookPayload(
+                    event="before-spec",
+                    project=config.project,
+                    kind=args.kind,
+                    spec_id=explicit_id,
+                    title=args.title,
+                    status=config.statuses.default,
+                    cwd=str(cwd),
+                ),
+            )
+        except HookError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
     if args.remote and not args.offline and not explicit_id:
         if args.kind not in config.paths.kinds:
             valid = ", ".join(config.paths.kinds.keys())
@@ -278,12 +305,90 @@ def _cmd_new(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = N
                 f"Warning: created local spec but failed to upsert roadmap: {exc}", file=sys.stderr
             )
 
+    if not getattr(args, "no_hooks", False):
+        after_results = run_hooks(
+            config,
+            cwd,
+            "after-spec",
+            HookPayload(
+                event="after-spec",
+                project=config.project,
+                kind=record.kind,
+                spec_id=record.id,
+                title=record.title,
+                status=record.status,
+                tasks_done=record.tasks_done,
+                tasks_total=record.tasks_total,
+                cwd=str(cwd),
+            ),
+        )
+        for hr in after_results:
+            if not hr.skipped and hr.returncode != 0:
+                print(
+                    f"Warning: after-spec hook '{hr.command}' exited with code {hr.returncode}",
+                    file=sys.stderr,
+                )
+
     try:
         rel = record.path.relative_to(cwd)
     except ValueError:
         rel = record.path
     print(f"Created {record.kind} {record.id} at {rel}")
     return 0
+
+
+def _cmd_step(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    specs, _ = discover_specs(config, cwd)
+    matched = next((s for s in specs if s.id == args.spec_id), None)
+    if matched is None:
+        print(f"Error: Spec '{args.spec_id}' not found.", file=sys.stderr)
+        return 1
+
+    if args.remote:
+        client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+        try:
+            client.upsert_roadmap(
+                config.project,
+                spec=matched,
+                constitution_hash=compute_constitution_hash(config, cwd),
+            )
+        except IncubatorClientError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+    print(
+        f"{matched.id} ({matched.kind}, status={matched.status}): "
+        f"{matched.tasks_done}/{matched.tasks_total} tasks complete"
+    )
+    return 0
+
+
+def _cmd_install_hooks(args: argparse.Namespace, cwd: Path) -> int:
+    try:
+        if args.uninstall:
+            hook_path, action = uninstall_git_hooks(cwd)
+            if action == "not_found":
+                print(f"No pre-commit hook found at {hook_path}.")
+            else:
+                print(f"Removed managed pre-commit hook at {hook_path}.")
+            return 0
+
+        hook_path, action = install_git_hooks(cwd, force=args.force)
+        if action == "unchanged":
+            print(f"Managed pre-commit hook already up to date at {hook_path}.")
+        else:
+            print(f"Installed managed pre-commit hook at {hook_path}.")
+        return 0
+    except HookError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
 
 
 def _cmd_bootstrap(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
@@ -865,6 +970,37 @@ def build_parser() -> argparse.ArgumentParser:
         help="Allocate the spec ID atomically from the configured incubator server.",
     )
     new_parser.add_argument("--id", default=None, help="Explicit spec ID override.")
+    new_parser.add_argument(
+        "--no-hooks",
+        action="store_true",
+        help="Skip configured before-spec and after-spec hooks.",
+    )
+
+    step_parser = subparsers.add_parser(
+        "step",
+        help="Report tasks.md progress for a spec and optionally sync to the incubator.",
+    )
+    step_parser.add_argument("spec_id", help="Spec ID to inspect/sync.")
+    step_parser.add_argument(
+        "--remote",
+        action="store_true",
+        help="Upsert updated task counts to the incubator ledger.",
+    )
+
+    install_hooks_parser = subparsers.add_parser(
+        "install-hooks",
+        help="Install or uninstall the managed .git/hooks/pre-commit shim.",
+    )
+    install_hooks_parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite an existing unmanaged pre-commit hook.",
+    )
+    install_hooks_parser.add_argument(
+        "--uninstall",
+        action="store_true",
+        help="Remove the managed pre-commit hook.",
+    )
 
     subparsers.add_parser(
         "bootstrap",
@@ -1064,6 +1200,10 @@ def run_cli(
         return _cmd_agent_group(args.command, args, work_dir)
     if args.command == "new":
         return _cmd_new(args, work_dir, global_env=global_env)
+    if args.command == "step":
+        return _cmd_step(args, work_dir, global_env=global_env)
+    if args.command == "install-hooks":
+        return _cmd_install_hooks(args, work_dir)
     if args.command == "bootstrap":
         return _cmd_bootstrap(args, work_dir, global_env=global_env)
     if args.command == "serve":
