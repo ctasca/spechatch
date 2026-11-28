@@ -39,6 +39,8 @@ class SpecRecord(BaseModel):
     updated: str | None = None
     tests_required: bool | None = None
     linked_tests: dict[str, list[str]] = Field(default_factory=dict)
+    files: list[str] = Field(default_factory=list)
+    contracts: list[str] = Field(default_factory=list)
     tasks_done: int = 0
     tasks_total: int = 0
     content_hash: str = ""
@@ -201,6 +203,8 @@ def _parse_spec_file(
     tasks_done, tasks_total = count_tasks(spec_path)
     depends_raw = fm.get("depends_on") or []
     authors_raw = fm.get("authors") or []
+    files_raw = fm.get("files") or []
+    contracts_raw = fm.get("contracts") or []
 
     record = SpecRecord(
         id=spec_id,
@@ -217,6 +221,12 @@ def _parse_spec_file(
         updated=str(fm["updated"]) if fm.get("updated") is not None else None,
         tests_required=tests_required,
         linked_tests=linked_tests,
+        files=[str(f).strip() for f in files_raw if str(f).strip()]
+        if isinstance(files_raw, list)
+        else [],
+        contracts=[str(c).strip() for c in contracts_raw if str(c).strip()]
+        if isinstance(contracts_raw, list)
+        else [],
         tasks_done=tasks_done,
         tasks_total=tasks_total,
         content_hash=compute_content_hash(spec_path),

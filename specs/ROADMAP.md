@@ -7,7 +7,7 @@
 | ID | Title | Progress | Status | Version | Updated |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `E-0001` | [Multi-Project Incubator Server, Auth, and Local Secrets](epics/E-0001-multi-project-incubator-server-auth-and-local-secrets/EPIC.md) | 4/4 done | `done` | `0.8.0` | 2026-11-27 16:51 |
-| `E-0002` | [Executable Hooks, Staged Verification, Drift Guard, CI Regression Attribution, and Webhooks](epics/E-0002-executable-hooks-staged-verification-drift-guard-ci-regressi/EPIC.md) | 1/1 done | `in_progress` | - | 2026-11-27 17:03 |
+| `E-0002` | [Executable Hooks, Staged Verification, Drift Guard, CI Regression Attribution, and Webhooks](epics/E-0002-executable-hooks-staged-verification-drift-guard-ci-regressi/EPIC.md) | 2/2 done | `in_progress` | - | 2026-11-27 17:03 |
 
 ## Specs
 
@@ -21,6 +21,7 @@
 | `000006` | [Incubator Core Ledger API, Atomic IDs, Client, Serve, and Neon Dockerfile](000006-incubator-core-ledger-api-atomic-ids-client-serve-and-neon-d/specification.md) | `done` | `E-0001` | `0.7.0` | 5/5 | 2026-11-27 16:22 |
 | `000007` | [Human Checkpoints, Living Revisions, Soft Leases, Epics DAG, Context, SSE, and Offline Sync](000007-human-checkpoints-living-revisions-soft-leases-epics-dag-con/specification.md) | `done` | `E-0001` | `0.8.0` | 4/4 | 2026-11-27 16:51 |
 | `000008` | [Executable Hook Runner, Task Step Sync, and Git Hook Installer](000008-executable-hook-runner-task-step-sync-and-git-hook-installer/specification.md) | `done` | `E-0002` | `0.9.0` | 4/4 | 2026-11-28 10:15 |
+| `000009` | [Staged Verification and Spec-Implementation Drift Guard](000009-staged-verification-and-spec-implementation-drift-guard/specification.md) | `done` | `E-0002` | `0.10.0` | 4/4 | 2026-11-28 10:33 |
 
 ## Bugfixes
 

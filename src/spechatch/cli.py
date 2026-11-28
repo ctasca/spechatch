@@ -61,6 +61,7 @@ from spechatch.specs import (
     rewrite_spec_id_on_disk,
     slugify,
 )
+from spechatch.verify import VerifyError, verify_repository
 
 
 def _get_version() -> str:
@@ -389,6 +390,43 @@ def _cmd_install_hooks(args: argparse.Namespace, cwd: Path) -> int:
     except HookError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
+
+
+def _cmd_verify(args: argparse.Namespace, cwd: Path) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        report = verify_repository(
+            config,
+            cwd,
+            staged=args.staged,
+            run_linked=args.run_linked,
+            check_roadmap=not args.no_roadmap,
+        )
+    except (SpecError, VerifyError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if args.as_json:
+        print(report.model_dump_json(indent=2))
+        return 0 if report.passed else 1
+
+    for finding in report.findings:
+        prefix = "WARN" if finding.severity == "warning" else "FAIL"
+        loc = f" ({finding.spec_id})" if finding.spec_id else ""
+        print(f"[{prefix}] [{finding.code}]{loc} {finding.message}")
+
+    status_word = "PASSED" if report.passed else "FAILED"
+    print(
+        f"Verify {status_word}: {report.specs_checked} spec(s) checked, "
+        f"{len(report.findings)} finding(s) (mode={report.mode})."
+    )
+    return 0 if report.passed else 1
 
 
 def _cmd_bootstrap(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
@@ -1002,6 +1040,32 @@ def build_parser() -> argparse.ArgumentParser:
         help="Remove the managed pre-commit hook.",
     )
 
+    verify_parser = subparsers.add_parser(
+        "verify",
+        help="Run pre-commit/CI spec validation, roadmap drift, and staged spec-drift checks.",
+    )
+    verify_parser.add_argument(
+        "--staged",
+        action="store_true",
+        help="Inspect staged Git files for spec-to-implementation drift.",
+    )
+    verify_parser.add_argument(
+        "--run-linked",
+        action="store_true",
+        help="Execute linked test commands declared in spec frontmatter.",
+    )
+    verify_parser.add_argument(
+        "--no-roadmap",
+        action="store_true",
+        help="Skip roadmap drift verification.",
+    )
+    verify_parser.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit machine-readable JSON verification report.",
+    )
+
     subparsers.add_parser(
         "bootstrap",
         help="Seed incubator counters and ledger rows from existing specs on disk.",
@@ -1204,6 +1268,8 @@ def run_cli(
         return _cmd_step(args, work_dir, global_env=global_env)
     if args.command == "install-hooks":
         return _cmd_install_hooks(args, work_dir)
+    if args.command == "verify":
+        return _cmd_verify(args, work_dir)
     if args.command == "bootstrap":
         return _cmd_bootstrap(args, work_dir, global_env=global_env)
     if args.command == "serve":

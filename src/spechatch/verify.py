@@ -1,0 +1,175 @@
+"""Staged Git verification, roadmap drift check, and spec-to-implementation drift guard."""
+
+from __future__ import annotations
+
+import fnmatch
+import subprocess
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from spechatch.config import ProjectConfig
+from spechatch.roadmap import diff_roadmap
+from spechatch.runner import validate_specs
+from spechatch.specs import SpecRecord, discover_specs
+
+
+class VerifyError(Exception):
+    """Raised when repository verification cannot inspect Git state."""
+
+
+class VerifyFinding(BaseModel):
+    """Single verification finding emitted by `spechatch verify`."""
+
+    code: str
+    message: str
+    severity: Literal["error", "warning"] = "error"
+    spec_id: str | None = None
+    path: str | None = None
+
+
+class VerifyReport(BaseModel):
+    """Aggregated report returned by `verify_repository()`."""
+
+    passed: bool
+    mode: str
+    specs_checked: int
+    staged_files: list[str] = Field(default_factory=list)
+    findings: list[VerifyFinding] = Field(default_factory=list)
+
+
+def _normalize_rel(path_str: str) -> str:
+    return path_str.replace("\\", "/").lstrip("./")
+
+
+def get_staged_files(cwd: Path) -> list[str]:
+    """Return repo-relative paths of files currently staged in Git."""
+    proc = subprocess.run(
+        ["git", "diff", "--cached", "--name-only", "--diff-filter=ACMRD"],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        detail = proc.stderr.strip() or proc.stdout.strip() or "not a git repository"
+        raise VerifyError(f"Failed to inspect staged Git files: {detail}")
+    return [_normalize_rel(line.strip()) for line in proc.stdout.splitlines() if line.strip()]
+
+
+def detect_spec_drift(
+    config: ProjectConfig,
+    specs: list[SpecRecord],
+    staged_files: list[str],
+) -> list[VerifyFinding]:
+    """Detect staged code edits to files owned by `complete` specs without a spec update."""
+    if not staged_files:
+        return []
+
+    specs_prefix = _normalize_rel(config.paths.specs_dir).rstrip("/") + "/"
+    roadmap_rel = _normalize_rel(config.paths.roadmap_file)
+    constitution_rel = _normalize_rel(config.paths.constitution_file)
+
+    staged_spec_changes = [
+        f
+        for f in staged_files
+        if f.startswith(specs_prefix) and f not in (roadmap_rel, constitution_rel)
+    ]
+    # If the commit already updates or adds a spec file, drift is explicitly tracked
+    if staged_spec_changes:
+        return []
+
+    non_spec_staged = [f for f in staged_files if not f.startswith(specs_prefix)]
+    if not non_spec_staged:
+        return []
+
+    complete_specs: list[SpecRecord] = []
+    for spec in specs:
+        status_def = config.statuses.definitions.get(spec.status)
+        if status_def is not None and status_def.category == "complete":
+            if spec.files or spec.contracts:
+                complete_specs.append(spec)
+
+    findings: list[VerifyFinding] = []
+    for staged_file in non_spec_staged:
+        for spec in complete_specs:
+            patterns = [_normalize_rel(p) for p in (*spec.files, *spec.contracts)]
+            if any(staged_file == pat or fnmatch.fnmatch(staged_file, pat) for pat in patterns):
+                findings.append(
+                    VerifyFinding(
+                        code="spec_drift",
+                        severity="warning" if config.mode == "advisory" else "error",
+                        spec_id=spec.id,
+                        path=staged_file,
+                        message=(
+                            f"Staged file '{staged_file}' is owned by completed spec '{spec.id}' "
+                            "but no spec revision or new spec is staged. Run 'spechatch revise' "
+                            "or stage the spec update first."
+                        ),
+                    )
+                )
+    return findings
+
+
+def verify_repository(
+    config: ProjectConfig,
+    cwd: Path,
+    *,
+    staged: bool = False,
+    run_linked: bool = False,
+    check_roadmap: bool = True,
+    changed_files: list[str] | None = None,
+) -> VerifyReport:
+    """Run spec validation, roadmap drift, and optional staged spec-implementation drift checks."""
+    findings: list[VerifyFinding] = []
+    default_severity: Literal["error", "warning"] = (
+        "warning" if config.mode == "advisory" else "error"
+    )
+
+    spec_results = validate_specs(config, cwd, run_linked=run_linked)
+    for res in spec_results:
+        for issue in res.issues:
+            findings.append(
+                VerifyFinding(
+                    code=issue.code,
+                    message=issue.message,
+                    severity="warning" if config.mode == "advisory" else issue.severity,
+                    spec_id=issue.spec_id,
+                    path=str(issue.path),
+                )
+            )
+
+    if check_roadmap:
+        has_drift, _ = diff_roadmap(config, cwd)
+        if has_drift:
+            findings.append(
+                VerifyFinding(
+                    code="roadmap_drift",
+                    message=(
+                        f"{config.paths.roadmap_file} is out of date. "
+                        "Run 'spechatch roadmap sync' to update it."
+                    ),
+                    severity=default_severity,
+                    path=config.paths.roadmap_file,
+                )
+            )
+
+    staged_list: list[str] = []
+    if changed_files is not None:
+        staged_list = [_normalize_rel(f) for f in changed_files]
+    elif staged:
+        staged_list = get_staged_files(cwd)
+
+    if staged_list:
+        specs, _ = discover_specs(config, cwd)
+        findings.extend(detect_spec_drift(config, specs, staged_list))
+
+    has_errors = any(f.severity == "error" for f in findings)
+    return VerifyReport(
+        passed=not has_errors,
+        mode=config.mode,
+        specs_checked=len(spec_results),
+        staged_files=staged_list,
+        findings=findings,
+    )

@@ -6,6 +6,7 @@ import re
 import shlex
 import subprocess
 import tempfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Literal
 
@@ -49,6 +50,30 @@ class SpecCheckResult(BaseModel):
 def _strip_test_node_id(target: str) -> str:
     """Strip pytest-style `::test_fn` node suffix to locate the underlying file."""
     return target.split("::", maxsplit=1)[0]
+
+
+def parse_junit_counts(xml_path: Path) -> tuple[int, int]:
+    """Parse a JUnit XML report and return `(executed_count, failed_count)`."""
+    tree = ET.parse(xml_path)
+    root = tree.getroot()
+    suites = [root] if root.tag == "testsuite" else list(root.findall(".//testsuite"))
+    if not suites:
+        cases = list(root.findall(".//testcase"))
+        failed = sum(
+            1 for tc in cases if tc.find("failure") is not None or tc.find("error") is not None
+        )
+        return len(cases), failed
+
+    total_tests = 0
+    total_failed = 0
+    for suite in suites:
+        tests_attr = int(suite.attrib.get("tests", "0") or 0)
+        failures_attr = int(suite.attrib.get("failures", "0") or 0)
+        errors_attr = int(suite.attrib.get("errors", "0") or 0)
+        skipped_attr = int(suite.attrib.get("skipped", "0") or 0)
+        total_tests += max(0, tests_attr - skipped_attr)
+        total_failed += failures_attr + errors_attr
+    return total_tests, total_failed
 
 
 def _run_linked_tests(
@@ -97,6 +122,35 @@ def _run_linked_tests(
                         ),
                     )
                 )
+            elif report_path.is_file():
+                try:
+                    executed_count, failed_count = parse_junit_counts(report_path)
+                except (ET.ParseError, ValueError):
+                    executed_count, failed_count = 1, 0
+                if executed_count <= 0:
+                    issues.append(
+                        ValidationIssue(
+                            spec_id=spec.id,
+                            path=spec.primary_file,
+                            code="zero_tests_executed",
+                            message=(
+                                f"Runner '{runner_name}' exited 0 but executed 0 tests "
+                                f"(non-empty execution gate failed): {cmd_str}"
+                            ),
+                        )
+                    )
+                elif failed_count > 0:
+                    issues.append(
+                        ValidationIssue(
+                            spec_id=spec.id,
+                            path=spec.primary_file,
+                            code="linked_test_failed",
+                            message=(
+                                f"Runner '{runner_name}' reported {failed_count} failed test(s) "
+                                f"in JUnit report."
+                            ),
+                        )
+                    )
     return issues
 
 
