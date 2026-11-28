@@ -42,3 +42,4 @@
 | :--- | :--- | :--- | :--- | :--- |
 | `HF-0001` | [Add project secret_prefix for multi-project global secrets](hotfixes/HF-0001-add-project-secret-prefix-for-multi-project-global-secrets.md) | `done` | `0.6.1` | 2026-11-27 15:56 |
 | `HF-0002` | [Add automatic .gitignore inside global and local spechatch secret directories](hotfixes/HF-0002-add-automatic-gitignore-inside-global-and-local-spechatch-se.md) | `done` | `0.12.1` | 2026-11-28 12:59 |
+| `HF-0003` | [Add --remote flag to spechatch roadmap sync to upsert specs to incubator DB](hotfixes/HF-0003-add-remote-flag-to-spechatch-roadmap-sync-to-upsert-specs-to.md) | `done` | `0.14.1` | 2026-11-28 13:59 |

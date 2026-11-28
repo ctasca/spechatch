@@ -1129,7 +1129,7 @@ def _cmd_test(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = 
     return 1 if failed_count > 0 else 0
 
 
-def _cmd_roadmap(args: argparse.Namespace, cwd: Path) -> int:
+def _cmd_roadmap(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
     config_path = _resolve_config_path(args.config, cwd)
     try:
         config = load_project_config(config_path)
@@ -1150,6 +1150,27 @@ def _cmd_roadmap(args: argparse.Namespace, cwd: Path) -> int:
                 print(diff_text, end="" if diff_text.endswith("\n") else "\n")
         else:
             print(f"{prefix}Unchanged {rel}")
+
+        if getattr(args, "remote", False):
+            specs, _ = discover_specs(config, cwd)
+            if args.dry_run:
+                print(
+                    f"[dry-run] Would upsert {len(specs)} spec(s) to incubator project '{config.project}'."
+                )
+                return 0
+            client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+            const_hash = compute_constitution_hash(config, cwd)
+            try:
+                for spec in specs:
+                    client.upsert_roadmap(
+                        config.project,
+                        spec=spec,
+                        constitution_hash=const_hash,
+                    )
+            except IncubatorClientError as exc:
+                print(f"Error syncing roadmap to incubator: {exc}", file=sys.stderr)
+                return 1
+            print(f"Synced {len(specs)} spec(s) to incubator project '{config.project}'.")
         return 0
 
     if args.subcommand == "diff":
@@ -1652,6 +1673,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Preview roadmap diff without writing to disk.",
     )
+    rm_sync.add_argument(
+        "--remote",
+        action="store_true",
+        help="Also upsert all local specs to the incubator database ledger.",
+    )
     roadmap_sub.add_parser("diff", help="Check for drift between disk specs and roadmap file.")
 
     secret_parser = subparsers.add_parser(
@@ -1770,7 +1796,7 @@ def run_cli(
     if args.command == "test":
         return _cmd_test(args, work_dir, global_env=global_env)
     if args.command == "roadmap":
-        return _cmd_roadmap(args, work_dir)
+        return _cmd_roadmap(args, work_dir, global_env=global_env)
     if args.command == "secret":
         return _cmd_secret(args, work_dir, global_env=global_env)
 

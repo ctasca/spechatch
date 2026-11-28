@@ -138,3 +138,51 @@ def test_cli_new_remote_unreachable_prints_helpful_error(
     err = capsys.readouterr().err
     assert exit_code == 1
     assert "--offline" in err
+
+
+def test_cli_roadmap_sync_remote_and_dry_run(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    db_url = f"sqlite:///{tmp_path / 'rm_remote.db'}"
+    monkeypatch.setenv("SPECHATCH_DATABASE_URL", db_url)
+    monkeypatch.setenv("SPECHATCH_TABLE_PREFIX", "spechatch_")
+    monkeypatch.setenv("SPECHATCH_AUTH_ENABLED", "false")
+    monkeypatch.setenv("SPECHATCH_URL", "http://incubator.test")
+    get_settings.cache_clear()
+    clear_engine_cache()
+
+    with TestClient(create_app(run_startup=True)) as client:
+        _bridge_urlopen_to_testclient(client, monkeypatch)
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects",
+                json={"slug": "demo", "name": "Demo"},
+            ).status_code
+            == 201
+        )
+
+        repo = tmp_path / "demo"
+        repo.mkdir()
+        assert run_cli(["init", "--project", "demo"], cwd=repo) == 0
+        assert run_cli(["new", "spec", "Alpha"], cwd=repo) == 0
+        assert run_cli(["new", "bugfix", "Beta"], cwd=repo) == 0
+        capsys.readouterr()
+
+        # --dry-run previews without pushing to DB
+        assert run_cli(["roadmap", "sync", "--remote", "--dry-run"], cwd=repo) == 0
+        dry_out = capsys.readouterr().out
+        assert "[dry-run] Would upsert 2 spec(s)" in dry_out
+        assert client.get("/api/spechatch/v1/projects/demo/roadmap").json() == []
+
+        # Live --remote writes local ROADMAP.md AND upserts both specs to incubator DB
+        assert run_cli(["roadmap", "sync", "--remote"], cwd=repo) == 0
+        out = capsys.readouterr().out
+        assert "Synced 2 spec(s) to incubator project 'demo'." in out
+        assert (repo / "specs" / "ROADMAP.md").is_file()
+        rows = client.get("/api/spechatch/v1/projects/demo/roadmap").json()
+        assert {r["spec_id"] for r in rows} == {"000001", "BUG-0001"}
+
+    clear_engine_cache()
+    get_settings.cache_clear()

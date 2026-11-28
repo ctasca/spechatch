@@ -1,6 +1,6 @@
 # spechatch
 
-![Version](https://img.shields.io/badge/version-0.14.0-6366f1)
+![Version](https://img.shields.io/badge/version-0.14.1-6366f1)
 ![Python](https://img.shields.io/badge/python-3.11%2B-3776ab)
 
 **Spec-Driven Development (SDD) CLI & Multi-Project Incubator Server** for human + AI agent teams.
@@ -211,7 +211,16 @@ Validate specs locally or ingest CI JUnit XML reports for regression attribution
   - `--run-linked` executes linked test commands declared in spec frontmatter and enforces the non-empty JUnit execution gate (`executed_count > 0`).
 - **CI JUnit Regression Attribution:** `spechatch test ingest --junit <path_or_glob> [--junit ...] [--commit SHA] [--branch NAME] [--remote]`
   - Parses standard JUnit XML reports (`pytest`, `vitest`, `jest`, `playwright`, `go test`, `cargo nextest`) and maps passing/failing test cases back to linked specs.
-  - Exits `1` if any spec regressed; with `--remote`, pushes attribution to `POST /tests/ingest`, updates live `health` (`healthy` | `regressed`), and triggers `spec.regressed` SSE & webhook alerts.
+  - Exits `1` if any spec regressed; with `--remote`, pushes attribution to `POST /tests/ingest`, updates live `health` (`untested` → `healthy` | `regressed`), and triggers `spec.regressed` SSE & webhook alerts.
+
+  Example — run pytest and update spec `health` in the incubator database:
+  ```bash
+  uv run --extra incubator pytest --junitxml=/tmp/junit.xml
+  uv run --extra incubator spechatch test ingest --junit /tmp/junit.xml \
+    --commit $(git rev-parse --short HEAD) \
+    --branch $(git branch --show-current) \
+    --remote
+  ```
 
 #### `spechatch verify`
 Unified offline pre-commit and CI gate combining spec validation, roadmap drift detection, and staged spec-to-implementation drift checks.
@@ -226,7 +235,7 @@ Unified offline pre-commit and CI gate combining spec validation, roadmap drift 
 Respects `mode` in `spechatch.project.yml`: exits `1` on findings in `strict` mode; prints warnings and exits `0` in `advisory` mode.
 
 #### `spechatch roadmap`
-- `spechatch roadmap sync [--dry-run]` — Deterministically render `specs/ROADMAP.md` grouped by kind (`Epics`, `Specs`, `Bugfixes`, `Hotfixes`, etc.) with `Version` and `YYYY-MM-DD HH:MM` timestamps.
+- `spechatch roadmap sync [--dry-run] [--remote]` — Deterministically render `specs/ROADMAP.md` grouped by kind (`Epics`, `Specs`, `Bugfixes`, `Hotfixes`, etc.) with `Version` and `YYYY-MM-DD HH:MM` timestamps. Pass `--remote` to also upsert all local specs to the incubator database (`developer+` role).
 - `spechatch roadmap diff` — Exit `1` and show unified diff if `specs/ROADMAP.md` is out of sync with `specs/`.
 
 #### `spechatch install-hooks`
