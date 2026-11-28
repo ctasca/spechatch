@@ -1,6 +1,6 @@
 # spechatch
 
-![Version](https://img.shields.io/badge/version-0.12.2-6366f1)
+![Version](https://img.shields.io/badge/version-0.13.0-6366f1)
 ![Python](https://img.shields.io/badge/python-3.11%2B-3776ab)
 
 **Spec-Driven Development (SDD) CLI & Multi-Project Incubator Server** for human + AI agent teams.
@@ -158,6 +158,16 @@ Generate starter `constitution.md` at `paths.constitution_file` (default `specs/
 | :--- | :--- |
 | `--scan` | Pre-populate tech stack and tooling sections from a repository scan. |
 | `--force` | Overwrite an existing constitution file. |
+
+#### `spechatch create blueprint`
+Scaffold a high-level architecture blueprint Markdown file (works even before `spechatch init`). Resolves templates in order: explicit `--template` > `.spechatch/templates/blueprint.md` > built-in template, substituting `{{name}}`, `{{slug}}`, `{{project}}`, and `{{date}}`.
+
+| Option | Description |
+| :--- | :--- |
+| `--name NAME` | *(required)* Human-readable blueprint title (default output: `<slug>-blueprint.md`). |
+| `--template PATH` | Optional path to a custom Markdown template file. |
+| `--output PATH` | Optional output path (creates missing parent directories). |
+| `--force` | Overwrite an existing blueprint file. |
 
 #### `spechatch skills` / `spechatch rules` / `spechatch agents`
 Manage bundled SDD skills (`spechatch-driven-development`, `spechatch-context`, `spechatch-sync-cursor`), rule packs (`spechatch-core`, `gitflow`, `quality-gate`, `release`), canonical command entrypoint rules, and `.cursor/rules/*.mdc` mirrors.

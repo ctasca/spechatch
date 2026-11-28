@@ -20,6 +20,7 @@ from spechatch.agents import (
     sync_rules,
     sync_skills,
 )
+from spechatch.blueprint import BlueprintError, create_blueprint
 from spechatch.client import IncubatorClient, IncubatorClientError, make_idempotency_key
 from spechatch.config import (
     ConfigError,
@@ -337,6 +338,44 @@ def _cmd_new(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = N
     except ValueError:
         rel = record.path
     print(f"Created {record.kind} {record.id} at {rel}")
+    return 0
+
+
+def _cmd_create(args: argparse.Namespace, cwd: Path) -> int:
+    if args.subcommand != "blueprint":
+        print("Error: specify 'blueprint' after 'spechatch create'.", file=sys.stderr)
+        return 1
+
+    project_name: str | None = None
+    templates_dir = ".spechatch/templates"
+    config_path = _resolve_config_path(args.config, cwd)
+    if config_path.is_file():
+        try:
+            cfg = load_project_config(config_path)
+            project_name = cfg.project
+            templates_dir = cfg.paths.templates_dir
+        except ConfigError:
+            pass
+
+    try:
+        out_path = create_blueprint(
+            cwd,
+            name=args.name,
+            template_path=args.template,
+            output_path=args.output,
+            project_name=project_name,
+            templates_dir=templates_dir,
+            force=args.force,
+        )
+    except BlueprintError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        rel = out_path.relative_to(cwd.resolve())
+    except ValueError:
+        rel = out_path
+    print(f"Created blueprint at {rel}")
     return 0
 
 
@@ -1290,6 +1329,32 @@ def build_parser() -> argparse.ArgumentParser:
         help="Overwrite an existing constitution file.",
     )
 
+    create_parser = subparsers.add_parser(
+        "create",
+        help="Scaffold high-level project documents (e.g. architecture blueprints).",
+    )
+    create_sub = create_parser.add_subparsers(dest="subcommand")
+    bp_parser = create_sub.add_parser(
+        "blueprint",
+        help="Create a blueprint Markdown file from a built-in or custom template.",
+    )
+    bp_parser.add_argument("--name", required=True, help="Blueprint title/name.")
+    bp_parser.add_argument(
+        "--template",
+        default=None,
+        help="Optional path to a custom Markdown template file.",
+    )
+    bp_parser.add_argument(
+        "--output",
+        default=None,
+        help="Optional output file path (defaults to <slug>-blueprint.md).",
+    )
+    bp_parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite an existing blueprint file.",
+    )
+
     skills_parser = subparsers.add_parser(
         "skills",
         help="List or sync bundled SDD agent skills.",
@@ -1658,6 +1723,8 @@ def run_cli(
         return _cmd_init(args, work_dir)
     if args.command == "constitute":
         return _cmd_constitute(args, work_dir)
+    if args.command == "create":
+        return _cmd_create(args, work_dir)
     if args.command in ("skills", "rules", "agents"):
         return _cmd_agent_group(args.command, args, work_dir)
     if args.command == "new":
