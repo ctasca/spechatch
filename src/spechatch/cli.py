@@ -36,6 +36,7 @@ from spechatch.hooks import (
     run_hooks,
     uninstall_git_hooks,
 )
+from spechatch.i18n import SUPPORTED_LOCALES, LocaleError, resolve_locale
 from spechatch.junit import (
     JUnitParseError,
     attribute_cases_to_specs,
@@ -59,7 +60,7 @@ from spechatch.secrets import (
     mask_secret,
     put_secret,
 )
-from spechatch.settings import get_settings
+from spechatch.settings import get_settings, load_settings
 from spechatch.specs import (
     SpecError,
     _resolve_effective_counter,
@@ -83,6 +84,22 @@ def _get_version() -> str:
 def _resolve_config_path(cli_config: str | None, cwd: Path) -> Path:
     raw = Path(cli_config) if cli_config else get_settings().config
     return raw if raw.is_absolute() else cwd / raw
+
+
+def _resolve_active_locale(
+    args: argparse.Namespace,
+    cwd: Path,
+    *,
+    project_locale: str | None = None,
+    global_env: Path | None = None,
+) -> str:
+    cli_lang = getattr(args, "init_lang", None) or getattr(args, "lang", None)
+    env_locale = load_settings(cwd=cwd, global_env=global_env).locale
+    return resolve_locale(
+        cli_lang=cli_lang,
+        env_locale=env_locale,
+        project_locale=project_locale,
+    )
 
 
 def _print_sync_report(report: SyncReport, cwd: Path, *, dry_run: bool) -> None:
@@ -112,7 +129,7 @@ def _print_asset_statuses(statuses: list[AgentAssetStatus], cwd: Path) -> None:
         print(f"[{item.kind:5s}] {item.status:10s} {item.name} ({rel})")
 
 
-def _cmd_init(args: argparse.Namespace, cwd: Path) -> int:
+def _cmd_init(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
     config_path = _resolve_config_path(args.config, cwd)
     if config_path.exists() and not args.force:
         print(
@@ -121,12 +138,19 @@ def _cmd_init(args: argparse.Namespace, cwd: Path) -> int:
         )
         return 1
 
+    try:
+        active_locale = _resolve_active_locale(args, cwd, global_env=global_env)
+    except LocaleError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
     if args.scan:
         scan = scan_repository(cwd)
         config = build_config_from_scan(scan, project_override=args.project)
+        config.locale = active_locale
     else:
         project_name = args.project.strip() if args.project else (cwd.resolve().name or "project")
-        config = default_project_config(project=project_name)
+        config = default_project_config(project=project_name, locale=active_locale)
 
     config_path.parent.mkdir(parents=True, exist_ok=True)
     config_path.write_text(render_project_config_yaml(config), encoding="utf-8")
@@ -140,11 +164,19 @@ def _cmd_init(args: argparse.Namespace, cwd: Path) -> int:
     return 0
 
 
-def _cmd_constitute(args: argparse.Namespace, cwd: Path) -> int:
+def _cmd_constitute(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
     config_path = _resolve_config_path(args.config, cwd)
     try:
         config = load_project_config(config_path)
     except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        active_locale = _resolve_active_locale(
+            args, cwd, project_locale=config.locale, global_env=global_env
+        )
+    except LocaleError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
@@ -165,6 +197,7 @@ def _cmd_constitute(args: argparse.Namespace, cwd: Path) -> int:
             scan=scan,
             cwd=cwd,
             template_path=getattr(args, "template", None),
+            locale=active_locale,
         )
     except ConstitutionError as exc:
         print(f"Error: {exc}", file=sys.stderr)
@@ -300,6 +333,14 @@ def _cmd_new(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = N
             return 1
 
     try:
+        active_locale = _resolve_active_locale(
+            args, cwd, project_locale=config.locale, global_env=global_env
+        )
+    except LocaleError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    try:
         record = create_spec(
             config,
             cwd,
@@ -311,6 +352,7 @@ def _cmd_new(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = N
             authors=authors,
             offline=args.offline,
             explicit_id=explicit_id,
+            locale=active_locale,
         )
     except SpecError as exc:
         print(f"Error: {exc}", file=sys.stderr)
@@ -356,21 +398,31 @@ def _cmd_new(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = N
     return 0
 
 
-def _cmd_create(args: argparse.Namespace, cwd: Path) -> int:
+def _cmd_create(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
     if args.subcommand != "blueprint":
         print("Error: specify 'blueprint' after 'spechatch create'.", file=sys.stderr)
         return 1
 
     project_name: str | None = None
+    project_locale: str | None = None
     templates_dir = ".spechatch/templates"
     config_path = _resolve_config_path(args.config, cwd)
     if config_path.is_file():
         try:
             cfg = load_project_config(config_path)
             project_name = cfg.project
+            project_locale = cfg.locale
             templates_dir = cfg.paths.templates_dir
         except ConfigError:
             pass
+
+    try:
+        active_locale = _resolve_active_locale(
+            args, cwd, project_locale=project_locale, global_env=global_env
+        )
+    except LocaleError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
 
     try:
         out_path = create_blueprint(
@@ -381,6 +433,7 @@ def _cmd_create(args: argparse.Namespace, cwd: Path) -> int:
             project_name=project_name,
             templates_dir=templates_dir,
             force=args.force,
+            locale=active_locale,
         )
     except BlueprintError as exc:
         print(f"Error: {exc}", file=sys.stderr)
@@ -448,11 +501,19 @@ def _cmd_install_hooks(args: argparse.Namespace, cwd: Path) -> int:
         return 1
 
 
-def _cmd_verify(args: argparse.Namespace, cwd: Path) -> int:
+def _cmd_verify(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
     config_path = _resolve_config_path(args.config, cwd)
     try:
         config = load_project_config(config_path)
     except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        active_locale = _resolve_active_locale(
+            args, cwd, project_locale=config.locale, global_env=global_env
+        )
+    except LocaleError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
@@ -463,6 +524,7 @@ def _cmd_verify(args: argparse.Namespace, cwd: Path) -> int:
             staged=args.staged,
             run_linked=args.run_linked,
             check_roadmap=not args.no_roadmap,
+            locale=active_locale,
         )
     except (SpecError, VerifyError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
@@ -1208,8 +1270,18 @@ def _cmd_roadmap(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
+    try:
+        active_locale = _resolve_active_locale(
+            args, cwd, project_locale=config.locale, global_env=global_env
+        )
+    except LocaleError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
     if args.subcommand == "sync":
-        roadmap_path, changed, diff_text = sync_roadmap(config, cwd, dry_run=args.dry_run)
+        roadmap_path, changed, diff_text = sync_roadmap(
+            config, cwd, dry_run=args.dry_run, locale=active_locale
+        )
         prefix = "[dry-run] " if args.dry_run else ""
         try:
             rel = roadmap_path.relative_to(cwd)
@@ -1245,7 +1317,7 @@ def _cmd_roadmap(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
         return 0
 
     if args.subcommand == "diff":
-        has_drift, diff_text = diff_roadmap(config, cwd)
+        has_drift, diff_text = diff_roadmap(config, cwd, locale=active_locale)
         if not has_drift:
             print(f"{config.paths.roadmap_file} is up to date.")
             return 0
@@ -1392,6 +1464,14 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Path to spechatch.project.yml (overrides SPECHATCH_CONFIG).",
     )
+    parser.add_argument(
+        "--lang",
+        default=None,
+        help=(
+            f"Locale for generated templates and roadmap ({', '.join(SUPPORTED_LOCALES)}; "
+            "overrides SPECHATCH_LOCALE and spechatch.project.yml)."
+        ),
+    )
 
     subparsers = parser.add_subparsers(dest="command")
 
@@ -1413,6 +1493,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--project",
         default=None,
         help="Explicit project slug (defaults to scanned name or directory name).",
+    )
+    init_parser.add_argument(
+        "--lang",
+        dest="init_lang",
+        default=None,
+        help=f"Default project locale written to spechatch.project.yml ({', '.join(SUPPORTED_LOCALES)}).",
     )
 
     const_parser = subparsers.add_parser(
@@ -1851,11 +1937,11 @@ def run_cli(
     work_dir = (cwd or Path.cwd()).resolve()
 
     if args.command == "init":
-        return _cmd_init(args, work_dir)
+        return _cmd_init(args, work_dir, global_env=global_env)
     if args.command == "constitute":
-        return _cmd_constitute(args, work_dir)
+        return _cmd_constitute(args, work_dir, global_env=global_env)
     if args.command == "create":
-        return _cmd_create(args, work_dir)
+        return _cmd_create(args, work_dir, global_env=global_env)
     if args.command in ("skills", "rules", "agents"):
         return _cmd_agent_group(args.command, args, work_dir)
     if args.command == "new":
@@ -1865,7 +1951,7 @@ def run_cli(
     if args.command == "install-hooks":
         return _cmd_install_hooks(args, work_dir)
     if args.command == "verify":
-        return _cmd_verify(args, work_dir)
+        return _cmd_verify(args, work_dir, global_env=global_env)
     if args.command == "bootstrap":
         return _cmd_bootstrap(args, work_dir, global_env=global_env)
     if args.command == "serve":

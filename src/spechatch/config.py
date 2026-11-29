@@ -9,6 +9,8 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from spechatch.i18n import DEFAULT_LOCALE, LocaleError, normalize_locale
+
 StatusCategory = Literal["open", "active", "complete", "closed"]
 EnforcementMode = Literal["advisory", "strict"]
 _SECRET_PREFIX_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
@@ -205,6 +207,7 @@ class ProjectConfig(BaseModel):
     schema_version: Literal[1] = 1
     project: str = Field(min_length=1)
     secret_prefix: str | None = None
+    locale: str = DEFAULT_LOCALE
     mode: EnforcementMode = "strict"
     paths: PathsConfig = Field(default_factory=PathsConfig)
     artifacts: dict[str, list[str]] = Field(default_factory=_default_artifacts)
@@ -224,15 +227,23 @@ class ProjectConfig(BaseModel):
                     f"Invalid secret_prefix '{self.secret_prefix}'. Must match ^[A-Z][A-Z0-9_]*$."
                 )
             self.secret_prefix = cleaned
+        try:
+            self.locale = normalize_locale(self.locale)
+        except LocaleError as exc:
+            raise ValueError(str(exc)) from exc
         for name, cfg in self.counters.items():
             if cfg.counter is not None and cfg.counter not in self.counters:
                 raise ValueError(f"Counter '{name}' references unknown counter '{cfg.counter}'.")
         return self
 
 
-def default_project_config(project: str) -> ProjectConfig:
+def default_project_config(project: str, *, locale: str = DEFAULT_LOCALE) -> ProjectConfig:
     """Create a ProjectConfig populated with built-in defaults."""
-    return ProjectConfig(project=project, secret_prefix=default_secret_prefix(project))
+    return ProjectConfig(
+        project=project,
+        secret_prefix=default_secret_prefix(project),
+        locale=normalize_locale(locale),
+    )
 
 
 def load_project_config(path: Path) -> ProjectConfig:

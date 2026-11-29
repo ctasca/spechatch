@@ -120,6 +120,7 @@ def verify_repository(
     run_linked: bool = False,
     check_roadmap: bool = True,
     changed_files: list[str] | None = None,
+    locale: str | None = None,
 ) -> VerifyReport:
     """Run spec validation, roadmap drift, and optional staged spec-implementation drift checks."""
     findings: list[VerifyFinding] = []
@@ -141,7 +142,7 @@ def verify_repository(
             )
 
     if check_roadmap:
-        has_drift, _ = diff_roadmap(config, cwd)
+        has_drift, _ = diff_roadmap(config, cwd, locale=locale)
         if has_drift:
             findings.append(
                 VerifyFinding(

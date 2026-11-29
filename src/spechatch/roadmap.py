@@ -8,17 +8,20 @@ from pathlib import Path
 
 from spechatch.agents import MANAGED_MARKER
 from spechatch.config import ProjectConfig
+from spechatch.i18n import DEFAULT_LOCALE, normalize_locale, t
 from spechatch.specs import SpecRecord, discover_specs
 
-_KIND_HEADINGS: dict[str, str] = {
-    "epic": "Epics",
-    "spec": "Specs",
-    "bugfix": "Bugfixes",
-    "hotfix": "Hotfixes",
-    "brainstorm": "Brainstorms",
-    "nice-to-have": "Nice-to-Have",
-    "code-review": "Code Reviews",
-}
+_KNOWN_KINDS: frozenset[str] = frozenset(
+    {
+        "epic",
+        "spec",
+        "bugfix",
+        "hotfix",
+        "brainstorm",
+        "nice-to-have",
+        "code-review",
+    }
+)
 
 _KIND_ORDER: tuple[str, ...] = (
     "epic",
@@ -40,10 +43,11 @@ def _epic_progress(
     epic: SpecRecord,
     all_specs: list[SpecRecord],
     config: ProjectConfig,
+    locale: str = DEFAULT_LOCALE,
 ) -> str:
     children = [s for s in all_specs if s.epic_id == epic.id]
     if not children:
-        return "0/0 done"
+        return t("roadmap.progress_done", locale, done=0, total=0)
 
     done_count = 0
     active_total = 0
@@ -55,21 +59,31 @@ def _epic_progress(
         active_total += 1
         if category == "complete":
             done_count += 1
-    return f"{done_count}/{active_total} done"
+    return t("roadmap.progress_done", locale, done=done_count, total=active_total)
 
 
-def _section_heading(kind: str) -> str:
-    if kind in _KIND_HEADINGS:
-        return _KIND_HEADINGS[kind]
+def _section_heading(kind: str, locale: str = DEFAULT_LOCALE) -> str:
+    if kind in _KNOWN_KINDS:
+        return t(f"roadmap.kind.{kind}", locale)
     return kind.replace("-", " ").replace("_", " ").title()
+
+
+def _table_header(columns: tuple[str, ...], locale: str) -> list[str]:
+    labels = [t(f"roadmap.col.{col}", locale) for col in columns]
+    header = "| " + " | ".join(labels) + " |"
+    divider = "| " + " | ".join(":---" for _ in columns) + " |"
+    return [header, divider]
 
 
 def render_roadmap(
     config: ProjectConfig,
     specs: list[SpecRecord],
     cwd: Path,
+    *,
+    locale: str | None = None,
 ) -> str:
     """Render deterministic Markdown for `paths.roadmap_file` grouped by spec kind."""
+    active_locale = normalize_locale(locale if locale is not None else config.locale)
     roadmap_path = cwd / config.paths.roadmap_file
     lines: list[str] = [
         "# SPECS-ROADMAP",
@@ -83,15 +97,15 @@ def render_roadmap(
         grouped.setdefault(spec.kind, []).append(spec)
 
     if not grouped:
+        lines.append(f"## {_section_heading('spec', active_locale)}")
+        lines.append("")
         lines.extend(
-            [
-                "## Specs",
-                "",
-                "| ID | Title | Status | Epic | Version | Tasks | Updated |",
-                "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
-                "",
-            ]
+            _table_header(
+                ("id", "title", "status", "epic", "version", "tasks", "updated"),
+                active_locale,
+            )
         )
+        lines.append("")
         return "\n".join(lines)
 
     ordered_kinds: list[str] = [k for k in _KIND_ORDER if k in grouped]
@@ -101,19 +115,19 @@ def render_roadmap(
 
     for kind in ordered_kinds:
         kind_specs = grouped[kind]
-        lines.append(f"## {_section_heading(kind)}")
+        lines.append(f"## {_section_heading(kind, active_locale)}")
         lines.append("")
 
         if kind == "epic":
             lines.extend(
-                [
-                    "| ID | Title | Progress | Status | Version | Updated |",
-                    "| :--- | :--- | :--- | :--- | :--- | :--- |",
-                ]
+                _table_header(
+                    ("id", "title", "progress", "status", "version", "updated"),
+                    active_locale,
+                )
             )
             for epic in kind_specs:
                 link = _relative_link(roadmap_path, epic.primary_file)
-                progress = _epic_progress(epic, specs, config)
+                progress = _epic_progress(epic, specs, config, active_locale)
                 version_col = f"`{epic.version}`" if epic.version else "-"
                 updated_col = epic.updated or "-"
                 lines.append(
@@ -122,10 +136,10 @@ def render_roadmap(
                 )
         elif kind == "spec":
             lines.extend(
-                [
-                    "| ID | Title | Status | Epic | Version | Tasks | Updated |",
-                    "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
-                ]
+                _table_header(
+                    ("id", "title", "status", "epic", "version", "tasks", "updated"),
+                    active_locale,
+                )
             )
             for spec in kind_specs:
                 link = _relative_link(roadmap_path, spec.primary_file)
@@ -139,10 +153,10 @@ def render_roadmap(
                 )
         elif kind in ("bugfix", "hotfix"):
             lines.extend(
-                [
-                    "| ID | Title | Status | Version | Updated |",
-                    "| :--- | :--- | :--- | :--- | :--- |",
-                ]
+                _table_header(
+                    ("id", "title", "status", "version", "updated"),
+                    active_locale,
+                )
             )
             for item in kind_specs:
                 link = _relative_link(roadmap_path, item.primary_file)
@@ -154,10 +168,10 @@ def render_roadmap(
                 )
         else:
             lines.extend(
-                [
-                    "| ID | Title | Status | Updated |",
-                    "| :--- | :--- | :--- | :--- |",
-                ]
+                _table_header(
+                    ("id", "title", "status", "updated"),
+                    active_locale,
+                )
             )
             for item in kind_specs:
                 link = _relative_link(roadmap_path, item.primary_file)
@@ -171,10 +185,15 @@ def render_roadmap(
     return "\n".join(lines)
 
 
-def diff_roadmap(config: ProjectConfig, cwd: Path) -> tuple[bool, str]:
+def diff_roadmap(
+    config: ProjectConfig,
+    cwd: Path,
+    *,
+    locale: str | None = None,
+) -> tuple[bool, str]:
     """Compare rendered roadmap from disk specs against the current roadmap file."""
     specs, _ = discover_specs(config, cwd)
-    expected = render_roadmap(config, specs, cwd)
+    expected = render_roadmap(config, specs, cwd, locale=locale)
     roadmap_path = cwd / config.paths.roadmap_file
 
     existing = roadmap_path.read_text(encoding="utf-8") if roadmap_path.is_file() else ""
@@ -197,10 +216,11 @@ def sync_roadmap(
     cwd: Path,
     *,
     dry_run: bool = False,
+    locale: str | None = None,
 ) -> tuple[Path, bool, str]:
     """Deterministically write `paths.roadmap_file` from discovered specs."""
     specs, _ = discover_specs(config, cwd)
-    expected = render_roadmap(config, specs, cwd)
+    expected = render_roadmap(config, specs, cwd, locale=locale)
     roadmap_path = cwd / config.paths.roadmap_file
 
     existing = roadmap_path.read_text(encoding="utf-8") if roadmap_path.is_file() else ""

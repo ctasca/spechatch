@@ -321,6 +321,7 @@ def create_spec(
     offline: bool = False,
     explicit_id: str | None = None,
     now: datetime | None = None,
+    locale: str | None = None,
 ) -> SpecRecord:
     """Allocate an ID and scaffold a new spec on disk."""
     if kind not in config.paths.kinds:
@@ -361,7 +362,7 @@ def create_spec(
         tests_required=kind in config.tests.required,
     )
 
-    rendered = render_spec_artifacts(config, cwd, ctx)
+    rendered = render_spec_artifacts(config, cwd, ctx, locale=locale)
     subdir = config.paths.kinds[kind]
     base_dir = (
         cwd / config.paths.specs_dir

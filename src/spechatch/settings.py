@@ -21,6 +21,7 @@ class SpechatchSettings(BaseSettings):
 
     url: str = "http://127.0.0.1:8787"
     config: Path = Path("spechatch.project.yml")
+    locale: str | None = None
     api_key: str | None = None
     api_token: str | None = None
     database_url: str | None = None
@@ -59,6 +60,7 @@ class _OptionalSettingsFields(BaseSettings):
 
     url: str | None = None
     config: Path | None = None
+    locale: str | None = None
     api_key: str | None = None
     api_token: str | None = None
     database_url: str | None = None

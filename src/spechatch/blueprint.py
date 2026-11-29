@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
+from spechatch.i18n import DEFAULT_LOCALE, normalize_locale, t
 from spechatch.specs import slugify
 
 
@@ -12,65 +13,12 @@ class BlueprintError(Exception):
     """Raised on invalid blueprint inputs, missing templates, or overwrite conflicts."""
 
 
-BUILTIN_BLUEPRINT_TEMPLATE = """# {{name}} — Architecture Blueprint
+def render_builtin_blueprint(locale: str = DEFAULT_LOCALE) -> str:
+    """Return the built-in blueprint template string for `locale` (with `{{tokens}}` intact)."""
+    return t("blueprint.body", normalize_locale(locale))
 
-> **Project:** `{{project}}`
-> **Created:** {{date}}
 
----
-
-## 1. Executive Summary & Problem Statement
-
-Describe the core problem this platform/initiative solves, who it serves, and why it matters.
-
-## 2. Goals & Non-Goals
-
-### Goals
-- ...
-
-### Non-Goals
-- ...
-
-## 3. System Architecture & Key Decisions
-
-Outline the high-level components, boundaries, and major technology trade-offs.
-
-| Decision | Chosen Option | Alternatives Considered | Rationale |
-| :--- | :--- | :--- | :--- |
-| Runtime / Stack | ... | ... | ... |
-| Persistence | ... | ... | ... |
-| Auth & Security | ... | ... | ... |
-
-## 4. Data Model & External Contracts
-
-Define core entities, API contracts, event payloads, or CLI interfaces.
-
-## 5. Proposed Repository Layout
-
-```text
-{{slug}}/
-├── src/
-├── tests/
-└── specs/
-```
-
-## 6. Security, Auth & Operations Guardrails
-
-- Secret management & least-privilege RBAC
-- Migration & deployment strategy
-- Observability & failure modes
-
-## 7. Phased Implementation Roadmap
-
-1. **Phase 1 — Foundation:** ...
-2. **Phase 2 — Core Capabilities:** ...
-3. **Phase 3 — Automation & Enforcement:** ...
-4. **Phase 4 — Scale & Polish:** ...
-
-## 8. Open Questions & Risks
-
-- None yet.
-"""
+BUILTIN_BLUEPRINT_TEMPLATE = render_builtin_blueprint(DEFAULT_LOCALE)
 
 
 def _substitute_placeholders(
@@ -103,12 +51,14 @@ def create_blueprint(
     templates_dir: str = ".spechatch/templates",
     force: bool = False,
     today: date | None = None,
+    locale: str = DEFAULT_LOCALE,
 ) -> Path:
     """Render and write a blueprint Markdown document from a custom or built-in template."""
     clean_name = name.strip()
     if not clean_name:
         raise BlueprintError("Blueprint --name must not be empty.")
 
+    active_locale = normalize_locale(locale)
     slug = slugify(clean_name)
     project = (project_name or cwd.resolve().name).strip() or slug
     today_str = (today or date.today()).isoformat()
@@ -126,7 +76,7 @@ def create_blueprint(
         if local_override.is_file():
             raw_template = local_override.read_text(encoding="utf-8")
         else:
-            raw_template = BUILTIN_BLUEPRINT_TEMPLATE
+            raw_template = render_builtin_blueprint(active_locale)
 
     # Resolve target output path
     if output_path is not None:
