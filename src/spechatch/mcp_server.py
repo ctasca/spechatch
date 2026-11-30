@@ -9,6 +9,12 @@ from typing import Any, Literal
 from spechatch.client import IncubatorClient, IncubatorClientError, make_idempotency_key
 from spechatch.config import ConfigError, ProjectConfig, load_project_config
 from spechatch.i18n import LocaleError, resolve_locale
+from spechatch.junit import (
+    JUnitParseError,
+    attribute_cases_to_specs,
+    detect_git_commit_and_branch,
+    run_configured_runners,
+)
 from spechatch.roadmap import render_roadmap, sync_roadmap
 from spechatch.settings import load_settings
 from spechatch.specs import (
@@ -583,6 +589,67 @@ class SpechatchMCPToolset:
                 "error": str(exc),
             }
 
+    def test_run(
+        self,
+        *,
+        runner: str | None = None,
+        commit: str | None = None,
+        branch: str | None = None,
+        remote: bool | None = None,
+    ) -> dict[str, Any]:
+        """Run configured test runners into JUnit XML, attribute to specs, and optionally ingest health."""
+        try:
+            config = self._load_config()
+        except ConfigError as exc:
+            return {"error": str(exc)}
+
+        use_remote, is_auto = self._resolve_remote(remote)
+        try:
+            cases, runner_errors, any_failed = run_configured_runners(
+                config, self.cwd, runner_filter=runner
+            )
+        except JUnitParseError as exc:
+            return {"error": str(exc)}
+
+        specs, _ = discover_specs(config, self.cwd)
+        attributions = attribute_cases_to_specs(cases, specs)
+        regressed = [a.spec_id for a in attributions if a.failed_count > 0]
+        healthy = [a.spec_id for a in attributions if a.failed_count == 0 and a.executed_count > 0]
+
+        result: dict[str, Any] = {
+            "passed": not (any_failed or bool(runner_errors) or bool(regressed)),
+            "cases_executed": len(cases),
+            "specs_attributed": len(attributions),
+            "healthy_spec_ids": healthy,
+            "regressed_spec_ids": regressed,
+            "attributions": [a.model_dump() for a in attributions],
+            "runner_errors": runner_errors,
+        }
+
+        if use_remote and attributions:
+            auto_commit, auto_branch = detect_git_commit_and_branch(self.cwd)
+            commit_sha = commit or auto_commit
+            branch_name = branch or auto_branch
+            try:
+                client = self._client(config)
+                ingested = client.ingest_tests(
+                    config.project,
+                    commit_sha=commit_sha,
+                    branch=branch_name,
+                    results=[a.model_dump() for a in attributions],
+                )
+                result["ingested"] = ingested
+                if is_auto:
+                    result["auto_synced"] = True
+            except IncubatorClientError as exc:
+                if is_auto:
+                    result["auto_synced"] = False
+                    result["warning"] = f"Auto-sync skipped: {exc}"
+                else:
+                    return {"error": str(exc)}
+
+        return result
+
 
 def _load_mcp_server_class() -> type[Any]:
     """Import MCPServer (mcp>=2) with fallback to FastMCP (mcp 1.x)."""
@@ -739,6 +806,21 @@ def create_mcp_server(
     def spechatch_healthcheck(db_only: bool = False, timeout: float = 15.0) -> dict[str, Any]:
         """Check Incubator server & DB health (or ping SPECHATCH_DATABASE_URL directly)."""
         return toolset.healthcheck(db_only=db_only, timeout=timeout)
+
+    @mcp.tool()
+    def spechatch_test_run(
+        runner: str | None = None,
+        commit: str | None = None,
+        branch: str | None = None,
+        remote: bool | None = None,
+    ) -> dict[str, Any]:
+        """Run configured test runners, attribute JUnit results to specs, and optionally ingest health."""
+        return toolset.test_run(
+            runner=runner,
+            commit=commit,
+            branch=branch,
+            remote=remote,
+        )
 
     return mcp
 
