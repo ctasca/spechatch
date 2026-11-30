@@ -2,7 +2,7 @@
   <img src="media/spechatch-logo.svg" alt="spechatch — Spec-Driven Incubator" width="340" />
 </p>
 
-![Version](https://img.shields.io/badge/version-0.21.1-6366f1)
+![Version](https://img.shields.io/badge/version-0.22.0-6366f1)
 ![Python](https://img.shields.io/badge/python-3.11%2B-3776ab)
 
 **Spec-Driven Development (SDD) CLI & Multi-Project Incubator Server** for human + AI agent teams.
@@ -457,7 +457,7 @@ See [.env.example](./.env.example) for a ready-to-copy template.
 | `SPECHATCH_INCUBATOR_AUTO_SYNC` | `false` | Set `true` so MCP tools (`spechatch_new_spec`, `spechatch_roadmap_sync`, `spechatch_step`, `spechatch_context`) automatically sync with the Incubator when `remote` is omitted (gracefully warns and continues locally if unreachable). |
 | `SPECHATCH_API_KEY` | *(unset)* | Bearer API key (`shk_...`) for authenticating against the incubator. |
 | `SPECHATCH_API_TOKEN` | *(unset)* | Legacy alias for `SPECHATCH_API_KEY`. |
-| `SPECHATCH_DATABASE_URL` | `sqlite:///spechatch.db` | Neon / PostgreSQL URL (`postgres://` and `postgresql://` auto-normalized to `postgresql+psycopg://` with `pool_pre_ping=True` & `pool_recycle=300`) or local SQLite fallback. |
+| `SPECHATCH_DATABASE_URL` | `sqlite:///spechatch.db` | PostgreSQL/Neon (`postgres://`/`postgresql://` → `postgresql+psycopg://`), MySQL/MariaDB (`mysql://`/`mariadb://` → `mysql+pymysql://`, requires `[mysql]` extra), or local SQLite fallback. |
 | `SPECHATCH_TABLE_PREFIX` | `spechatch_` | Table name prefix applied to all SQLModel tables and Alembic's `alembic_version` table for safe shared-database isolation. |
 | `SPECHATCH_AUTH_ENABLED` | `false` | Set `true` to enforce Bearer API keys, project RBAC, and `human`-only checkpoint approvals; `false` runs in solo local open mode. |
 | `SPECHATCH_ADMIN_USERNAME` | *(unset)* | Initial superuser username bootstrapped on server startup. |

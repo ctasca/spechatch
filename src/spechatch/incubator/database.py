@@ -22,12 +22,16 @@ _ENGINE_LOCK = threading.Lock()
 
 
 def normalize_database_url(url: str) -> str:
-    """Normalize Neon / PostgreSQL URLs to use the psycopg v3 SQLAlchemy driver."""
+    """Normalize PostgreSQL/Neon and MySQL/MariaDB URLs to supported SQLAlchemy drivers."""
     stripped = url.strip()
     if stripped.startswith("postgres://"):
         return "postgresql+psycopg://" + stripped[len("postgres://") :]
     if stripped.startswith("postgresql://"):
         return "postgresql+psycopg://" + stripped[len("postgresql://") :]
+    if stripped.startswith("mysql://"):
+        return "mysql+pymysql://" + stripped[len("mysql://") :]
+    if stripped.startswith("mariadb://"):
+        return "mysql+pymysql://" + stripped[len("mariadb://") :]
     return stripped
 
 
@@ -39,6 +43,15 @@ def get_db_engine(database_url: str | None = None) -> Engine:
     apply_model_table_prefix()
     raw_url = database_url or get_settings().effective_database_url
     url = normalize_database_url(raw_url)
+    if url.startswith("mysql+pymysql://"):
+        try:
+            import pymysql  # type: ignore[import-untyped]  # noqa: F401
+        except ImportError as exc:
+            raise ImportError(
+                "MySQL/MariaDB driver 'pymysql' is not installed. "
+                "Install it with 'uv sync --extra incubator --extra mysql' "
+                "or 'pip install \"spechatch[incubator,mysql]\"'."
+            ) from exc
     with _ENGINE_LOCK:
         if url not in _ENGINES:
             connect_args: dict[str, Any] = {}

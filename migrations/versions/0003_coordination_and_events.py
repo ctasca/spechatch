@@ -20,22 +20,52 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 
+def _is_mysql() -> bool:
+    return op.get_context().dialect.name in ("mysql", "mariadb")
+
+
 def upgrade() -> None:
     ledger_table = prefixed_table_name("spec_ledger")
     approvals_table = prefixed_table_name("spec_approvals")
     revisions_table = prefixed_table_name("spec_revisions")
+    is_mysql = _is_mysql()
+    text_list_default = None if is_mysql else "[]"
 
     # 1. Extend spec_ledger with DAG, living revision, soft lease, and constitution hash columns
-    with op.batch_alter_table(ledger_table) as batch_op:
-        batch_op.add_column(
-            sa.Column("depends_on_json", sa.Text(), nullable=False, server_default="[]")
+    if is_mysql:
+        op.add_column(ledger_table, sa.Column("depends_on_json", sa.Text(), nullable=True))
+        op.execute(
+            sa.text(
+                f"UPDATE {ledger_table} SET depends_on_json = '[]' WHERE depends_on_json IS NULL"
+            )
         )
-        batch_op.add_column(sa.Column("rev", sa.Integer(), nullable=False, server_default="1"))
-        batch_op.add_column(sa.Column("claimed_by", sa.String(length=128), nullable=True))
-        batch_op.add_column(
-            sa.Column("lease_expires_at", sa.DateTime(timezone=True), nullable=True)
+        op.alter_column(
+            ledger_table,
+            "depends_on_json",
+            existing_type=sa.Text(),
+            nullable=False,
         )
-        batch_op.add_column(sa.Column("constitution_hash", sa.String(length=64), nullable=True))
+        op.add_column(
+            ledger_table, sa.Column("rev", sa.Integer(), nullable=False, server_default="1")
+        )
+        op.add_column(ledger_table, sa.Column("claimed_by", sa.String(length=128), nullable=True))
+        op.add_column(
+            ledger_table, sa.Column("lease_expires_at", sa.DateTime(timezone=True), nullable=True)
+        )
+        op.add_column(
+            ledger_table, sa.Column("constitution_hash", sa.String(length=64), nullable=True)
+        )
+    else:
+        with op.batch_alter_table(ledger_table) as batch_op:
+            batch_op.add_column(
+                sa.Column("depends_on_json", sa.Text(), nullable=False, server_default="[]")
+            )
+            batch_op.add_column(sa.Column("rev", sa.Integer(), nullable=False, server_default="1"))
+            batch_op.add_column(sa.Column("claimed_by", sa.String(length=128), nullable=True))
+            batch_op.add_column(
+                sa.Column("lease_expires_at", sa.DateTime(timezone=True), nullable=True)
+            )
+            batch_op.add_column(sa.Column("constitution_hash", sa.String(length=64), nullable=True))
 
     # 2. spec_approvals (immutable human checkpoint sign-offs)
     op.create_table(
@@ -67,9 +97,13 @@ def upgrade() -> None:
         sa.Column("rev", sa.Integer(), nullable=False),
         sa.Column("actor_id", sa.String(length=64), nullable=False),
         sa.Column("summary", sa.Text(), nullable=False),
-        sa.Column("delta_added_json", sa.Text(), nullable=False, server_default="[]"),
-        sa.Column("delta_modified_json", sa.Text(), nullable=False, server_default="[]"),
-        sa.Column("delta_removed_json", sa.Text(), nullable=False, server_default="[]"),
+        sa.Column("delta_added_json", sa.Text(), nullable=False, server_default=text_list_default),
+        sa.Column(
+            "delta_modified_json", sa.Text(), nullable=False, server_default=text_list_default
+        ),
+        sa.Column(
+            "delta_removed_json", sa.Text(), nullable=False, server_default=text_list_default
+        ),
         sa.Column("previous_content_hash", sa.String(length=64), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.PrimaryKeyConstraint("id"),

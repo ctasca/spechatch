@@ -20,9 +20,14 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 
+def _is_mysql() -> bool:
+    return op.get_context().dialect.name in ("mysql", "mariadb")
+
+
 def upgrade() -> None:
     ledger_table = prefixed_table_name("spec_ledger")
     webhooks_table = prefixed_table_name("project_webhooks")
+    events_default = None if _is_mysql() else "[]"
 
     # 1. Extend spec_ledger with live CI health & regression attribution fields
     with op.batch_alter_table(ledger_table) as batch_op:
@@ -43,7 +48,7 @@ def upgrade() -> None:
         sa.Column("id", sa.String(length=64), nullable=False),
         sa.Column("project_id", sa.String(length=64), nullable=False),
         sa.Column("url", sa.String(length=512), nullable=False),
-        sa.Column("events_json", sa.Text(), nullable=False, server_default="[]"),
+        sa.Column("events_json", sa.Text(), nullable=False, server_default=events_default),
         sa.Column("secret", sa.String(length=256), nullable=True),
         sa.Column("is_active", sa.Boolean(), nullable=False, server_default=sa.true()),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),

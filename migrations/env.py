@@ -46,7 +46,7 @@ def run_migrations_offline() -> None:
         dialect_opts={"paramstyle": "named"},
         version_table=f"{prefix}alembic_version",
         include_object=_include_object,
-        render_as_batch=True,
+        render_as_batch=url.startswith("sqlite"),
     )
 
     with context.begin_transaction():
@@ -71,7 +71,7 @@ def run_migrations_online() -> None:
             target_metadata=SQLModel.metadata,
             version_table=f"{prefix}alembic_version",
             include_object=_include_object,
-            render_as_batch=True,
+            render_as_batch=(connection.dialect.name == "sqlite"),
         )
 
         with context.begin_transaction():

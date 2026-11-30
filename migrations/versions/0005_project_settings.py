@@ -20,8 +20,13 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 
+def _is_mysql() -> bool:
+    return op.get_context().dialect.name in ("mysql", "mariadb")
+
+
 def upgrade() -> None:
     settings_table = prefixed_table_name("project_settings")
+    phases_default = None if _is_mysql() else '["plan", "implement"]'
 
     op.create_table(
         settings_table,
@@ -34,7 +39,7 @@ def upgrade() -> None:
             "required_approval_phases_json",
             sa.Text(),
             nullable=False,
-            server_default='["plan", "implement"]',
+            server_default=phases_default,
         ),
         sa.Column(
             "require_tests_for_complete", sa.Boolean(), nullable=False, server_default=sa.true()

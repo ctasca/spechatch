@@ -1,6 +1,6 @@
 [project]
 name = "spechatch"
-version = "0.21.1"
+version = "0.22.0"
 description = "Add your description here"
 readme = "README.md"
 authors = [
@@ -26,6 +26,10 @@ incubator = [
 ]
 mcp = [
     "mcp>=2.3.0",
+]
+mysql = [
+    "cryptography>=50.0.2",
+    "pymysql>=1.2.4",
 ]
 
 [build-system]
