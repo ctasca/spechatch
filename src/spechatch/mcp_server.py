@@ -24,6 +24,7 @@ from spechatch.specs import (
     compute_constitution_hash,
     create_spec,
     discover_specs,
+    promote_spec,
     slugify,
 )
 from spechatch.verify import VerifyError, verify_repository
@@ -650,6 +651,110 @@ class SpechatchMCPToolset:
 
         return result
 
+    def promote(
+        self,
+        *,
+        spec_id: str,
+        to_kind: str = "spec",
+        title: str | None = None,
+        epic_id: str | None = None,
+        depends_on: list[str] | None = None,
+        version: str | None = None,
+        author: str | None = None,
+        force: bool = False,
+        remote: bool | None = None,
+    ) -> dict[str, Any]:
+        """Promote a brainstorm or nice-to-have spec to a full spec or epic."""
+        try:
+            config = self._load_config()
+            locale = self._resolve_locale(config)
+        except (ConfigError, LocaleError) as exc:
+            return {"error": str(exc)}
+
+        use_remote, is_auto = self._resolve_remote(remote)
+        settings = load_settings(cwd=self.cwd, global_env=self.global_env)
+        effective_author = author or settings.author
+        authors = [effective_author] if effective_author else None
+
+        explicit_id: str | None = None
+        remote_client: IncubatorClient | None = None
+        remote_warning: str | None = None
+        if use_remote:
+            remote_client = self._client(config)
+            counter_name, counter_cfg = _resolve_effective_counter(config, to_kind)
+            prefix = counter_cfg.prefix if counter_cfg.prefix is not None else ""
+            pad = counter_cfg.pad if counter_cfg.pad is not None else 6
+            step = counter_cfg.step if counter_cfg.step is not None else 1
+            start = counter_cfg.start if counter_cfg.start is not None else 1
+            idem_key = make_idempotency_key(
+                config.project, f"promote-{to_kind}", spec_id, title or ""
+            )
+            try:
+                alloc = remote_client.allocate_id(
+                    config.project,
+                    counter_name=counter_name,
+                    prefix=prefix,
+                    pad=pad,
+                    step=step,
+                    start=start,
+                    idempotency_key=idem_key,
+                )
+                explicit_id = str(alloc["id"])
+            except IncubatorClientError as exc:
+                if is_auto:
+                    remote_warning = f"Auto-sync skipped remote ID allocation: {exc}"
+                    remote_client = None
+                else:
+                    return {"error": f"Failed to allocate remote ID: {exc}"}
+
+        try:
+            source, target = promote_spec(
+                config,
+                self.cwd,
+                spec_id,
+                to_kind=to_kind,
+                title=title,
+                epic_id=epic_id,
+                depends_on=depends_on,
+                version=version,
+                authors=authors,
+                explicit_id=explicit_id,
+                force=force,
+                locale=locale,
+            )
+        except SpecError as exc:
+            return {"error": str(exc)}
+
+        sync_roadmap(config, self.cwd, dry_run=False, locale=locale)
+
+        remote_synced = False
+        if remote_client is not None:
+            try:
+                remote_client.upsert_roadmap(config.project, spec=source)
+                remote_client.upsert_roadmap(config.project, spec=target)
+                remote_synced = True
+            except IncubatorClientError as exc:
+                remote_warning = f"Promoted locally but failed to sync to incubator: {exc}"
+
+        try:
+            rel_path = target.path.relative_to(self.cwd).as_posix()
+        except ValueError:
+            rel_path = str(target.path)
+
+        payload: dict[str, Any] = {
+            "source_id": source.id,
+            "source_status": source.status,
+            "id": target.id,
+            "kind": target.kind,
+            "title": target.title,
+            "status": target.status,
+            "path": rel_path,
+            "remote_synced": remote_synced,
+        }
+        if remote_warning:
+            payload["warning"] = remote_warning
+        return payload
+
 
 def _load_mcp_server_class() -> type[Any]:
     """Import MCPServer (mcp>=2) with fallback to FastMCP (mcp 1.x)."""
@@ -819,6 +924,31 @@ def create_mcp_server(
             runner=runner,
             commit=commit,
             branch=branch,
+            remote=remote,
+        )
+
+    @mcp.tool()
+    def spechatch_promote(
+        spec_id: str,
+        to_kind: str = "spec",
+        title: str | None = None,
+        epic_id: str | None = None,
+        depends_on: list[str] | None = None,
+        version: str | None = None,
+        author: str | None = None,
+        force: bool = False,
+        remote: bool | None = None,
+    ) -> dict[str, Any]:
+        """Promote a brainstorm (BS-*) or nice-to-have (NTH-*) spec to a full spec or epic."""
+        return toolset.promote(
+            spec_id=spec_id,
+            to_kind=to_kind,
+            title=title,
+            epic_id=epic_id,
+            depends_on=depends_on,
+            version=version,
+            author=author,
+            force=force,
             remote=remote,
         )
 

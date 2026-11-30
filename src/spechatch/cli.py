@@ -79,12 +79,14 @@ from spechatch.secrets import (
 )
 from spechatch.settings import get_settings, load_settings
 from spechatch.specs import (
+    PROMOTE_TARGET_KINDS,
     SpecError,
     _resolve_effective_counter,
     append_revision_delta,
     compute_constitution_hash,
     create_spec,
     discover_specs,
+    promote_spec,
     rewrite_spec_id_on_disk,
     slugify,
 )
@@ -417,6 +419,128 @@ def _cmd_new(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = N
     except ValueError:
         rel = record.path
     print(f"Created {record.kind} {record.id} at {rel}")
+    return 0
+
+
+def _cmd_promote(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        active_locale = _resolve_active_locale(
+            args, cwd, project_locale=config.locale, global_env=global_env
+        )
+    except LocaleError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    depends_on = (
+        [item.strip() for item in args.depends_on.split(",") if item.strip()]
+        if args.depends_on
+        else None
+    )
+    settings = load_settings(cwd=cwd, global_env=global_env)
+    effective_author = args.author or settings.author
+    authors = [effective_author] if effective_author else None
+    to_kind: str = args.to_kind
+
+    explicit_id = args.id
+    remote_client: IncubatorClient | None = None
+    if args.remote:
+        remote_client = IncubatorClient(
+            base_url=settings.url,
+            api_key=settings.effective_api_key,
+        )
+        if not explicit_id:
+            counter_name, counter_cfg = _resolve_effective_counter(config, to_kind)
+            prefix = counter_cfg.prefix if counter_cfg.prefix is not None else ""
+            pad = counter_cfg.pad if counter_cfg.pad is not None else 6
+            step = counter_cfg.step if counter_cfg.step is not None else 1
+            start = counter_cfg.start if counter_cfg.start is not None else 1
+            idem_key = make_idempotency_key(
+                config.project, f"promote-{to_kind}", args.spec_id, args.title or ""
+            )
+            try:
+                alloc = remote_client.allocate_id(
+                    config.project,
+                    counter_name=counter_name,
+                    prefix=prefix,
+                    pad=pad,
+                    step=step,
+                    start=start,
+                    idempotency_key=idem_key,
+                )
+                explicit_id = str(alloc["id"])
+            except IncubatorClientError as exc:
+                print(f"Error allocating remote ID: {exc}", file=sys.stderr)
+                return 1
+
+    try:
+        updated_source, target = promote_spec(
+            config,
+            cwd,
+            args.spec_id,
+            to_kind=to_kind,
+            title=args.title,
+            epic_id=args.epic,
+            depends_on=depends_on,
+            version=args.spec_version,
+            authors=authors,
+            explicit_id=explicit_id,
+            force=args.force,
+            locale=active_locale,
+        )
+    except SpecError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    sync_roadmap(config, cwd, dry_run=False, locale=active_locale)
+
+    if remote_client is not None:
+        for rec in (updated_source, target):
+            try:
+                remote_client.upsert_roadmap(config.project, spec=rec)
+            except IncubatorClientError as exc:
+                print(
+                    f"Warning: promoted locally but failed to upsert {rec.id} to roadmap: {exc}",
+                    file=sys.stderr,
+                )
+
+    if not getattr(args, "no_hooks", False):
+        after_results = run_hooks(
+            config,
+            cwd,
+            "after-spec",
+            HookPayload(
+                event="after-spec",
+                project=config.project,
+                kind=target.kind,
+                spec_id=target.id,
+                title=target.title,
+                status=target.status,
+                tasks_done=target.tasks_done,
+                tasks_total=target.tasks_total,
+                cwd=str(cwd),
+            ),
+        )
+        for hr in after_results:
+            if not hr.skipped and hr.returncode != 0:
+                print(
+                    f"Warning: after-spec hook '{hr.command}' exited with code {hr.returncode}",
+                    file=sys.stderr,
+                )
+
+    try:
+        rel = target.path.relative_to(cwd)
+    except ValueError:
+        rel = target.path
+    print(
+        f"Promoted {updated_source.kind} {updated_source.id} -> {target.kind} {target.id} at {rel}"
+    )
     return 0
 
 
@@ -1504,6 +1628,7 @@ LOCAL_COMMANDS: frozenset[str] = frozenset(
         "man",
         "mcp",
         "new",
+        "promote",
         "roadmap",
         "rules",
         "secret",
@@ -2039,6 +2164,60 @@ def build_parser() -> argparse.ArgumentParser:
         help="Skip configured before-spec and after-spec hooks.",
     )
 
+    promote_parser = subparsers.add_parser(
+        "promote",
+        help="Promote a brainstorm (BS-*) or nice-to-have (NTH-*) spec to a full spec or epic.",
+    )
+    promote_parser.add_argument(
+        "spec_id",
+        help="Source brainstorm or nice-to-have spec ID (e.g. BS-0001, NTH-0001).",
+    )
+    promote_parser.add_argument(
+        "--to",
+        dest="to_kind",
+        choices=PROMOTE_TARGET_KINDS,
+        default="spec",
+        help="Target spec kind: spec (default) or epic.",
+    )
+    promote_parser.add_argument(
+        "--title",
+        default=None,
+        help="Optional title override for the promoted spec (defaults to source title).",
+    )
+    promote_parser.add_argument("--epic", default=None, help="Owning epic ID (e.g. E-0001).")
+    promote_parser.add_argument(
+        "--depends-on",
+        default=None,
+        help="Comma-separated upstream spec IDs.",
+    )
+    promote_parser.add_argument(
+        "--version",
+        dest="spec_version",
+        default=None,
+        help="Target SemVer version (e.g. 0.27.0).",
+    )
+    promote_parser.add_argument(
+        "--author",
+        default=None,
+        help="Author handle (defaults to SPECHATCH_AUTHOR or source authors).",
+    )
+    promote_parser.add_argument(
+        "--remote",
+        action="store_true",
+        help="Atomically allocate target ID from the incubator and upsert both specs.",
+    )
+    promote_parser.add_argument("--id", default=None, help="Explicit target spec ID override.")
+    promote_parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Allow re-promoting a spec that already has promoted_to set.",
+    )
+    promote_parser.add_argument(
+        "--no-hooks",
+        action="store_true",
+        help="Skip configured after-spec hooks.",
+    )
+
     step_parser = subparsers.add_parser(
         "step",
         help="Report tasks.md progress for a spec and optionally sync to the incubator.",
@@ -2403,6 +2582,8 @@ def run_cli(
         return _cmd_agent_group(args.command, args, work_dir)
     if args.command == "new":
         return _cmd_new(args, work_dir, global_env=global_env)
+    if args.command == "promote":
+        return _cmd_promote(args, work_dir, global_env=global_env)
     if args.command == "step":
         return _cmd_step(args, work_dir, global_env=global_env)
     if args.command == "install-hooks":

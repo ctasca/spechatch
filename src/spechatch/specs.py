@@ -495,3 +495,128 @@ def append_revision_delta(
     block = "\n".join(lines).rstrip() + "\n"
     sep = "" if text.endswith("\n") else "\n"
     spec.primary_file.write_text(text + sep + block, encoding="utf-8")
+
+
+PROMOTABLE_KINDS: tuple[str, ...] = ("brainstorm", "nice-to-have")
+PROMOTE_TARGET_KINDS: tuple[str, ...] = ("spec", "epic")
+
+
+def promote_spec(
+    config: ProjectConfig,
+    cwd: Path,
+    source_id: str,
+    *,
+    to_kind: str = "spec",
+    title: str | None = None,
+    epic_id: str | None = None,
+    depends_on: list[str] | None = None,
+    version: str | None = None,
+    authors: list[str] | None = None,
+    explicit_id: str | None = None,
+    force: bool = False,
+    locale: str | None = None,
+) -> tuple[SpecRecord, SpecRecord]:
+    """Promote a `brainstorm` or `nice-to-have` spec into a full `spec` or `epic`.
+
+    Preserves the source document (immutable ID & history), adds `promoted_from` /
+    `promoted_to` frontmatter cross-links, seeds the new spec with an `## Origin`
+    reference, and transitions the source spec to its configured complete status (`done`).
+    """
+    if to_kind not in PROMOTE_TARGET_KINDS:
+        allowed = ", ".join(PROMOTE_TARGET_KINDS)
+        raise SpecError(f"Invalid target kind '{to_kind}'. Expected one of: {allowed}.")
+    if to_kind not in config.paths.kinds:
+        raise SpecError(f"Target kind '{to_kind}' is not configured in spechatch.project.yml.")
+
+    specs, _ = discover_specs(config, cwd)
+    source = next((s for s in specs if s.id == source_id), None)
+    if source is None:
+        raise SpecError(f"Spec '{source_id}' not found.")
+    if source.kind not in PROMOTABLE_KINDS:
+        allowed_src = ", ".join(PROMOTABLE_KINDS)
+        raise SpecError(
+            f"Spec '{source.id}' has kind '{source.kind}', which cannot be promoted "
+            f"(only {allowed_src} specs can be promoted)."
+        )
+
+    source_text = source.primary_file.read_text(encoding="utf-8")
+    source_fm, source_body = parse_frontmatter(source_text)
+    if source_fm is None:
+        raise SpecError(f"Source spec '{source.id}' has invalid or missing YAML frontmatter.")
+
+    existing_promoted_to = source_fm.get("promoted_to")
+    if existing_promoted_to and not force:
+        raise SpecError(
+            f"Spec '{source.id}' was already promoted to '{existing_promoted_to}'. "
+            "Pass --force to promote it again."
+        )
+
+    effective_title = (title or source.title).strip() or source.title
+    effective_authors = authors if authors else (list(source.authors) if source.authors else None)
+
+    target = create_spec(
+        config,
+        cwd,
+        kind=to_kind,
+        title=effective_title,
+        epic_id=epic_id,
+        depends_on=depends_on,
+        version=version,
+        authors=effective_authors,
+        explicit_id=explicit_id,
+        locale=locale,
+    )
+
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+
+    # 1. Enrich target primary file with promoted_from + Origin reference
+    target_text = target.primary_file.read_text(encoding="utf-8")
+    target_fm, target_body = parse_frontmatter(target_text)
+    try:
+        rel_source = source.primary_file.relative_to(cwd).as_posix()
+    except ValueError:
+        rel_source = source.primary_file.name
+
+    origin_block = (
+        f"\n## Origin\n\n"
+        f"> Promoted from `{source.id}` ([{rel_source}]({rel_source})) on {now_str}.\n"
+    )
+    if target_fm is not None:
+        target_fm["promoted_from"] = source.id
+        target_fm["updated"] = now_str
+        dumped_target = yaml.safe_dump(target_fm, sort_keys=False, allow_unicode=True).strip()
+        sep = "" if target_body.endswith("\n") else "\n"
+        target.primary_file.write_text(
+            f"---\n{dumped_target}\n---\n{target_body}{sep}{origin_block}",
+            encoding="utf-8",
+        )
+
+    # 2. Update source frontmatter (promoted_to + complete status) and append callout
+    complete_status = next(
+        (name for name, defn in config.statuses.definitions.items() if defn.category == "complete"),
+        "done",
+    )
+    source_fm["status"] = complete_status
+    source_fm["promoted_to"] = target.id
+    source_fm["updated"] = now_str
+    dumped_source = yaml.safe_dump(source_fm, sort_keys=False, allow_unicode=True).strip()
+
+    try:
+        rel_target = target.primary_file.relative_to(cwd).as_posix()
+    except ValueError:
+        rel_target = target.primary_file.name
+
+    callout = f"\n> Promoted to `{target.id}` ([{rel_target}]({rel_target})) on {now_str}.\n"
+    src_sep = "" if source_body.endswith("\n") else "\n"
+    source.primary_file.write_text(
+        f"---\n{dumped_source}\n---\n{source_body}{src_sep}{callout}",
+        encoding="utf-8",
+    )
+
+    updated_source, src_err = _parse_spec_file(source.primary_file, source.path)
+    updated_target, tgt_err = _parse_spec_file(target.primary_file, target.path)
+    if src_err is not None or updated_source is None:
+        raise SpecError(f"Updated source spec '{source.id}' failed validation: {src_err}")
+    if tgt_err is not None or updated_target is None:
+        raise SpecError(f"Promoted target spec '{target.id}' failed validation: {tgt_err}")
+    return updated_source, updated_target

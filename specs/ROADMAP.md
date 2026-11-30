@@ -40,6 +40,7 @@
 | `000025` | [Makefile Shortcuts and Automatic Makefile Generator (spechatch create makefile)](000025-makefile-shortcuts-and-automatic-makefile-generator-spechatc/specification.md) | `done` | - | `0.24.0` | 3/3 | 2026-11-30 13:50 |
 | `000026` | [Rich CLI Descriptions and Comprehensive Unix Man Page Documentation](000026-rich-cli-descriptions-and-comprehensive-unix-man-page-docume/specification.md) | `done` | - | `0.25.0` | 3/3 | 2026-11-30 14:09 |
 | `000027` | [Shell Autocompletion for Zsh, Bash, and Fish](000027-shell-autocompletion-for-zsh-bash-and-fish/specification.md) | `done` | - | `0.26.0` | 5/5 | 2026-11-30 14:44 |
+| `000028` | [Promote Brainstorm and Nice-to-Have Specs](000028-promote-brainstorm-and-nice-to-have-specs/specification.md) | `done` | - | `0.27.0` | 5/5 | 2026-11-30 15:16 |
 
 ## Bugfixes
 

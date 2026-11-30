@@ -484,6 +484,37 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
         ),
         see_also=("healthcheck", "serve"),
     ),
+    "promote": CommandDoc(
+        description=(
+            "Promote an ideation spec ('brainstorm' BS-* or 'nice-to-have' NTH-*) into a full "
+            "executable 'spec' or 'epic' while preserving the source document and full audit trail. "
+            "Adds promoted_from/promoted_to cross-links, appends an Origin reference to the new "
+            "spec, marks the source spec complete, and syncs specs/ROADMAP.md (plus optional "
+            "Incubator ID allocation and upsert with --remote)."
+        ),
+        examples=(
+            (
+                "spechatch promote BS-0001 --version 0.27.0",
+                "Promote brainstorm BS-0001 to a full multi-artifact spec and sync ROADMAP.md.",
+            ),
+            (
+                "spechatch promote NTH-0002 --to epic --remote",
+                "Promote nice-to-have NTH-0002 to an epic with atomic remote ID allocation.",
+            ),
+            (
+                'spechatch promote BS-0001 --title "Optional Agent Packs Phase A" --force',
+                "Re-promote BS-0001 with a custom title even if previously promoted.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "Source spec promoted and ROADMAP.md synced."),
+            (
+                "1",
+                "Spec not found, non-promotable kind, already promoted without --force, or remote error.",
+            ),
+        ),
+        see_also=("new", "roadmap", "verify"),
+    ),
     "revise": CommandDoc(
         description=(
             "Open a new living specification revision (rev + 1) with a structured Change Delta "

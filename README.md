@@ -2,9 +2,9 @@
   <img src="media/spechatch-logo.svg" alt="spechatch — Spec-Driven Incubator" width="340" />
 </p>
 
-![Version](https://img.shields.io/badge/version-0.26.1-6366f1)
+![Version](https://img.shields.io/badge/version-0.27.0-6366f1)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
-![Tests](https://img.shields.io/badge/tests-171%20passed-22c55e)
+![Tests](https://img.shields.io/badge/tests-176%20passed-22c55e)
 [![Code style: ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Type checked: mypy](https://img.shields.io/badge/type--checked-mypy-blue?logo=python&logoColor=white)](https://mypy-lang.org/)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
@@ -12,7 +12,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-incubator-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 ![Databases](https://img.shields.io/badge/DB-Postgres%20%7C%20MySQL%20%7C%20SQLite-336791)
 ![Locales](https://img.shields.io/badge/locales-5%20languages-8b5cf6)
-![Specs](https://img.shields.io/badge/specs-38%20verified-10b981)
+![Specs](https://img.shields.io/badge/specs-39%20verified-10b981)
 
 **Spec-Driven Development (SDD) CLI, Native MCP Server & Multi-Project Incubator Server** for human + AI agent teams.
 
@@ -30,7 +30,7 @@
 - [CLI Reference](#cli-reference)
   - [Global Options (`man`, `completion`, `mcp`)](#global-options)
   - [Project & Agent Setup (`init`, `constitute`, `create`, `skills`, `rules`, `agents`)](#project--agent-setup)
-  - [Spec Authoring & Local Verification (`new`, `step`, `test`, `verify`, `roadmap`, `install-hooks`)](#spec-authoring--local-verification)
+  - [Spec Authoring & Local Verification (`new`, `promote`, `step`, `test`, `verify`, `roadmap`, `install-hooks`)](#spec-authoring--local-verification)
   - [Secrets Management (`secret`)](#secrets-management)
   - [Incubator Server & Coordination (`serve`, `admin`, `bootstrap`, `healthcheck`, `ping`, `sync`, `approve`, `revise`, `claim`, `epic`, `context`)](#incubator-server--coordination)
 - [Configuration (`spechatch.project.yml`)](#configuration-spechatchprojectyml)
@@ -203,7 +203,7 @@ spechatch completion fish | source
 Start the native Model Context Protocol (MCP) server for AI coding agents (Antigravity, Cursor, Claude Code, Codex). Requires the optional `[mcp]` extra (`uv sync --extra mcp` or `pip install spechatch[mcp]`). Works standalone locally and automatically syncs with the Incubator when `SPECHATCH_INCUBATOR_AUTO_SYNC=true` (falling back gracefully with a warning if the server is unreachable).
 
 - **Resources (3):** `spechatch://constitution`, `spechatch://roadmap`, `spechatch://config`.
-- **Tools (12):** `spechatch_context`, `spechatch_list_specs`, `spechatch_new_spec`, `spechatch_step`, `spechatch_verify`, `spechatch_roadmap_sync`, `spechatch_claim`, `spechatch_revise`, `spechatch_epic_status`, `spechatch_epic_next`, `spechatch_healthcheck`, `spechatch_test_run`.
+- **Tools (13):** `spechatch_context`, `spechatch_list_specs`, `spechatch_new_spec`, `spechatch_promote`, `spechatch_step`, `spechatch_verify`, `spechatch_roadmap_sync`, `spechatch_claim`, `spechatch_revise`, `spechatch_epic_status`, `spechatch_epic_next`, `spechatch_healthcheck`, `spechatch_test_run`.
 
 | Option | Description |
 | :--- | :--- |
@@ -294,6 +294,23 @@ Scaffold a new spec using configured counters and templates, executing matching 
 | `--remote` | Atomically allocate the spec ID from the incubator server (`POST /ids` with `Idempotency-Key`) and upsert to `/roadmap`. |
 | `--id ID` | Explicit spec ID override. |
 | `--no-hooks` | Skip configured `before-spec` and `after-spec` hooks. |
+
+#### `spechatch promote <spec_id>`
+Promote a `brainstorm` (`BS-*`) or `nice-to-have` (`NTH-*`) spec into a full `spec` (default) or `epic`, preserving the source file and full audit trail (`promoted_from` / `promoted_to` cross-links, `status: done` on source, and automatic `ROADMAP.md` sync).
+
+| Option | Description |
+| :--- | :--- |
+| `spec_id` | Source `brainstorm` or `nice-to-have` ID (e.g. `BS-0001`, `NTH-0001`). |
+| `--to KIND` | Target kind: `spec` (default) or `epic`. |
+| `--title TITLE` | Optional title override for the promoted spec (defaults to source title). |
+| `--epic ID` | Owning epic ID (e.g. `E-0001`). |
+| `--depends-on IDS` | Comma-separated upstream spec IDs. |
+| `--version VER` | Target SemVer version. |
+| `--author HANDLE` | Author handle (defaults to `SPECHATCH_AUTHOR` or source authors). |
+| `--remote` | Atomically allocate the target ID from the incubator and upsert both specs. |
+| `--id ID` | Explicit target spec ID override. |
+| `--force` | Allow re-promoting a spec that already has `promoted_to` set. |
+| `--no-hooks` | Skip configured `after-spec` hooks. |
 
 #### `spechatch step <spec_id>`
 Parse `tasks.md` checkboxes and print granular completion (`tasks_done/tasks_total`).
