@@ -171,6 +171,8 @@ def _upsert_roadmap_row(
         row.version = payload.version
         if payload.owner is not None:
             row.owner = payload.owner
+        elif row.owner in (None, "", "anonymous") and default_owner != "anonymous":
+            row.owner = default_owner
         if payload.content_hash is not None:
             row.content_hash = payload.content_hash
         if payload.constitution_hash is not None:

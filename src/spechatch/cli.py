@@ -44,6 +44,13 @@ from spechatch.junit import (
     parse_junit_files,
     run_configured_runners,
 )
+from spechatch.manpage import (
+    ManPageError,
+    install_manpages,
+    render_command_manpage,
+    render_root_manpage,
+    view_manpage,
+)
 from spechatch.roadmap import diff_roadmap, sync_roadmap
 from spechatch.runner import validate_specs
 from spechatch.scanner import build_config_from_scan, scan_repository
@@ -1449,10 +1456,136 @@ def _add_list_sync_subparsers(parent: argparse.ArgumentParser, label: str) -> No
     )
 
 
+LOCAL_COMMANDS: frozenset[str] = frozenset(
+    {
+        "agents",
+        "constitute",
+        "create",
+        "init",
+        "install-hooks",
+        "man",
+        "new",
+        "roadmap",
+        "rules",
+        "secret",
+        "skills",
+        "step",
+        "test",
+        "verify",
+    }
+)
+
+INCUBATOR_COMMANDS: frozenset[str] = frozenset(
+    {
+        "admin",
+        "approve",
+        "bootstrap",
+        "claim",
+        "context",
+        "epic",
+        "revise",
+        "serve",
+        "sync",
+    }
+)
+
+
+class _GroupedCommandHelpFormatter(argparse.HelpFormatter):
+    """Render top-level subcommands grouped into Local SDD vs. Incubator & Team sections."""
+
+    def _format_action(self, action: argparse.Action) -> str:
+        if not isinstance(action, argparse._SubParsersAction):
+            return super()._format_action(action)
+
+        subactions = list(action._get_subactions())
+        local_items = sorted(
+            (sa for sa in subactions if sa.dest in LOCAL_COMMANDS),
+            key=lambda sa: sa.dest,
+        )
+        incubator_items = sorted(
+            (sa for sa in subactions if sa.dest in INCUBATOR_COMMANDS),
+            key=lambda sa: sa.dest,
+        )
+        other_items = sorted(
+            (
+                sa
+                for sa in subactions
+                if sa.dest not in LOCAL_COMMANDS and sa.dest not in INCUBATOR_COMMANDS
+            ),
+            key=lambda sa: sa.dest,
+        )
+
+        groups: list[tuple[str, list[argparse.Action]]] = []
+        if local_items:
+            groups.append(("Local SDD Commands:", local_items))
+        if incubator_items:
+            groups.append(("Incubator & Team Commands (optional):", incubator_items))
+        if other_items:
+            groups.append(("Other Commands:", other_items))
+
+        parts: list[str] = []
+        for idx, (heading, items) in enumerate(groups):
+            if idx > 0:
+                parts.append("\n")
+            parts.append(f"{heading}\n")
+            self._indent()
+            for item in items:
+                parts.append(super()._format_action(item))
+            self._dedent()
+        return "".join(parts)
+
+
+def _cmd_man(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    ver = _get_version()
+    try:
+        if args.install:
+            target_dir = (
+                Path(args.dir).expanduser().resolve()
+                if args.dir
+                else (Path.home() / ".local" / "share" / "man" / "man1")
+            )
+            written = install_manpages(
+                parser,
+                target_dir,
+                version=ver,
+                local_commands=LOCAL_COMMANDS,
+                incubator_commands=INCUBATOR_COMMANDS,
+            )
+            print(f"Installed {len(written)} man page(s) in {target_dir}")
+            man_root = target_dir.parent
+            print(
+                f"Tip: run 'man spechatch' (or add 'export MANPATH=\"{man_root}:$MANPATH\"' "
+                "to your shell profile if man does not search this directory automatically)."
+            )
+            return 0
+
+        if args.target_command:
+            roff = render_command_manpage(parser, args.target_command, version=ver)
+            page_name = f"spechatch-{args.target_command}.1"
+        else:
+            roff = render_root_manpage(
+                parser,
+                version=ver,
+                local_commands=LOCAL_COMMANDS,
+                incubator_commands=INCUBATOR_COMMANDS,
+            )
+            page_name = "spechatch.1"
+    except ManPageError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if args.raw:
+        print(roff, end="")
+        return 0
+
+    return view_manpage(roff, page_name=page_name)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="spechatch",
         description="Spec-Driven Development incubator CLI.",
+        formatter_class=_GroupedCommandHelpFormatter,
     )
     parser.add_argument(
         "--version",
@@ -1473,7 +1606,11 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
 
-    subparsers = parser.add_subparsers(dest="command")
+    subparsers = parser.add_subparsers(
+        dest="command",
+        title=argparse.SUPPRESS,
+        metavar="<command>",
+    )
 
     init_parser = subparsers.add_parser(
         "init",
@@ -1499,6 +1636,35 @@ def build_parser() -> argparse.ArgumentParser:
         dest="init_lang",
         default=None,
         help=f"Default project locale written to spechatch.project.yml ({', '.join(SUPPORTED_LOCALES)}).",
+    )
+
+    man_parser = subparsers.add_parser(
+        "man",
+        help="View, print, or install Unix man pages for spechatch commands.",
+    )
+    man_parser.add_argument(
+        "target_command",
+        nargs="?",
+        default=None,
+        metavar="COMMAND",
+        help="Optional subcommand name (e.g. new, roadmap, secret). Omit for spechatch(1).",
+    )
+    man_mode = man_parser.add_mutually_exclusive_group()
+    man_mode.add_argument(
+        "--raw",
+        action="store_true",
+        help="Print raw roff/troff man page source to stdout instead of opening the pager.",
+    )
+    man_mode.add_argument(
+        "--install",
+        action="store_true",
+        help="Install spechatch.1 and all spechatch-<command>.1 man pages locally.",
+    )
+    man_parser.add_argument(
+        "--dir",
+        default=None,
+        metavar="PATH",
+        help="Target directory for --install (defaults to ~/.local/share/man/man1).",
     )
 
     const_parser = subparsers.add_parser(
@@ -1938,6 +2104,8 @@ def run_cli(
 
     if args.command == "init":
         return _cmd_init(args, work_dir, global_env=global_env)
+    if args.command == "man":
+        return _cmd_man(args, parser)
     if args.command == "constitute":
         return _cmd_constitute(args, work_dir, global_env=global_env)
     if args.command == "create":

@@ -1,0 +1,155 @@
+"""Tests for grouped CLI --help output and dynamic Unix man page generation (`spechatch man`)."""
+
+from __future__ import annotations
+
+import argparse
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from spechatch.cli import INCUBATOR_COMMANDS, LOCAL_COMMANDS, build_parser, run_cli
+from spechatch.manpage import _roff_escape
+from spechatch.settings import SpechatchSettings
+
+
+def _all_registered_commands(parser: argparse.ArgumentParser) -> set[str]:
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            return set(action.choices.keys())
+    return set()
+
+
+def test_command_groups_partition_all_cli_commands() -> None:
+    parser = build_parser()
+    registered = _all_registered_commands(parser)
+    assert LOCAL_COMMANDS.isdisjoint(INCUBATOR_COMMANDS), "Command groups must not overlap"
+    assert registered == (LOCAL_COMMANDS | INCUBATOR_COMMANDS), (
+        f"Every CLI command must be classified: diff={registered ^ (LOCAL_COMMANDS | INCUBATOR_COMMANDS)}"
+    )
+
+
+def test_root_help_groups_local_and_incubator_commands_alphabetically() -> None:
+    help_text = build_parser().format_help()
+    assert "Local SDD Commands:" in help_text
+    assert "Incubator & Team Commands (optional):" in help_text
+
+    local_idx = help_text.index("Local SDD Commands:")
+    inc_idx = help_text.index("Incubator & Team Commands (optional):")
+    assert local_idx < inc_idx
+
+    local_section = help_text[local_idx:inc_idx]
+    inc_section = help_text[inc_idx:]
+
+    local_positions = [local_section.index(f"  {cmd}") for cmd in sorted(LOCAL_COMMANDS)]
+    assert local_positions == sorted(local_positions)
+
+    inc_positions = [inc_section.index(f"  {cmd}") for cmd in sorted(INCUBATOR_COMMANDS)]
+    assert inc_positions == sorted(inc_positions)
+
+
+def test_man_raw_root_page_contains_all_sections_and_settings(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    rc = run_cli(["man", "--raw"])
+    assert rc == 0
+    out = capsys.readouterr().out
+
+    assert ".TH SPECHATCH 1" in out
+    for section in (
+        ".SH NAME",
+        ".SH SYNOPSIS",
+        ".SH DESCRIPTION",
+        ".SH OPTIONS",
+        ".SH COMMANDS",
+        ".SS Local SDD Commands",
+        ".SS Incubator & Team Commands (optional)",
+        ".SH ENVIRONMENT",
+        ".SH FILES",
+        ".SH EXAMPLES",
+        ".SH SEE ALSO",
+    ):
+        assert section in out
+
+    for field_name in SpechatchSettings.model_fields:
+        env_var = f"SPECHATCH_{field_name.upper()}"
+        assert env_var in out
+
+
+def test_man_raw_renders_every_registered_command(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    parser = build_parser()
+    for cmd in sorted(_all_registered_commands(parser)):
+        rc = run_cli(["man", "--raw", cmd])
+        assert rc == 0, f"Failed to render man page for '{cmd}'"
+        out = capsys.readouterr().out
+        assert ".SH NAME" in out
+        assert ".SH SYNOPSIS" in out
+        assert ".SH SEE ALSO" in out
+
+    # Nested subcommand group (e.g. secret) includes SUBCOMMANDS section
+    rc_secret = run_cli(["man", "--raw", "secret"])
+    assert rc_secret == 0
+    secret_out = capsys.readouterr().out
+    assert ".SH SUBCOMMANDS" in secret_out
+    assert ".SS put" in secret_out
+    assert ".SS delete" in secret_out
+
+
+def test_man_unknown_command_fails_cleanly(capsys: pytest.CaptureFixture[str]) -> None:
+    rc = run_cli(["man", "--raw", "nonexistent"])
+    assert rc == 1
+    err = capsys.readouterr().err
+    assert "Unknown command 'nonexistent'" in err
+    assert "Available commands:" in err
+
+
+def test_man_install_writes_root_and_all_command_pages(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    man_dir = tmp_path / "man1"
+    rc = run_cli(["man", "--install", "--dir", str(man_dir)])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "Installed" in out
+    assert "MANPATH" in out
+
+    registered = _all_registered_commands(build_parser())
+    assert (man_dir / "spechatch.1").is_file()
+    for cmd in registered:
+        page = man_dir / f"spechatch-{cmd}.1"
+        assert page.is_file(), f"Missing installed man page {page}"
+        assert ".SH NAME" in page.read_text(encoding="utf-8")
+
+
+def test_man_view_invokes_system_man_and_handles_missing_man(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    called: list[list[str]] = []
+
+    def _fake_run(cmd: list[str], *, check: bool = False) -> subprocess.CompletedProcess[str]:
+        called.append(cmd)
+        assert Path(cmd[1]).is_file()
+        return subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr("spechatch.manpage.shutil.which", lambda name: "/usr/bin/man")
+    monkeypatch.setattr("spechatch.manpage.subprocess.run", _fake_run)
+    assert run_cli(["man", "new"]) == 0
+    assert len(called) == 1
+    assert called[0][0] == "/usr/bin/man"
+    assert called[0][1].endswith("spechatch-new.1")
+
+    # Fallback when `man` is not on PATH
+    monkeypatch.setattr("spechatch.manpage.shutil.which", lambda name: None)
+    assert run_cli(["man"]) == 0
+    captured = capsys.readouterr()
+    assert "not found on PATH" in captured.err
+    assert ".TH SPECHATCH 1" in captured.out
+
+
+def test_roff_escape_protects_leading_dots_quotes_and_backslashes() -> None:
+    escaped = _roff_escape(".dot-line\n'quote-line\npath\\to\\file")
+    assert escaped.startswith("\\&.dot\\-line\n\\&'quote\\-line\npath\\\\to\\\\file")

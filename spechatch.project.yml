@@ -2,6 +2,7 @@
 schema_version: 1
 project: spechatch
 secret_prefix: SPECHATCH
+locale: en-US
 mode: strict
 paths:
   specs_dir: specs

@@ -2,7 +2,7 @@
   <img src="media/spechatch-logo.svg" alt="spechatch — Spec-Driven Incubator" width="340" />
 </p>
 
-![Version](https://img.shields.io/badge/version-0.16.0-6366f1)
+![Version](https://img.shields.io/badge/version-0.17.0-6366f1)
 ![Python](https://img.shields.io/badge/python-3.11%2B-3776ab)
 
 **Spec-Driven Development (SDD) CLI & Multi-Project Incubator Server** for human + AI agent teams.
@@ -140,6 +140,16 @@ spechatch [--version] [--config PATH] [--lang LOCALE] <command> [options]
 | `--version` | Print installed `spechatch` version and exit. |
 | `--config PATH` | Path to `spechatch.project.yml` (overrides `SPECHATCH_CONFIG`). |
 | `--lang LOCALE` | BCP 47 locale for generated templates and roadmap (`en-US`, `es-ES`, `it-IT`, `fr-FR`, `de-DE`; overrides `SPECHATCH_LOCALE` and `spechatch.project.yml`). |
+
+#### `spechatch man [COMMAND]`
+View, print, or install dynamically generated Unix man pages (`spechatch(1)` and `spechatch-<command>(1)`) derived from the live CLI parser and `SpechatchSettings`.
+
+| Option | Description |
+| :--- | :--- |
+| `COMMAND` | Optional subcommand name (e.g. `new`, `roadmap`, `secret`); omit for `spechatch(1)`. |
+| `--raw` | Print raw roff/troff source to stdout instead of opening the `man` pager. |
+| `--install` | Install `spechatch.1` and all `spechatch-<command>.1` pages into `~/.local/share/man/man1` (or `--dir`) for native `man spechatch`. |
+| `--dir PATH` | Custom target directory for `--install`. |
 
 ---
 

@@ -223,5 +223,33 @@ def test_atomic_idempotent_ids_roadmap_tests_abandon_and_rbac(
         )
         assert r_bug.json()["id"] == "BUG-0005"
 
+        # Existing 'anonymous' owner is upgraded to authenticated principal on re-upsert
+        r_anon = client.post(
+            "/api/spechatch/v1/projects/normify/roadmap",
+            headers=dev_headers,
+            json={
+                "spec_id": "000099",
+                "kind": "spec",
+                "title": "Anon Spec",
+                "status": "draft",
+                "owner": "anonymous",
+            },
+        )
+        assert r_anon.status_code == 200
+        assert r_anon.json()["owner"] == "anonymous"
+
+        r_upgraded = client.post(
+            "/api/spechatch/v1/projects/normify/roadmap",
+            headers=dev_headers,
+            json={
+                "spec_id": "000099",
+                "kind": "spec",
+                "title": "Anon Spec",
+                "status": "in_progress",
+            },
+        )
+        assert r_upgraded.status_code == 200
+        assert r_upgraded.json()["owner"] == "dev"
+
     clear_engine_cache()
     get_settings.cache_clear()
