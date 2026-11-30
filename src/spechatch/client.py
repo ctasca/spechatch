@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -100,8 +101,33 @@ class IncubatorClient:
             ) from exc
 
     def health(self) -> dict[str, Any]:
-        result: dict[str, Any] = self._request("GET", "/api/spechatch/v1/health")
-        return result
+        """Probe `/api/spechatch/v1/health`, returning server + DB health and HTTP latency."""
+        start = time.perf_counter()
+        try:
+            result: dict[str, Any] = self._request("GET", "/api/spechatch/v1/health")
+            elapsed_ms = round((time.perf_counter() - start) * 1000.0, 2)
+            result.setdefault("status", "ok")
+            result["http_status"] = 200
+            result["http_latency_ms"] = elapsed_ms
+            result["url"] = self.base_url
+            return result
+        except IncubatorClientError as exc:
+            elapsed_ms = round((time.perf_counter() - start) * 1000.0, 2)
+            if exc.status_code == 503:
+                # Parse structured degraded health payload when server returned 503
+                marker = ": "
+                raw_detail = str(exc).split(marker, 1)[-1]
+                try:
+                    parsed = json.loads(raw_detail)
+                    if isinstance(parsed, dict):
+                        parsed.setdefault("status", "degraded")
+                        parsed["http_status"] = 503
+                        parsed["http_latency_ms"] = elapsed_ms
+                        parsed["url"] = self.base_url
+                        return parsed
+                except json.JSONDecodeError:
+                    pass
+            raise
 
     def allocate_id(
         self,

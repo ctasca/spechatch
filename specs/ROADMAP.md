@@ -32,6 +32,7 @@
 | `000017` | [Grouped CLI Help and Unix Man Page Generator](000017-grouped-cli-help-and-unix-man-page-generator/specification.md) | `done` | - | `0.17.0` | 4/4 | 2026-11-30 10:16 |
 | `000018` | [Native MCP Server and Claude Code and Codex Agent Targets](000018-native-mcp-server-and-claude-code-and-codex-agent-targets/specification.md) | `done` | - | `0.18.0` | 4/4 | 2026-11-30 10:48 |
 | `000019` | [Configurable Default Author Handle (SPECHATCH_AUTHOR)](000019-configurable-default-author-handle-spechatch-author/specification.md) | `done` | - | `0.19.0` | 3/3 | 2026-11-30 11:11 |
+| `000020` | [Incubator Healthcheck and Database Ping Command](000020-incubator-healthcheck-and-database-ping-command/specification.md) | `done` | - | `0.20.0` | 3/3 | 2026-11-30 11:54 |
 
 ## Bugfixes
 

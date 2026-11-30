@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import re
 import threading
+import time
 from collections.abc import Generator
 from pathlib import Path
 from typing import Any
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import Engine, event
+from sqlalchemy import Engine, event, text
 from sqlmodel import Session, create_engine
 
 from spechatch.incubator.models import apply_model_table_prefix
@@ -93,6 +95,28 @@ def run_migrations(revision: str = "head", database_url: str | None = None) -> N
     apply_model_table_prefix()
     cfg = get_alembic_config(database_url=database_url)
     command.upgrade(cfg, revision)
+
+
+_CREDENTIAL_RE = re.compile(r"(://[^:/@\s]+:)([^@\s]+)(@)")
+
+
+def _sanitize_db_error(message: str) -> str:
+    """Redact credentials if a database URL appears in an exception message."""
+    return _CREDENTIAL_RE.sub(r"\1***\3", message)
+
+
+def ping_database(database_url: str | None = None) -> tuple[bool, float, str | None]:
+    """Execute a live `SELECT 1` probe and return `(ok, latency_ms, sanitized_error)`."""
+    start = time.perf_counter()
+    try:
+        engine = get_db_engine(database_url)
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        elapsed_ms = round((time.perf_counter() - start) * 1000.0, 2)
+        return True, elapsed_ms, None
+    except Exception as exc:
+        elapsed_ms = round((time.perf_counter() - start) * 1000.0, 2)
+        return False, elapsed_ms, _sanitize_db_error(str(exc))
 
 
 def downgrade_migrations(revision: str = "base", database_url: str | None = None) -> None:

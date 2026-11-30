@@ -1490,6 +1490,8 @@ INCUBATOR_COMMANDS: frozenset[str] = frozenset(
         "claim",
         "context",
         "epic",
+        "healthcheck",
+        "ping",
         "revise",
         "serve",
         "sync",
@@ -1605,6 +1607,87 @@ def _cmd_mcp(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = N
     return 0
 
 
+def _cmd_healthcheck(
+    args: argparse.Namespace,
+    cwd: Path,
+    *,
+    global_env: Path | None = None,
+) -> int:
+    settings = load_settings(cwd=cwd, global_env=global_env)
+    as_json = bool(getattr(args, "as_json", False))
+
+    if getattr(args, "db_only", False):
+        try:
+            from spechatch.incubator.database import ping_database
+        except ImportError:
+            msg = (
+                "Incubator dependencies are not installed. "
+                "Install them with 'uv sync --extra incubator' or 'pip install spechatch[incubator]'."
+            )
+            if as_json:
+                print(json.dumps({"ok": False, "mode": "db", "error": msg}, indent=2))
+            else:
+                print(f"Error: {msg}", file=sys.stderr)
+            return 1
+
+        ok, latency_ms, err = ping_database(settings.effective_database_url)
+        payload = {
+            "ok": ok,
+            "mode": "db",
+            "db_status": "ok" if ok else "error",
+            "db_latency_ms": latency_ms,
+            "db_error": err,
+        }
+        if as_json:
+            print(json.dumps(payload, indent=2))
+        elif ok:
+            print(f"[OK] Database ping succeeded ({latency_ms:.2f} ms)")
+        else:
+            print(f"[ERROR] Database ping failed ({latency_ms:.2f} ms): {err}", file=sys.stderr)
+        return 0 if ok else 1
+
+    client = IncubatorClient(
+        base_url=settings.url,
+        api_key=settings.effective_api_key,
+        timeout=float(getattr(args, "timeout", 15.0)),
+    )
+    try:
+        data = client.health()
+    except IncubatorClientError as exc:
+        payload = {
+            "ok": False,
+            "mode": "http",
+            "status": "unreachable",
+            "url": settings.url,
+            "error": str(exc),
+        }
+        if as_json:
+            print(json.dumps(payload, indent=2))
+        else:
+            print(f"[UNREACHABLE] Incubator at {settings.url}: {exc}", file=sys.stderr)
+        return 1
+
+    is_ok = data.get("status") == "ok" and data.get("db_status", "ok") == "ok"
+    result = {"ok": is_ok, "mode": "http", **data}
+    if as_json:
+        print(json.dumps(result, indent=2))
+    elif is_ok:
+        print(
+            f"[OK] Incubator {data.get('url', settings.url)} "
+            f"(v{data.get('version', '?')}, auth_enabled={data.get('auth_enabled')}, "
+            f"http={data.get('http_latency_ms', 0):.2f} ms, "
+            f"db={data.get('db_status', 'ok')} {data.get('db_latency_ms', 0):.2f} ms)"
+        )
+    else:
+        print(
+            f"[DEGRADED] Incubator {data.get('url', settings.url)} "
+            f"(db={data.get('db_status', 'error')} {data.get('db_latency_ms', 0):.2f} ms): "
+            f"{data.get('db_error') or 'database probe failed'}",
+            file=sys.stderr,
+        )
+    return 0 if is_ok else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="spechatch",
@@ -1712,6 +1795,36 @@ def build_parser() -> argparse.ArgumentParser:
         default=8788,
         help="Bind port when using --transport streamable-http (default: 8788).",
     )
+
+    for hc_name, hc_help in (
+        (
+            "healthcheck",
+            "Check Incubator server health and live database latency (or ping DB directly with --db).",
+        ),
+        (
+            "ping",
+            "Alias for 'healthcheck': ping the Incubator server and backing database.",
+        ),
+    ):
+        hc_parser = subparsers.add_parser(hc_name, help=hc_help)
+        hc_parser.add_argument(
+            "--db",
+            dest="db_only",
+            action="store_true",
+            help="Ping SPECHATCH_DATABASE_URL directly (SELECT 1) without requiring a running server.",
+        )
+        hc_parser.add_argument(
+            "--timeout",
+            type=float,
+            default=15.0,
+            help="HTTP request timeout in seconds (default: 15.0 for scale-to-zero DB wakeups).",
+        )
+        hc_parser.add_argument(
+            "--json",
+            dest="as_json",
+            action="store_true",
+            help="Print healthcheck results as machine-readable JSON.",
+        )
 
     const_parser = subparsers.add_parser(
         "constitute",
@@ -2158,6 +2271,8 @@ def run_cli(
         return _cmd_man(args, parser)
     if args.command == "mcp":
         return _cmd_mcp(args, work_dir, global_env=global_env)
+    if args.command in ("healthcheck", "ping"):
+        return _cmd_healthcheck(args, work_dir, global_env=global_env)
     if args.command == "constitute":
         return _cmd_constitute(args, work_dir, global_env=global_env)
     if args.command == "create":

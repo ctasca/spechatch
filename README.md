@@ -2,7 +2,7 @@
   <img src="media/spechatch-logo.svg" alt="spechatch — Spec-Driven Incubator" width="340" />
 </p>
 
-![Version](https://img.shields.io/badge/version-0.19.1-6366f1)
+![Version](https://img.shields.io/badge/version-0.20.0-6366f1)
 ![Python](https://img.shields.io/badge/python-3.11%2B-3776ab)
 
 **Spec-Driven Development (SDD) CLI & Multi-Project Incubator Server** for human + AI agent teams.
@@ -334,6 +334,15 @@ DB-direct operator bootstrap and break-glass recovery commands against `SPECHATC
 
 #### `spechatch bootstrap`
 Idempotently seed the incubator server's counters (`highest + 1`) and ledger rows from existing local `specs/` on disk.
+
+#### `spechatch healthcheck` / `spechatch ping`
+Check Incubator server availability, version, auth mode, and live database latency (`SELECT 1` via `GET /api/spechatch/v1/health`) — or pass `--db` to ping `SPECHATCH_DATABASE_URL` directly without a running server (useful for waking scale-to-zero Neon databases).
+
+| Option | Description |
+| :--- | :--- |
+| `--db` | Ping `SPECHATCH_DATABASE_URL` directly (`SELECT 1`) without requiring a running server (requires `[incubator]` extra). |
+| `--timeout SECONDS` | HTTP request timeout in seconds (default `15.0`). |
+| `--json` | Print machine-readable JSON output. |
 
 #### `spechatch sync`
 Reconcile offline `DRAFT-*` specs against the incubator: atomically allocates sequential IDs (deterministic `Idempotency-Key`), renames draft folders/files, rewrites frontmatter `id:` + headings + cross-references (`depends_on` / `epic_id`), upserts to `/roadmap`, and syncs `specs/ROADMAP.md`.

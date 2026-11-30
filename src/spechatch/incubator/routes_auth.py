@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as pkg_version
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.responses import JSONResponse
 from sqlmodel import col, select
 
 from spechatch.incubator.crypto import generate_api_key, hash_password, new_id
+from spechatch.incubator.database import ping_database
 from spechatch.incubator.dependencies import (
     Principal,
     PrincipalDep,
@@ -86,10 +90,32 @@ def _to_project_view(project: Project) -> ProjectView:
     )
 
 
+def _app_version() -> str:
+    try:
+        return pkg_version("spechatch")
+    except PackageNotFoundError:
+        return "0.1.0"
+
+
 @router.get("/health", response_model=HealthResponse)
-def health() -> HealthResponse:
-    """Unauthenticated liveness/readiness endpoint."""
-    return HealthResponse(status="ok", auth_enabled=get_settings().auth_enabled)
+def health() -> HealthResponse | Response:
+    """Unauthenticated liveness/readiness endpoint with live database ping (`SELECT 1`)."""
+    settings = get_settings()
+    ok, db_latency_ms, db_error = ping_database(settings.effective_database_url)
+    payload = HealthResponse(
+        status="ok" if ok else "degraded",
+        auth_enabled=settings.auth_enabled,
+        version=_app_version(),
+        db_status="ok" if ok else "error",
+        db_latency_ms=db_latency_ms,
+        db_error=db_error,
+    )
+    if not ok:
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content=payload.model_dump(),
+        )
+    return payload
 
 
 @router.get("/auth/me", response_model=PrincipalView)

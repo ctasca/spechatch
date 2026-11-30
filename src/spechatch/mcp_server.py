@@ -493,6 +493,53 @@ class SpechatchMCPToolset:
         except (ConfigError, IncubatorClientError) as exc:
             return {"error": str(exc)}
 
+    def healthcheck(
+        self,
+        *,
+        db_only: bool = False,
+        timeout: float = 15.0,
+    ) -> dict[str, Any]:
+        """Probe Incubator HTTP health (server + DB) or ping the database directly."""
+        settings = load_settings(cwd=self.cwd, global_env=self.global_env)
+        if db_only:
+            try:
+                from spechatch.incubator.database import ping_database
+            except ImportError:
+                return {
+                    "ok": False,
+                    "mode": "db",
+                    "error": (
+                        "Incubator dependencies are not installed. "
+                        "Install them with 'uv sync --extra incubator' or 'pip install spechatch[incubator]'."
+                    ),
+                }
+            ok, latency_ms, err = ping_database(settings.effective_database_url)
+            return {
+                "ok": ok,
+                "mode": "db",
+                "db_status": "ok" if ok else "error",
+                "db_latency_ms": latency_ms,
+                "db_error": err,
+            }
+
+        client = IncubatorClient(
+            base_url=settings.url,
+            api_key=settings.effective_api_key,
+            timeout=timeout,
+        )
+        try:
+            data = client.health()
+            is_ok = data.get("status") == "ok" and data.get("db_status", "ok") == "ok"
+            return {"ok": is_ok, "mode": "http", **data}
+        except IncubatorClientError as exc:
+            return {
+                "ok": False,
+                "mode": "http",
+                "status": "unreachable",
+                "url": settings.url,
+                "error": str(exc),
+            }
+
 
 def _load_mcp_server_class() -> type[Any]:
     """Import MCPServer (mcp>=2) with fallback to FastMCP (mcp 1.x)."""
@@ -644,6 +691,11 @@ def create_mcp_server(
     def spechatch_epic_next(epic_id: str) -> dict[str, Any]:
         """List unblocked, unleased child specs ready for parallel dispatch under an epic."""
         return toolset.epic_next(epic_id=epic_id)
+
+    @mcp.tool()
+    def spechatch_healthcheck(db_only: bool = False, timeout: float = 15.0) -> dict[str, Any]:
+        """Check Incubator server & DB health (or ping SPECHATCH_DATABASE_URL directly)."""
+        return toolset.healthcheck(db_only=db_only, timeout=timeout)
 
     return mcp
 

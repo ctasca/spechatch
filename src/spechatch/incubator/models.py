@@ -372,8 +372,12 @@ def apply_model_table_prefix(prefix: str | None = None) -> str:
 
 
 class HealthResponse(BaseModel):
-    status: str = "ok"
+    status: Literal["ok", "degraded"] = "ok"
     auth_enabled: bool
+    version: str = "0.1.0"
+    db_status: Literal["ok", "error"] = "ok"
+    db_latency_ms: float = 0.0
+    db_error: str | None = None
 
 
 class MembershipSummary(BaseModel):

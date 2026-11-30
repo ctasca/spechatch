@@ -42,7 +42,10 @@ def test_auth_rbac_projects_api_keys_and_audit(
         # Health is unauthenticated
         r = client.get("/api/spechatch/v1/health")
         assert r.status_code == 200
-        assert r.json() == {"status": "ok", "auth_enabled": True}
+        health_body = r.json()
+        assert health_body["status"] == "ok"
+        assert health_body["auth_enabled"] is True
+        assert health_body["db_status"] == "ok"
 
         # OpenAPI schema exposes BearerAuth for Swagger UI Authorize button
         openapi = client.get("/openapi.json").json()
