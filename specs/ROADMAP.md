@@ -41,6 +41,7 @@
 | `000026` | [Rich CLI Descriptions and Comprehensive Unix Man Page Documentation](000026-rich-cli-descriptions-and-comprehensive-unix-man-page-docume/specification.md) | `done` | - | `0.25.0` | 3/3 | 2026-11-30 14:09 |
 | `000027` | [Shell Autocompletion for Zsh, Bash, and Fish](000027-shell-autocompletion-for-zsh-bash-and-fish/specification.md) | `done` | - | `0.26.0` | 5/5 | 2026-11-30 14:44 |
 | `000028` | [Promote Brainstorm and Nice-to-Have Specs](000028-promote-brainstorm-and-nice-to-have-specs/specification.md) | `done` | - | `0.27.0` | 5/5 | 2026-11-30 15:16 |
+| `000029` | [Out-of-the-Box Optional Skills and Rules Catalog](000029-out-of-the-box-optional-skills-and-rules-strategy/specification.md) | `done` | - | `0.28.0` | 6/6 | 2026-11-30 15:48 |
 
 ## Bugfixes
 
@@ -64,4 +65,4 @@
 
 | ID | Title | Status | Updated |
 | :--- | :--- | :--- | :--- |
-| `BS-0001` | [Out-of-the-Box Optional Skills and Rules Strategy](brainstorms/BS-0001-out-of-the-box-optional-skills-and-rules-strategy.md) | `draft` | 2026-11-30 14:51 |
+| `BS-0001` | [Out-of-the-Box Optional Skills and Rules Strategy](brainstorms/BS-0001-out-of-the-box-optional-skills-and-rules-strategy.md) | `done` | 2026-11-30 15:22 |

@@ -2,15 +2,15 @@
 id: BS-0001
 kind: brainstorm
 title: Out-of-the-Box Optional Skills and Rules Strategy
-status: draft
+status: done
 authors:
 - ctasca
-created: '2026-11-30 14:50'
-updated: '2026-11-30 14:51'
+created: 2026-11-30 14:50
+updated: 2026-11-30 15:22
 tests:
   required: false
+promoted_to: 000029
 ---
-
 # BS-0001 — Out-of-the-Box Optional Skills and Rules Strategy
 
 ## 1. Problem & Opportunity
@@ -74,3 +74,5 @@ Adopt **Option C (Layered Hybrid)** in two incremental phases:
 - *(Resolved)* Introduce `spechatch agents catalog`, `spechatch agents add <name>`, and `spechatch agents remove <name>` (updating `spechatch.project.yml` automatically and optionally syncing immediately) so developers don't have to edit YAML by hand.
 - *(Resolved)* Localize Tier 1/2 skills and rules via the existing BCP 47 `locales/` catalog (`en-US`, `es-ES`, `it-IT`, `fr-FR`, `de-DE`), while keeping YAML frontmatter keys/triggers (`trigger:`, `description:`, `<!-- managed-by: spechatch -->`) canonical English.
 - *(Resolved in `BUG-0004`)* `spechatch.project.yml` defaults now set `prefix: "BS-"` (`pad: 4`) for `brainstorm` and `prefix: "NTH-"` (`pad: 4`) for `nice-to-have` so they never collide with `global` IDs.
+
+> Promoted to `000029` ([specs/000029-out-of-the-box-optional-skills-and-rules-strategy/specification.md](specs/000029-out-of-the-box-optional-skills-and-rules-strategy/specification.md)) on 2026-11-30 15:22.

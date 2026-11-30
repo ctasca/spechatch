@@ -10,13 +10,19 @@ import sys
 from collections.abc import Sequence
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
+from typing import Literal
 
 from spechatch.agents import (
+    AVAILABLE_RULE_PACKS,
+    AVAILABLE_SKILLS,
     AgentAssetStatus,
     AgentSyncError,
     SyncReport,
+    add_agent_packs,
+    list_catalog,
     list_rules,
     list_skills,
+    remove_agent_packs,
     sync_rules,
     sync_skills,
 )
@@ -63,7 +69,7 @@ from spechatch.manpage import (
 from spechatch.mcp_server import MCPServerError, run_mcp_server
 from spechatch.roadmap import diff_roadmap, sync_roadmap
 from spechatch.runner import validate_specs
-from spechatch.scanner import build_config_from_scan, scan_repository
+from spechatch.scanner import build_config_from_scan, recommended_rule_packs, scan_repository
 from spechatch.secrets import (
     SecretError,
     SecretScope,
@@ -163,18 +169,51 @@ def _cmd_init(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = 
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
+    suggested_packs: list[str] = []
     if args.scan:
         scan = scan_repository(cwd)
-        config = build_config_from_scan(scan, project_override=args.project)
+        auto_packs = bool(getattr(args, "auto_packs", False))
+        config = build_config_from_scan(
+            scan,
+            project_override=args.project,
+            auto_packs=auto_packs,
+        )
         config.locale = active_locale
+        if not auto_packs:
+            suggested_packs = recommended_rule_packs(scan)
     else:
         project_name = args.project.strip() if args.project else (cwd.resolve().name or "project")
         config = default_project_config(project=project_name, locale=active_locale)
+
+    raw_packs = getattr(args, "packs", None)
+    if raw_packs:
+        requested = [p.strip() for p in raw_packs.split(",") if p.strip()]
+        for item in requested:
+            if item in AVAILABLE_SKILLS:
+                if item not in config.agents.skills:
+                    config.agents.skills.append(item)
+            elif item in AVAILABLE_RULE_PACKS:
+                if item not in config.agents.rule_packs:
+                    config.agents.rule_packs.append(item)
+            else:
+                print(
+                    f"Error: Unknown skill or rule pack '{item}'. "
+                    "Run 'spechatch agents catalog' to see available packs.",
+                    file=sys.stderr,
+                )
+                return 1
+        suggested_packs = [p for p in suggested_packs if p not in config.agents.rule_packs]
 
     config_path.parent.mkdir(parents=True, exist_ok=True)
     config_path.write_text(render_project_config_yaml(config), encoding="utf-8")
 
     print(f"Created {config_path}")
+    if suggested_packs:
+        joined = " ".join(suggested_packs)
+        print(
+            f"Suggested stack rule pack(s): {', '.join(suggested_packs)} "
+            f"(enable with 'spechatch agents add {joined} --sync' or re-run with '--auto-packs')"
+        )
     print("Next steps:")
     print(f"  1. Review and customize {config_path}")
     print(
@@ -234,14 +273,73 @@ def _cmd_agent_group(
     cwd: Path,
 ) -> int:
     config_path = _resolve_config_path(args.config, cwd)
+    action = args.subcommand
+    kind_filter: Literal["all", "skill", "rule_pack"] = (
+        "skill" if group == "skills" else ("rule_pack" if group == "rules" else "all")
+    )
+
+    if action == "catalog":
+        enabled_skills: set[str] = set()
+        enabled_packs: set[str] = set()
+        if config_path.is_file():
+            try:
+                cfg_for_cat = load_project_config(config_path)
+                enabled_skills = set(cfg_for_cat.agents.skills)
+                enabled_packs = set(cfg_for_cat.agents.rule_packs)
+            except ConfigError:
+                pass
+        entries = list_catalog(kind_filter=kind_filter, tier_filter=args.tier)
+        if not entries:
+            print("No matching catalog entries.")
+            return 0
+        for entry in entries:
+            is_enabled = (
+                entry.name in enabled_skills
+                if entry.kind == "skill"
+                else entry.name in enabled_packs
+            )
+            state_label = "enabled" if is_enabled else "available"
+            kind_label = "skill" if entry.kind == "skill" else "rule "
+            print(
+                f"[{kind_label}] [{entry.tier:11s}] [{state_label:9s}] "
+                f"{entry.name} — {entry.summary}"
+            )
+        return 0
+
     try:
         config = load_project_config(config_path)
     except ConfigError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
-    action = args.subcommand
     try:
+        if action == "add":
+            config, added, already = add_agent_packs(
+                config_path, args.names, kind_filter=kind_filter
+            )
+            if added:
+                print(f"Added to {config_path.name}: {', '.join(added)}")
+            if already:
+                print(f"Already enabled: {', '.join(already)}")
+            if args.sync:
+                combined = SyncReport()
+                if group in ("skills", "agents"):
+                    combined.items.extend(sync_skills(config, cwd).items)
+                if group in ("rules", "agents"):
+                    combined.items.extend(sync_rules(config, cwd).items)
+                _print_sync_report(combined, cwd, dry_run=False)
+            return 0
+
+        if action == "remove":
+            config, removed, not_enabled = remove_agent_packs(
+                config_path, args.names, kind_filter=kind_filter
+            )
+            if removed:
+                print(f"Removed from {config_path.name}: {', '.join(removed)}")
+            if not_enabled:
+                print(f"Not enabled: {', '.join(not_enabled)}")
+            return 0
+
         if action == "list":
             statuses: list[AgentAssetStatus] = []
             if group in ("skills", "agents"):
@@ -279,7 +377,10 @@ def _cmd_agent_group(
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
-    print(f"Error: specify 'list' or 'sync' after 'spechatch {group}'.", file=sys.stderr)
+    print(
+        f"Error: specify 'catalog', 'add', 'remove', 'list', or 'sync' after 'spechatch {group}'.",
+        file=sys.stderr,
+    )
     return 1
 
 
@@ -1598,6 +1699,30 @@ def _cmd_secret(
 
 def _add_list_sync_subparsers(parent: argparse.ArgumentParser, label: str) -> None:
     sub = parent.add_subparsers(dest="subcommand")
+    cat_p = sub.add_parser("catalog", help=f"Browse available bundled {label} by tier.")
+    cat_p.add_argument(
+        "--tier",
+        choices=("core", "methodology", "tooling"),
+        default=None,
+        help="Optional tier filter (core, methodology, or tooling).",
+    )
+    add_p = sub.add_parser(
+        "add", help=f"Enable one or more bundled {label} in spechatch.project.yml."
+    )
+    add_p.add_argument(
+        "names", nargs="+", metavar="NAME", help="Skill or rule pack name(s) to enable."
+    )
+    add_p.add_argument(
+        "--sync",
+        action="store_true",
+        help="Immediately render and sync the newly enabled files.",
+    )
+    rem_p = sub.add_parser(
+        "remove", help=f"Disable one or more bundled {label} in spechatch.project.yml."
+    )
+    rem_p.add_argument(
+        "names", nargs="+", metavar="NAME", help="Skill or rule pack name(s) to disable."
+    )
     sub.add_parser("list", help=f"Show sync status for configured {label}.")
     sync_p = sub.add_parser("sync", help=f"Render and sync configured {label}.")
     sync_p.add_argument(
@@ -1918,6 +2043,17 @@ def build_parser() -> argparse.ArgumentParser:
         dest="init_lang",
         default=None,
         help=f"Default project locale written to spechatch.project.yml ({', '.join(SUPPORTED_LOCALES)}).",
+    )
+    init_parser.add_argument(
+        "--auto-packs",
+        action="store_true",
+        help="Automatically enable stack-detected Tier 2 rule packs (use with --scan).",
+    )
+    init_parser.add_argument(
+        "--packs",
+        default=None,
+        metavar="NAMES",
+        help="Comma-separated bundled skills or rule packs to enable in spechatch.project.yml.",
     )
 
     man_parser = subparsers.add_parser(

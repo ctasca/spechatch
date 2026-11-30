@@ -1,0 +1,169 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from spechatch.agents import (
+    AVAILABLE_RULE_PACKS,
+    AVAILABLE_SKILLS,
+    MANAGED_MARKER,
+    RULE_PACK_CATALOG,
+    SKILL_CATALOG,
+    AgentSyncError,
+    add_agent_packs,
+    list_catalog,
+    remove_agent_packs,
+    render_rule_pack,
+    render_skill,
+    sync_rules,
+    sync_skills,
+)
+from spechatch.cli import run_cli
+from spechatch.config import (
+    default_project_config,
+    load_project_config,
+    render_project_config_yaml,
+)
+from spechatch.i18n import SUPPORTED_LOCALES
+
+
+def test_catalog_contains_all_core_methodology_and_tooling_entries() -> None:
+    assert len(SKILL_CATALOG) == 7
+    assert len(RULE_PACK_CATALOG) == 13
+    assert len(list_catalog(kind_filter="all")) == 20
+    assert len(list_catalog(tier_filter="tooling")) == 4
+    assert {e.name for e in list_catalog(tier_filter="tooling")} == {
+        "python-uv",
+        "typescript-strict",
+        "go-standard",
+        "rust-cargo",
+    }
+
+
+@pytest.mark.parametrize("locale", SUPPORTED_LOCALES)
+def test_all_optional_skills_and_rule_packs_render_in_every_locale(locale: str) -> None:
+    cfg = default_project_config("acme", locale=locale)
+    for skill in AVAILABLE_SKILLS:
+        rendered = render_skill(skill, cfg, locale=locale)
+        assert MANAGED_MARKER in rendered
+        assert f"name: {skill}" in rendered
+        assert "acme" in rendered
+
+    for pack in AVAILABLE_RULE_PACKS:
+        files = render_rule_pack(pack, cfg, locale=locale)
+        assert files
+        for content in files.values():
+            assert MANAGED_MARKER in content
+            assert "trigger: " in content
+            if pack != "spechatch-core":
+                assert "acme" in content
+
+
+def test_localized_optional_pack_uses_target_language() -> None:
+    cfg_it = default_project_config("acme", locale="it-IT")
+    skill_it = render_skill("spechatch-code-review", cfg_it)
+    assert "Skill di Code Review" in skill_it
+
+    rule_de = render_rule_pack("python-uv", default_project_config("acme", locale="de-DE"))
+    assert "Verwende `uv`" in rule_de["spechatch-python-uv.md"]
+
+
+def test_add_and_remove_agent_packs_idempotent_and_validated(tmp_path: Path) -> None:
+    cfg_path = tmp_path / "spechatch.project.yml"
+    cfg_path.write_text(
+        render_project_config_yaml(default_project_config("demo")), encoding="utf-8"
+    )
+
+    cfg, added, already = add_agent_packs(
+        cfg_path, ["spechatch-code-review", "python-uv", "tdd-first"]
+    )
+    assert added == ["spechatch-code-review", "python-uv", "tdd-first"]
+    assert already == []
+    assert "spechatch-code-review" in cfg.agents.skills
+    assert "python-uv" in cfg.agents.rule_packs
+    assert "tdd-first" in cfg.agents.rule_packs
+
+    # Idempotent second add
+    _, added2, already2 = add_agent_packs(cfg_path, ["python-uv"])
+    assert added2 == []
+    assert already2 == ["python-uv"]
+
+    # Unknown name raises
+    with pytest.raises(AgentSyncError, match="Unknown"):
+        add_agent_packs(cfg_path, ["nonexistent-pack"])
+
+    # Remove works and persists
+    cfg_after, removed, not_enabled = remove_agent_packs(cfg_path, ["python-uv", "rust-cargo"])
+    assert removed == ["python-uv"]
+    assert not_enabled == ["rust-cargo"]
+    assert "python-uv" not in cfg_after.agents.rule_packs
+
+
+def test_cli_agents_catalog_add_sync_and_remove(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cfg = default_project_config("demo")
+    cfg.agents.targets = ["antigravity", "cursor", "claude", "codex"]
+    (tmp_path / "spechatch.project.yml").write_text(
+        render_project_config_yaml(cfg), encoding="utf-8"
+    )
+
+    assert run_cli(["agents", "catalog", "--tier", "tooling"], cwd=tmp_path) == 0
+    cat_out = capsys.readouterr().out
+    assert "python-uv" in cat_out
+    assert "rust-cargo" in cat_out
+    assert "spechatch-core" not in cat_out
+
+    assert (
+        run_cli(["agents", "add", "spechatch-bug-triage", "tdd-first", "--sync"], cwd=tmp_path) == 0
+    )
+    add_out = capsys.readouterr().out
+    assert "Added to spechatch.project.yml" in add_out
+    assert (tmp_path / ".agents" / "skills" / "spechatch-bug-triage" / "SKILL.md").is_file()
+    assert (tmp_path / ".claude" / "skills" / "spechatch-bug-triage" / "SKILL.md").is_file()
+    assert (tmp_path / ".agents" / "rules" / "spechatch-tdd-first.md").is_file()
+    assert (tmp_path / ".cursor" / "rules" / "spechatch-tdd-first.mdc").is_file()
+
+    assert run_cli(["agents", "remove", "tdd-first"], cwd=tmp_path) == 0
+    reloaded = load_project_config(tmp_path / "spechatch.project.yml")
+    assert "tdd-first" not in reloaded.agents.rule_packs
+
+
+def test_init_scan_suggests_by_default_and_enables_with_auto_packs_and_packs(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Simulate a Python + uv + Rust repo
+    (tmp_path / "pyproject.toml").write_text('[project]\nname = "polyglot"\n', encoding="utf-8")
+    (tmp_path / "uv.lock").write_text("version = 1\n", encoding="utf-8")
+    (tmp_path / "Cargo.toml").write_text('[package]\nname = "polyglot"\n', encoding="utf-8")
+
+    # 1. Default --scan suggests without auto-enabling
+    assert run_cli(["init", "--scan"], cwd=tmp_path) == 0
+    out = capsys.readouterr().out
+    assert "Suggested stack rule pack(s): python-uv, rust-cargo" in out
+    cfg_default = load_project_config(tmp_path / "spechatch.project.yml")
+    assert cfg_default.agents.rule_packs == ["spechatch-core"]
+
+    # 2. --scan --auto-packs enables detected Tier 2 packs automatically
+    assert run_cli(["init", "--scan", "--auto-packs", "--force"], cwd=tmp_path) == 0
+    capsys.readouterr()
+    cfg_auto = load_project_config(tmp_path / "spechatch.project.yml")
+    assert "python-uv" in cfg_auto.agents.rule_packs
+    assert "rust-cargo" in cfg_auto.agents.rule_packs
+
+    # 3. --packs enables explicit picks
+    assert (
+        run_cli(
+            ["init", "--packs", "spechatch-code-review,security-hygiene", "--force"],
+            cwd=tmp_path,
+        )
+        == 0
+    )
+    cfg_explicit = load_project_config(tmp_path / "spechatch.project.yml")
+    assert "spechatch-code-review" in cfg_explicit.agents.skills
+    assert "security-hygiene" in cfg_explicit.agents.rule_packs
+
+    # Verify sync works cleanly with new packs
+    assert sync_skills(cfg_explicit, tmp_path).items
+    assert sync_rules(cfg_explicit, tmp_path).items

@@ -245,10 +245,28 @@ def scan_repository(root: Path) -> RepoScanResult:
     return result
 
 
+def recommended_rule_packs(scan: RepoScanResult) -> list[str]:
+    """Return Tier 2 tooling-invariant rule packs matching the scanned repository stack."""
+    packs: list[str] = []
+    langs = {lang.lower() for lang in scan.languages}
+    pms = {pm.lower() for pm in scan.package_managers}
+
+    if "python" in langs and "uv" in pms:
+        packs.append("python-uv")
+    if "typescript" in langs:
+        packs.append("typescript-strict")
+    if "go" in langs:
+        packs.append("go-standard")
+    if "rust" in langs:
+        packs.append("rust-cargo")
+    return packs
+
+
 def build_config_from_scan(
     scan: RepoScanResult,
     *,
     project_override: str | None = None,
+    auto_packs: bool = False,
 ) -> ProjectConfig:
     """Build a ProjectConfig pre-populated from a RepoScanResult."""
     project_name = project_override.strip() if project_override else scan.project_name
@@ -268,5 +286,10 @@ def build_config_from_scan(
             strict=True,
             entrypoints=list(scan.detected_entrypoints),
         )
+
+    if auto_packs:
+        for pack in recommended_rule_packs(scan):
+            if pack not in config.agents.rule_packs:
+                config.agents.rule_packs.append(pack)
 
     return config

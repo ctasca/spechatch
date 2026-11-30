@@ -3,12 +3,18 @@
 from __future__ import annotations
 
 import difflib
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from spechatch.config import ProjectConfig
+from spechatch.config import (
+    ProjectConfig,
+    load_project_config,
+    render_project_config_yaml,
+)
+from spechatch.i18n import t
 
 MANAGED_MARKER = "<!-- managed-by: spechatch -->"
 
@@ -19,18 +25,155 @@ AVAILABLE_TARGETS: tuple[str, ...] = (
     "codex",
 )
 
-AVAILABLE_SKILLS: tuple[str, ...] = (
-    "spechatch-driven-development",
-    "spechatch-context",
-    "spechatch-sync-cursor",
+CatalogKind = Literal["skill", "rule_pack"]
+CatalogTier = Literal["core", "methodology", "tooling"]
+
+
+@dataclass(frozen=True)
+class CatalogEntry:
+    """Metadata describing a bundled optional or core skill / rule pack."""
+
+    name: str
+    kind: CatalogKind
+    tier: CatalogTier
+    summary: str
+
+
+SKILL_CATALOG: tuple[CatalogEntry, ...] = (
+    CatalogEntry(
+        name="spechatch-driven-development",
+        kind="skill",
+        tier="core",
+        summary="End-to-end Spec-Driven Development workflow (specify, clarify, plan, tasks, verify).",
+    ),
+    CatalogEntry(
+        name="spechatch-context",
+        kind="skill",
+        tier="core",
+        summary="Start-of-session SDD orientation (constitution, active specs, roadmap, branch status).",
+    ),
+    CatalogEntry(
+        name="spechatch-sync-cursor",
+        kind="skill",
+        tier="core",
+        summary="Keep .agents/rules/*.md synchronized with .cursor/rules/*.mdc mirrors.",
+    ),
+    CatalogEntry(
+        name="spechatch-code-review",
+        kind="skill",
+        tier="methodology",
+        summary="Spec-to-diff code review checklist (correctness, edge cases, contracts, coverage).",
+    ),
+    CatalogEntry(
+        name="spechatch-bug-triage",
+        kind="skill",
+        tier="methodology",
+        summary="Disciplined root-cause bug workflow (reproduce, isolate, regression test, bugfix spec).",
+    ),
+    CatalogEntry(
+        name="spechatch-safe-refactor",
+        kind="skill",
+        tier="methodology",
+        summary="Behavior-preserving refactoring with characterization tests and small verified steps.",
+    ),
+    CatalogEntry(
+        name="spechatch-security-review",
+        kind="skill",
+        tier="methodology",
+        summary="Security review checklist (secrets, authn/authz, input validation, exposure).",
+    ),
 )
 
-AVAILABLE_RULE_PACKS: tuple[str, ...] = (
-    "spechatch-core",
-    "gitflow",
-    "quality-gate",
-    "release",
+RULE_PACK_CATALOG: tuple[CatalogEntry, ...] = (
+    CatalogEntry(
+        name="spechatch-core",
+        kind="rule_pack",
+        tier="core",
+        summary="Core SDD guardrails (spec-first, roadmap registration, incubator lifecycle).",
+    ),
+    CatalogEntry(
+        name="gitflow",
+        kind="rule_pack",
+        tier="core",
+        summary="Never implement on main/develop; branch via GitFlow and Conventional Commits.",
+    ),
+    CatalogEntry(
+        name="quality-gate",
+        kind="rule_pack",
+        tier="core",
+        summary="Enforce canonical quality-gate checks before every git commit.",
+    ),
+    CatalogEntry(
+        name="release",
+        kind="rule_pack",
+        tier="core",
+        summary="Synchronize SemVer version bumps across manifests before release commits.",
+    ),
+    CatalogEntry(
+        name="conventional-commits",
+        kind="rule_pack",
+        tier="methodology",
+        summary="Atomic git commits formatted with Conventional Commits and breaking-change markers.",
+    ),
+    CatalogEntry(
+        name="tdd-first",
+        kind="rule_pack",
+        tier="methodology",
+        summary="Write failing automated tests before production code; never weaken assertions.",
+    ),
+    CatalogEntry(
+        name="security-hygiene",
+        kind="rule_pack",
+        tier="methodology",
+        summary="Baseline security guardrails (no hardcoded secrets, parameterized queries, input validation).",
+    ),
+    CatalogEntry(
+        name="sql-migrations",
+        kind="rule_pack",
+        tier="methodology",
+        summary="Forward-only/reversible database migrations; never mutate applied migrations.",
+    ),
+    CatalogEntry(
+        name="docs-sync",
+        kind="rule_pack",
+        tier="methodology",
+        summary="Keep README.md, .env.example, and API/CLI docs synchronized with code changes.",
+    ),
+    CatalogEntry(
+        name="python-uv",
+        kind="rule_pack",
+        tier="tooling",
+        summary="Modern Python + uv discipline (uv run / uv add, typed code, ruff/mypy).",
+    ),
+    CatalogEntry(
+        name="typescript-strict",
+        kind="rule_pack",
+        tier="tooling",
+        summary="Strict TypeScript discipline (noImplicitAny, explicit interfaces, lockfile hygiene).",
+    ),
+    CatalogEntry(
+        name="go-standard",
+        kind="rule_pack",
+        tier="tooling",
+        summary="Idiomatic Go tooling (gofmt, go vet, %w error wrapping, table-driven tests).",
+    ),
+    CatalogEntry(
+        name="rust-cargo",
+        kind="rule_pack",
+        tier="tooling",
+        summary="Idiomatic Rust + Cargo (cargo fmt, clippy -D warnings, Result over unwrap).",
+    ),
 )
+
+AVAILABLE_SKILLS: tuple[str, ...] = tuple(entry.name for entry in SKILL_CATALOG)
+AVAILABLE_RULE_PACKS: tuple[str, ...] = tuple(entry.name for entry in RULE_PACK_CATALOG)
+
+_LOCALIZED_SKILLS: dict[str, str] = {
+    entry.name: entry.summary for entry in SKILL_CATALOG if entry.tier != "core"
+}
+_LOCALIZED_RULE_PACKS: dict[str, str] = {
+    entry.name: entry.summary for entry in RULE_PACK_CATALOG if entry.tier != "core"
+}
 
 SyncAction = Literal["create", "update", "unchanged", "delete", "skipped_unmanaged"]
 FileStatus = Literal["synced", "drifted", "missing", "unmanaged"]
@@ -172,7 +315,7 @@ If the CLI is unavailable:
 """
 
 
-def render_skill(name: str, config: ProjectConfig) -> str:
+def render_skill(name: str, config: ProjectConfig, *, locale: str | None = None) -> str:
     """Render a bundled skill's SKILL.md content parameterized from ProjectConfig."""
     if name == "spechatch-driven-development":
         return _render_skill_sdd(config)
@@ -180,6 +323,18 @@ def render_skill(name: str, config: ProjectConfig) -> str:
         return _render_skill_context(config)
     if name == "spechatch-sync-cursor":
         return _render_skill_sync_cursor(config)
+    if name in _LOCALIZED_SKILLS:
+        active_locale = locale or config.locale
+        body = t(f"skill.{name}.body", locale=active_locale, project=config.project)
+        description = _LOCALIZED_SKILLS[name]
+        return f"""---
+name: {name}
+description: {description}
+---
+{MANAGED_MARKER}
+
+{body}
+"""
     available = ", ".join(AVAILABLE_SKILLS)
     raise AgentSyncError(f"Unknown bundled skill '{name}'. Available skills: {available}")
 
@@ -300,7 +455,9 @@ Keep the application SemVer version synchronized across manifests before committ
 """
 
 
-def render_rule_pack(pack: str, config: ProjectConfig) -> dict[str, str]:
+def render_rule_pack(
+    pack: str, config: ProjectConfig, *, locale: str | None = None
+) -> dict[str, str]:
     """Render all rule files belonging to a named rule pack."""
     if pack == "spechatch-core":
         return {
@@ -314,6 +471,17 @@ def render_rule_pack(pack: str, config: ProjectConfig) -> dict[str, str]:
         return {"spechatch-quality-gate.md": _render_rule_quality_gate(config)}
     if pack == "release":
         return {"spechatch-release.md": _render_rule_release(config)}
+    if pack in _LOCALIZED_RULE_PACKS:
+        active_locale = locale or config.locale
+        body = t(f"rule.{pack}.body", locale=active_locale, project=config.project)
+        content = f"""---
+trigger: always_on
+---
+{MANAGED_MARKER}
+
+{body}
+"""
+        return {f"spechatch-{pack}.md": content}
 
     available = ", ".join(AVAILABLE_RULE_PACKS)
     raise AgentSyncError(f"Unknown rule pack '{pack}'. Available packs: {available}")
@@ -687,3 +855,128 @@ def list_rules(config: ProjectConfig, cwd: Path) -> list[AgentAssetStatus]:
         )
 
     return statuses
+
+
+def list_catalog(
+    *,
+    kind_filter: Literal["all", "skill", "rule_pack"] = "all",
+    tier_filter: CatalogTier | None = None,
+) -> list[CatalogEntry]:
+    """Return catalog entries filtered by kind and optional tier."""
+    entries: list[CatalogEntry] = []
+    if kind_filter in ("all", "skill"):
+        entries.extend(SKILL_CATALOG)
+    if kind_filter in ("all", "rule_pack"):
+        entries.extend(RULE_PACK_CATALOG)
+    if tier_filter is not None:
+        entries = [e for e in entries if e.tier == tier_filter]
+    return entries
+
+
+def add_agent_packs(
+    config_path: Path,
+    names: list[str],
+    *,
+    kind_filter: Literal["all", "skill", "rule_pack"] = "all",
+) -> tuple[ProjectConfig, list[str], list[str]]:
+    """Add bundled skills and/or rule packs to `spechatch.project.yml` idempotently.
+
+    Returns `(updated_config, added_names, already_present_names)`.
+    """
+    config = load_project_config(config_path)
+    added: list[str] = []
+    already: list[str] = []
+
+    for raw_name in names:
+        name = raw_name.strip()
+        if not name:
+            continue
+        is_skill = name in AVAILABLE_SKILLS
+        is_pack = name in AVAILABLE_RULE_PACKS
+
+        if kind_filter == "skill" and not is_skill:
+            raise AgentSyncError(
+                f"Unknown skill '{name}'. Available skills: {', '.join(AVAILABLE_SKILLS)}"
+            )
+        if kind_filter == "rule_pack" and not is_pack:
+            raise AgentSyncError(
+                f"Unknown rule pack '{name}'. Available rule packs: {', '.join(AVAILABLE_RULE_PACKS)}"
+            )
+        if not is_skill and not is_pack:
+            raise AgentSyncError(
+                f"Unknown skill or rule pack '{name}'. Run 'spechatch agents catalog' to see available packs."
+            )
+
+        if is_skill and kind_filter in ("all", "skill"):
+            if name in config.agents.skills:
+                already.append(name)
+            else:
+                config.agents.skills.append(name)
+                added.append(name)
+        elif is_pack and kind_filter in ("all", "rule_pack"):
+            if name in config.agents.rule_packs:
+                already.append(name)
+            else:
+                config.agents.rule_packs.append(name)
+                added.append(name)
+
+    if added:
+        config_path.write_text(render_project_config_yaml(config), encoding="utf-8")
+    return config, added, already
+
+
+def remove_agent_packs(
+    config_path: Path,
+    names: list[str],
+    *,
+    kind_filter: Literal["all", "skill", "rule_pack"] = "all",
+) -> tuple[ProjectConfig, list[str], list[str]]:
+    """Remove bundled skills and/or rule packs from `spechatch.project.yml`.
+
+    Returns `(updated_config, removed_names, not_enabled_names)`.
+    """
+    config = load_project_config(config_path)
+    removed: list[str] = []
+    not_enabled: list[str] = []
+
+    for raw_name in names:
+        name = raw_name.strip()
+        if not name:
+            continue
+        is_skill = name in AVAILABLE_SKILLS
+        is_pack = name in AVAILABLE_RULE_PACKS
+
+        if kind_filter == "skill" and not is_skill and name not in config.agents.skills:
+            raise AgentSyncError(
+                f"Unknown skill '{name}'. Available skills: {', '.join(AVAILABLE_SKILLS)}"
+            )
+        if kind_filter == "rule_pack" and not is_pack and name not in config.agents.rule_packs:
+            raise AgentSyncError(
+                f"Unknown rule pack '{name}'. Available rule packs: {', '.join(AVAILABLE_RULE_PACKS)}"
+            )
+        if (
+            not is_skill
+            and not is_pack
+            and name not in config.agents.skills
+            and name not in config.agents.rule_packs
+        ):
+            raise AgentSyncError(
+                f"Unknown skill or rule pack '{name}'. Run 'spechatch agents catalog' to see available packs."
+            )
+
+        did_remove = False
+        if kind_filter in ("all", "skill") and name in config.agents.skills:
+            config.agents.skills = [s for s in config.agents.skills if s != name]
+            did_remove = True
+        if kind_filter in ("all", "rule_pack") and name in config.agents.rule_packs:
+            config.agents.rule_packs = [p for p in config.agents.rule_packs if p != name]
+            did_remove = True
+
+        if did_remove:
+            removed.append(name)
+        else:
+            not_enabled.append(name)
+
+    if removed:
+        config_path.write_text(render_project_config_yaml(config), encoding="utf-8")
+    return config, removed, not_enabled
