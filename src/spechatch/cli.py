@@ -46,6 +46,7 @@ from spechatch.junit import (
 )
 from spechatch.makefile_gen import MakefileGenError, create_makefile
 from spechatch.manpage import (
+    COMMAND_DOCS,
     ManPageError,
     install_manpages,
     render_command_manpage,
@@ -2297,8 +2298,19 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sec_list.add_argument("--reveal", action="store_true", help="Print plaintext values.")
 
+    _attach_command_descriptions(parser)
     _sort_subparsers_alphabetically(parser)
     return parser
+
+
+def _attach_command_descriptions(parser: argparse.ArgumentParser) -> None:
+    """Attach rich descriptions from COMMAND_DOCS to every top-level subparser for `--help`."""
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction) and isinstance(action.choices, dict):
+            for cmd_name, sub_parser in action.choices.items():
+                if isinstance(sub_parser, argparse.ArgumentParser) and cmd_name in COMMAND_DOCS:
+                    if not sub_parser.description:
+                        sub_parser.description = COMMAND_DOCS[cmd_name].description
 
 
 def _sort_subparsers_alphabetically(parser: argparse.ArgumentParser) -> None:

@@ -1,4 +1,4 @@
-"""Dynamic Unix roff/troff man page generator and viewer for spechatch."""
+"""Dynamic Unix roff/troff man page generator, rich command docs, and viewer for spechatch."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
@@ -17,6 +18,671 @@ class ManPageError(Exception):
     """Raised when a requested man page cannot be rendered or installed."""
 
 
+@dataclass(frozen=True)
+class CommandDoc:
+    """Structured documentation metadata rendered into `--help` and `spechatch-<cmd>(1)`."""
+
+    description: str
+    examples: tuple[tuple[str, str], ...]
+    exit_codes: tuple[tuple[str, str], ...]
+    files: tuple[tuple[str, str], ...] = ()
+    see_also: tuple[str, ...] = ()
+
+
+_STD_EXIT_CODES: tuple[tuple[str, str], ...] = (
+    ("0", "Command succeeded."),
+    ("1", "Configuration error, validation failure, or runtime error."),
+)
+
+COMMAND_DOCS: dict[str, CommandDoc] = {
+    "admin": CommandDoc(
+        description=(
+            "Database-direct operator bootstrap and break-glass recovery commands against "
+            "SPECHATCH_DATABASE_URL (requires the optional [incubator] extra). All privileged "
+            "actions are recorded in the auth_audit_events table."
+        ),
+        examples=(
+            (
+                "spechatch admin init",
+                "Interactively create the initial superuser and print a one-time shk_* human API key.",
+            ),
+            (
+                "spechatch admin reset-password alice --rotate-key",
+                "Reset alice's Argon2id password, revoke prior API keys, and mint a fresh shk_* key.",
+            ),
+            (
+                "spechatch admin transfer-superuser --from alice --to bob",
+                "Demote and deactivate alice (revoking keys) and promote bob to superuser.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "Administrative operation succeeded."),
+            ("1", "Missing [incubator] extra, superuser lock conflict, or database error."),
+        ),
+        files=(
+            ("~/.config/spechatch/.env", "Global secret store containing SPECHATCH_DATABASE_URL."),
+        ),
+        see_also=("serve", "healthcheck", "secret"),
+    ),
+    "agents": CommandDoc(
+        description=(
+            "List or synchronize both bundled SDD agent skills and rule packs together across all "
+            "targets configured in spechatch.project.yml (antigravity, cursor, claude, codex). "
+            "Unmanaged user files are never overwritten unless --force is passed."
+        ),
+        examples=(
+            (
+                "spechatch agents list",
+                "Inspect sync status (synced, drifted, missing, unmanaged) for all configured skills and rules.",
+            ),
+            (
+                "spechatch agents sync --diff",
+                "Preview unified diffs for .agents/, .cursor/, .claude/, CLAUDE.md, and AGENTS.md without writing.",
+            ),
+            (
+                "spechatch agents sync",
+                "Write all managed agent skills, rules, Cursor .mdc mirrors, CLAUDE.md, and AGENTS.md.",
+            ),
+        ),
+        exit_codes=_STD_EXIT_CODES,
+        files=(
+            (
+                "spechatch.project.yml",
+                "Defines agents.targets, agents.skills, and agents.rule_packs.",
+            ),
+            (".agents/skills/", "Antigravity SDD skill directories."),
+            (".cursor/rules/", "Cursor .mdc rule mirrors."),
+            (
+                "CLAUDE.md / AGENTS.md",
+                "Consolidated managed instructions for Claude Code and Codex.",
+            ),
+        ),
+        see_also=("skills", "rules", "mcp"),
+    ),
+    "approve": CommandDoc(
+        description=(
+            "Record an immutable human checkpoint approval for a specification phase (specify, "
+            "clarify, plan, tasks, or implement) on the Incubator server. Approvals are cryptographically "
+            "bound to the spec's current content_hash and constitution_hash, and require a human API key "
+            "when SPECHATCH_AUTH_ENABLED=true."
+        ),
+        examples=(
+            (
+                "spechatch approve 000012 --phase plan",
+                "Approve the technical plan for spec 000012 on the Incubator.",
+            ),
+            (
+                'spechatch approve 000012 --phase implement --comment "Verified tests and migrations"',
+                "Record final implementation sign-off with an audit comment.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "Approval checkpoint recorded."),
+            ("1", "Spec not found, Incubator unreachable, or 403 Forbidden (non-human API key)."),
+        ),
+        see_also=("revise", "context", "verify"),
+    ),
+    "bootstrap": CommandDoc(
+        description=(
+            "Idempotently seed the Incubator server's monotonic ID counters (highest local ID + 1) "
+            "and upsert all existing local specs into the project's live roadmap ledger. Run this "
+            "once when connecting an existing local repository to an Incubator server or after "
+            "offline local ID creation."
+        ),
+        examples=(
+            (
+                "spechatch bootstrap",
+                "Seed counters and import all local specs into the Incubator project matching spechatch.project.yml.",
+            ),
+            (
+                "spechatch --config custom.project.yml bootstrap",
+                "Bootstrap using an explicit project configuration file.",
+            ),
+        ),
+        exit_codes=_STD_EXIT_CODES,
+        files=(("spechatch.project.yml", "Project slug and counter definitions."),),
+        see_also=("serve", "roadmap", "sync"),
+    ),
+    "claim": CommandDoc(
+        description=(
+            "Acquire, renew, or release a soft advisory TTL lease on a specification in the Incubator "
+            "so parallel developers or AI agents do not pick up the same spec simultaneously. "
+            "Expired leases release automatically."
+        ),
+        examples=(
+            (
+                "spechatch claim 000015 --ttl 3600",
+                "Acquire or renew a 60-minute advisory lease on spec 000015.",
+            ),
+            (
+                "spechatch claim 000015 --release",
+                "Explicitly release your active lease on spec 000015.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "Lease acquired, renewed, or released."),
+            (
+                "1",
+                "Spec already leased by another actor (use --force to steal) or Incubator unreachable.",
+            ),
+        ),
+        see_also=("context", "epic", "step"),
+    ),
+    "constitute": CommandDoc(
+        description=(
+            "Generate a starter Phase 0 constitution.md at paths.constitution_file (default "
+            "specs/constitution.md) grounded in spechatch.project.yml, an optional repository scan, "
+            "and the active BCP 47 locale. Resolves templates in order: --template > "
+            ".spechatch/templates/constitution.md > built-in localized renderer."
+        ),
+        examples=(
+            (
+                "spechatch constitute --scan",
+                "Scan repo languages, frameworks, and package managers and write specs/constitution.md.",
+            ),
+            (
+                "spechatch --lang it-IT constitute --force",
+                "Regenerate specs/constitution.md using the Italian (it-IT) starter template.",
+            ),
+            (
+                "spechatch constitute --template templates/custom-constitution.md --force",
+                "Render constitution.md from a custom Markdown template with {{project}} tokens.",
+            ),
+        ),
+        exit_codes=_STD_EXIT_CODES,
+        files=(
+            ("specs/constitution.md", "Default Phase 0 engineering constitution output."),
+            (
+                ".spechatch/templates/constitution.md",
+                "Optional project-local constitution override.",
+            ),
+        ),
+        see_also=("init", "new", "create"),
+    ),
+    "context": CommandDoc(
+        description=(
+            "Fetch structured project orientation context from the Incubator server, including "
+            "active specs, active TTL leases, regressed specs, parent epic progress, upstream "
+            "depends_on specs, active siblings, and local constitution.md SHA-256 hash."
+        ),
+        examples=(
+            (
+                "spechatch context",
+                "Show project-wide active specs, active leases, and any regressed specs.",
+            ),
+            (
+                "spechatch context --spec 000018 --json",
+                "Output machine-readable orientation context focused on spec 000018.",
+            ),
+        ),
+        exit_codes=_STD_EXIT_CODES,
+        see_also=("epic", "claim", "mcp"),
+    ),
+    "create": CommandDoc(
+        description=(
+            "Scaffold high-level project documents and developer tooling outside individual specs, "
+            "including architecture blueprints ('create blueprint') and collision-free sh-* "
+            "Makefile shortcut blocks ('create makefile'). Works even before 'spechatch init'."
+        ),
+        examples=(
+            (
+                'spechatch create blueprint --name "Payments Platform"',
+                "Scaffold payments-platform-blueprint.md in the active locale.",
+            ),
+            (
+                "spechatch create makefile --append",
+                "Append or idempotently update managed sh-* spechatch shortcuts in your existing Makefile.",
+            ),
+            (
+                "spechatch create makefile --dir makefiles --local-only",
+                "Create makefiles/Makefile with standalone Local SDD shortcuts only.",
+            ),
+        ),
+        exit_codes=_STD_EXIT_CODES,
+        files=(
+            (
+                ".spechatch/templates/blueprint.md",
+                "Optional project-local blueprint template override.",
+            ),
+            ("Makefile", "Default target for 'spechatch create makefile'."),
+        ),
+        see_also=("init", "constitute", "new"),
+    ),
+    "epic": CommandDoc(
+        description=(
+            "Inspect multi-spec Epic initiatives tracked in the Incubator. Displays dynamically "
+            "computed roll-up progress (done/total, active, ready, blocked, derived_status) and "
+            "lists unblocked, unleased child specs ready for parallel dispatch."
+        ),
+        examples=(
+            (
+                "spechatch epic status E-0001",
+                "Display roll-up progress and derived status for epic E-0001.",
+            ),
+            (
+                "spechatch epic next E-0001",
+                "List child specs whose upstream depends_on are complete and have no active lease.",
+            ),
+        ),
+        exit_codes=_STD_EXIT_CODES,
+        see_also=("context", "claim", "new"),
+    ),
+    "healthcheck": CommandDoc(
+        description=(
+            "Probe Incubator server availability, version, auth mode, and live database latency "
+            "(executing SELECT 1 via GET /api/spechatch/v1/health). Works against local 'spechatch serve', "
+            "Docker containers, and remote deployments. Pass --db to ping SPECHATCH_DATABASE_URL "
+            "directly without a running server (ideal for waking scale-to-zero Neon databases)."
+        ),
+        examples=(
+            (
+                "spechatch healthcheck",
+                "Probe the running Incubator server and its backing database at SPECHATCH_URL.",
+            ),
+            (
+                "spechatch healthcheck --db --json",
+                "Ping SPECHATCH_DATABASE_URL directly (SELECT 1) and emit JSON latency metrics.",
+            ),
+            (
+                "spechatch healthcheck --timeout 30",
+                "Allow up to 30 seconds for a sleeping serverless database to wake up.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "Server and database (or direct database ping) responded healthy."),
+            (
+                "1",
+                "Server unreachable, database degraded (HTTP 503), or missing [incubator] extra for --db.",
+            ),
+        ),
+        see_also=("ping", "serve", "admin"),
+    ),
+    "init": CommandDoc(
+        description=(
+            "Generate spechatch.project.yml in the repository root with paths, spec kinds, "
+            "monotonic counters, default BCP 47 locale, statuses, agent targets, and optional "
+            "auto-detected test runners and Makefile entrypoints."
+        ),
+        examples=(
+            (
+                "spechatch init --scan",
+                "Scan the repository for languages, Makefile targets, and test runners to pre-populate config.",
+            ),
+            (
+                "spechatch init --project acme-api --lang it-IT",
+                "Create spechatch.project.yml with project slug 'acme-api' and Italian (it-IT) templates.",
+            ),
+        ),
+        exit_codes=_STD_EXIT_CODES,
+        files=(("spechatch.project.yml", "Primary repository configuration file."),),
+        see_also=("constitute", "agents", "create"),
+    ),
+    "install-hooks": CommandDoc(
+        description=(
+            "Install or uninstall a managed .git/hooks/pre-commit shim (supporting both standard "
+            "repositories and git worktrees) that runs 'spechatch verify --staged' before every commit."
+        ),
+        examples=(
+            (
+                "spechatch install-hooks",
+                "Install the managed pre-commit verification hook.",
+            ),
+            (
+                "spechatch install-hooks --uninstall",
+                "Remove the managed pre-commit hook cleanly.",
+            ),
+        ),
+        exit_codes=_STD_EXIT_CODES,
+        files=((".git/hooks/pre-commit", "Managed pre-commit hook script."),),
+        see_also=("verify", "test"),
+    ),
+    "man": CommandDoc(
+        description=(
+            "Dynamically render, view, or install Unix roff/troff manual pages (spechatch(1) and "
+            "spechatch-<command>(1)) derived directly from the live CLI parser and SpechatchSettings "
+            "so documentation never drifts out of sync with the installed version."
+        ),
+        examples=(
+            (
+                "spechatch man",
+                "Open the top-level spechatch(1) manual page in your system man pager.",
+            ),
+            (
+                "spechatch man new",
+                "Open the dedicated manual page for 'spechatch new'.",
+            ),
+            (
+                "spechatch man --install",
+                "Install spechatch.1 and all spechatch-<cmd>.1 pages into ~/.local/share/man/man1.",
+            ),
+            (
+                "spechatch man --raw roadmap",
+                "Print raw roff source for spechatch-roadmap(1) to stdout.",
+            ),
+        ),
+        exit_codes=_STD_EXIT_CODES,
+        files=(("~/.local/share/man/man1/", "Default local man page installation directory."),),
+        see_also=("init", "mcp"),
+    ),
+    "mcp": CommandDoc(
+        description=(
+            "Start the native Model Context Protocol (MCP) server for AI coding agents "
+            "(Antigravity, Cursor, Claude Code). Exposes spechatch://constitution, "
+            "spechatch://roadmap, and spechatch://config resources plus structured local-first "
+            "and Incubator tools. Requires the optional [mcp] extra."
+        ),
+        examples=(
+            (
+                "spechatch mcp",
+                "Start the MCP server over stdio (standard mode for editor mcp_config.json).",
+            ),
+            (
+                "spechatch mcp --transport streamable-http --host 127.0.0.1 --port 8788",
+                "Start the MCP server over Streamable HTTP on localhost:8788.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "MCP server exited cleanly."),
+            ("1", "Optional [mcp] extra is not installed or configuration failed."),
+        ),
+        files=(
+            ("~/.gemini/config/mcp_config.json", "Antigravity global MCP server configuration."),
+        ),
+        see_also=("agents", "context", "healthcheck"),
+    ),
+    "new": CommandDoc(
+        description=(
+            "Scaffold a new specification (spec, epic, bugfix, hotfix, brainstorm, nice-to-have, "
+            "or code-review) using configured counters, active BCP 47 locale, optional "
+            ".spechatch/templates/ overrides, and SPECHATCH_AUTHOR default handle. Allocates "
+            "sequential IDs locally by default, atomically via the Incubator with --remote, or "
+            "collision-free DRAFT-* IDs with --offline."
+        ),
+        examples=(
+            (
+                'spechatch new spec "OAuth2 PKCE Login"',
+                "Scaffold a multi-file spec (specification.md, plan.md, tasks.md) with the next local ID.",
+            ),
+            (
+                'spechatch new bugfix "Fix null pointer in parser" --remote',
+                "Allocate an atomic sequential BUG-* ID from the Incubator and upsert immediately.",
+            ),
+            (
+                'spechatch --lang es-ES new spec "Pagos con Tarjeta" --offline',
+                "Create an offline Spanish DRAFT-* spec to reconcile later with 'spechatch sync'.",
+            ),
+        ),
+        exit_codes=_STD_EXIT_CODES,
+        files=(
+            ("specs/", "Default directory for scaffolded specs."),
+            (".spechatch/templates/", "Optional project-local Markdown template overrides."),
+        ),
+        see_also=("sync", "roadmap", "verify", "test"),
+    ),
+    "ping": CommandDoc(
+        description=(
+            "Concise alias for 'spechatch healthcheck'. Probes the running Incubator server and "
+            "its backing database (SELECT 1) at SPECHATCH_URL, or pings SPECHATCH_DATABASE_URL "
+            "directly when --db is passed."
+        ),
+        examples=(
+            (
+                "spechatch ping",
+                "Check Incubator HTTP + database health and display round-trip latency.",
+            ),
+            (
+                "spechatch ping --db",
+                "Wake and verify a scale-to-zero database (e.g. Neon) directly without a server.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "Target responded healthy."),
+            ("1", "Target unreachable, degraded, or missing [incubator] extra for --db."),
+        ),
+        see_also=("healthcheck", "serve"),
+    ),
+    "revise": CommandDoc(
+        description=(
+            "Open a new living specification revision (rev + 1) with a structured Change Delta "
+            "(Added / Modified / Removed) on the Incubator, append the Change Delta section to "
+            "the local spec Markdown file (unless --no-local-delta), and reopen a 'done' spec "
+            "to 'in_progress'."
+        ),
+        examples=(
+            (
+                'spechatch revise 000012 --summary "Add rate limiting" --added "100 req/min limit"',
+                "Record revision delta on the Incubator and append it to spec 000012.",
+            ),
+            (
+                'spechatch revise 000012 --summary "Clarify retry policy" --modified "Exponential backoff" --no-local-delta',
+                "Record revision on the Incubator without editing local Markdown.",
+            ),
+        ),
+        exit_codes=_STD_EXIT_CODES,
+        see_also=("approve", "verify", "roadmap"),
+    ),
+    "roadmap": CommandDoc(
+        description=(
+            "Deterministically render or diff paths.roadmap_file (default specs/ROADMAP.md) "
+            "grouped by spec kind (Epics, Specs, Bugfixes, Hotfixes, etc.) in the active BCP 47 "
+            "locale. Pass --remote on 'roadmap sync' to also upsert all local specs into the "
+            "Incubator database."
+        ),
+        examples=(
+            (
+                "spechatch roadmap sync",
+                "Deterministically update specs/ROADMAP.md from all specs on disk.",
+            ),
+            (
+                "spechatch roadmap sync --remote",
+                "Update specs/ROADMAP.md and upsert every spec's metadata to the Incubator.",
+            ),
+            (
+                "spechatch roadmap diff",
+                "Exit 0 if specs/ROADMAP.md matches disk, or print a unified diff and exit 1.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "Roadmap synced or already up to date."),
+            ("1", "Roadmap drift detected ('diff') or Incubator sync failed."),
+        ),
+        files=(("specs/ROADMAP.md", "Deterministically generated roadmap table."),),
+        see_also=("new", "verify", "bootstrap"),
+    ),
+    "rules": CommandDoc(
+        description=(
+            "List or synchronize bundled SDD rule packs (spechatch-core, gitflow, quality-gate, "
+            "release), canonical command entrypoint rules, Cursor .cursor/rules/*.mdc mirrors, "
+            "Claude Code CLAUDE.md, and Codex AGENTS.md."
+        ),
+        examples=(
+            (
+                "spechatch rules list",
+                "Show sync status for all configured rule targets.",
+            ),
+            (
+                "spechatch rules sync --dry-run",
+                "Preview planned rule creations, updates, and Cursor deletions without writing.",
+            ),
+        ),
+        exit_codes=_STD_EXIT_CODES,
+        files=(
+            (".agents/rules/", "Antigravity rule files."),
+            (".cursor/rules/", "Mirrored Cursor .mdc rules."),
+        ),
+        see_also=("skills", "agents"),
+    ),
+    "secret": CommandDoc(
+        description=(
+            "Manage local (.spechatch/.env) and user-global (~/.config/spechatch/.env) "
+            "SPECHATCH_* configuration and secrets with chmod 0600 permissions, automatic "
+            ".gitignore guards, project secret_prefix isolation, and automatic outer whitespace "
+            "trimming on write."
+        ),
+        examples=(
+            (
+                "spechatch secret put API_KEY",
+                "Prompt securely (masked) and save SPECHATCH_<PREFIX>_API_KEY in ~/.config/spechatch/.env.",
+            ),
+            (
+                "spechatch secret put INCUBATOR_AUTO_SYNC true --local",
+                "Store repo-local SPECHATCH_INCUBATOR_AUTO_SYNC=true in .spechatch/.env.",
+            ),
+            (
+                "spechatch secret list",
+                "Display all stored global and local secrets with masked values (pass --reveal for plaintext).",
+            ),
+        ),
+        exit_codes=_STD_EXIT_CODES,
+        files=(
+            ("~/.config/spechatch/.env", "User-global secrets store (chmod 0600)."),
+            (".spechatch/.env", "Repo-local secrets store (auto-gitignored, chmod 0600)."),
+        ),
+        see_also=("admin", "serve", "healthcheck"),
+    ),
+    "serve": CommandDoc(
+        description=(
+            "Start the stateless FastAPI + SQLModel Incubator server (requires the optional "
+            "[incubator] extra). Runs Alembic migrations automatically on startup against "
+            "PostgreSQL/Neon, MySQL/MariaDB, or local SQLite. Refuses non-loopback binding in "
+            "open mode (SPECHATCH_AUTH_ENABLED=false) unless --allow-insecure-open-mode is set."
+        ),
+        examples=(
+            (
+                "SPECHATCH_AUTH_ENABLED=true spechatch serve",
+                "Start the authenticated Incubator server on 127.0.0.1:8787.",
+            ),
+            (
+                "SPECHATCH_AUTH_ENABLED=true spechatch serve --host 0.0.0.0 --port 8787",
+                "Bind on all interfaces for Docker or shared network access with auth enforced.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "Server shut down cleanly."),
+            (
+                "1",
+                "Missing [incubator] extra, insecure non-loopback bind refused, or startup error.",
+            ),
+        ),
+        see_also=("admin", "healthcheck", "bootstrap"),
+    ),
+    "skills": CommandDoc(
+        description=(
+            "List or synchronize bundled SDD agent skills (spechatch-driven-development, "
+            "spechatch-context, spechatch-sync-cursor) into .agents/skills/ (Antigravity) "
+            "and .claude/skills/ (when 'claude' is enabled in agents.targets)."
+        ),
+        examples=(
+            (
+                "spechatch skills list",
+                "Show sync status for configured SDD skills.",
+            ),
+            (
+                "spechatch skills sync --diff",
+                "Show unified diffs for skill updates without modifying files.",
+            ),
+        ),
+        exit_codes=_STD_EXIT_CODES,
+        files=(
+            (".agents/skills/", "Antigravity SDD skill directories."),
+            (
+                ".claude/skills/",
+                "Claude Code SDD skill directories (when 'claude' target enabled).",
+            ),
+        ),
+        see_also=("rules", "agents"),
+    ),
+    "step": CommandDoc(
+        description=(
+            "Inspect tasks.md checkbox progress (completed vs. total tasks) for a specific spec "
+            "ID and optionally push the updated progress counters to the Incubator with --remote."
+        ),
+        examples=(
+            (
+                "spechatch step 000018",
+                "Display local tasks.md completion progress for spec 000018.",
+            ),
+            (
+                "spechatch step 000018 --remote",
+                "Report progress and upsert tasks_done/tasks_total to the Incubator.",
+            ),
+        ),
+        exit_codes=_STD_EXIT_CODES,
+        see_also=("roadmap", "verify", "claim"),
+    ),
+    "sync": CommandDoc(
+        description=(
+            "Reconcile offline DRAFT-* specs against the Incubator server: atomically allocates "
+            "sequential IDs via deterministic Idempotency-Keys, renames draft folders/files, "
+            "rewrites frontmatter id/headings and cross-references (epic_id / depends_on), "
+            "upserts to /roadmap, and syncs specs/ROADMAP.md."
+        ),
+        examples=(
+            (
+                "spechatch sync --dry-run",
+                "Preview which local DRAFT-* specs would be reconciled without modifying files.",
+            ),
+            (
+                "spechatch sync",
+                "Promote all offline DRAFT-* specs to sequential Incubator IDs and sync roadmap.",
+            ),
+        ),
+        exit_codes=_STD_EXIT_CODES,
+        see_also=("new", "bootstrap", "roadmap"),
+    ),
+    "test": CommandDoc(
+        description=(
+            "Validate spec frontmatter, required artifacts, Clarify ambiguity markers, and dead "
+            "linked test paths; run configured language-agnostic test runners into JUnit XML "
+            "('test run'); or ingest existing JUnit XML reports ('test ingest') to update live "
+            "spec health (healthy / regressed) on the Incubator."
+        ),
+        examples=(
+            (
+                "spechatch test",
+                "Validate all specs under paths.specs_dir in configured enforcement mode.",
+            ),
+            (
+                "spechatch test run --remote",
+                "Execute configured tests.runners, attribute JUnit results, and ingest health to Neon.",
+            ),
+            (
+                "spechatch test ingest --junit report.xml --commit abc1234 --branch main --remote",
+                "Ingest an existing CI JUnit XML report and attribute regressions to specs.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "All specs validated and all executed/ingested tests passed."),
+            ("1", "Validation failure, test failure/regression, or Incubator ingest error."),
+        ),
+        see_also=("verify", "roadmap", "install-hooks"),
+    ),
+    "verify": CommandDoc(
+        description=(
+            "Run the complete pre-commit / CI verification gate: validates all specs, checks "
+            "specs/ROADMAP.md for drift (unless --no-roadmap), optionally runs linked tests "
+            "(--run-linked), and when --staged is passed detects spec-to-implementation drift "
+            "(code edits to files owned by completed specs without a spec revision)."
+        ),
+        examples=(
+            (
+                "spechatch verify",
+                "Validate all specs and verify specs/ROADMAP.md is up to date.",
+            ),
+            (
+                "spechatch verify --staged --json",
+                "Run staged Git drift detection and emit a structured JSON VerifyReport.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "Verification passed (or mode=advisory emitted warnings only)."),
+            ("1", "One or more error findings in mode=strict."),
+        ),
+        see_also=("test", "install-hooks", "revise", "roadmap"),
+    ),
+}
+
+
 _ENV_DESCRIPTIONS: dict[str, str] = {
     "url": "Base URL of the optional spechatch Incubator server.",
     "config": "Path to spechatch.project.yml (overridden by --config).",
@@ -25,7 +691,7 @@ _ENV_DESCRIPTIONS: dict[str, str] = {
     "incubator_auto_sync": "Set true so MCP tools automatically sync with the Incubator when remote is omitted.",
     "api_key": "Bearer API key (shk_...) for authenticating against the Incubator.",
     "api_token": "Legacy alias for SPECHATCH_API_KEY.",
-    "database_url": "SQLAlchemy/Neon PostgreSQL connection URL (server/operator only).",
+    "database_url": "SQLAlchemy connection URL for PostgreSQL/Neon, MySQL/MariaDB, or SQLite (server/operator only).",
     "table_prefix": "Table prefix applied to Incubator SQLModel and Alembic tables (server/operator only).",
     "auth_enabled": "Set true to enforce Bearer API keys, RBAC, and human-only approvals (server/operator only).",
     "admin_username": "Headless bootstrap superuser username (server/operator only).",
@@ -128,17 +794,24 @@ def render_root_manpage(
     lines: list[str] = [
         f'.TH SPECHATCH 1 "{date_str}" "spechatch {version}" "User Commands"',
         ".SH NAME",
-        "spechatch \\- Spec\\-Driven Development CLI and Multi\\-Project Incubator",
+        "spechatch \\- Spec\\-Driven Development CLI, Native MCP Server, and Multi\\-Project Incubator",
         ".SH SYNOPSIS",
         ".B spechatch",
         "[\\fB\\-\\-version\\fR] [\\fB\\-\\-config\\fR \\fIPATH\\fR] [\\fB\\-\\-lang\\fR \\fILOCALE\\fR] \\fICOMMAND\\fR [\\fIOPTIONS\\fR]",
         ".SH DESCRIPTION",
         _roff_escape(
             "spechatch keeps specifications as the living source of truth across one or many "
-            "repositories. All local SDD commands work standalone without a running server; "
-            "optional Incubator commands enable multi-developer and multi-agent coordination "
-            "(atomic IDs, soft TTL leases, human-only approval checkpoints, epic DAGs, and CI "
-            "regression attribution)."
+            "repositories. All Local SDD commands work 100% standalone without a running server "
+            "or database (supporting BCP 47 locales en-US, es-ES, it-IT, fr-FR, de-DE, AI agent "
+            "skills/rules for Antigravity, Cursor, Claude Code, and Codex, deterministic roadmaps, "
+            "pre-commit drift guards, and a native MCP server)."
+        ),
+        ".PP",
+        _roff_escape(
+            "Optional Incubator & Team commands connect to a stateless FastAPI + SQLModel server "
+            "(backed by PostgreSQL/Neon, MySQL/MariaDB, or SQLite) for atomic sequential ID "
+            "allocation, soft advisory TTL leases, human-only approval checkpoints, living "
+            "revisions, epic DAG queues, and live CI test health attribution."
         ),
         ".SH OPTIONS",
     ]
@@ -169,7 +842,7 @@ def render_root_manpage(
             ".TP",
             ".I spechatch.project.yml",
             _roff_escape(
-                "Repository configuration (paths, counters, locale, statuses, runners, entrypoints)."
+                "Repository configuration (paths, counters, locale, statuses, runners, agent targets, entrypoints)."
             ),
             ".TP",
             ".I specs/constitution.md",
@@ -187,21 +860,43 @@ def render_root_manpage(
             _roff_escape("User-global secrets file (chmod 0600)."),
             ".SH EXAMPLES",
             ".TP",
-            ".B spechatch init --scan --lang en-US",
-            _roff_escape("Initialize spechatch.project.yml by scanning the repository."),
+            f".B {_roff_escape('spechatch init --scan --lang en-US && spechatch constitute --scan')}",
+            _roff_escape(
+                "Initialize spechatch.project.yml and specs/constitution.md from a repo scan."
+            ),
             ".TP",
-            '.B spechatch new spec "OAuth Login Flow"',
+            ".B " + _roff_escape('spechatch new spec "OAuth Login Flow"'),
             _roff_escape("Scaffold a new multi-file specification with the next sequential ID."),
             ".TP",
-            ".B spechatch verify --staged",
-            _roff_escape("Validate specs, roadmap drift, and staged spec-to-implementation drift."),
+            f".B {_roff_escape('spechatch verify --staged && spechatch test run --remote')}",
+            _roff_escape(
+                "Run staged drift verification, execute test runners, and ingest health to the Incubator."
+            ),
             ".TP",
-            ".B spechatch man new",
-            _roff_escape("Open the dedicated manual page for the 'new' subcommand."),
+            f".B {_roff_escape('spechatch create makefile --append && make sh-help')}",
+            _roff_escape("Append managed sh-* Makefile shortcuts to your project Makefile."),
+            ".TP",
+            f".B {_roff_escape('spechatch ping')}",
+            _roff_escape(
+                "Check Incubator server availability and live database latency (pass --db to wake Neon directly)."
+            ),
+            ".TP",
+            f".B {_roff_escape('spechatch man new')}",
+            _roff_escape("Open the dedicated manual page for any subcommand."),
+            ".SH EXIT STATUS",
+            ".TP",
+            ".B 0",
+            _roff_escape("Command completed successfully."),
+            ".TP",
+            ".B 1",
+            _roff_escape(
+                "Configuration error, validation/drift failure, test failure, or unreachable Incubator."
+            ),
             ".SH SEE ALSO",
             _roff_escape(
-                "Run 'spechatch man <command>' for detailed documentation on any subcommand, "
-                "or 'spechatch man --install' to install native man pages into ~/.local/share/man/man1."
+                "Run 'spechatch man <command>' for detailed documentation and examples on any "
+                "subcommand, or 'spechatch man --install' to install native man pages into "
+                "~/.local/share/man/man1."
             ),
         ]
     )
@@ -230,6 +925,8 @@ def render_command_manpage(
 
     help_map = _get_subcommand_help_map(parser)
     summary = help_map.get(command, f"spechatch {command} subcommand")
+    doc = COMMAND_DOCS.get(command)
+    description = doc.description if doc is not None else (cmd_parser.description or summary)
     date_str = (today or date.today()).isoformat()
     title_upper = f"SPECHATCH-{command.upper()}"
 
@@ -244,7 +941,7 @@ def render_command_manpage(
         ".SH SYNOPSIS",
         f".B {_roff_escape(usage_line)}",
         ".SH DESCRIPTION",
-        _roff_escape(cmd_parser.description or summary),
+        _roff_escape(description),
     ]
 
     positionals = [
@@ -279,12 +976,34 @@ def render_command_manpage(
                 ]
                 lines.extend(_render_actions_section(sub_actions))
 
-    lines.extend(
-        [
-            ".SH SEE ALSO",
-            ".BR spechatch (1)",
-        ]
-    )
+    if doc is not None and doc.examples:
+        lines.append(".SH EXAMPLES")
+        for example_cmd, example_desc in doc.examples:
+            lines.append(".TP")
+            lines.append(f".B {_roff_escape(example_cmd)}")
+            lines.append(_roff_escape(example_desc))
+
+    if doc is not None and doc.files:
+        lines.append(".SH FILES")
+        for file_path, file_desc in doc.files:
+            lines.append(".TP")
+            lines.append(f".I {_roff_escape(file_path)}")
+            lines.append(_roff_escape(file_desc))
+
+    exit_codes = doc.exit_codes if doc is not None else _STD_EXIT_CODES
+    lines.append(".SH EXIT STATUS")
+    for code, meaning in exit_codes:
+        lines.append(".TP")
+        lines.append(f".B {_roff_escape(code)}")
+        lines.append(_roff_escape(meaning))
+
+    lines.append(".SH SEE ALSO")
+    refs = [".BR spechatch (1)"]
+    if doc is not None:
+        for related in doc.see_also:
+            refs.append(f".BR {_roff_escape(f'spechatch-{related}')} (1)")
+    lines.append(",\n".join(refs))
+
     return "\n".join(lines) + "\n"
 
 

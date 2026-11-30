@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from spechatch.cli import INCUBATOR_COMMANDS, LOCAL_COMMANDS, build_parser, run_cli
-from spechatch.manpage import _roff_escape
+from spechatch.manpage import COMMAND_DOCS, _roff_escape
 from spechatch.settings import SpechatchSettings
 
 
@@ -153,3 +153,38 @@ def test_man_view_invokes_system_man_and_handles_missing_man(
 def test_roff_escape_protects_leading_dots_quotes_and_backslashes() -> None:
     escaped = _roff_escape(".dot-line\n'quote-line\npath\\to\\file")
     assert escaped.startswith("\\&.dot\\-line\n\\&'quote\\-line\npath\\\\to\\\\file")
+
+
+def test_command_docs_cover_every_cli_command_with_examples_and_exit_status(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    parser = build_parser()
+    registered = _all_registered_commands(parser)
+    assert set(COMMAND_DOCS.keys()) == registered, (
+        f"COMMAND_DOCS out of sync with CLI commands: {registered ^ set(COMMAND_DOCS.keys())}"
+    )
+
+    # Verify root man page includes EXIT STATUS
+    assert run_cli(["man", "--raw"]) == 0
+    root_out = capsys.readouterr().out
+    assert ".SH EXIT STATUS" in root_out
+
+    for cmd in sorted(registered):
+        doc = COMMAND_DOCS[cmd]
+        assert len(doc.description.strip()) >= 40, f"Description too short for '{cmd}'"
+        assert len(doc.examples) >= 2, f"Expected >= 2 examples for '{cmd}'"
+        assert len(doc.exit_codes) >= 1, f"Expected exit_codes for '{cmd}'"
+
+        assert run_cli(["man", "--raw", cmd]) == 0
+        out = capsys.readouterr().out
+        assert ".SH DESCRIPTION" in out
+        assert ".SH EXAMPLES" in out
+        assert ".SH EXIT STATUS" in out
+        assert ".SH SEE ALSO" in out
+
+    # Subcommand `--help` displays rich description
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction) and isinstance(action.choices, dict):
+            for cmd, sub_parser in action.choices.items():
+                assert isinstance(sub_parser, argparse.ArgumentParser)
+                assert sub_parser.description == COMMAND_DOCS[cmd].description
