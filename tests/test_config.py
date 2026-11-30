@@ -90,3 +90,11 @@ statuses:
 
     with pytest.raises(ConfigError, match="Invalid configuration"):
         load_project_config(config_file)
+
+
+def test_default_brainstorm_and_nice_to_have_counter_prefixes() -> None:
+    cfg = default_project_config("demo")
+    assert cfg.counters["brainstorm"].prefix == "BS-"
+    assert cfg.counters["brainstorm"].pad == 4
+    assert cfg.counters["nice-to-have"].prefix == "NTH-"
+    assert cfg.counters["nice-to-have"].pad == 4

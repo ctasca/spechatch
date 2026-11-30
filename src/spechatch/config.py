@@ -61,8 +61,10 @@ def _default_counters() -> dict[str, CounterConfig]:
         "spec": CounterConfig(counter="global"),
         "bugfix": CounterConfig(counter="bugfix", prefix="BUG-", start=1, pad=4, step=1),
         "hotfix": CounterConfig(counter="hotfix", prefix="HF-", start=1, pad=4, step=1),
-        "brainstorm": CounterConfig(counter="brainstorm", prefix="", start=1, pad=6, step=1),
-        "nice-to-have": CounterConfig(counter="nice-to-have", prefix="", start=1, pad=6, step=1),
+        "brainstorm": CounterConfig(counter="brainstorm", prefix="BS-", start=1, pad=4, step=1),
+        "nice-to-have": CounterConfig(
+            counter="nice-to-have", prefix="NTH-", start=1, pad=4, step=1
+        ),
         "code-review": CounterConfig(counter="code-review", prefix="CR-", start=1, pad=4, step=1),
     }
 

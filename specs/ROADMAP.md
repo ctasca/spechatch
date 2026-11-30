@@ -48,6 +48,7 @@
 | `BUG-0001` | [Replace roadmap milestone with version and include time in timestamps](bugfixes/BUG-0001-replace-roadmap-milestone-with-version-and-include-time-in-t.md) | `done` | `0.4.1` | 2026-11-27 14:58 |
 | `BUG-0002` | [Group roadmap by kind and remove duplicate epic rows](bugfixes/BUG-0002-group-roadmap-by-kind-and-remove-duplicate-epic-rows.md) | `done` | `0.5.1` | 2026-11-27 15:31 |
 | `BUG-0003` | [Expose HTTPBearer security scheme in OpenAPI for Swagger UI Authorize button](bugfixes/BUG-0003-expose-httpbearer-security-scheme-in-openapi-for-swagger-ui.md) | `done` | `0.12.2` | 2026-11-28 13:18 |
+| `BUG-0004` | [Default BS- and NTH- prefixes for brainstorm and nice-to-have counters](bugfixes/BUG-0004-default-bs-and-nth-prefixes-for-brainstorm-and-nice-to-have.md) | `done` | `0.26.1` | 2026-11-30 15:04 |
 
 ## Hotfixes
 
@@ -57,3 +58,9 @@
 | `HF-0002` | [Add automatic .gitignore inside global and local spechatch secret directories](hotfixes/HF-0002-add-automatic-gitignore-inside-global-and-local-spechatch-se.md) | `done` | `0.12.1` | 2026-11-28 12:59 |
 | `HF-0003` | [Add --remote flag to spechatch roadmap sync to upsert specs to incubator DB](hotfixes/HF-0003-add-remote-flag-to-spechatch-roadmap-sync-to-upsert-specs-to.md) | `done` | `0.14.1` | 2026-11-28 13:59 |
 | `HF-0004` | [Sort CLI commands and subcommands alphabetically in help output](hotfixes/HF-0004-sort-cli-commands-and-subcommands-alphabetically-in-help-out.md) | `done` | `0.15.1` | 2026-11-28 14:23 |
+
+## Brainstorms
+
+| ID | Title | Status | Updated |
+| :--- | :--- | :--- | :--- |
+| `BS-0001` | [Out-of-the-Box Optional Skills and Rules Strategy](brainstorms/BS-0001-out-of-the-box-optional-skills-and-rules-strategy.md) | `draft` | 2026-11-30 14:51 |

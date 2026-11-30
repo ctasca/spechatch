@@ -62,15 +62,15 @@ counters:
     step: 1
   brainstorm:
     counter: brainstorm
-    prefix: ''
+    prefix: BS-
     start: 1
-    pad: 6
+    pad: 4
     step: 1
   nice-to-have:
     counter: nice-to-have
-    prefix: ''
+    prefix: NTH-
     start: 1
-    pad: 6
+    pad: 4
     step: 1
   code-review:
     counter: code-review
