@@ -153,3 +153,37 @@ def test_secret_dirs_auto_create_self_gitignore(tmp_path: Path) -> None:
     global_gi.write_text("# custom\n.env\n", encoding="utf-8")
     put_secret("url", "https://example.test", path=global_env)
     assert global_gi.read_text(encoding="utf-8") == "# custom\n.env\n"
+
+
+def test_put_and_edit_secret_trim_outer_whitespace_and_reject_blank(tmp_path: Path) -> None:
+    env_file = tmp_path / "global.env"
+    local_file = tmp_path / "local.env"
+
+    # Leading/trailing spaces, tabs, and newlines are stripped
+    put_secret("api_key", "  \tshk_trimmed_token_9999 \r\n", path=env_file)
+    entry = get_secret("api_key", global_path=env_file, local_path=local_file)
+    assert entry is not None
+    assert entry.value == "shk_trimmed_token_9999"
+
+    # Internal whitespace is preserved while outer whitespace is stripped
+    put_secret("author", "  Carlo Tasca  \n", path=env_file)
+    author_entry = get_secret("author", global_path=env_file, local_path=local_file)
+    assert author_entry is not None
+    assert author_entry.value == "Carlo Tasca"
+
+    # edit_secret trims outer whitespace too
+    edit_secret("api_key", "\n  shk_edited_token_0000  \t", path=env_file)
+    edited = get_secret("api_key", global_path=env_file, local_path=local_file)
+    assert edited is not None
+    assert edited.value == "shk_edited_token_0000"
+
+    # Whitespace-only values are rejected on both put and edit without altering existing values
+    with pytest.raises(SecretError, match="must not be empty"):
+        put_secret("url", "   \t\n  ", path=env_file)
+
+    with pytest.raises(SecretError, match="must not be empty"):
+        edit_secret("api_key", "   ", path=env_file)
+
+    still_valid = get_secret("api_key", global_path=env_file, local_path=local_file)
+    assert still_valid is not None
+    assert still_valid.value == "shk_edited_token_0000"

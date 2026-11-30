@@ -173,13 +173,14 @@ def put_secret(
 ) -> str:
     """Create or update a secret in `path` with mode 0600. Returns normalized key."""
     key = normalize_secret_key(raw_key, secret_prefix=secret_prefix)
-    if not value:
+    cleaned_value = value.strip()
+    if not cleaned_value:
         raise SecretError(
             "Secret value must not be empty. Use 'spechatch secret delete' to remove."
         )
 
     lines, _ = _read_env_file(path)
-    formatted = f"{key}={_format_env_value(value)}"
+    formatted = f"{key}={_format_env_value(cleaned_value)}"
     updated = False
     new_lines: list[str] = []
     for line in lines:
