@@ -2,7 +2,7 @@
   <img src="media/spechatch-logo.svg" alt="spechatch — Spec-Driven Incubator" width="340" />
 </p>
 
-![Version](https://img.shields.io/badge/version-0.20.0-6366f1)
+![Version](https://img.shields.io/badge/version-0.21.0-6366f1)
 ![Python](https://img.shields.io/badge/python-3.11%2B-3776ab)
 
 **Spec-Driven Development (SDD) CLI & Multi-Project Incubator Server** for human + AI agent teams.
@@ -454,6 +454,7 @@ See [.env.example](./.env.example) for a ready-to-copy template.
 | `SPECHATCH_CONFIG` | `spechatch.project.yml` | Default path to project configuration file. |
 | `SPECHATCH_LOCALE` | *(unset; falls back to project `locale` / `en-US`)* | BCP 47 locale override for generated templates and roadmap (`en-US`, `es-ES`, `it-IT`, `fr-FR`, `de-DE`). |
 | `SPECHATCH_AUTHOR` | *(unset)* | Default author handle auto-populated into frontmatter `authors:` by `spechatch new` and `spechatch_new_spec` (overridden by `--author`). |
+| `SPECHATCH_INCUBATOR_AUTO_SYNC` | `false` | Set `true` so MCP tools (`spechatch_new_spec`, `spechatch_roadmap_sync`, `spechatch_step`, `spechatch_context`) automatically sync with the Incubator when `remote` is omitted (gracefully warns and continues locally if unreachable). |
 | `SPECHATCH_API_KEY` | *(unset)* | Bearer API key (`shk_...`) for authenticating against the incubator. |
 | `SPECHATCH_API_TOKEN` | *(unset)* | Legacy alias for `SPECHATCH_API_KEY`. |
 | `SPECHATCH_DATABASE_URL` | `sqlite:///spechatch.db` | Neon / PostgreSQL URL (`postgres://` and `postgresql://` auto-normalized to `postgresql+psycopg://` with `pool_pre_ping=True` & `pool_recycle=300`) or local SQLite fallback. |

@@ -66,6 +66,13 @@ class SpechatchMCPToolset:
     def _client(self, config: ProjectConfig) -> IncubatorClient:
         return IncubatorClient.from_project(config, cwd=self.cwd, global_env=self.global_env)
 
+    def _resolve_remote(self, remote: bool | None) -> tuple[bool, bool]:
+        """Return `(use_remote, is_implicit_auto)` honoring explicit arg over SPECHATCH_INCUBATOR_AUTO_SYNC."""
+        if remote is not None:
+            return remote, False
+        auto = bool(load_settings(cwd=self.cwd, global_env=self.global_env).incubator_auto_sync)
+        return auto, auto
+
     # ------------------------------------------------------------------
     # Resources
     # ------------------------------------------------------------------
@@ -99,13 +106,19 @@ class SpechatchMCPToolset:
     # Local-first tools
     # ------------------------------------------------------------------
 
-    def context(self, *, spec_id: str | None = None, remote: bool = False) -> dict[str, Any]:
+    def context(
+        self,
+        *,
+        spec_id: str | None = None,
+        remote: bool | None = None,
+    ) -> dict[str, Any]:
         """Return local orientation context and optional live Incubator context."""
         try:
             config = self._load_config()
         except ConfigError as exc:
             return {"error": str(exc)}
 
+        use_remote, is_auto = self._resolve_remote(remote)
         specs, parse_errors = discover_specs(config, self.cwd)
         const_hash = compute_constitution_hash(config, self.cwd)
         active_specs = [
@@ -151,12 +164,18 @@ class SpechatchMCPToolset:
                     "path": str(matched.path),
                 }
 
-        if remote:
+        if use_remote:
             try:
                 client = self._client(config)
                 result["remote"] = client.get_context(config.project, spec_id=spec_id)
+                if is_auto:
+                    result["auto_synced"] = True
             except IncubatorClientError as exc:
-                result["remote_error"] = str(exc)
+                if is_auto:
+                    result["auto_synced"] = False
+                    result["warning"] = f"Auto-sync skipped: {exc}"
+                else:
+                    result["remote_error"] = str(exc)
 
         return result
 
@@ -210,7 +229,7 @@ class SpechatchMCPToolset:
         version: str | None = None,
         author: str | None = None,
         offline: bool = False,
-        remote: bool = False,
+        remote: bool | None = None,
         locale: str | None = None,
     ) -> dict[str, Any]:
         """Scaffold a new spec locally or with remote atomic ID allocation."""
@@ -220,6 +239,7 @@ class SpechatchMCPToolset:
         except (ConfigError, LocaleError) as exc:
             return {"error": str(exc)}
 
+        use_remote, is_auto = self._resolve_remote(remote)
         raw_author = (
             author
             if author is not None
@@ -228,13 +248,14 @@ class SpechatchMCPToolset:
         authors = [raw_author.strip()] if raw_author and raw_author.strip() else []
         explicit_id: str | None = None
         remote_client: IncubatorClient | None = None
+        warning: str | None = None
 
-        if remote and not offline:
+        if use_remote and not offline:
             if kind not in config.paths.kinds:
                 valid = ", ".join(config.paths.kinds.keys())
                 return {"error": f"Unknown spec kind '{kind}'. Valid kinds: {valid}"}
             eff_name, counter_cfg = _resolve_effective_counter(config, kind)
-            remote_client = self._client(config)
+            candidate_client = self._client(config)
             idem_key = make_idempotency_key(
                 config.project,
                 kind,
@@ -242,7 +263,7 @@ class SpechatchMCPToolset:
                 authors[0] if authors else "",
             )
             try:
-                alloc = remote_client.allocate_id(
+                alloc = candidate_client.allocate_id(
                     config.project,
                     counter_name=eff_name,
                     prefix=counter_cfg.prefix or "",
@@ -252,8 +273,12 @@ class SpechatchMCPToolset:
                     idempotency_key=idem_key,
                 )
                 explicit_id = str(alloc["id"])
+                remote_client = candidate_client
             except IncubatorClientError as exc:
-                return {"error": str(exc)}
+                if is_auto:
+                    warning = f"Auto-sync skipped (created locally): {exc}"
+                else:
+                    return {"error": str(exc)}
 
         try:
             record = create_spec(
@@ -272,7 +297,7 @@ class SpechatchMCPToolset:
         except SpecError as exc:
             return {"error": str(exc)}
 
-        warning: str | None = None
+        synced_remote = False
         if remote_client is not None:
             try:
                 remote_client.upsert_roadmap(
@@ -280,6 +305,7 @@ class SpechatchMCPToolset:
                     spec=record,
                     constitution_hash=compute_constitution_hash(config, self.cwd),
                 )
+                synced_remote = True
             except IncubatorClientError as exc:
                 warning = f"Created local spec but failed to upsert roadmap: {exc}"
 
@@ -296,24 +322,28 @@ class SpechatchMCPToolset:
             "locale": active_locale,
             "path": rel_path,
         }
+        if is_auto and not offline:
+            payload["auto_synced"] = synced_remote
         if warning:
             payload["warning"] = warning
         return payload
 
-    def step(self, *, spec_id: str, remote: bool = False) -> dict[str, Any]:
+    def step(self, *, spec_id: str, remote: bool | None = None) -> dict[str, Any]:
         """Report tasks.md completion progress for a spec and optionally sync remotely."""
         try:
             config = self._load_config()
         except ConfigError as exc:
             return {"error": str(exc)}
 
+        use_remote, is_auto = self._resolve_remote(remote)
         specs, _ = discover_specs(config, self.cwd)
         matched = next((s for s in specs if s.id == spec_id), None)
         if matched is None:
             return {"error": f"Spec '{spec_id}' not found."}
 
         synced_remote = False
-        if remote:
+        warning: str | None = None
+        if use_remote:
             try:
                 client = self._client(config)
                 client.upsert_roadmap(
@@ -323,9 +353,12 @@ class SpechatchMCPToolset:
                 )
                 synced_remote = True
             except IncubatorClientError as exc:
-                return {"error": str(exc)}
+                if is_auto:
+                    warning = f"Auto-sync skipped: {exc}"
+                else:
+                    return {"error": str(exc)}
 
-        return {
+        result: dict[str, Any] = {
             "id": matched.id,
             "kind": matched.kind,
             "status": matched.status,
@@ -333,6 +366,9 @@ class SpechatchMCPToolset:
             "tasks_total": matched.tasks_total,
             "synced_remote": synced_remote,
         }
+        if warning:
+            result["warning"] = warning
+        return result
 
     def verify(
         self,
@@ -361,7 +397,7 @@ class SpechatchMCPToolset:
         self,
         *,
         dry_run: bool = False,
-        remote: bool = False,
+        remote: bool | None = None,
         locale: str | None = None,
     ) -> dict[str, Any]:
         """Deterministically sync `specs/ROADMAP.md` and optionally upsert specs to the Incubator."""
@@ -371,6 +407,7 @@ class SpechatchMCPToolset:
         except (ConfigError, LocaleError) as exc:
             return {"error": str(exc)}
 
+        use_remote, is_auto = self._resolve_remote(remote)
         roadmap_path, changed, diff_text = sync_roadmap(
             config,
             self.cwd,
@@ -391,7 +428,7 @@ class SpechatchMCPToolset:
         if dry_run and diff_text:
             result["diff"] = diff_text
 
-        if remote:
+        if use_remote:
             specs, _ = discover_specs(config, self.cwd)
             if dry_run:
                 result["would_upsert"] = len(specs)
@@ -406,8 +443,14 @@ class SpechatchMCPToolset:
                             constitution_hash=const_hash,
                         )
                     result["upserted"] = len(specs)
+                    if is_auto:
+                        result["auto_synced"] = True
                 except IncubatorClientError as exc:
-                    return {"error": str(exc)}
+                    if is_auto:
+                        result["auto_synced"] = False
+                        result["warning"] = f"Auto-sync skipped: {exc}"
+                    else:
+                        return {"error": str(exc)}
 
         return result
 
@@ -587,7 +630,7 @@ def create_mcp_server(
         return toolset.read_config()
 
     @mcp.tool()
-    def spechatch_context(spec_id: str | None = None, remote: bool = False) -> dict[str, Any]:
+    def spechatch_context(spec_id: str | None = None, remote: bool | None = None) -> dict[str, Any]:
         """Get SDD project orientation context, constitution hash, and active specs."""
         return toolset.context(spec_id=spec_id, remote=remote)
 
@@ -605,7 +648,7 @@ def create_mcp_server(
         version: str | None = None,
         author: str | None = None,
         offline: bool = False,
-        remote: bool = False,
+        remote: bool | None = None,
         locale: str | None = None,
     ) -> dict[str, Any]:
         """Scaffold a new specification using configured counters and templates."""
@@ -622,7 +665,7 @@ def create_mcp_server(
         )
 
     @mcp.tool()
-    def spechatch_step(spec_id: str, remote: bool = False) -> dict[str, Any]:
+    def spechatch_step(spec_id: str, remote: bool | None = None) -> dict[str, Any]:
         """Report tasks.md progress for a spec and optionally sync to the Incubator."""
         return toolset.step(spec_id=spec_id, remote=remote)
 
@@ -642,7 +685,7 @@ def create_mcp_server(
     @mcp.tool()
     def spechatch_roadmap_sync(
         dry_run: bool = False,
-        remote: bool = False,
+        remote: bool | None = None,
         locale: str | None = None,
     ) -> dict[str, Any]:
         """Sync deterministic specs/ROADMAP.md and optionally upsert specs to the Incubator."""
