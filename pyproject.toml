@@ -1,6 +1,6 @@
 [project]
 name = "spechatch"
-version = "0.17.1"
+version = "0.18.0"
 description = "Add your description here"
 readme = "README.md"
 authors = [
@@ -23,6 +23,9 @@ incubator = [
     "psycopg[binary]>=3.3.9",
     "sqlmodel>=0.0.50",
     "uvicorn[standard]>=0.54.0",
+]
+mcp = [
+    "mcp>=2.3.0",
 ]
 
 [build-system]

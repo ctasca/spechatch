@@ -12,6 +12,13 @@ from spechatch.config import ProjectConfig
 
 MANAGED_MARKER = "<!-- managed-by: spechatch -->"
 
+AVAILABLE_TARGETS: tuple[str, ...] = (
+    "antigravity",
+    "cursor",
+    "claude",
+    "codex",
+)
+
 AVAILABLE_SKILLS: tuple[str, ...] = (
     "spechatch-driven-development",
     "spechatch-context",
@@ -407,6 +414,57 @@ def _inspect_file_status(path: Path, expected: str) -> FileStatus:
     return "drifted"
 
 
+def _strip_frontmatter_and_marker(markdown: str) -> str:
+    """Remove leading YAML frontmatter and MANAGED_MARKER for consolidated docs."""
+    body = markdown
+    if body.startswith("---\n"):
+        end_idx = body.find("\n---\n", 4)
+        if end_idx != -1:
+            body = body[end_idx + 5 :]
+    lines = [line for line in body.splitlines() if line.strip() != MANAGED_MARKER]
+    return "\n".join(lines).strip()
+
+
+def _render_consolidated_instructions(
+    config: ProjectConfig,
+    projected_rules: dict[str, str],
+    *,
+    title: str,
+) -> str:
+    """Render a consolidated managed CLAUDE.md or AGENTS.md instruction document."""
+    cmd_lines = "\n".join(_format_commands_block(config))
+    lines: list[str] = [
+        f"# {title} — `{config.project}`",
+        "",
+        MANAGED_MARKER,
+        "",
+        "## Spec-Driven Development Layout",
+        "",
+        f"- **Constitution:** `{config.paths.constitution_file}`",
+        f"- **Specs Directory:** `{config.paths.specs_dir}`",
+        f"- **Roadmap File:** `{config.paths.roadmap_file}`",
+        f"- **Locale:** `{config.locale}`",
+        f"- **Enforcement Mode:** `{config.mode}`",
+        "",
+        "## Canonical Project Commands",
+        "",
+        cmd_lines,
+        "",
+    ]
+
+    for filename, raw_content in sorted(projected_rules.items()):
+        heading = Path(filename).stem.replace("-", " ").replace("_", " ").title()
+        cleaned = _strip_frontmatter_and_marker(raw_content)
+        if not cleaned:
+            continue
+        lines.append(f"## Rule: {heading}")
+        lines.append("")
+        lines.append(cleaned)
+        lines.append("")
+
+    return "\n".join(lines).rstrip() + "\n"
+
+
 def sync_skills(
     config: ProjectConfig,
     cwd: Path,
@@ -415,27 +473,31 @@ def sync_skills(
     show_diff: bool = False,
     force: bool = False,
 ) -> SyncReport:
-    """Render and sync configured bundled skills into `.agents/skills/`."""
+    """Render and sync configured bundled skills into `.agents/skills/` and `.claude/skills/`."""
     report = SyncReport()
-    # Validate all skill names even if antigravity target is disabled.
+    # Validate all skill names even if targets are disabled.
     rendered: dict[str, str] = {
         skill_name: render_skill(skill_name, config) for skill_name in config.agents.skills
     }
 
-    if "antigravity" not in config.agents.targets:
-        return report
-
     effective_dry_run = dry_run or show_diff
-    for skill_name, content in rendered.items():
-        target = cwd / ".agents" / "skills" / skill_name / "SKILL.md"
-        result = _write_managed_file(
-            target,
-            content,
-            dry_run=effective_dry_run,
-            show_diff=show_diff,
-            force=force,
-        )
-        report.items.append(result)
+    skill_roots: list[Path] = []
+    if "antigravity" in config.agents.targets:
+        skill_roots.append(cwd / ".agents" / "skills")
+    if "claude" in config.agents.targets:
+        skill_roots.append(cwd / ".claude" / "skills")
+
+    for root in skill_roots:
+        for skill_name, content in rendered.items():
+            target = root / skill_name / "SKILL.md"
+            result = _write_managed_file(
+                target,
+                content,
+                dry_run=effective_dry_run,
+                show_diff=show_diff,
+                force=force,
+            )
+            report.items.append(result)
 
     return report
 
@@ -518,38 +580,110 @@ def sync_rules(
                         SyncItemResult(path=existing_mdc_path, action="delete", diff=diff)
                     )
 
+    if "claude" in config.agents.targets:
+        claude_md = _render_consolidated_instructions(
+            config, projected_rules, title="CLAUDE Instructions"
+        )
+        report.items.append(
+            _write_managed_file(
+                cwd / "CLAUDE.md",
+                claude_md,
+                dry_run=effective_dry_run,
+                show_diff=show_diff,
+                force=force,
+            )
+        )
+
+    if "codex" in config.agents.targets:
+        agents_md = _render_consolidated_instructions(
+            config, projected_rules, title="AGENTS Instructions"
+        )
+        report.items.append(
+            _write_managed_file(
+                cwd / "AGENTS.md",
+                agents_md,
+                dry_run=effective_dry_run,
+                show_diff=show_diff,
+                force=force,
+            )
+        )
+
     return report
 
 
 def list_skills(config: ProjectConfig, cwd: Path) -> list[AgentAssetStatus]:
-    """Inspect status of all configured bundled skills."""
+    """Inspect status of all configured bundled skills across enabled targets."""
     statuses: list[AgentAssetStatus] = []
-    for skill_name in config.agents.skills:
-        expected = render_skill(skill_name, config)
-        path = cwd / ".agents" / "skills" / skill_name / "SKILL.md"
-        statuses.append(
-            AgentAssetStatus(
-                name=skill_name,
-                kind="skill",
-                path=path,
-                status=_inspect_file_status(path, expected),
+    roots: list[Path] = []
+    if "antigravity" in config.agents.targets or not config.agents.targets:
+        roots.append(cwd / ".agents" / "skills")
+    if "claude" in config.agents.targets:
+        roots.append(cwd / ".claude" / "skills")
+
+    for root in roots:
+        for skill_name in config.agents.skills:
+            expected = render_skill(skill_name, config)
+            path = root / skill_name / "SKILL.md"
+            statuses.append(
+                AgentAssetStatus(
+                    name=skill_name,
+                    kind="skill",
+                    path=path,
+                    status=_inspect_file_status(path, expected),
+                )
             )
-        )
     return statuses
 
 
 def list_rules(config: ProjectConfig, cwd: Path) -> list[AgentAssetStatus]:
-    """Inspect status of all configured managed rules."""
+    """Inspect status of all configured managed rules across enabled targets."""
     desired = _desired_managed_rules(config)
     statuses: list[AgentAssetStatus] = []
+
+    rules_dir = cwd / ".agents" / "rules"
+    projected_rules: dict[str, str] = {}
+    if rules_dir.is_dir():
+        for existing_md in sorted(rules_dir.glob("*.md")):
+            projected_rules[existing_md.name] = existing_md.read_text(encoding="utf-8")
     for filename, expected in desired.items():
-        path = cwd / ".agents" / "rules" / filename
+        projected_rules[filename] = expected
+        if "antigravity" in config.agents.targets or not config.agents.targets:
+            path = rules_dir / filename
+            statuses.append(
+                AgentAssetStatus(
+                    name=filename,
+                    kind="rule",
+                    path=path,
+                    status=_inspect_file_status(path, expected),
+                )
+            )
+
+    if "claude" in config.agents.targets:
+        claude_path = cwd / "CLAUDE.md"
+        claude_expected = _render_consolidated_instructions(
+            config, projected_rules, title="CLAUDE Instructions"
+        )
         statuses.append(
             AgentAssetStatus(
-                name=filename,
+                name="CLAUDE.md",
                 kind="rule",
-                path=path,
-                status=_inspect_file_status(path, expected),
+                path=claude_path,
+                status=_inspect_file_status(claude_path, claude_expected),
             )
         )
+
+    if "codex" in config.agents.targets:
+        agents_path = cwd / "AGENTS.md"
+        agents_expected = _render_consolidated_instructions(
+            config, projected_rules, title="AGENTS Instructions"
+        )
+        statuses.append(
+            AgentAssetStatus(
+                name="AGENTS.md",
+                kind="rule",
+                path=agents_path,
+                status=_inspect_file_status(agents_path, agents_expected),
+            )
+        )
+
     return statuses

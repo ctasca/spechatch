@@ -2,7 +2,7 @@
   <img src="media/spechatch-logo.svg" alt="spechatch — Spec-Driven Incubator" width="340" />
 </p>
 
-![Version](https://img.shields.io/badge/version-0.17.1-6366f1)
+![Version](https://img.shields.io/badge/version-0.18.0-6366f1)
 ![Python](https://img.shields.io/badge/python-3.11%2B-3776ab)
 
 **Spec-Driven Development (SDD) CLI & Multi-Project Incubator Server** for human + AI agent teams.
@@ -150,6 +150,28 @@ View, print, or install dynamically generated Unix man pages (`spechatch(1)` and
 | `--raw` | Print raw roff/troff source to stdout instead of opening the `man` pager. |
 | `--install` | Install `spechatch.1` and all `spechatch-<command>.1` pages into `~/.local/share/man/man1` (or `--dir`) for native `man spechatch`. |
 | `--dir PATH` | Custom target directory for `--install`. |
+
+#### `spechatch mcp`
+Start the native Model Context Protocol (MCP) server for AI coding agents (Antigravity, Cursor, Claude Code). Requires the optional `[mcp]` extra (`uv sync --extra mcp` or `pip install spechatch[mcp]`). Works standalone locally (exposing `spechatch://constitution`, `spechatch://roadmap`, `spechatch://config` resources and local SDD tools) and connects to the Incubator for remote coordination tools when configured.
+
+| Option | Description |
+| :--- | :--- |
+| `--transport MODE` | Transport mode: `stdio` (default) or `streamable-http`. |
+| `--host HOST` | Bind host for `streamable-http` (default `127.0.0.1`). |
+| `--port PORT` | Bind port for `streamable-http` (default `8788`). |
+
+Example MCP client configuration (`stdio`):
+
+```json
+{
+  "mcpServers": {
+    "spechatch": {
+      "command": "uv",
+      "args": ["run", "--extra", "mcp", "spechatch", "mcp"]
+    }
+  }
+}
+```
 
 ---
 

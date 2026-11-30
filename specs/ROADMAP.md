@@ -30,6 +30,7 @@
 | `000015` | [Unified Test Runner and Remote Health Ingest Command](000015-unified-test-runner-and-remote-health-ingest-command/specification.md) | `done` | - | `0.15.0` | 3/3 | 2026-11-28 14:12 |
 | `000016` | [Multi-Lingual Support for Generated Templates and Roadmap](000016-multi-lingual-support-for-generated-templates-and-roadmap/specification.md) | `done` | - | `0.16.0` | 4/4 | 2026-11-29 08:19 |
 | `000017` | [Grouped CLI Help and Unix Man Page Generator](000017-grouped-cli-help-and-unix-man-page-generator/specification.md) | `done` | - | `0.17.0` | 4/4 | 2026-11-30 10:16 |
+| `000018` | [Native MCP Server and Claude Code and Codex Agent Targets](000018-native-mcp-server-and-claude-code-and-codex-agent-targets/specification.md) | `done` | - | `0.18.0` | 4/4 | 2026-11-30 10:48 |
 
 ## Bugfixes
 

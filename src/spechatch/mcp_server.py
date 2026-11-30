@@ -1,0 +1,664 @@
+"""Native Model Context Protocol (MCP) server and toolset for spechatch."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, Literal
+
+from spechatch.client import IncubatorClient, IncubatorClientError, make_idempotency_key
+from spechatch.config import ConfigError, ProjectConfig, load_project_config
+from spechatch.i18n import LocaleError, resolve_locale
+from spechatch.roadmap import render_roadmap, sync_roadmap
+from spechatch.settings import load_settings
+from spechatch.specs import (
+    SpecError,
+    _resolve_effective_counter,
+    append_revision_delta,
+    compute_constitution_hash,
+    create_spec,
+    discover_specs,
+    slugify,
+)
+from spechatch.verify import VerifyError, verify_repository
+
+
+class MCPServerError(Exception):
+    """Raised when MCP dependencies are missing or server configuration fails."""
+
+
+class SpechatchMCPToolset:
+    """Local-first + optional Incubator MCP tool and resource handlers."""
+
+    def __init__(
+        self,
+        cwd: Path,
+        *,
+        config_path: Path | None = None,
+        global_env: Path | None = None,
+    ) -> None:
+        self.cwd = cwd.resolve()
+        self.config_path = config_path
+        self.global_env = global_env
+
+    def _load_config(self) -> ProjectConfig:
+        if self.config_path is not None:
+            cfg_path = (
+                self.config_path
+                if self.config_path.is_absolute()
+                else (self.cwd / self.config_path)
+            )
+        else:
+            settings = load_settings(cwd=self.cwd, global_env=self.global_env)
+            cfg_path = (
+                settings.config if settings.config.is_absolute() else (self.cwd / settings.config)
+            )
+        return load_project_config(cfg_path)
+
+    def _resolve_locale(self, config: ProjectConfig, override: str | None = None) -> str:
+        env_locale = load_settings(cwd=self.cwd, global_env=self.global_env).locale
+        return resolve_locale(
+            cli_lang=override,
+            env_locale=env_locale,
+            project_locale=config.locale,
+        )
+
+    def _client(self, config: ProjectConfig) -> IncubatorClient:
+        return IncubatorClient.from_project(config, cwd=self.cwd, global_env=self.global_env)
+
+    # ------------------------------------------------------------------
+    # Resources
+    # ------------------------------------------------------------------
+
+    def read_constitution(self) -> str:
+        """Return the project's `constitution.md` contents."""
+        config = self._load_config()
+        const_path = self.cwd / config.paths.constitution_file
+        if not const_path.is_file():
+            return (
+                f"Constitution file not found at '{config.paths.constitution_file}'. "
+                "Run 'spechatch constitute' to create it."
+            )
+        return const_path.read_text(encoding="utf-8")
+
+    def read_roadmap(self) -> str:
+        """Return `specs/ROADMAP.md` (or render dynamically from specs on disk)."""
+        config = self._load_config()
+        roadmap_path = self.cwd / config.paths.roadmap_file
+        if roadmap_path.is_file():
+            return roadmap_path.read_text(encoding="utf-8")
+        specs, _ = discover_specs(config, self.cwd)
+        return render_roadmap(config, specs, self.cwd, locale=self._resolve_locale(config))
+
+    def read_config(self) -> str:
+        """Return normalized `spechatch.project.yml` as formatted JSON."""
+        config = self._load_config()
+        return json.dumps(config.model_dump(mode="json"), indent=2)
+
+    # ------------------------------------------------------------------
+    # Local-first tools
+    # ------------------------------------------------------------------
+
+    def context(self, *, spec_id: str | None = None, remote: bool = False) -> dict[str, Any]:
+        """Return local orientation context and optional live Incubator context."""
+        try:
+            config = self._load_config()
+        except ConfigError as exc:
+            return {"error": str(exc)}
+
+        specs, parse_errors = discover_specs(config, self.cwd)
+        const_hash = compute_constitution_hash(config, self.cwd)
+        active_specs = [
+            {
+                "id": s.id,
+                "kind": s.kind,
+                "title": s.title,
+                "status": s.status,
+                "epic_id": s.epic_id,
+                "version": s.version,
+                "tasks_done": s.tasks_done,
+                "tasks_total": s.tasks_total,
+            }
+            for s in specs
+            if (defn := config.statuses.definitions.get(s.status)) is None
+            or defn.category in ("open", "active")
+        ]
+
+        result: dict[str, Any] = {
+            "project": config.project,
+            "mode": config.mode,
+            "locale": self._resolve_locale(config),
+            "constitution_file": config.paths.constitution_file,
+            "constitution_hash": const_hash,
+            "total_specs": len(specs),
+            "active_specs": active_specs,
+            "parse_errors": parse_errors,
+        }
+
+        if spec_id:
+            matched = next((s for s in specs if s.id == spec_id), None)
+            if matched is not None:
+                result["spec"] = {
+                    "id": matched.id,
+                    "kind": matched.kind,
+                    "title": matched.title,
+                    "status": matched.status,
+                    "epic_id": matched.epic_id,
+                    "depends_on": matched.depends_on,
+                    "version": matched.version,
+                    "tasks_done": matched.tasks_done,
+                    "tasks_total": matched.tasks_total,
+                    "path": str(matched.path),
+                }
+
+        if remote:
+            try:
+                client = self._client(config)
+                result["remote"] = client.get_context(config.project, spec_id=spec_id)
+            except IncubatorClientError as exc:
+                result["remote_error"] = str(exc)
+
+        return result
+
+    def list_specs(
+        self,
+        *,
+        kind: str | None = None,
+        status: str | None = None,
+    ) -> dict[str, Any]:
+        """List discovered specs on disk, optionally filtered by kind or status."""
+        try:
+            config = self._load_config()
+        except ConfigError as exc:
+            return {"error": str(exc)}
+
+        specs, parse_errors = discover_specs(config, self.cwd)
+        filtered = [
+            s
+            for s in specs
+            if (kind is None or s.kind == kind) and (status is None or s.status == status)
+        ]
+        items = []
+        for s in filtered:
+            try:
+                rel = str(s.path.relative_to(self.cwd))
+            except ValueError:
+                rel = str(s.path)
+            items.append(
+                {
+                    "id": s.id,
+                    "kind": s.kind,
+                    "title": s.title,
+                    "status": s.status,
+                    "epic_id": s.epic_id,
+                    "depends_on": s.depends_on,
+                    "version": s.version,
+                    "tasks_done": s.tasks_done,
+                    "tasks_total": s.tasks_total,
+                    "path": rel,
+                }
+            )
+        return {"count": len(items), "specs": items, "parse_errors": parse_errors}
+
+    def new_spec(
+        self,
+        *,
+        kind: str,
+        title: str,
+        epic_id: str | None = None,
+        depends_on: list[str] | None = None,
+        version: str | None = None,
+        author: str | None = None,
+        offline: bool = False,
+        remote: bool = False,
+        locale: str | None = None,
+    ) -> dict[str, Any]:
+        """Scaffold a new spec locally or with remote atomic ID allocation."""
+        try:
+            config = self._load_config()
+            active_locale = self._resolve_locale(config, override=locale)
+        except (ConfigError, LocaleError) as exc:
+            return {"error": str(exc)}
+
+        authors = [author.strip()] if author and author.strip() else []
+        explicit_id: str | None = None
+        remote_client: IncubatorClient | None = None
+
+        if remote and not offline:
+            if kind not in config.paths.kinds:
+                valid = ", ".join(config.paths.kinds.keys())
+                return {"error": f"Unknown spec kind '{kind}'. Valid kinds: {valid}"}
+            eff_name, counter_cfg = _resolve_effective_counter(config, kind)
+            remote_client = self._client(config)
+            idem_key = make_idempotency_key(
+                config.project,
+                kind,
+                slugify(title),
+                authors[0] if authors else "",
+            )
+            try:
+                alloc = remote_client.allocate_id(
+                    config.project,
+                    counter_name=eff_name,
+                    prefix=counter_cfg.prefix or "",
+                    start=counter_cfg.start if counter_cfg.start is not None else 1,
+                    pad=counter_cfg.pad if counter_cfg.pad is not None else 6,
+                    step=counter_cfg.step if counter_cfg.step is not None else 1,
+                    idempotency_key=idem_key,
+                )
+                explicit_id = str(alloc["id"])
+            except IncubatorClientError as exc:
+                return {"error": str(exc)}
+
+        try:
+            record = create_spec(
+                config,
+                self.cwd,
+                kind=kind,
+                title=title,
+                epic_id=epic_id,
+                depends_on=depends_on,
+                version=version,
+                authors=authors,
+                offline=offline,
+                explicit_id=explicit_id,
+                locale=active_locale,
+            )
+        except SpecError as exc:
+            return {"error": str(exc)}
+
+        warning: str | None = None
+        if remote_client is not None:
+            try:
+                remote_client.upsert_roadmap(
+                    config.project,
+                    spec=record,
+                    constitution_hash=compute_constitution_hash(config, self.cwd),
+                )
+            except IncubatorClientError as exc:
+                warning = f"Created local spec but failed to upsert roadmap: {exc}"
+
+        try:
+            rel_path = str(record.path.relative_to(self.cwd))
+        except ValueError:
+            rel_path = str(record.path)
+
+        payload: dict[str, Any] = {
+            "id": record.id,
+            "kind": record.kind,
+            "title": record.title,
+            "status": record.status,
+            "locale": active_locale,
+            "path": rel_path,
+        }
+        if warning:
+            payload["warning"] = warning
+        return payload
+
+    def step(self, *, spec_id: str, remote: bool = False) -> dict[str, Any]:
+        """Report tasks.md completion progress for a spec and optionally sync remotely."""
+        try:
+            config = self._load_config()
+        except ConfigError as exc:
+            return {"error": str(exc)}
+
+        specs, _ = discover_specs(config, self.cwd)
+        matched = next((s for s in specs if s.id == spec_id), None)
+        if matched is None:
+            return {"error": f"Spec '{spec_id}' not found."}
+
+        synced_remote = False
+        if remote:
+            try:
+                client = self._client(config)
+                client.upsert_roadmap(
+                    config.project,
+                    spec=matched,
+                    constitution_hash=compute_constitution_hash(config, self.cwd),
+                )
+                synced_remote = True
+            except IncubatorClientError as exc:
+                return {"error": str(exc)}
+
+        return {
+            "id": matched.id,
+            "kind": matched.kind,
+            "status": matched.status,
+            "tasks_done": matched.tasks_done,
+            "tasks_total": matched.tasks_total,
+            "synced_remote": synced_remote,
+        }
+
+    def verify(
+        self,
+        *,
+        staged: bool = False,
+        run_linked: bool = False,
+        check_roadmap: bool = True,
+    ) -> dict[str, Any]:
+        """Run repository spec validation, roadmap drift, and optional staged drift checks."""
+        try:
+            config = self._load_config()
+            active_locale = self._resolve_locale(config)
+            report = verify_repository(
+                config,
+                self.cwd,
+                staged=staged,
+                run_linked=run_linked,
+                check_roadmap=check_roadmap,
+                locale=active_locale,
+            )
+            return report.model_dump(mode="json")
+        except (ConfigError, LocaleError, SpecError, VerifyError) as exc:
+            return {"error": str(exc)}
+
+    def roadmap_sync(
+        self,
+        *,
+        dry_run: bool = False,
+        remote: bool = False,
+        locale: str | None = None,
+    ) -> dict[str, Any]:
+        """Deterministically sync `specs/ROADMAP.md` and optionally upsert specs to the Incubator."""
+        try:
+            config = self._load_config()
+            active_locale = self._resolve_locale(config, override=locale)
+        except (ConfigError, LocaleError) as exc:
+            return {"error": str(exc)}
+
+        roadmap_path, changed, diff_text = sync_roadmap(
+            config,
+            self.cwd,
+            dry_run=dry_run,
+            locale=active_locale,
+        )
+        try:
+            rel_path = str(roadmap_path.relative_to(self.cwd))
+        except ValueError:
+            rel_path = str(roadmap_path)
+
+        result: dict[str, Any] = {
+            "path": rel_path,
+            "changed": changed,
+            "dry_run": dry_run,
+            "locale": active_locale,
+        }
+        if dry_run and diff_text:
+            result["diff"] = diff_text
+
+        if remote:
+            specs, _ = discover_specs(config, self.cwd)
+            if dry_run:
+                result["would_upsert"] = len(specs)
+            else:
+                try:
+                    client = self._client(config)
+                    const_hash = compute_constitution_hash(config, self.cwd)
+                    for spec in specs:
+                        client.upsert_roadmap(
+                            config.project,
+                            spec=spec,
+                            constitution_hash=const_hash,
+                        )
+                    result["upserted"] = len(specs)
+                except IncubatorClientError as exc:
+                    return {"error": str(exc)}
+
+        return result
+
+    # ------------------------------------------------------------------
+    # Remote Incubator coordination tools
+    # ------------------------------------------------------------------
+
+    def claim(
+        self,
+        *,
+        spec_id: str,
+        ttl_seconds: int = 1800,
+        force: bool = False,
+        release: bool = False,
+    ) -> dict[str, Any]:
+        """Acquire, renew, or release a soft TTL lease for a spec on the Incubator."""
+        try:
+            config = self._load_config()
+            client = self._client(config)
+            if release:
+                return client.release_claim(config.project, spec_id)
+            return client.claim_spec(
+                config.project,
+                spec_id,
+                ttl_seconds=ttl_seconds,
+                force=force,
+            )
+        except (ConfigError, IncubatorClientError) as exc:
+            return {"error": str(exc)}
+
+    def revise(
+        self,
+        *,
+        spec_id: str,
+        summary: str,
+        added: list[str] | None = None,
+        modified: list[str] | None = None,
+        removed: list[str] | None = None,
+        no_local_delta: bool = False,
+    ) -> dict[str, Any]:
+        """Open a living revision with a Change Delta on the Incubator."""
+        try:
+            config = self._load_config()
+            client = self._client(config)
+            res = client.revise_spec(
+                config.project,
+                spec_id,
+                summary=summary,
+                added=added or [],
+                modified=modified or [],
+                removed=removed or [],
+            )
+        except (ConfigError, IncubatorClientError) as exc:
+            return {"error": str(exc)}
+
+        if not no_local_delta:
+            specs, _ = discover_specs(config, self.cwd)
+            matched = next((s for s in specs if s.id == spec_id), None)
+            if matched is not None:
+                append_revision_delta(
+                    matched,
+                    rev=int(res["rev"]),
+                    summary=summary,
+                    added=added or [],
+                    modified=modified or [],
+                    removed=removed or [],
+                )
+        return res
+
+    def epic_status(self, *, epic_id: str) -> dict[str, Any]:
+        """Query live roll-up progress for an epic from the Incubator."""
+        try:
+            config = self._load_config()
+            return self._client(config).get_epic_progress(config.project, epic_id)
+        except (ConfigError, IncubatorClientError) as exc:
+            return {"error": str(exc)}
+
+    def epic_next(self, *, epic_id: str) -> dict[str, Any]:
+        """Query unblocked, unleased child specs ready for dispatch under an epic."""
+        try:
+            config = self._load_config()
+            return self._client(config).get_epic_next(config.project, epic_id)
+        except (ConfigError, IncubatorClientError) as exc:
+            return {"error": str(exc)}
+
+
+def _load_mcp_server_class() -> type[Any]:
+    """Import MCPServer (mcp>=2) with fallback to FastMCP (mcp 1.x)."""
+    try:
+        from mcp.server.mcpserver import MCPServer
+
+        return MCPServer
+    except ImportError:
+        pass
+    try:
+        from mcp.server.fastmcp import FastMCP  # type: ignore[attr-defined]
+
+        return FastMCP  # type: ignore[no-any-return]
+    except ImportError as exc:
+        raise MCPServerError(
+            "MCP server dependencies are not installed. "
+            "Install them with 'uv sync --extra mcp' or 'pip install spechatch[mcp]'."
+        ) from exc
+
+
+def create_mcp_server(
+    cwd: Path,
+    *,
+    config_path: Path | None = None,
+    global_env: Path | None = None,
+) -> Any:
+    """Create and configure an MCP server exposing spechatch resources and tools."""
+    server_cls = _load_mcp_server_class()
+    toolset = SpechatchMCPToolset(cwd, config_path=config_path, global_env=global_env)
+    mcp = server_cls("spechatch")
+
+    @mcp.resource("spechatch://constitution")
+    def resource_constitution() -> str:
+        """Read the project's Phase 0 constitution.md guardrails."""
+        return toolset.read_constitution()
+
+    @mcp.resource("spechatch://roadmap")
+    def resource_roadmap() -> str:
+        """Read the deterministic specs/ROADMAP.md table."""
+        return toolset.read_roadmap()
+
+    @mcp.resource("spechatch://config")
+    def resource_config() -> str:
+        """Read normalized spechatch.project.yml configuration as JSON."""
+        return toolset.read_config()
+
+    @mcp.tool()
+    def spechatch_context(spec_id: str | None = None, remote: bool = False) -> dict[str, Any]:
+        """Get SDD project orientation context, constitution hash, and active specs."""
+        return toolset.context(spec_id=spec_id, remote=remote)
+
+    @mcp.tool()
+    def spechatch_list_specs(kind: str | None = None, status: str | None = None) -> dict[str, Any]:
+        """List local specifications, optionally filtered by kind or status."""
+        return toolset.list_specs(kind=kind, status=status)
+
+    @mcp.tool()
+    def spechatch_new_spec(
+        kind: str,
+        title: str,
+        epic_id: str | None = None,
+        depends_on: list[str] | None = None,
+        version: str | None = None,
+        author: str | None = None,
+        offline: bool = False,
+        remote: bool = False,
+        locale: str | None = None,
+    ) -> dict[str, Any]:
+        """Scaffold a new specification using configured counters and templates."""
+        return toolset.new_spec(
+            kind=kind,
+            title=title,
+            epic_id=epic_id,
+            depends_on=depends_on,
+            version=version,
+            author=author,
+            offline=offline,
+            remote=remote,
+            locale=locale,
+        )
+
+    @mcp.tool()
+    def spechatch_step(spec_id: str, remote: bool = False) -> dict[str, Any]:
+        """Report tasks.md progress for a spec and optionally sync to the Incubator."""
+        return toolset.step(spec_id=spec_id, remote=remote)
+
+    @mcp.tool()
+    def spechatch_verify(
+        staged: bool = False,
+        run_linked: bool = False,
+        check_roadmap: bool = True,
+    ) -> dict[str, Any]:
+        """Validate specs, roadmap drift, and optional staged spec-implementation drift."""
+        return toolset.verify(
+            staged=staged,
+            run_linked=run_linked,
+            check_roadmap=check_roadmap,
+        )
+
+    @mcp.tool()
+    def spechatch_roadmap_sync(
+        dry_run: bool = False,
+        remote: bool = False,
+        locale: str | None = None,
+    ) -> dict[str, Any]:
+        """Sync deterministic specs/ROADMAP.md and optionally upsert specs to the Incubator."""
+        return toolset.roadmap_sync(dry_run=dry_run, remote=remote, locale=locale)
+
+    @mcp.tool()
+    def spechatch_claim(
+        spec_id: str,
+        ttl_seconds: int = 1800,
+        force: bool = False,
+        release: bool = False,
+    ) -> dict[str, Any]:
+        """Acquire, renew, or release a soft advisory TTL lease on the Incubator."""
+        return toolset.claim(
+            spec_id=spec_id,
+            ttl_seconds=ttl_seconds,
+            force=force,
+            release=release,
+        )
+
+    @mcp.tool()
+    def spechatch_revise(
+        spec_id: str,
+        summary: str,
+        added: list[str] | None = None,
+        modified: list[str] | None = None,
+        removed: list[str] | None = None,
+        no_local_delta: bool = False,
+    ) -> dict[str, Any]:
+        """Open a living revision with a Change Delta on the Incubator."""
+        return toolset.revise(
+            spec_id=spec_id,
+            summary=summary,
+            added=added,
+            modified=modified,
+            removed=removed,
+            no_local_delta=no_local_delta,
+        )
+
+    @mcp.tool()
+    def spechatch_epic_status(epic_id: str) -> dict[str, Any]:
+        """Query live roll-up progress for an epic from the Incubator."""
+        return toolset.epic_status(epic_id=epic_id)
+
+    @mcp.tool()
+    def spechatch_epic_next(epic_id: str) -> dict[str, Any]:
+        """List unblocked, unleased child specs ready for parallel dispatch under an epic."""
+        return toolset.epic_next(epic_id=epic_id)
+
+    return mcp
+
+
+def run_mcp_server(
+    cwd: Path,
+    *,
+    config_path: Path | None = None,
+    global_env: Path | None = None,
+    transport: Literal["stdio", "streamable-http"] = "stdio",
+    host: str = "127.0.0.1",
+    port: int = 8788,
+) -> None:
+    """Start the spechatch MCP server over stdio or streamable-http."""
+    mcp = create_mcp_server(
+        cwd,
+        config_path=config_path,
+        global_env=global_env,
+    )
+    if transport == "streamable-http":
+        mcp.run(transport=transport, host=host, port=port)
+    else:
+        mcp.run(transport=transport)

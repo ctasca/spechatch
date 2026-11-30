@@ -51,6 +51,7 @@ from spechatch.manpage import (
     render_root_manpage,
     view_manpage,
 )
+from spechatch.mcp_server import MCPServerError, run_mcp_server
 from spechatch.roadmap import diff_roadmap, sync_roadmap
 from spechatch.runner import validate_specs
 from spechatch.scanner import build_config_from_scan, scan_repository
@@ -1464,6 +1465,7 @@ LOCAL_COMMANDS: frozenset[str] = frozenset(
         "init",
         "install-hooks",
         "man",
+        "mcp",
         "new",
         "roadmap",
         "rules",
@@ -1581,6 +1583,23 @@ def _cmd_man(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     return view_manpage(roff, page_name=page_name)
 
 
+def _cmd_mcp(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    cfg_path = Path(args.config) if args.config else None
+    try:
+        run_mcp_server(
+            cwd,
+            config_path=cfg_path,
+            global_env=global_env,
+            transport=args.transport,
+            host=args.host,
+            port=args.port,
+        )
+    except MCPServerError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="spechatch",
@@ -1665,6 +1684,28 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         metavar="PATH",
         help="Target directory for --install (defaults to ~/.local/share/man/man1).",
+    )
+
+    mcp_parser = subparsers.add_parser(
+        "mcp",
+        help="Start the native Model Context Protocol (MCP) server for AI coding agents.",
+    )
+    mcp_parser.add_argument(
+        "--transport",
+        choices=("stdio", "streamable-http"),
+        default="stdio",
+        help="MCP transport mode (default: stdio).",
+    )
+    mcp_parser.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="Bind host when using --transport streamable-http (default: 127.0.0.1).",
+    )
+    mcp_parser.add_argument(
+        "--port",
+        type=int,
+        default=8788,
+        help="Bind port when using --transport streamable-http (default: 8788).",
     )
 
     const_parser = subparsers.add_parser(
@@ -2106,6 +2147,8 @@ def run_cli(
         return _cmd_init(args, work_dir, global_env=global_env)
     if args.command == "man":
         return _cmd_man(args, parser)
+    if args.command == "mcp":
+        return _cmd_mcp(args, work_dir, global_env=global_env)
     if args.command == "constitute":
         return _cmd_constitute(args, work_dir, global_env=global_env)
     if args.command == "create":
