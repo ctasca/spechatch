@@ -44,6 +44,7 @@ from spechatch.junit import (
     parse_junit_files,
     run_configured_runners,
 )
+from spechatch.makefile_gen import MakefileGenError, create_makefile
 from spechatch.manpage import (
     ManPageError,
     install_manpages,
@@ -412,8 +413,30 @@ def _cmd_new(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = N
 
 
 def _cmd_create(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    if args.subcommand == "makefile":
+        try:
+            out_path, action = create_makefile(
+                cwd,
+                directory=args.dir,
+                output_path=args.output,
+                runner=args.runner,
+                include_incubator=not args.local_only,
+                append=args.append,
+                force=args.force,
+            )
+        except MakefileGenError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+        try:
+            rel = out_path.relative_to(cwd.resolve())
+        except ValueError:
+            rel = out_path
+        print(f"Makefile {action} at {rel} (run 'make sh-help' to list shortcuts).")
+        return 0
+
     if args.subcommand != "blueprint":
-        print("Error: specify 'blueprint' after 'spechatch create'.", file=sys.stderr)
+        print("Error: specify 'blueprint' or 'makefile' after 'spechatch create'.", file=sys.stderr)
         return 1
 
     project_name: str | None = None
@@ -1870,6 +1893,44 @@ def build_parser() -> argparse.ArgumentParser:
         "--force",
         action="store_true",
         help="Overwrite an existing blueprint file.",
+    )
+
+    mk_parser = create_sub.add_parser(
+        "makefile",
+        help="Generate or append a Makefile with low-typing sh-* spechatch shortcuts.",
+    )
+    mk_parser.add_argument(
+        "--dir",
+        default=None,
+        metavar="PATH",
+        help="Target directory where the Makefile will be created (defaults to project root).",
+    )
+    mk_parser.add_argument(
+        "--output",
+        default=None,
+        metavar="PATH",
+        help="Output filename or path (defaults to Makefile inside --dir).",
+    )
+    mk_parser.add_argument(
+        "--runner",
+        default=None,
+        metavar="CMD",
+        help="Override spechatch command prefix (auto-detects 'uv run spechatch' or 'spechatch').",
+    )
+    mk_parser.add_argument(
+        "--local-only",
+        action="store_true",
+        help="Include only standalone Local SDD shortcuts (omit Incubator targets).",
+    )
+    mk_parser.add_argument(
+        "--append",
+        action="store_true",
+        help="Non-destructively append or update the managed spechatch block in an existing Makefile.",
+    )
+    mk_parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite an existing Makefile completely.",
     )
 
     skills_parser = subparsers.add_parser(

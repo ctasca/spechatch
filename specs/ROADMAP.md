@@ -37,6 +37,7 @@
 | `000022` | [Trim Secret Values on Write](000022-trim-secret-values-on-write/specification.md) | `done` | - | `0.21.1` | 2/2 | 2026-11-30 12:28 |
 | `000023` | [MySQL and MariaDB Database Support for Incubator](000023-mysql-and-mariadb-database-support-for-incubator/specification.md) | `done` | - | `0.22.0` | 3/3 | 2026-11-30 13:26 |
 | `000024` | [Add spechatch_test_run Tool to Native MCP Server](000024-add-spechatch-test-run-tool-to-native-mcp-server/specification.md) | `done` | - | `0.23.0` | 2/2 | 2026-11-30 13:32 |
+| `000025` | [Makefile Shortcuts and Automatic Makefile Generator (spechatch create makefile)](000025-makefile-shortcuts-and-automatic-makefile-generator-spechatc/specification.md) | `done` | - | `0.24.0` | 3/3 | 2026-11-30 13:50 |
 
 ## Bugfixes
 

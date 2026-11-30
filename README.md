@@ -2,7 +2,7 @@
   <img src="media/spechatch-logo.svg" alt="spechatch — Spec-Driven Incubator" width="340" />
 </p>
 
-![Version](https://img.shields.io/badge/version-0.23.0-6366f1)
+![Version](https://img.shields.io/badge/version-0.24.0-6366f1)
 ![Python](https://img.shields.io/badge/python-3.11%2B-3776ab)
 
 **Spec-Driven Development (SDD) CLI & Multi-Project Incubator Server** for human + AI agent teams.
@@ -205,6 +205,18 @@ Scaffold a high-level architecture blueprint Markdown file (works even before `s
 | `--template PATH` | Optional path to a custom Markdown template file. |
 | `--output PATH` | Optional output path (creates missing parent directories). |
 | `--force` | Overwrite an existing blueprint file. |
+
+#### `spechatch create makefile`
+Generate a standalone `Makefile` (or non-destructively append/update a managed block in an existing `Makefile`) with low-typing `sh-*` shortcuts for every `spechatch` command.
+
+| Option | Description |
+| :--- | :--- |
+| `--dir PATH` | Target directory where the `Makefile` will be created (defaults to project root). |
+| `--output PATH` | Output filename or path (defaults to `Makefile` inside `--dir`). |
+| `--runner CMD` | Override the `SPECHATCH` command prefix (auto-detects `uv run spechatch` or `spechatch`). |
+| `--local-only` | Include only standalone Local SDD shortcuts (omit Incubator targets). |
+| `--append` | Append or idempotently update the managed `# --- spechatch:begin ---` block inside an existing `Makefile`. |
+| `--force` | Overwrite an existing `Makefile` completely. |
 
 #### `spechatch skills` / `spechatch rules` / `spechatch agents`
 Manage bundled SDD skills (`spechatch-driven-development`, `spechatch-context`, `spechatch-sync-cursor`), rule packs (`spechatch-core`, `gitflow`, `quality-gate`, `release`), canonical command entrypoint rules, and `.cursor/rules/*.mdc` mirrors.
