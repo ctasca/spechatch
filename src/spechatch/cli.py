@@ -285,7 +285,12 @@ def _cmd_new(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = N
         if args.depends_on
         else []
     )
-    authors = [args.author.strip()] if args.author else []
+    raw_author = (
+        args.author
+        if args.author is not None
+        else load_settings(cwd=cwd, global_env=global_env).author
+    )
+    authors = [raw_author.strip()] if raw_author and raw_author.strip() else []
     explicit_id = args.id
     remote_client: IncubatorClient | None = None
 
@@ -1790,7 +1795,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Target or shipped SemVer version (e.g. 0.4.1).",
     )
-    new_parser.add_argument("--author", default=None, help="Author handle.")
+    new_parser.add_argument(
+        "--author",
+        default=None,
+        help="Author handle (defaults to SPECHATCH_AUTHOR if set).",
+    )
     new_parser.add_argument(
         "--offline",
         action="store_true",

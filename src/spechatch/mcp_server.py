@@ -220,7 +220,12 @@ class SpechatchMCPToolset:
         except (ConfigError, LocaleError) as exc:
             return {"error": str(exc)}
 
-        authors = [author.strip()] if author and author.strip() else []
+        raw_author = (
+            author
+            if author is not None
+            else load_settings(cwd=self.cwd, global_env=self.global_env).author
+        )
+        authors = [raw_author.strip()] if raw_author and raw_author.strip() else []
         explicit_id: str | None = None
         remote_client: IncubatorClient | None = None
 

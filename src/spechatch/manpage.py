@@ -21,6 +21,7 @@ _ENV_DESCRIPTIONS: dict[str, str] = {
     "url": "Base URL of the optional spechatch Incubator server.",
     "config": "Path to spechatch.project.yml (overridden by --config).",
     "locale": "Default BCP 47 locale for generated templates and roadmap (en-US, es-ES, it-IT, fr-FR, de-DE).",
+    "author": "Default author handle auto-populated into frontmatter authors: by spechatch new.",
     "api_key": "Bearer API key (shk_...) for authenticating against the Incubator.",
     "api_token": "Legacy alias for SPECHATCH_API_KEY.",
     "database_url": "SQLAlchemy/Neon PostgreSQL connection URL (server/operator only).",
