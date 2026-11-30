@@ -2,9 +2,9 @@
   <img src="media/spechatch-logo.svg" alt="spechatch — Spec-Driven Incubator" width="340" />
 </p>
 
-![Version](https://img.shields.io/badge/version-0.25.1-6366f1)
+![Version](https://img.shields.io/badge/version-0.26.0-6366f1)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
-![Tests](https://img.shields.io/badge/tests-160%20passed-22c55e)
+![Tests](https://img.shields.io/badge/tests-170%20passed-22c55e)
 [![Code style: ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Type checked: mypy](https://img.shields.io/badge/type--checked-mypy-blue?logo=python&logoColor=white)](https://mypy-lang.org/)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
@@ -12,7 +12,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-incubator-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 ![Databases](https://img.shields.io/badge/DB-Postgres%20%7C%20MySQL%20%7C%20SQLite-336791)
 ![Locales](https://img.shields.io/badge/locales-5%20languages-8b5cf6)
-![Specs](https://img.shields.io/badge/specs-35%20verified-10b981)
+![Specs](https://img.shields.io/badge/specs-36%20verified-10b981)
 
 **Spec-Driven Development (SDD) CLI, Native MCP Server & Multi-Project Incubator Server** for human + AI agent teams.
 
@@ -28,7 +28,7 @@
   - [1. Standalone Local SDD Workflow](#1-standalone-local-sdd-workflow)
   - [2. Multi-Project Incubator (Neon PostgreSQL / MySQL / SQLite)](#2-multi-project-incubator-neon-postgresql--mysql--sqlite)
 - [CLI Reference](#cli-reference)
-  - [Global Options (`man`, `mcp`)](#global-options)
+  - [Global Options (`man`, `completion`, `mcp`)](#global-options)
   - [Project & Agent Setup (`init`, `constitute`, `create`, `skills`, `rules`, `agents`)](#project--agent-setup)
   - [Spec Authoring & Local Verification (`new`, `step`, `test`, `verify`, `roadmap`, `install-hooks`)](#spec-authoring--local-verification)
   - [Secrets Management (`secret`)](#secrets-management)
@@ -176,6 +176,28 @@ View, print, or install dynamically generated Unix man pages (`spechatch(1)` and
 | `--raw` | Print raw roff/troff source to stdout instead of opening the `man` pager. |
 | `--install` | Install `spechatch.1` and all `spechatch-<command>.1` pages into `~/.local/share/man/man1` (or `--dir`) for native `man spechatch`. |
 | `--dir PATH` | Custom target directory for `--install`. |
+
+#### `spechatch completion <zsh|bash|fish>`
+Generate or install zero-dependency native shell autocompletion scripts derived directly from the live CLI parser — completing all commands, nested subcommands, flags, value choices, paths, and live spec/epic IDs from `specs/` with instant Tab response.
+
+| Option | Description |
+| :--- | :--- |
+| `shell` | Target shell: `zsh`, `bash`, or `fish`. |
+| `--install` | Write the completion script into the shell's user completion directory (`~/.zsh/completions/_spechatch`, `~/.local/share/bash-completion/completions/spechatch`, or `~/.config/fish/completions/spechatch.fish`). |
+| `--dir PATH` | Custom target directory for `--install`. |
+
+Quick activation:
+
+```bash
+# Zsh (add to ~/.zshrc) — or run: spechatch completion zsh --install
+eval "$(spechatch completion zsh)"
+
+# Bash (add to ~/.bashrc) — or run: spechatch completion bash --install
+eval "$(spechatch completion bash)"
+
+# Fish — or run: spechatch completion fish --install
+spechatch completion fish | source
+```
 
 #### `spechatch mcp`
 Start the native Model Context Protocol (MCP) server for AI coding agents (Antigravity, Cursor, Claude Code, Codex). Requires the optional `[mcp]` extra (`uv sync --extra mcp` or `pip install spechatch[mcp]`). Works standalone locally and automatically syncs with the Incubator when `SPECHATCH_INCUBATOR_AUTO_SYNC=true` (falling back gracefully with a warning if the server is unreachable).

@@ -168,6 +168,49 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
         ),
         see_also=("context", "epic", "step"),
     ),
+    "completion": CommandDoc(
+        description=(
+            "Generate or install zero-dependency native shell autocompletion scripts for zsh, "
+            "bash, or fish derived directly from the live CLI parser. Scripts complete all "
+            "top-level commands, nested subcommands, option flags, value choices (--lang, --phase, "
+            "--transport, man <command>, new <kind>), file/directory paths, and live spec/epic IDs "
+            "from specs/ with instant Tab response."
+        ),
+        examples=(
+            (
+                'eval "$(spechatch completion zsh)"',
+                "Activate zsh completions dynamically in the current shell (add to ~/.zshrc).",
+            ),
+            (
+                "spechatch completion zsh --install",
+                "Install _spechatch into ~/.zsh/completions/ for fpath autoloading.",
+            ),
+            (
+                "spechatch completion bash --install",
+                "Install bash completions into ~/.local/share/bash-completion/completions/spechatch.",
+            ),
+            (
+                "spechatch completion fish --install",
+                "Install fish completions into ~/.config/fish/completions/spechatch.fish.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "Completion script printed or installed successfully."),
+            ("1", "Unsupported shell or filesystem write error during --install."),
+        ),
+        files=(
+            ("~/.zsh/completions/_spechatch", "Default zsh completion install target."),
+            (
+                "~/.local/share/bash-completion/completions/spechatch",
+                "Default bash completion install target.",
+            ),
+            (
+                "~/.config/fish/completions/spechatch.fish",
+                "Default fish completion install target.",
+            ),
+        ),
+        see_also=("man", "create"),
+    ),
     "constitute": CommandDoc(
         description=(
             "Generate a starter Phase 0 constitution.md at paths.constitution_file (default "

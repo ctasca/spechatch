@@ -22,6 +22,13 @@ from spechatch.agents import (
 )
 from spechatch.blueprint import BlueprintError, create_blueprint
 from spechatch.client import IncubatorClient, IncubatorClientError, make_idempotency_key
+from spechatch.completion import (
+    SUPPORTED_SHELLS,
+    CompletionError,
+    completion_install_tip,
+    install_completion,
+    render_completion_script,
+)
 from spechatch.config import (
     ConfigError,
     default_project_config,
@@ -1489,6 +1496,7 @@ def _add_list_sync_subparsers(parent: argparse.ArgumentParser, label: str) -> No
 LOCAL_COMMANDS: frozenset[str] = frozenset(
     {
         "agents",
+        "completion",
         "constitute",
         "create",
         "init",
@@ -1612,6 +1620,24 @@ def _cmd_man(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
         return 0
 
     return view_manpage(roff, page_name=page_name)
+
+
+def _cmd_completion(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    try:
+        if args.install:
+            target_dir = Path(args.dir).expanduser().resolve() if args.dir else None
+            installed = install_completion(parser, args.shell, target_dir=target_dir)
+            print(f"Installed {args.shell} completion script at {installed}")
+            print(completion_install_tip(args.shell, installed))
+            return 0
+
+        script = render_completion_script(parser, args.shell)
+    except CompletionError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    print(script, end="")
+    return 0
 
 
 def _cmd_mcp(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
@@ -1796,6 +1822,27 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         metavar="PATH",
         help="Target directory for --install (defaults to ~/.local/share/man/man1).",
+    )
+
+    completion_parser = subparsers.add_parser(
+        "completion",
+        help="Generate or install shell autocompletion scripts (zsh, bash, fish).",
+    )
+    completion_parser.add_argument(
+        "shell",
+        choices=SUPPORTED_SHELLS,
+        help="Target shell (zsh, bash, or fish).",
+    )
+    completion_parser.add_argument(
+        "--install",
+        action="store_true",
+        help="Install the completion script into the shell's user completion directory.",
+    )
+    completion_parser.add_argument(
+        "--dir",
+        default=None,
+        metavar="PATH",
+        help="Custom target directory for --install.",
     )
 
     mcp_parser = subparsers.add_parser(
@@ -2342,6 +2389,8 @@ def run_cli(
         return _cmd_init(args, work_dir, global_env=global_env)
     if args.command == "man":
         return _cmd_man(args, parser)
+    if args.command == "completion":
+        return _cmd_completion(args, parser)
     if args.command == "mcp":
         return _cmd_mcp(args, work_dir, global_env=global_env)
     if args.command in ("healthcheck", "ping"):
