@@ -2,8 +2,17 @@
   <img src="media/spechatch-logo.svg" alt="spechatch — Spec-Driven Incubator" width="340" />
 </p>
 
-![Version](https://img.shields.io/badge/version-0.25.0-6366f1)
-![Python](https://img.shields.io/badge/python-3.11%2B-3776ab)
+![Version](https://img.shields.io/badge/version-0.25.1-6366f1)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
+![Tests](https://img.shields.io/badge/tests-160%20passed-22c55e)
+[![Code style: ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+[![Type checked: mypy](https://img.shields.io/badge/type--checked-mypy-blue?logo=python&logoColor=white)](https://mypy-lang.org/)
+[![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
+[![MCP](https://img.shields.io/badge/MCP-native%20server-0891b2)](https://modelcontextprotocol.io/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-incubator-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+![Databases](https://img.shields.io/badge/DB-Postgres%20%7C%20MySQL%20%7C%20SQLite-336791)
+![Locales](https://img.shields.io/badge/locales-5%20languages-8b5cf6)
+![Specs](https://img.shields.io/badge/specs-35%20verified-10b981)
 
 **Spec-Driven Development (SDD) CLI, Native MCP Server & Multi-Project Incubator Server** for human + AI agent teams.
 
