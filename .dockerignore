@@ -1,0 +1,45 @@
+# Version control & IDE
+.git
+.github
+.gitignore
+.vscode
+.idea
+.DS_Store
+
+# Python environments & caches
+.venv
+__pycache__
+*.py[cod]
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+htmlcov
+dist
+build
+*.egg-info
+
+# Local secrets & workspace files
+.env
+.env.*
+!.env.example
+.spechatch
+*.db
+*.sqlite
+*.sqlite3
+
+# Docs, specs, and tests (not required by the runtime container)
+specs
+tests
+media
+scripts
+.agents
+.cursor
+.claude
+CLAUDE.md
+AGENTS.md
+CHANGELOG.md
+CONTRIBUTING.md
+Makefile
+spechatch-incubator-blueprint.md
+spechatch.project.yml

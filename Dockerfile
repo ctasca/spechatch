@@ -1,22 +1,26 @@
-# Stateless non-root spechatch Incubator container (connects to Neon / external PostgreSQL)
+# Stateless non-root spechatch Incubator container
+# Supports PostgreSQL (Neon), MySQL/MariaDB, and SQLite via SPECHATCH_DATABASE_URL
 FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    UV_NO_DEV=1
+    UV_NO_DEV=1 \
+    UV_COMPILE_BYTECODE=1 \
+    PATH="/app/.venv/bin:$PATH"
 
 WORKDIR /app
 
 # Install uv
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
 
-# Copy project manifests and migrations
-COPY pyproject.toml uv.lock README.md alembic.ini ./
+# Install third-party dependencies first for better Docker layer caching
+COPY pyproject.toml uv.lock README.md LICENSE alembic.ini ./
+RUN uv sync --frozen --no-install-project --extra incubator --extra mysql
+
+# Copy migrations and package source, then install spechatch into /app/.venv
 COPY migrations ./migrations
 COPY src ./src
-
-# Install package with [incubator] extra into system virtualenv
-RUN uv sync --frozen --extra incubator
+RUN uv sync --frozen --extra incubator --extra mysql
 
 # Run as non-root user
 RUN useradd --create-home --shell /bin/bash spechatch \
@@ -25,4 +29,7 @@ USER spechatch
 
 EXPOSE 8787
 
-CMD ["uv", "run", "--no-sync", "--extra", "incubator", "spechatch", "serve", "--host", "0.0.0.0", "--port", "8787"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/health', timeout=3)"]
+
+CMD ["spechatch", "serve", "--host", "0.0.0.0", "--port", "8787"]

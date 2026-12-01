@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.41.0] - 2026-12-01
+
+### Features
+
+- **000042**: Modernize Incubator Dockerfile and Add .dockerignore ([000042](specs/000042-modernize-incubator-dockerfile-and-add-dockerignore/specification.md))
+
 ## [0.40.0] - 2026-12-01
 
 ### Features
