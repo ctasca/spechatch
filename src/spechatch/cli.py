@@ -2032,15 +2032,26 @@ def _cmd_webhook(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
     try:
         if sub == "add":
             events = [e.strip() for e in args.events.split(",") if e.strip()] if args.events else []
+            payload_template: str | None = None
+            if args.template:
+                tpl_path = Path(args.template)
+                resolved_tpl = tpl_path if tpl_path.is_absolute() else (cwd / tpl_path)
+                if not resolved_tpl.is_file():
+                    print(f"Error: Template file not found: {resolved_tpl}", file=sys.stderr)
+                    return 1
+                payload_template = resolved_tpl.read_text(encoding="utf-8")
+
             created = client.create_webhook(
                 project_slug,
                 url=args.url,
                 events=events,
                 payload_format=args.format,
+                payload_template=payload_template,
                 secret=args.secret,
             )
+            tpl_note = ", custom-template" if created.get("has_template") else ""
             print(
-                f"Registered webhook {created['id']} ({created.get('payload_format', 'json')}) "
+                f"Registered webhook {created['id']} ({created.get('payload_format', 'json')}{tpl_note}) "
                 f"-> {created['url']} [events={','.join(created.get('events') or ['*'])}]"
             )
             return 0
@@ -2056,9 +2067,38 @@ def _cmd_webhook(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
             for r in rows:
                 state = "active" if r.get("is_active") else "disabled"
                 sec = "signed" if r.get("has_secret") else "unsigned"
+                tpl = ", custom-template" if r.get("has_template") else ""
                 evs = ",".join(r.get("events") or ["*"])
                 fmt = r.get("payload_format", "json")
-                print(f"{r['id']}  [{state}, {fmt}, {sec}]  events={evs}  {r['url']}")
+                print(f"{r['id']}  [{state}, {fmt}, {sec}{tpl}]  events={evs}  {r['url']}")
+            return 0
+
+        if sub == "update":
+            events_upd: list[str] | None = (
+                [e.strip() for e in args.events.split(",") if e.strip()]
+                if args.events is not None
+                else None
+            )
+            tpl_upd: str | None = None
+            if args.template:
+                tpl_path = Path(args.template)
+                resolved_tpl = tpl_path if tpl_path.is_absolute() else (cwd / tpl_path)
+                if not resolved_tpl.is_file():
+                    print(f"Error: Template file not found: {resolved_tpl}", file=sys.stderr)
+                    return 1
+                tpl_upd = resolved_tpl.read_text(encoding="utf-8")
+            updated = client.update_webhook(
+                project_slug,
+                args.webhook_id,
+                events=events_upd,
+                payload_format=args.format,
+                payload_template=tpl_upd,
+                clear_template=bool(args.clear_template),
+            )
+            tpl_note = ", custom-template" if updated.get("has_template") else ""
+            print(
+                f"Updated webhook {updated['id']} ({updated.get('payload_format', 'json')}{tpl_note})."
+            )
             return 0
 
         if sub == "toggle":
@@ -2846,6 +2886,12 @@ def build_parser() -> argparse.ArgumentParser:
         default="json",
         help="Payload format preset (default: json).",
     )
+    wh_add.add_argument(
+        "--template",
+        default=None,
+        metavar="PATH",
+        help="Optional local JSON or text/Markdown payload template file ({{token}} placeholders).",
+    )
     wh_add.add_argument("--secret", default=None, help="Optional HMAC-SHA256 signing secret.")
     wh_add.add_argument("--project", default=None, help="Override project slug.")
 
@@ -2873,6 +2919,35 @@ def build_parser() -> argparse.ArgumentParser:
     wh_toggle_grp.add_argument("--enable", action="store_true", help="Enable the webhook.")
     wh_toggle_grp.add_argument("--disable", action="store_true", help="Disable the webhook.")
     wh_toggle.add_argument("--project", default=None, help="Override project slug.")
+
+    wh_upd = webhook_sub.add_parser(
+        "update",
+        help="Update a webhook's events, format, or custom payload template.",
+    )
+    wh_upd.add_argument("webhook_id", help="Webhook ID (e.g. whk_...).")
+    wh_upd.add_argument(
+        "--events",
+        default=None,
+        help="Comma-separated event filter (empty string clears filter to all events).",
+    )
+    wh_upd.add_argument(
+        "--format",
+        choices=("json", "slack", "discord", "teams"),
+        default=None,
+        help="Change payload format preset.",
+    )
+    wh_upd.add_argument(
+        "--template",
+        default=None,
+        metavar="PATH",
+        help="Upload a local JSON or text/Markdown payload template file.",
+    )
+    wh_upd.add_argument(
+        "--clear-template",
+        action="store_true",
+        help="Remove the custom template and revert to the built-in format preset.",
+    )
+    wh_upd.add_argument("--project", default=None, help="Override project slug.")
 
     subparsers.add_parser(
         "bootstrap",

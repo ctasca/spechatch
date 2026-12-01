@@ -305,6 +305,7 @@ class ProjectWebhook(SQLModel, table=True):
     url: str = Field(max_length=512, nullable=False)
     events_json: str = Field(default="[]", nullable=False)
     payload_format: str = Field(default="json", max_length=32, nullable=False)
+    payload_template: str | None = Field(default=None, nullable=True)
     secret: str | None = Field(default=None, max_length=256, nullable=True)
     is_active: bool = Field(default=True, nullable=False)
     created_at: datetime = Field(
@@ -727,12 +728,15 @@ class WebhookCreateRequest(BaseModel):
     url: str = PydanticField(min_length=1, max_length=512)
     events: list[str] = PydanticField(default_factory=list)
     payload_format: WebhookFormat = "json"
+    payload_template: str | None = PydanticField(default=None, max_length=32768)
     secret: str | None = PydanticField(default=None, max_length=256)
 
 
 class WebhookUpdateRequest(BaseModel):
     events: list[str] | None = None
     payload_format: WebhookFormat | None = None
+    payload_template: str | None = PydanticField(default=None, max_length=32768)
+    clear_template: bool = False
     is_active: bool | None = None
 
 
@@ -742,6 +746,7 @@ class WebhookView(BaseModel):
     url: str
     events: list[str] = PydanticField(default_factory=list)
     payload_format: str = "json"
+    has_template: bool = False
     has_secret: bool = False
     is_active: bool = True
     created_at: datetime

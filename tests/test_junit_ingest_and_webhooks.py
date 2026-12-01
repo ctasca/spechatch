@@ -533,6 +533,149 @@ def test_webhooks_presets_lifecycle_retries_retention_ssrf_and_cli(
         assert run_cli(["webhook", "delete", wh_teams["id"]], cwd=repo) == 0
         assert "Deleted webhook" in capsys.readouterr().out
 
+        # 8. Rich Teams FactSet card + custom JSON/text templates + validation (000038)
+        # Malformed JSON template rejected with 400
+        bad_tpl = client.post(
+            "/api/spechatch/v1/projects/acme/webhooks",
+            json={
+                "url": "https://hooks.example.test/bad",
+                "events": ["*"],
+                "payload_format": "teams",
+                "payload_template": '{"broken": ',
+            },
+        )
+        assert bad_tpl.status_code == 400
+
+        # Custom JSON Adaptive Card template via CLI --template
+        card_tpl = repo / "webhook-teams.json"
+        card_tpl.write_text(
+            json.dumps(
+                {
+                    "type": "message",
+                    "text": "{{spec_id}}: {{title}} ({{status_transition}})",
+                    "attachments": [
+                        {
+                            "contentType": "application/vnd.microsoft.card.adaptive",
+                            "contentUrl": None,
+                            "content": {
+                                "type": "AdaptiveCard",
+                                "version": "1.4",
+                                "body": [
+                                    {
+                                        "type": "TextBlock",
+                                        "text": "Custom {{spec_id}} — {{title}} [{{status_transition}}] by {{actor}}",
+                                    }
+                                ],
+                            },
+                        }
+                    ],
+                }
+            ),
+            encoding="utf-8",
+            newline="\n",
+        )
+        assert (
+            run_cli(
+                [
+                    "webhook",
+                    "add",
+                    "https://hooks.example.test/custom-json",
+                    "--events",
+                    "roadmap.upserted",
+                    "--format",
+                    "teams",
+                    "--template",
+                    str(card_tpl),
+                ],
+                cwd=repo,
+            )
+            == 0
+        )
+        add_custom_out = capsys.readouterr().out
+        assert "custom-template" in add_custom_out
+        wh_custom_id = add_custom_out.split()[2]
+
+        # Built-in rich Teams FactSet card webhook
+        wh_rich_teams = client.post(
+            "/api/spechatch/v1/projects/acme/webhooks",
+            json={
+                "url": "https://hooks.example.test/rich-teams",
+                "events": ["roadmap.upserted"],
+                "payload_format": "teams",
+            },
+        ).json()
+
+        delivered.clear()
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects/acme/roadmap",
+                json={
+                    "spec_id": "000010",
+                    "kind": "spec",
+                    "title": 'Fix "quoted" bug',
+                    "status": "draft",
+                    "version": "0.5.0",
+                },
+            ).status_code
+            == 200
+        )
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects/acme/roadmap",
+                json={
+                    "spec_id": "000010",
+                    "kind": "spec",
+                    "title": 'Fix "quoted" bug',
+                    "status": "done",
+                    "version": "0.5.0",
+                },
+            ).status_code
+            == 200
+        )
+
+        # Verify custom JSON template escaped quotes cleanly and rendered transition
+        custom_payloads = [
+            json.loads(b.decode("utf-8"))
+            for u, _, b in delivered
+            if u == "https://hooks.example.test/custom-json"
+        ]
+        assert len(custom_payloads) == 2
+        assert custom_payloads[-1]["text"] == '000010: Fix "quoted" bug (draft -> done)'
+
+        # Verify built-in Teams Adaptive Card FactSet includes title, status transition, and version
+        rich_payloads = [
+            json.loads(b.decode("utf-8"))
+            for u, _, b in delivered
+            if u == "https://hooks.example.test/rich-teams"
+        ]
+        assert len(rich_payloads) == 2
+        card_body = rich_payloads[-1]["attachments"][0]["content"]["body"]
+        assert '000010 — Fix "quoted" bug' in card_body[0]["text"]
+        facts = {f["title"]: f["value"] for f in card_body[1]["facts"]}
+        assert facts["Status"] == "draft → done"
+        assert facts["Version"] == "v0.5.0"
+
+        # CLI update with plain-text template, then --clear-template
+        txt_tpl = repo / "msg.md"
+        txt_tpl.write_text(
+            "Spec {{spec_id}} ({{status}}): {{title}}", encoding="utf-8", newline="\n"
+        )
+        assert (
+            run_cli(["webhook", "update", wh_custom_id, "--template", str(txt_tpl)], cwd=repo) == 0
+        )
+        assert "custom-template" in capsys.readouterr().out
+
+        delivered.clear()
+        assert run_cli(["webhook", "test", wh_custom_id], cwd=repo) == 0
+        capsys.readouterr()
+        assert delivered[-1][0] == "https://hooks.example.test/custom-json"
+        assert "attachments" in json.loads(delivered[-1][2].decode("utf-8"))
+
+        assert run_cli(["webhook", "update", wh_custom_id, "--clear-template"], cwd=repo) == 0
+        upd_out = capsys.readouterr().out
+        assert "custom-template" not in upd_out
+        assert wh_rich_teams["id"]
+
     clear_engine_cache()
     get_settings.cache_clear()
     get_event_bus().clear()

@@ -80,47 +80,201 @@ def sign_webhook_payload(secret: str, body: bytes) -> str:
     return f"sha256={digest}"
 
 
+def validate_webhook_template(template: str) -> str:
+    """Validate a custom webhook payload template (ensuring JSON templates are valid JSON)."""
+    cleaned = template.strip()
+    if not cleaned:
+        raise WebhookValidationError("Webhook payload template cannot be empty.")
+    if cleaned.startswith(("{", "[")):
+        sample = _substitute_tokens(cleaned, _SAMPLE_TEMPLATE_CTX, json_escape=True)
+        try:
+            json.loads(sample)
+        except json.JSONDecodeError as exc:
+            raise WebhookValidationError(f"Invalid JSON webhook template: {exc}") from exc
+    return cleaned
+
+
+_SAMPLE_TEMPLATE_CTX: dict[str, str] = {
+    "event": "webhook.ping",
+    "project": "demo",
+    "spec_id": "000001",
+    "title": "Sample Spec",
+    "kind": "spec",
+    "status": "done",
+    "previous_status": "in_progress",
+    "status_transition": "in_progress -> done",
+    "version": "0.1.0",
+    "actor": "tester",
+    "next_action": "Review",
+    "timestamp": "2026-01-01T00:00:00Z",
+}
+
+
+def _build_template_context(event: IncubatorEvent) -> dict[str, str]:
+    data = event.data or {}
+    status_val = str(data.get("status") or "")
+    prev_status = str(data.get("previous_status") or "")
+    if prev_status and status_val and prev_status != status_val:
+        transition = f"{prev_status} -> {status_val}"
+    else:
+        transition = status_val
+    return {
+        "event": event.event,
+        "project": event.project_slug,
+        "spec_id": event.spec_id or "",
+        "title": str(data.get("title") or ""),
+        "kind": str(data.get("kind") or ""),
+        "status": status_val,
+        "previous_status": prev_status,
+        "status_transition": transition,
+        "version": str(data.get("version") or ""),
+        "actor": event.actor or "",
+        "next_action": event.next_action or "",
+        "timestamp": (
+            event.timestamp.isoformat()
+            if isinstance(event.timestamp, datetime)
+            else str(event.timestamp)
+        ),
+    }
+
+
+def _substitute_tokens(template: str, ctx: dict[str, str], *, json_escape: bool) -> str:
+    rendered = template
+    for key, raw_val in ctx.items():
+        val = json.dumps(raw_val)[1:-1] if json_escape else raw_val
+        rendered = rendered.replace(f"{{{{{key}}}}}", val)
+    return rendered
+
+
 def _format_human_summary(event: IncubatorEvent) -> str:
-    spec_part = f" `{event.spec_id}`" if event.spec_id else ""
-    actor_part = f" by `{event.actor}`" if event.actor else ""
-    next_part = f" — next: {event.next_action}" if event.next_action else ""
-    return f"[spechatch:{event.project_slug}] **{event.event}**{spec_part}{actor_part}{next_part}"
+    ctx = _build_template_context(event)
+    title_part = f" — {ctx['title']}" if ctx["title"] else ""
+    spec_part = f" `{ctx['spec_id']}`" if ctx["spec_id"] else ""
+    status_display = (
+        f"{ctx['previous_status']} → {ctx['status']}"
+        if ctx["previous_status"] and ctx["status"] and ctx["previous_status"] != ctx["status"]
+        else ctx["status"]
+    )
+    meta_bits: list[str] = []
+    if ctx["kind"]:
+        meta_bits.append(ctx["kind"])
+    if status_display:
+        meta_bits.append(f"status: {status_display}")
+    if ctx["version"]:
+        meta_bits.append(f"v{ctx['version']}")
+    if ctx["actor"]:
+        meta_bits.append(f"by {ctx['actor']}")
+    header = f"[spechatch:{event.project_slug}] **{event.event}**{spec_part}{title_part}"
+    details = " | ".join(meta_bits)
+    next_part = f"\nNext: {event.next_action}" if event.next_action else ""
+    return f"{header}\n{details}{next_part}" if details else f"{header}{next_part}"
 
 
-def format_webhook_payload(event: IncubatorEvent, payload_format: str = "json") -> bytes:
-    """Serialize `event` according to the requested webhook payload preset."""
+def _build_teams_adaptive_card(
+    event: IncubatorEvent,
+    *,
+    text_override: str | None = None,
+) -> bytes:
+    summary = text_override if text_override is not None else _format_human_summary(event)
+    if text_override is not None:
+        body_blocks: list[dict[str, object]] = [
+            {
+                "type": "TextBlock",
+                "text": text_override,
+                "wrap": True,
+            }
+        ]
+    else:
+        ctx = _build_template_context(event)
+        if ctx["spec_id"] and ctx["title"]:
+            heading = f"[{event.project_slug}] {ctx['spec_id']} — {ctx['title']}"
+        elif ctx["spec_id"]:
+            heading = f"[{event.project_slug}] {event.event} ({ctx['spec_id']})"
+        else:
+            heading = f"[{event.project_slug}] {event.event}"
+
+        status_display = (
+            f"{ctx['previous_status']} → {ctx['status']}"
+            if ctx["previous_status"] and ctx["status"] and ctx["previous_status"] != ctx["status"]
+            else ctx["status"]
+        )
+        facts: list[dict[str, str]] = [{"title": "Event", "value": event.event}]
+        if ctx["kind"]:
+            facts.append({"title": "Kind", "value": ctx["kind"]})
+        if status_display:
+            facts.append({"title": "Status", "value": status_display})
+        if ctx["version"]:
+            facts.append({"title": "Version", "value": f"v{ctx['version']}"})
+        if ctx["actor"]:
+            facts.append({"title": "Actor", "value": ctx["actor"]})
+        if ctx["next_action"]:
+            facts.append({"title": "Next", "value": ctx["next_action"]})
+
+        body_blocks = [
+            {
+                "type": "TextBlock",
+                "text": heading,
+                "weight": "Bolder",
+                "size": "Medium",
+                "wrap": True,
+            },
+            {
+                "type": "FactSet",
+                "facts": facts,
+            },
+        ]
+
+    return json.dumps(
+        {
+            "type": "message",
+            "text": summary,
+            "attachments": [
+                {
+                    "contentType": "application/vnd.microsoft.card.adaptive",
+                    "contentUrl": None,
+                    "content": {
+                        "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+                        "type": "AdaptiveCard",
+                        "version": "1.4",
+                        "body": body_blocks,
+                    },
+                }
+            ],
+        }
+    ).encode("utf-8")
+
+
+def format_webhook_payload(
+    event: IncubatorEvent,
+    payload_format: str = "json",
+    payload_template: str | None = None,
+) -> bytes:
+    """Serialize `event` using a custom template (if provided) or the built-in format preset."""
     fmt = (payload_format or "json").strip().lower()
+    if payload_template and payload_template.strip():
+        cleaned = payload_template.strip()
+        ctx = _build_template_context(event)
+        if cleaned.startswith(("{", "[")):
+            rendered = _substitute_tokens(cleaned, ctx, json_escape=True)
+            return rendered.encode("utf-8")
+        rendered_text = _substitute_tokens(cleaned, ctx, json_escape=False)
+        if fmt == "slack":
+            return json.dumps({"text": rendered_text}).encode("utf-8")
+        if fmt == "discord":
+            return json.dumps({"content": rendered_text}).encode("utf-8")
+        if fmt == "teams":
+            return _build_teams_adaptive_card(event, text_override=rendered_text)
+        return json.dumps({"text": rendered_text, "event": event.model_dump(mode="json")}).encode(
+            "utf-8"
+        )
+
     if fmt == "slack":
         summary = _format_human_summary(event).replace("**", "*")
         return json.dumps({"text": summary}).encode("utf-8")
     if fmt == "discord":
         return json.dumps({"content": _format_human_summary(event)}).encode("utf-8")
     if fmt == "teams":
-        summary = _format_human_summary(event)
-        return json.dumps(
-            {
-                "type": "message",
-                "text": summary,
-                "attachments": [
-                    {
-                        "contentType": "application/vnd.microsoft.card.adaptive",
-                        "contentUrl": None,
-                        "content": {
-                            "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
-                            "type": "AdaptiveCard",
-                            "version": "1.4",
-                            "body": [
-                                {
-                                    "type": "TextBlock",
-                                    "text": summary,
-                                    "wrap": True,
-                                }
-                            ],
-                        },
-                    }
-                ],
-            }
-        ).encode("utf-8")
+        return _build_teams_adaptive_card(event)
     return event.model_dump_json().encode("utf-8")
 
 
@@ -148,7 +302,7 @@ def deliver_single_webhook(
     backoff_seconds: float = 0.05,
 ) -> WebhookDelivery:
     """Deliver `event` to a single `ProjectWebhook` with bounded retries and DB delivery log."""
-    body = format_webhook_payload(event, hook.payload_format)
+    body = format_webhook_payload(event, hook.payload_format, hook.payload_template)
     headers = {
         "Content-Type": "application/json",
         "X-Spechatch-Event": event.event,

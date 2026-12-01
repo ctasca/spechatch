@@ -412,17 +412,21 @@ class IncubatorClient:
         url: str,
         events: list[str] | None = None,
         payload_format: str = "json",
+        payload_template: str | None = None,
         secret: str | None = None,
     ) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "url": url,
+            "events": events or [],
+            "payload_format": payload_format,
+            "secret": secret,
+        }
+        if payload_template is not None:
+            payload["payload_template"] = payload_template
         result: dict[str, Any] = self._request(
             "POST",
             f"/api/spechatch/v1/projects/{project_slug}/webhooks",
-            payload={
-                "url": url,
-                "events": events or [],
-                "payload_format": payload_format,
-                "secret": secret,
-            },
+            payload=payload,
         )
         return result
 
@@ -440,6 +444,8 @@ class IncubatorClient:
         *,
         events: list[str] | None = None,
         payload_format: str | None = None,
+        payload_template: str | None = None,
+        clear_template: bool = False,
         is_active: bool | None = None,
     ) -> dict[str, Any]:
         body: dict[str, Any] = {}
@@ -447,6 +453,10 @@ class IncubatorClient:
             body["events"] = events
         if payload_format is not None:
             body["payload_format"] = payload_format
+        if payload_template is not None:
+            body["payload_template"] = payload_template
+        if clear_template:
+            body["clear_template"] = True
         if is_active is not None:
             body["is_active"] = is_active
         result: dict[str, Any] = self._request(

@@ -63,6 +63,7 @@ def test_alembic_upgrade_and_downgrade_default_prefix(
 
     wh_cols = {c["name"] for c in inspect(engine).get_columns("spechatch_project_webhooks")}
     assert "payload_format" in wh_cols
+    assert "payload_template" in wh_cols
 
     ledger_cols = {c["name"] for c in inspect(engine).get_columns("spechatch_spec_ledger")}
     assert {
@@ -76,6 +77,11 @@ def test_alembic_upgrade_and_downgrade_default_prefix(
         "last_regression_branch",
         "last_regression_test",
     }.issubset(ledger_cols)
+
+    downgrade_migrations("0006_webhook_deliveries", database_url=db_url)
+    wh_cols_006 = {c["name"] for c in inspect(engine).get_columns("spechatch_project_webhooks")}
+    assert "payload_template" not in wh_cols_006
+    assert "payload_format" in wh_cols_006
 
     downgrade_migrations("0005_project_settings", database_url=db_url)
     tables_005 = set(inspect(engine).get_table_names())

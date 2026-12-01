@@ -353,7 +353,16 @@ def upsert_roadmap(
         project_slug=project.slug,
         spec_id=row.spec_id,
         actor=principal.username,
-        data={"status": row.status, "kind": row.kind, "version": row.version},
+        data={
+            "title": row.title,
+            "kind": row.kind,
+            "status": row.status,
+            "previous_status": prev_status,
+            "version": row.version,
+            "previous_version": prev_version,
+            "tasks_done": row.tasks_done,
+            "tasks_total": row.tasks_total,
+        },
     )
     if is_new or prev_status != row.status or prev_version != row.version:
         schedule_webhook_dispatch(background_tasks, session, project.id, ev)
@@ -480,6 +489,12 @@ def abandon_spec(
         project_slug=project.slug,
         spec_id=spec_id,
         actor=principal.username,
+        data={
+            "title": row.title,
+            "kind": row.kind,
+            "status": row.status,
+            "version": row.version,
+        },
     )
     schedule_webhook_dispatch(background_tasks, session, project.id, ev)
     return to_roadmap_view(row)

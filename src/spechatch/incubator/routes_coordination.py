@@ -50,6 +50,7 @@ from spechatch.incubator.notifier import (
     WebhookValidationError,
     deliver_single_webhook,
     schedule_webhook_dispatch,
+    validate_webhook_template,
     validate_webhook_url,
 )
 from spechatch.incubator.routes_ledger import (
@@ -247,7 +248,14 @@ def approve_spec(
         spec_id=spec_id,
         actor=principal.username,
         next_action=f"Proceed past '{payload.phase}' phase",
-        data={"phase": payload.phase, "content_hash": approval.content_hash},
+        data={
+            "phase": payload.phase,
+            "content_hash": approval.content_hash,
+            "title": row.title,
+            "kind": row.kind,
+            "status": row.status,
+            "version": row.version,
+        },
     )
     schedule_webhook_dispatch(background_tasks, session, project.id, ev)
     return _to_approval_view(approval)
@@ -324,7 +332,14 @@ def revise_spec(
         spec_id=spec_id,
         actor=principal.username,
         next_action=f"Update tests and re-approve rev {next_rev}",
-        data={"rev": next_rev, "summary": payload.summary},
+        data={
+            "rev": next_rev,
+            "summary": payload.summary,
+            "title": row.title,
+            "kind": row.kind,
+            "status": row.status,
+            "version": row.version,
+        },
     )
     schedule_webhook_dispatch(background_tasks, session, project.id, ev)
     return _to_revision_view(revision)
@@ -399,7 +414,13 @@ def claim_spec(
         spec_id=spec_id,
         actor=principal.username,
         next_action="Implement and submit tests before lease expires",
-        data={"ttl_seconds": payload.ttl_seconds},
+        data={
+            "ttl_seconds": payload.ttl_seconds,
+            "title": row.title,
+            "kind": row.kind,
+            "status": row.status,
+            "version": row.version,
+        },
     )
     schedule_webhook_dispatch(background_tasks, session, project.id, ev)
     return ClaimView(
@@ -433,6 +454,12 @@ def release_claim(
         spec_id=spec_id,
         actor=principal.username,
         next_action="Spec is available for another agent or developer",
+        data={
+            "title": row.title,
+            "kind": row.kind,
+            "status": row.status,
+            "version": row.version,
+        },
     )
     schedule_webhook_dispatch(background_tasks, session, project.id, ev)
     return ClaimView(spec_id=spec_id, claimed_by=None, lease_expires_at=None, active=False)
@@ -736,6 +763,7 @@ def _to_webhook_view(row: ProjectWebhook) -> WebhookView:
         url=row.url,
         events=parse_json_list(row.events_json),
         payload_format=row.payload_format,
+        has_template=bool(row.payload_template),
         has_secret=bool(row.secret),
         is_active=row.is_active,
         created_at=row.created_at,
@@ -789,6 +817,11 @@ def create_webhook(
     project = assert_project_access(session, principal, slug, min_role="maintainer")
     try:
         validated_url = validate_webhook_url(payload.url)
+        validated_template = (
+            validate_webhook_template(payload.payload_template)
+            if payload.payload_template is not None
+            else None
+        )
     except WebhookValidationError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -801,6 +834,7 @@ def create_webhook(
         url=validated_url,
         events_json=json.dumps(payload.events),
         payload_format=payload.payload_format,
+        payload_template=validated_template,
         secret=payload.secret,
         is_active=True,
         created_at=datetime.now(UTC),
@@ -842,6 +876,16 @@ def update_webhook(
         hook.events_json = json.dumps(payload.events)
     if payload.payload_format is not None:
         hook.payload_format = payload.payload_format
+    if payload.clear_template:
+        hook.payload_template = None
+    elif payload.payload_template is not None:
+        try:
+            hook.payload_template = validate_webhook_template(payload.payload_template)
+        except WebhookValidationError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(exc),
+            ) from exc
     if payload.is_active is not None:
         hook.is_active = payload.is_active
     session.add(hook)

@@ -2,7 +2,7 @@
   <img src="media/spechatch-logo.svg" alt="spechatch — Spec-Driven Incubator" width="340" />
 </p>
 
-![Version](https://img.shields.io/badge/version-0.36.0-6366f1)
+![Version](https://img.shields.io/badge/version-0.37.0-6366f1)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
 ![Tests](https://img.shields.io/badge/tests-213%20passed-22c55e)
 [![Code style: ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
@@ -12,7 +12,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-incubator-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 ![Databases](https://img.shields.io/badge/DB-Postgres%20%7C%20MySQL%20%7C%20SQLite-336791)
 ![Locales](https://img.shields.io/badge/locales-5%20languages-8b5cf6)
-![Specs](https://img.shields.io/badge/specs-53%20verified-10b981)
+![Specs](https://img.shields.io/badge/specs-54%20verified-10b981)
 
 **Spec-Driven Development (SDD) CLI, Native MCP Server & Multi-Project Incubator Server** for human + AI agent teams.
 
@@ -592,10 +592,11 @@ Acquire, renew, or release a soft advisory TTL lease (default 30 min; `60`–`86
 - `spechatch epic status <epic_id>` — Show dynamically computed child progress (`done/total`, `active`, `ready`, `blocked`, `derived_status`).
 - `spechatch epic next <epic_id>` — List unblocked, unleased child specs ready for parallel dispatch.
 
-#### `spechatch webhook <add|list|test|toggle|deliveries|delete>`
+#### `spechatch webhook <add|list|update|test|toggle|deliveries|delete>`
 Manage project-scoped actionable webhooks on the Incubator server (dispatched asynchronously on `spec.claimed`, `spec.released`, `spec.approved`, `spec.revised`, `spec.regressed`, `spec.recovered`, `spec.abandoned`, and status/version-changing `roadmap.upserted` events):
 
-- `spechatch webhook add <url> [--events CSV] [--format json|slack|discord|teams] [--secret STR]` — Register a project webhook with optional event filtering, payload preset, and HMAC-SHA256 signing.
+- `spechatch webhook add <url> [--events CSV] [--format json|slack|discord|teams] [--template PATH] [--secret STR]` — Register a project webhook with optional event filtering, payload preset, custom local JSON/Markdown template (`{{event}}`, `{{project}}`, `{{spec_id}}`, `{{title}}`, `{{kind}}`, `{{status}}`, `{{previous_status}}`, `{{status_transition}}`, `{{version}}`, `{{actor}}`, `{{next_action}}`, `{{timestamp}}`), and HMAC-SHA256 signing.
+- `spechatch webhook update <webhook_id> [--events CSV] [--format ...] [--template PATH] [--clear-template]` — Update a webhook's events, format, or custom payload template (or revert to built-in cards with `--clear-template`).
 - `spechatch webhook list [--json]` — List project webhooks (secrets are never exposed).
 - `spechatch webhook test <webhook_id>` — Send a synchronous signed `webhook.ping` delivery and report HTTP status and latency.
 - `spechatch webhook toggle <webhook_id> --enable|--disable` — Enable or disable a webhook.
