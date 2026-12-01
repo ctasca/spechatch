@@ -66,10 +66,33 @@ def test_github_workflows_ci_and_release_are_valid() -> None:
 
     rel_on = rel.get("on") or rel.get(True)
     assert "v*.*.*" in rel_on["push"]["tags"]
-    rel_uses = [str(s.get("uses", "")) for s in rel["jobs"]["release"]["steps"] if s.get("uses")]
-    assert "actions/checkout@v7" in rel_uses
-    assert "astral-sh/setup-uv@v10.4.0" in rel_uses
-    assert "softprops/action-gh-release@v3" in rel_uses
-    rel_steps_run = "\n".join(str(s.get("run", "")) for s in rel["jobs"]["release"]["steps"])
-    assert "uv build" in rel_steps_run
-    assert "spechatch verify" in rel_steps_run
+
+    jobs = rel["jobs"]
+    assert {"build", "publish-pypi", "github-release"}.issubset(jobs.keys())
+
+    build_job = jobs["build"]
+    build_uses = [str(s.get("uses", "")) for s in build_job["steps"] if s.get("uses")]
+    assert "actions/checkout@v7" in build_uses
+    assert "astral-sh/setup-uv@v10.4.0" in build_uses
+    assert "actions/upload-artifact@v7.0.2" in build_uses
+    build_runs = "\n".join(str(s.get("run", "")) for s in build_job["steps"])
+    assert "uv build" in build_runs
+    assert "spechatch verify" in build_runs
+    assert "spechatch changelog --version" in build_runs
+
+    pypi_job = jobs["publish-pypi"]
+    assert pypi_job["needs"] == "build"
+    assert pypi_job["environment"]["name"] == "pypi"
+    assert pypi_job["permissions"]["id-token"] == "write"
+    pypi_uses = [str(s.get("uses", "")) for s in pypi_job["steps"] if s.get("uses")]
+    assert "actions/download-artifact@v8.0.2" in pypi_uses
+    assert "astral-sh/setup-uv@v10.4.0" in pypi_uses
+    pypi_runs = "\n".join(str(s.get("run", "")) for s in pypi_job["steps"])
+    assert "uv publish" in pypi_runs
+
+    gh_job = jobs["github-release"]
+    assert set(gh_job["needs"]) == {"build", "publish-pypi"}
+    assert gh_job["permissions"]["contents"] == "write"
+    gh_uses = [str(s.get("uses", "")) for s in gh_job["steps"] if s.get("uses")]
+    assert "actions/download-artifact@v8.0.2" in gh_uses
+    assert "softprops/action-gh-release@v3" in gh_uses

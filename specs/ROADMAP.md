@@ -53,6 +53,7 @@
 | `000038` | [Rich Webhook Notifications and Local Payload Templates](000038-rich-webhook-notifications-and-local-payload-templates/specification.md) | `done` | - | `0.37.0` | 4/4 | 2026-12-01 15:13 |
 | `000039` | [Multi-OS GitHub Actions CI, Release Workflow, and OSS Metadata](000039-multi-os-github-actions-ci-release-workflow-and-oss-metadata/specification.md) | `done` | - | `0.38.0` | 3/3 | 2026-12-01 15:38 |
 | `000040` | [Changelog Generator (spechatch changelog) and Node 24 CI Actions Upgrade](000040-changelog-generator-spechatch-changelog-and-node-24-ci-actio/specification.md) | `done` | - | `0.39.0` | 3/3 | 2026-12-01 16:05 |
+| `000041` | [PyPI OIDC Trusted Publishing and Automated Changelog Release Notes](000041-pypi-oidc-trusted-publishing-and-automated-changelog-release/specification.md) | `done` | - | `0.40.0` | 2/2 | 2026-12-01 16:43 |
 
 ## Bugfixes
 

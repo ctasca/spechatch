@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.40.0] - 2026-12-01
+
+### Features
+
+- **000041**: PyPI OIDC Trusted Publishing and Automated Changelog Release Notes ([000041](specs/000041-pypi-oidc-trusted-publishing-and-automated-changelog-release/specification.md))
+
 ## [0.39.1] - 2026-12-01
 
 ### Bug Fixes
