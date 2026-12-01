@@ -71,3 +71,4 @@
 | ID | Title | Status | Updated |
 | :--- | :--- | :--- | :--- |
 | `BS-0001` | [Out-of-the-Box Optional Skills and Rules Strategy](brainstorms/BS-0001-out-of-the-box-optional-skills-and-rules-strategy.md) | `done` | 2026-11-30 15:22 |
+| `BS-0002` | [First-Class Windows and PowerShell Support](brainstorms/BS-0002-first-class-windows-and-powershell-support.md) | `draft` | 2026-12-01 10:29 |
