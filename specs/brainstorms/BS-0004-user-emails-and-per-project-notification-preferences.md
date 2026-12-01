@@ -2,11 +2,11 @@
 id: BS-0004
 kind: brainstorm
 title: User Emails and Per-Project Notification Preferences
-status: draft
+status: deferred
 authors:
 - ctasca
 created: '2026-12-01 12:24'
-updated: '2026-12-01 12:24'
+updated: '2026-12-01 14:15'
 tests:
   required: false
 ---
