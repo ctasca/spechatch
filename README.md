@@ -2,9 +2,9 @@
   <img src="media/spechatch-logo.svg" alt="spechatch — Spec-Driven Incubator" width="340" />
 </p>
 
-![Version](https://img.shields.io/badge/version-0.33.0-6366f1)
+![Version](https://img.shields.io/badge/version-0.34.0-6366f1)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
-![Tests](https://img.shields.io/badge/tests-196%20passed-22c55e)
+![Tests](https://img.shields.io/badge/tests-207%20passed-22c55e)
 [![Code style: ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Type checked: mypy](https://img.shields.io/badge/type--checked-mypy-blue?logo=python&logoColor=white)](https://mypy-lang.org/)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
@@ -12,7 +12,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-incubator-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 ![Databases](https://img.shields.io/badge/DB-Postgres%20%7C%20MySQL%20%7C%20SQLite-336791)
 ![Locales](https://img.shields.io/badge/locales-5%20languages-8b5cf6)
-![Specs](https://img.shields.io/badge/specs-48%20verified-10b981)
+![Specs](https://img.shields.io/badge/specs-49%20verified-10b981)
 
 **Spec-Driven Development (SDD) CLI, Native MCP Server & Multi-Project Incubator Server** for human + AI agent teams.
 
@@ -40,7 +40,7 @@
   - [Auth, RBAC & Open Mode](#auth-rbac--open-mode)
   - [Endpoints Reference](#endpoints-reference)
 - [Docker Deployment](#docker-deployment)
-- [Development & Quality Gates (`Makefile`)](#development--quality-gates-makefile)
+- [Contributing & Roadmap](#contributing--roadmap)
 
 ---
 
@@ -49,7 +49,7 @@
 - **Zero-Ambiguity Spec Lifecycle & Ideation Promotion:** Multi-artifact specs (`specification.md`, `plan.md`, `tasks.md`) for full features, single-file stubs for `bugfix` (`BUG-*`), `hotfix` (`HF-*`), `brainstorm` (`BS-*`), `nice-to-have` (`NTH-*`), and `code-review` (`CR-*`), first-class `epic` (`E-*`) initiatives with acyclic `depends_on` DAGs, and `spechatch promote` to graduate `BS-*`/`NTH-*` ideas into full specs or epics with full `promoted_from`/`promoted_to` audit trails. Built-in BCP 47 localization (`en-US`, `es-ES`, `it-IT`, `fr-FR`, `de-DE`) keeps prose and roadmaps localized while preserving canonical English frontmatter keys and statuses.
 - **Project Constitution & 3-Tier Multi-Agent Packs:** `spechatch init --scan` and `spechatch constitute --scan` ground AI agents in your repository's real stack, test runners, and canonical command entrypoints across **Antigravity** (`.agents/`), **Cursor** (`.cursor/rules/*.mdc`), **Claude Code** (`.claude/skills/` + managed `CLAUDE.md`), **Codex** (managed `AGENTS.md`), and **VS Code / GitHub Copilot** (`.github/skills/`, `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md`). Browse and toggle 20 bundled packs (Core, Tier 1 Methodology, Tier 2 Stack-Detected Tooling) plus **Tier 3 Custom/Team packs** from `.spechatch/packs/` or shared directories (`agents.pack_dirs`).
 - **Native MCP Server (`[mcp]` extra) & Auto-Sync:** `spechatch mcp` exposes **14 SDD tools** and **3 live resources** (`spechatch://constitution`, `spechatch://roadmap`, `spechatch://config`) over `stdio` or `streamable-http`. Setting `SPECHATCH_INCUBATOR_AUTO_SYNC=true` enables automatic Incubator sync across both CLI commands (with `--local` opt-out) and MCP tools, falling back gracefully with a warning when offline.
-- **Developer Ergonomics (`doctor`, Autocompletion, `man` Pages & `sh-*` Shortcuts):** Single-command workspace audit (`spechatch doctor`), zero-dependency native shell autocompletion (`spechatch completion <zsh|bash|fish> --install` with live spec-ID completion), grouped `--help`, dynamically generated Unix `man` pages (`spechatch man [COMMAND] --install`), and `spechatch create makefile` for low-typing `make sh-*` wrappers.
+- **Developer Ergonomics (`doctor`, Autocompletion, `man` Pages & `sh-*` Shortcuts):** Single-command workspace audit (`spechatch doctor`), zero-dependency native shell autocompletion (`spechatch completion <zsh|bash|fish|powershell> --install` with live spec-ID completion), grouped `--help`, dynamically generated Unix `man` pages (`spechatch man [COMMAND] --install`), and `spechatch create makefile` / `spechatch create justfile` for low-typing `sh-*` wrappers across macOS, Linux, and Windows.
 - **Deterministic Validation & Pre-Commit Drift Guard:** `spechatch test`, `spechatch test run`, and `spechatch verify --staged` enforce frontmatter schemas, Clarify ambiguity gates (`[NEEDS CLARIFICATION]`), dead test-link detection, non-empty JUnit execution (`executed_count > 0`), roadmap sync, and `files:`/`contracts:` spec-to-implementation drift checks (`mode: advisory | strict`).
 - **Multi-Project Incubator Server (`[incubator]` & `[mysql]` extras):** FastAPI + SQLModel + Alembic supporting Neon/PostgreSQL, MySQL 8+/MariaDB 10.6+ (`[mysql]`), and local SQLite with `SPECHATCH_TABLE_PREFIX`, live DB healthchecks (`SELECT 1`), Argon2id users, SHA-256 `shk_*` API keys (`actor_type: human | agent | ci`), project RBAC, atomic monotonic IDs (`Idempotency-Key`), human-only checkpoint approvals, living revisions with Change Deltas, soft advisory TTL leases, Epics DAG roll-up, live SSE streams, JUnit CI regression attribution (`health: healthy | regressed`), and HMAC-SHA256 signed filtered webhooks.
 - **Project-Scoped Local & Global Secrets:** `spechatch secret` manages `0600`-permissioned `.env` stores (`~/.config/spechatch/.env` with `SPECHATCH_<SECRET_PREFIX>_<KEY>` isolation + `.spechatch/.env` auto-gitignored overrides that keep `.spechatch/templates/` and `.spechatch/packs/` committable) and automatically trims stray outer whitespace on write.
@@ -77,6 +77,20 @@ Or install globally as a CLI tool:
 uv tool install .
 # With all optional extras (Incubator + MCP + MySQL/MariaDB):
 uv tool install ".[incubator,mcp,mysql]"
+```
+
+**Windows (PowerShell):**
+
+```powershell
+# Install uv (if not already installed)
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+
+# Install spechatch with all extras
+uv tool install ".[incubator,mcp,mysql]"
+
+# Optional: native PowerShell autocompletion & cross-platform justfile shortcuts
+spechatch completion powershell --install
+spechatch create justfile
 ```
 
 ---
@@ -316,6 +330,15 @@ args = ["run", "--extra", "mcp", "spechatch", "mcp"]
 # For global ~/.codex/config.toml, use absolute uv path and add "--directory", "/path/to/your/repo"
 ```
 
+**Windows Global MCP Config Paths:**
+- **Antigravity:** `%USERPROFILE%\.gemini\antigravity\mcp_config.json` (or portable workspace plugin at `.agents/plugins/spechatch/`)
+- **VS Code (Copilot):** `%APPDATA%\Code\User\mcp.json` (or portable `.vscode/mcp.json` using `${workspaceFolder}`)
+- **Cursor:** `%USERPROFILE%\.cursor\mcp.json` (or portable `.cursor/mcp.json`)
+- **Claude Code:** `%USERPROFILE%\.claude.json` (or portable `.mcp.json`)
+- **Codex CLI:** `%USERPROFILE%\.codex\config.toml` (or portable `.codex/config.toml`)
+- **Windsurf:** `%USERPROFILE%\.codeium\windsurf\mcp_config.json`
+- *(On Windows, `uv` installs to `%USERPROFILE%\.local\bin\uv.exe`; JSON configs accept either escaped backslashes `C:\\Users\\...\\repo` or forward slashes `C:/Users/.../repo`, and `"command": "uv"` works portably across OSes when `uv` is on `PATH`.)*
+
 ---
 
 ### Project & Agent Setup
@@ -362,6 +385,19 @@ Generate a standalone `Makefile` (or non-destructively append/update a managed b
 | `--local-only` | Include only standalone Local SDD shortcuts (omit Incubator targets). |
 | `--append` | Append or idempotently update the managed `# --- spechatch:begin ---` block inside an existing `Makefile`. |
 | `--force` | Overwrite an existing `Makefile` completely. |
+
+#### `spechatch create justfile`
+Generate a cross-platform `justfile` (or non-destructively append/update a managed block in an existing `justfile`/`Justfile`) with `set windows-shell := ["powershell.exe", "-NoLogo", "-Command"]` and `sh-*` recipes for macOS, Linux, and Windows.
+
+| Option | Description |
+| :--- | :--- |
+| `--dir PATH` | Target directory where the `justfile` will be created (defaults to project root). |
+| `--output PATH` | Output filename or path (defaults to `justfile` inside `--dir`). |
+| `--runner CMD` | Override the `spechatch` command prefix (auto-detects `uv run spechatch` or `spechatch`). |
+| `--local-only` | Include only standalone Local SDD recipes (omit Incubator recipes). |
+| `--append` | Append or idempotently update the managed `# --- spechatch:begin ---` block inside an existing `justfile`. |
+| `--force` | Overwrite an existing `justfile` completely. |
+| `--dry-run` | Preview the rendered `justfile` without writing to disk. |
 
 #### `spechatch skills` / `spechatch rules` / `spechatch agents`
 Manage bundled SDD skills (3 core + 4 optional methodology skills: `spechatch-code-review`, `spechatch-bug-triage`, `spechatch-safe-refactor`, `spechatch-security-review`), rule packs (4 core + 5 methodology: `conventional-commits`, `tdd-first`, `security-hygiene`, `sql-migrations`, `docs-sync` + 4 tooling: `python-uv`, `typescript-strict`, `go-standard`, `rust-cargo`), canonical command entrypoint rules, and multi-agent mirrors across Antigravity (`.agents/`), Cursor (`.cursor/rules/*.mdc`), Claude Code (`.claude/skills/*/SKILL.md` + managed `CLAUDE.md` block), and Codex (managed `AGENTS.md` block). All Tier 1/2 packs are localized across all 5 BCP 47 locales.
@@ -764,20 +800,7 @@ docker run --rm -p 8787:8787 \
 
 ---
 
-## Development & Quality Gates (`Makefile`)
+## Contributing & Roadmap
 
-Always run project tasks through the canonical `Makefile` targets:
-
-```bash
-make lint                # uv run --all-extras ruff check & ruff format --check
-make format              # Auto-fix lint issues and format code
-make typecheck           # uv run --all-extras mypy src/spechatch
-make test                # uv run --all-extras pytest
-make check               # Full quality gate: lint + typecheck + test
-make bump-version        # Bump SemVer across pyproject.toml, uv.lock, and README.md (PART=patch|minor|major)
-make build-wheel         # Build Python wheel distribution
-make refresh-completion  # Reinstall and reload local zsh autocompletion
-make sh-help             # List all low-typing spechatch `sh-*` Makefile shortcuts
-```
-
-For the live, auto-generated list of all completed and in-progress specs, see [specs/ROADMAP.md](./specs/ROADMAP.md).
+- For local development setup, quality gates (`Makefile` / `uv`), and contribution guidelines, see [CONTRIBUTING.md](./CONTRIBUTING.md).
+- For the live, auto-generated list of all completed and in-progress specs, see [specs/ROADMAP.md](./specs/ROADMAP.md).

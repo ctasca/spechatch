@@ -2,15 +2,15 @@
 id: BS-0002
 kind: brainstorm
 title: First-Class Windows and PowerShell Support
-status: draft
+status: done
 authors:
 - ctasca
 created: 2026-12-01 10:29
-updated: 2026-12-01 10:51
+updated: 2026-12-01 11:22
 tests:
   required: false
+promoted_to: '000035'
 ---
-
 # BS-0002 — First-Class Windows and PowerShell Support
 
 ## 1. Problem
@@ -83,3 +83,5 @@ Pursue **Option B (Full First-Class Windows & Windows-IDE Support)**, sequenced 
 - ~~Should we also add a Windows-native task runner generator?~~ **Decided:** Support both `Makefile` and `justfile` (`spechatch create justfile` + `scanner.py` detection); skip `.ps1` wrappers.
 - ~~Should `spechatch completion powershell --install` append a dot-source line to `$PROFILE` automatically or only print the snippet (matching `zsh`/`bash` behavior)?~~ **Decided:** Write `spechatch.ps1` and print the `$PROFILE` snippet only (never silently mutate user dotfiles).
 - ~~Should `spechatch doctor` on Windows check PowerShell version (`5.1` vs `7+`) and warn if `PYTHONUTF8` is unset?~~ **Decided:** Do not warn unconditionally on `PYTHONUTF8`; check actual `sys.stdout.encoding` on Windows and warn only when non-UTF-8 (e.g., `cp1252`), suggesting Windows Terminal / PowerShell 7+ (`pwsh`) or `PYTHONUTF8=1`.
+
+> Promoted to `000035` ([specs/000035-first-class-windows-and-powershell-support/specification.md](specs/000035-first-class-windows-and-powershell-support/specification.md)) on 2026-12-01 11:22.

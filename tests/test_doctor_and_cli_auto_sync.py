@@ -126,3 +126,44 @@ def test_cli_auto_sync_graceful_fallback_and_local_opt_out(
     # 6. Explicit `--remote` still hard-fails when unreachable
     rc_strict_remote = run_cli(["roadmap", "sync", "--remote"], cwd=repo, global_env=global_env)
     assert rc_strict_remote == 1
+
+
+def test_doctor_windows_mode_checks_powershell_and_console_encoding(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = tmp_path / "win_repo"
+    repo.mkdir()
+    assert run_cli(["init", "--project", "winproj"], cwd=repo) == 0
+    assert run_cli(["constitute"], cwd=repo) == 0
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
+
+    # Non-UTF-8 console encoding -> warns on console, man=n/a on Windows, hints powershell completion
+    report_cp1252 = run_doctor(
+        repo,
+        global_env=tmp_path / "missing.env",
+        skip_remote=True,
+        is_windows=True,
+        stdout_encoding="cp1252",
+    )
+    checks = {c.name: c for c in report_cp1252.checks}
+    assert checks["shell-docs"].status == "warn"
+    assert "man=n/a (Windows" in checks["shell-docs"].summary
+    assert "spechatch completion powershell --install" in (checks["shell-docs"].hint or "")
+    assert checks["console"].status == "warn"
+    assert "cp1252" in checks["console"].summary
+
+    # Install PowerShell completion + UTF-8 console -> both shell-docs and console are ok
+    ps_path = tmp_path / "Documents" / "PowerShell" / "Completions" / "spechatch.ps1"
+    ps_path.parent.mkdir(parents=True, exist_ok=True)
+    ps_path.write_text("# ps completion\n", encoding="utf-8")
+
+    report_utf8 = run_doctor(
+        repo,
+        global_env=tmp_path / "missing.env",
+        skip_remote=True,
+        is_windows=True,
+        stdout_encoding="utf-8",
+    )
+    checks_utf8 = {c.name: c for c in report_utf8.checks}
+    assert checks_utf8["shell-docs"].status == "ok"
+    assert checks_utf8["console"].status == "ok"

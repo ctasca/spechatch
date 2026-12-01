@@ -47,6 +47,7 @@
 | `000032` | [Native VS Code and GitHub Copilot Agent Sync Target](000032-native-vs-code-and-github-copilot-agent-sync-target/specification.md) | `done` | - | `0.31.0` | 3/3 | 2026-12-01 09:47 |
 | `000033` | [Bundled SemVer Versioning Skill and Script Rename](000033-bundled-semver-versioning-skill-and-script-rename/specification.md) | `done` | - | `0.32.0` | 4/4 | 2026-12-01 10:06 |
 | `000034` | [Bundled Acceptance Criteria Rule Pack](000034-bundled-acceptance-criteria-rule-pack/specification.md) | `done` | - | `0.33.0` | 4/4 | 2026-12-01 11:13 |
+| `000035` | [First-Class Windows and PowerShell Support](000035-first-class-windows-and-powershell-support/specification.md) | `done` | - | `0.34.0` | 6/6 | 2026-12-01 11:44 |
 
 ## Bugfixes
 
@@ -73,4 +74,4 @@
 | ID | Title | Status | Updated |
 | :--- | :--- | :--- | :--- |
 | `BS-0001` | [Out-of-the-Box Optional Skills and Rules Strategy](brainstorms/BS-0001-out-of-the-box-optional-skills-and-rules-strategy.md) | `done` | 2026-11-30 15:22 |
-| `BS-0002` | [First-Class Windows and PowerShell Support](brainstorms/BS-0002-first-class-windows-and-powershell-support.md) | `draft` | 2026-12-01 10:51 |
+| `BS-0002` | [First-Class Windows and PowerShell Support](brainstorms/BS-0002-first-class-windows-and-powershell-support.md) | `done` | 2026-12-01 11:22 |

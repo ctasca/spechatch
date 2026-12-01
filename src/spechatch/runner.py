@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import shlex
 import subprocess
@@ -76,6 +77,45 @@ def parse_junit_counts(xml_path: Path) -> tuple[int, int]:
     return total_tests, total_failed
 
 
+def quote_command_arg(arg: str, *, is_windows: bool | None = None) -> str:
+    """Quote a single CLI argument safely for POSIX or Windows shells."""
+    windows = (os.name == "nt") if is_windows is None else is_windows
+    if windows:
+        return subprocess.list2cmdline([arg])
+    return shlex.quote(arg)
+
+
+def split_command_args(cmd_str: str, *, is_windows: bool | None = None) -> list[str]:
+    """Split a command string into argv tokens without corrupting Windows backslashes."""
+    windows = (os.name == "nt") if is_windows is None else is_windows
+    if not windows:
+        return shlex.split(cmd_str, posix=True)
+
+    tokens: list[str] = []
+    current: list[str] = []
+    in_quotes = False
+    i = 0
+    n = len(cmd_str)
+    while i < n:
+        ch = cmd_str[i]
+        if ch == '"':
+            if in_quotes and i + 1 < n and cmd_str[i + 1] == '"':
+                current.append('"')
+                i += 2
+                continue
+            in_quotes = not in_quotes
+        elif ch.isspace() and not in_quotes:
+            if current:
+                tokens.append("".join(current))
+                current = []
+        else:
+            current.append(ch)
+        i += 1
+    if current:
+        tokens.append("".join(current))
+    return tokens
+
+
 def _run_linked_tests(
     spec: SpecRecord,
     config: ProjectConfig,
@@ -99,12 +139,12 @@ def _run_linked_tests(
 
         with tempfile.TemporaryDirectory() as tmpdir:
             report_path = Path(tmpdir) / f"{runner_name}.xml"
-            targets_str = " ".join(shlex.quote(t) for t in targets)
+            targets_str = " ".join(quote_command_arg(t) for t in targets)
             cmd_str = runner_cfg.command.replace("{targets}", targets_str).replace(
-                "{report}", str(report_path)
+                "{report}", quote_command_arg(str(report_path))
             )
             res = subprocess.run(
-                shlex.split(cmd_str),
+                split_command_args(cmd_str),
                 cwd=cwd,
                 capture_output=True,
                 text=True,

@@ -97,3 +97,26 @@ def test_scan_node_and_binary_resilience(tmp_path: Path) -> None:
     assert "React" in scan.frameworks
     assert "vitest" in scan.detected_runners
     assert scan.detected_entrypoints == []
+
+
+def test_scan_detects_justfile_entrypoints(tmp_path: Path) -> None:
+    (tmp_path / "justfile").write_text(
+        'set windows-shell := ["powershell.exe", "-NoLogo", "-Command"]\n'
+        "test:\n"
+        "    uv run pytest\n"
+        "lint:\n"
+        "    uv run ruff check\n"
+        "check:\n"
+        "    just lint && just test\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    scan = scan_repository(tmp_path)
+    just_eps = [ep for ep in scan.detected_entrypoints if ep.name == "just"]
+    assert len(just_eps) == 1
+    ep = just_eps[0]
+    assert ep.file == "justfile"
+    assert ep.invoke == "just {target}"
+    assert "test" in ep.targets
+    assert "lint" in ep.targets
+    assert ep.targets["check"].require_confirmation is True

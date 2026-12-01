@@ -72,7 +72,7 @@ def test_bash_completion_passes_syntax_check(tmp_path: Path) -> None:
 
 def test_unsupported_shell_raises() -> None:
     with pytest.raises(CompletionError, match="Unsupported shell"):
-        render_completion_script(build_parser(), "powershell")
+        render_completion_script(build_parser(), "csh")
     with pytest.raises(CompletionError, match="Unsupported shell"):
         default_completion_path("tcsh")
 
@@ -110,3 +110,24 @@ def test_cli_completion_stdout_and_install(
     install_out = capsys.readouterr().out
     assert "Installed fish completion script" in install_out
     assert (tmp_path / "spechatch.fish").exists()
+
+
+def test_powershell_completion_script_and_install_prints_profile_snippet(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    rc_stdout = run_cli(["completion", "powershell"], cwd=tmp_path)
+    assert rc_stdout == 0
+    script = capsys.readouterr().out
+    assert "Register-ArgumentCompleter -Native -CommandName spechatch" in script
+    assert "_Get-SpechatchSpecIds" in script
+    assert "justfile" in script
+
+    rc_install = run_cli(
+        ["completion", "powershell", "--install", "--dir", str(tmp_path)], cwd=tmp_path
+    )
+    assert rc_install == 0
+    installed = tmp_path / "spechatch.ps1"
+    assert installed.is_file()
+    out = capsys.readouterr().out
+    assert "$PROFILE" in out
+    assert str(installed) in out

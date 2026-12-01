@@ -20,6 +20,7 @@ from spechatch.config import (
 )
 
 _MAKEFILE_TARGET_RE = re.compile(r"^([a-zA-Z0-9][a-zA-Z0-9_.-]*)\s*:(?![=:])")
+_JUSTFILE_RECIPE_RE = re.compile(r"^@?([a-zA-Z0-9][a-zA-Z0-9_.-]*)(?:\s+[^:=]+)?\s*:(?!=)")
 _KNOWN_MAKE_TARGETS: dict[str, tuple[str, bool]] = {
     "check": ("Run full quality gate (lint, typecheck, test)", True),
     "test": ("Run test suite", False),
@@ -222,6 +223,53 @@ def _scan_makefile(root: Path, result: RepoScanResult) -> None:
     )
 
 
+def _scan_justfile(root: Path, result: RepoScanResult) -> None:
+    just_file: str | None = None
+    just_text: str | None = None
+    for candidate in ("justfile", "Justfile"):
+        text = _read_text_safe(root / candidate)
+        if text is not None:
+            just_file = candidate
+            just_text = text
+            break
+    if just_file is None or just_text is None:
+        return
+
+    targets: dict[str, CommandTargetConfig] = {}
+    for line in just_text.splitlines():
+        if line.startswith(("\t", " ", "#", "[", "set ", "export ", "alias ", "import ")):
+            continue
+        match = _JUSTFILE_RECIPE_RE.match(line)
+        if not match:
+            continue
+        name = match.group(1)
+        if name in ("help", "default"):
+            continue
+        desc, require_conf = _KNOWN_MAKE_TARGETS.get(name, ("", False))
+        targets[name] = CommandTargetConfig(
+            description=desc,
+            require_confirmation=require_conf,
+        )
+
+    forbid_raw: list[str] = []
+    if "pytest" in result.detected_runners:
+        forbid_raw.append("pytest")
+    if "lint" in targets:
+        forbid_raw.append("ruff")
+    if "typecheck" in targets:
+        forbid_raw.append("mypy")
+
+    result.detected_entrypoints.append(
+        CommandEntrypointConfig(
+            name="just",
+            file=just_file,
+            invoke="just {target}",
+            forbid_raw=forbid_raw,
+            targets=targets,
+        )
+    )
+
+
 def _scan_specs_layout(root: Path, result: RepoScanResult) -> None:
     if (root / "specs").is_dir():
         result.existing_specs_dir = "specs"
@@ -240,6 +288,7 @@ def scan_repository(root: Path) -> RepoScanResult:
     _scan_node(resolved, result)
     _scan_go_and_rust(resolved, result)
     _scan_makefile(resolved, result)
+    _scan_justfile(resolved, result)
     _scan_specs_layout(resolved, result)
 
     return result

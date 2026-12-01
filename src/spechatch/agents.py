@@ -738,7 +738,7 @@ def _write_managed_file(
     if not path.exists():
         if not dry_run:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(content, encoding="utf-8")
+            path.write_text(content, encoding="utf-8", newline="\n")
         diff = _compute_diff("", content, path) if show_diff else None
         return SyncItemResult(path=path, action="create", diff=diff)
 
@@ -750,7 +750,7 @@ def _write_managed_file(
         return SyncItemResult(path=path, action="skipped_unmanaged")
 
     if not dry_run:
-        path.write_text(content, encoding="utf-8")
+        path.write_text(content, encoding="utf-8", newline="\n")
     diff = _compute_diff(existing, content, path) if show_diff else None
     return SyncItemResult(path=path, action="update", diff=diff)
 
@@ -916,7 +916,7 @@ def sync_rules(
             if not mdc_path.exists():
                 if not effective_dry_run:
                     cursor_dir.mkdir(parents=True, exist_ok=True)
-                    mdc_path.write_text(md_content, encoding="utf-8")
+                    mdc_path.write_text(md_content, encoding="utf-8", newline="\n")
                 diff = _compute_diff("", md_content, mdc_path) if show_diff else None
                 report.items.append(SyncItemResult(path=mdc_path, action="create", diff=diff))
             else:
@@ -925,7 +925,7 @@ def sync_rules(
                     report.items.append(SyncItemResult(path=mdc_path, action="unchanged"))
                 else:
                     if not effective_dry_run:
-                        mdc_path.write_text(md_content, encoding="utf-8")
+                        mdc_path.write_text(md_content, encoding="utf-8", newline="\n")
                     diff = _compute_diff(existing_mdc, md_content, mdc_path) if show_diff else None
                     report.items.append(SyncItemResult(path=mdc_path, action="update", diff=diff))
 
@@ -1213,7 +1213,7 @@ def add_agent_packs(
                 added.append(name)
 
     if added:
-        config_path.write_text(render_project_config_yaml(config), encoding="utf-8")
+        config_path.write_text(render_project_config_yaml(config), encoding="utf-8", newline="\n")
     return config, added, already
 
 
@@ -1276,5 +1276,5 @@ def remove_agent_packs(
             not_enabled.append(name)
 
     if removed:
-        config_path.write_text(render_project_config_yaml(config), encoding="utf-8")
+        config_path.write_text(render_project_config_yaml(config), encoding="utf-8", newline="\n")
     return config, removed, not_enabled

@@ -240,11 +240,11 @@ def create_makefile(
                 if end_after < len(existing) and existing[end_after] == "\n":
                     end_after += 1
                 updated = existing[:begin_idx] + block + existing[end_after:]
-                target.write_text(updated, encoding="utf-8")
+                target.write_text(updated, encoding="utf-8", newline="\n")
                 return target, "updated"
 
             separator = "" if not existing else ("\n" if existing.endswith("\n") else "\n\n")
-            target.write_text(existing + separator + block, encoding="utf-8")
+            target.write_text(existing + separator + block, encoding="utf-8", newline="\n")
             return target, "appended"
 
         if not force:
@@ -253,9 +253,9 @@ def create_makefile(
                 "spechatch block, or --force to overwrite."
             )
 
-        target.write_text(block, encoding="utf-8")
+        target.write_text(block, encoding="utf-8", newline="\n")
         return target, "overwritten"
 
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(block, encoding="utf-8")
+    target.write_text(block, encoding="utf-8", newline="\n")
     return target, "created"

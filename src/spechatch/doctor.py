@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 from typing import Literal
 
@@ -211,7 +212,22 @@ def _check_secrets(
     )
 
 
-def _check_shell_docs() -> DoctorCheck:
+def _check_shell_docs(*, is_windows: bool = False) -> DoctorCheck:
+    if is_windows:
+        ps_installed = _safe_is_file(default_completion_path("powershell"))
+        if ps_installed:
+            return DoctorCheck(
+                name="shell-docs",
+                status="ok",
+                summary="completions=powershell, man=n/a (Windows)",
+            )
+        return DoctorCheck(
+            name="shell-docs",
+            status="warn",
+            summary="completions=none, man=n/a (Windows; use 'spechatch <cmd> --help')",
+            hint="Optional ergonomics: spechatch completion powershell --install",
+        )
+
     installed_completions = [
         shell for shell in ("zsh", "bash", "fish") if _safe_is_file(default_completion_path(shell))
     ]
@@ -242,6 +258,23 @@ def _check_shell_docs() -> DoctorCheck:
         name="shell-docs",
         status="ok",
         summary=", ".join(parts),
+    )
+
+
+def _check_windows_console(*, stdout_encoding: str | None) -> DoctorCheck:
+    enc = stdout_encoding or getattr(sys.stdout, "encoding", None) or "utf-8"
+    normalized = enc.lower().replace("-", "").replace("_", "")
+    if "utf8" in normalized:
+        return DoctorCheck(
+            name="console",
+            status="ok",
+            summary=f"encoding={enc}",
+        )
+    return DoctorCheck(
+        name="console",
+        status="warn",
+        summary=f"Non-UTF-8 Windows console encoding ({enc})",
+        hint="Use Windows Terminal / PowerShell 7+ (pwsh) or set PYTHONUTF8=1 for full Unicode output.",
     )
 
 
@@ -291,9 +324,12 @@ def run_doctor(
     skip_remote: bool = False,
     timeout: float = 5.0,
     strict: bool = False,
+    is_windows: bool | None = None,
+    stdout_encoding: str | None = None,
 ) -> DoctorReport:
     """Run all workspace diagnostic checks and return a structured `DoctorReport`."""
     resolved_cwd = cwd.resolve()
+    windows = (os.name == "nt") if is_windows is None else is_windows
     settings = load_settings(cwd=resolved_cwd, global_env=global_env)
     effective_cfg_path = config_path or (
         settings.config if settings.config.is_absolute() else resolved_cwd / settings.config
@@ -312,7 +348,9 @@ def run_doctor(
         checks.append(_check_git_hooks(resolved_cwd))
 
     checks.append(_check_secrets(resolved_cwd, global_env=global_env, settings=settings))
-    checks.append(_check_shell_docs())
+    checks.append(_check_shell_docs(is_windows=windows))
+    if windows:
+        checks.append(_check_windows_console(stdout_encoding=stdout_encoding))
     if not skip_remote:
         checks.append(_check_incubator(settings, timeout=timeout))
 

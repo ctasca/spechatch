@@ -385,14 +385,14 @@ def create_spec(
     folder_or_stem = spec_id if spec_id.startswith("DRAFT-") else f"{spec_id}-{slug}"
     if "" in rendered:
         target_file = base_dir / f"{folder_or_stem}.md"
-        target_file.write_text(rendered[""], encoding="utf-8")
+        target_file.write_text(rendered[""], encoding="utf-8", newline="\n")
         spec_path = target_file
         primary_file = target_file
     else:
         spec_dir = base_dir / folder_or_stem
         spec_dir.mkdir(parents=True, exist_ok=True)
         for filename, content in rendered.items():
-            (spec_dir / filename).write_text(content, encoding="utf-8")
+            (spec_dir / filename).write_text(content, encoding="utf-8", newline="\n")
         spec_path = spec_dir
         primary_file = spec_dir / next(iter(rendered.keys()))
 
@@ -441,9 +441,13 @@ def rewrite_spec_id_on_disk(
             fm["updated"] = datetime.now().strftime("%Y-%m-%d %H:%M")
             dumped = yaml.safe_dump(fm, sort_keys=False, allow_unicode=True).strip()
             updated_body = body.replace(f"# {old_id}", f"# {new_id}")
-            md_file.write_text(f"---\n{dumped}\n---\n{updated_body}", encoding="utf-8")
+            md_file.write_text(
+                f"---\n{dumped}\n---\n{updated_body}", encoding="utf-8", newline="\n"
+            )
         else:
-            md_file.write_text(text.replace(f"# {old_id}", f"# {new_id}"), encoding="utf-8")
+            md_file.write_text(
+                text.replace(f"# {old_id}", f"# {new_id}"), encoding="utf-8", newline="\n"
+            )
 
     # Update cross-references (`depends_on` / `epic_id`) in all other specs
     for other in all_specs:
@@ -464,7 +468,9 @@ def rewrite_spec_id_on_disk(
                 changed = True
             if changed:
                 dumped = yaml.safe_dump(fm, sort_keys=False, allow_unicode=True).strip()
-                other.primary_file.write_text(f"---\n{dumped}\n---\n{body}", encoding="utf-8")
+                other.primary_file.write_text(
+                    f"---\n{dumped}\n---\n{body}", encoding="utf-8", newline="\n"
+                )
 
     updated_rec, err = _parse_spec_file(new_primary, new_path)
     if err is not None or updated_rec is None:
@@ -505,7 +511,7 @@ def append_revision_delta(
 
     block = "\n".join(lines).rstrip() + "\n"
     sep = "" if text.endswith("\n") else "\n"
-    spec.primary_file.write_text(text + sep + block, encoding="utf-8")
+    spec.primary_file.write_text(text + sep + block, encoding="utf-8", newline="\n")
 
 
 PROMOTABLE_KINDS: tuple[str, ...] = ("brainstorm", "nice-to-have")

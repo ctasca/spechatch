@@ -209,9 +209,9 @@ class SpechatchMCPToolset:
         items = []
         for s in filtered:
             try:
-                rel = str(s.path.relative_to(self.cwd))
+                rel = s.path.relative_to(self.cwd).as_posix()
             except ValueError:
-                rel = str(s.path)
+                rel = s.path.as_posix()
             items.append(
                 {
                     "id": s.id,
@@ -321,9 +321,9 @@ class SpechatchMCPToolset:
                 warning = f"Created local spec but failed to upsert roadmap: {exc}"
 
         try:
-            rel_path = str(record.path.relative_to(self.cwd))
+            rel_path = record.path.relative_to(self.cwd).as_posix()
         except ValueError:
-            rel_path = str(record.path)
+            rel_path = record.path.as_posix()
 
         payload: dict[str, Any] = {
             "id": record.id,
@@ -426,9 +426,9 @@ class SpechatchMCPToolset:
             locale=active_locale,
         )
         try:
-            rel_path = str(roadmap_path.relative_to(self.cwd))
+            rel_path = roadmap_path.relative_to(self.cwd).as_posix()
         except ValueError:
-            rel_path = str(roadmap_path)
+            rel_path = roadmap_path.as_posix()
 
         result: dict[str, Any] = {
             "path": rel_path,

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import shlex
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
@@ -11,6 +10,7 @@ from pathlib import Path
 from pydantic import BaseModel, Field
 
 from spechatch.config import ProjectConfig
+from spechatch.runner import quote_command_arg
 from spechatch.specs import SpecRecord
 
 
@@ -223,7 +223,7 @@ def run_configured_runners(
             report_path = tmp_root / f"{runner_name}.xml"
             cmd_str = (
                 runner_cfg.command.replace("{targets}", "")
-                .replace("{report}", shlex.quote(str(report_path)))
+                .replace("{report}", quote_command_arg(str(report_path)))
                 .strip()
             )
             proc = subprocess.run(

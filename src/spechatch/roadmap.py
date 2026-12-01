@@ -240,6 +240,6 @@ def sync_roadmap(
 
     if changed and not dry_run:
         roadmap_path.parent.mkdir(parents=True, exist_ok=True)
-        roadmap_path.write_text(expected, encoding="utf-8")
+        roadmap_path.write_text(expected, encoding="utf-8", newline="\n")
 
     return roadmap_path, changed, diff_text

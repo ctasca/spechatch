@@ -6,6 +6,7 @@ import argparse
 import getpass
 import glob
 import json
+import os
 import sys
 from collections.abc import Sequence
 from importlib.metadata import PackageNotFoundError, version
@@ -58,6 +59,7 @@ from spechatch.junit import (
     parse_junit_files,
     run_configured_runners,
 )
+from spechatch.justfile_gen import JustfileGenError, create_justfile
 from spechatch.makefile_gen import MakefileGenError, create_makefile
 from spechatch.manpage import (
     COMMAND_DOCS,
@@ -710,8 +712,38 @@ def _cmd_create(args: argparse.Namespace, cwd: Path, *, global_env: Path | None 
         print(f"Makefile {action} at {rel} (run 'make sh-help' to list shortcuts).")
         return 0
 
+    if args.subcommand == "justfile":
+        try:
+            out_path, action, content = create_justfile(
+                cwd,
+                directory=args.dir,
+                output_path=args.output,
+                runner=args.runner,
+                include_incubator=not args.local_only,
+                append=args.append,
+                force=args.force,
+                dry_run=args.dry_run,
+            )
+        except JustfileGenError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+        try:
+            rel = out_path.relative_to(cwd.resolve())
+        except ValueError:
+            rel = out_path
+        if args.dry_run:
+            print(f"[dry-run] justfile would be {action} at {rel}:\n")
+            print(content)
+        else:
+            print(f"justfile {action} at {rel} (run 'just sh-help' to list recipes).")
+        return 0
+
     if args.subcommand != "blueprint":
-        print("Error: specify 'blueprint' or 'makefile' after 'spechatch create'.", file=sys.stderr)
+        print(
+            "Error: specify 'blueprint', 'makefile', or 'justfile' after 'spechatch create'.",
+            file=sys.stderr,
+        )
         return 1
 
     project_name: str | None = None
@@ -1967,6 +1999,7 @@ def _cmd_doctor(args: argparse.Namespace, cwd: Path, *, global_env: Path | None 
         skip_remote=bool(args.skip_remote),
         timeout=float(args.timeout),
         strict=bool(args.strict),
+        stdout_encoding=_ORIGINAL_STDOUT_ENCODING,
     )
     if args.as_json:
         print(json.dumps(report.model_dump(), indent=2))
@@ -2363,6 +2396,49 @@ def build_parser() -> argparse.ArgumentParser:
         "--force",
         action="store_true",
         help="Overwrite an existing Makefile completely.",
+    )
+
+    jf_parser = create_sub.add_parser(
+        "justfile",
+        help="Generate or append a cross-platform justfile with sh-* spechatch recipes.",
+    )
+    jf_parser.add_argument(
+        "--dir",
+        default=None,
+        metavar="PATH",
+        help="Target directory where the justfile will be created (defaults to project root).",
+    )
+    jf_parser.add_argument(
+        "--output",
+        default=None,
+        metavar="PATH",
+        help="Output filename or path (defaults to justfile inside --dir).",
+    )
+    jf_parser.add_argument(
+        "--runner",
+        default=None,
+        metavar="CMD",
+        help="Override spechatch command prefix (auto-detects 'uv run spechatch' or 'spechatch').",
+    )
+    jf_parser.add_argument(
+        "--local-only",
+        action="store_true",
+        help="Include only standalone Local SDD recipes (omit Incubator recipes).",
+    )
+    jf_parser.add_argument(
+        "--append",
+        action="store_true",
+        help="Non-destructively append or update the managed spechatch block in an existing justfile.",
+    )
+    jf_parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite an existing justfile completely.",
+    )
+    jf_parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Preview the rendered justfile without writing to disk.",
     )
 
     skills_parser = subparsers.add_parser(
@@ -2915,6 +2991,28 @@ def run_cli(
     return 0
 
 
+_ORIGINAL_STDOUT_ENCODING: str | None = None
+
+
+def configure_windows_stdio(*, is_windows: bool | None = None) -> str | None:
+    """Safely reconfigure stdout/stderr to UTF-8 on Windows while preserving original encoding."""
+    global _ORIGINAL_STDOUT_ENCODING
+    if _ORIGINAL_STDOUT_ENCODING is None:
+        _ORIGINAL_STDOUT_ENCODING = getattr(sys.stdout, "encoding", None)
+    windows = (os.name == "nt") if is_windows is None else is_windows
+    if not windows:
+        return _ORIGINAL_STDOUT_ENCODING
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            try:
+                reconfigure(encoding="utf-8", errors="replace")
+            except (AttributeError, ValueError, OSError):
+                pass
+    return _ORIGINAL_STDOUT_ENCODING
+
+
 def main() -> None:
     """Console script entrypoint."""
+    configure_windows_stdio()
     raise SystemExit(run_cli())
