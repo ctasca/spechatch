@@ -26,7 +26,7 @@ AVAILABLE_TARGETS: tuple[str, ...] = (
 )
 
 CatalogKind = Literal["skill", "rule_pack"]
-CatalogTier = Literal["core", "methodology", "tooling"]
+CatalogTier = Literal["core", "methodology", "tooling", "custom"]
 
 
 @dataclass(frozen=True)
@@ -175,6 +175,121 @@ _LOCALIZED_RULE_PACKS: dict[str, str] = {
     entry.name: entry.summary for entry in RULE_PACK_CATALOG if entry.tier != "core"
 }
 
+
+def _safe_pack_name(name: str) -> bool:
+    return bool(name) and "/" not in name and "\\" not in name and name not in (".", "..")
+
+
+def _resolve_pack_dirs(config: ProjectConfig, cwd: Path) -> list[Path]:
+    resolved: list[Path] = []
+    for raw in config.agents.pack_dirs:
+        if not raw or not raw.strip():
+            continue
+        p = Path(raw).expanduser()
+        candidate = p.resolve() if p.is_absolute() else (cwd / p).resolve()
+        if candidate.is_dir() and candidate not in resolved:
+            resolved.append(candidate)
+    return resolved
+
+
+def _extract_frontmatter_summary(text: str, fallback: str) -> str:
+    if text.startswith("---\n"):
+        end_idx = text.find("\n---\n", 4)
+        if end_idx != -1:
+            fm_block = text[4:end_idx]
+            for line in fm_block.splitlines():
+                stripped = line.strip()
+                if stripped.lower().startswith("description:"):
+                    val = stripped[len("description:") :].strip().strip('"').strip("'")
+                    if val:
+                        return val
+    return fallback
+
+
+def _substitute_pack_tokens(text: str, config: ProjectConfig) -> str:
+    tokens = {
+        "{{project}}": config.project,
+        "{{specs_dir}}": config.paths.specs_dir,
+        "{{constitution_file}}": config.paths.constitution_file,
+        "{{roadmap_file}}": config.paths.roadmap_file,
+        "{{locale}}": config.locale,
+        "{{mode}}": config.mode,
+    }
+    rendered = text
+    for token, value in tokens.items():
+        rendered = rendered.replace(token, value)
+    return rendered
+
+
+def _ensure_managed_marker(text: str) -> str:
+    if MANAGED_MARKER in text:
+        return text if text.endswith("\n") else text + "\n"
+    if text.startswith("---\n"):
+        end_idx = text.find("\n---\n", 4)
+        if end_idx != -1:
+            head = text[: end_idx + 5]
+            rest = text[end_idx + 5 :].lstrip("\n")
+            out = f"{head}{MANAGED_MARKER}\n\n{rest}"
+            return out if out.endswith("\n") else out + "\n"
+    out = f"{MANAGED_MARKER}\n\n{text}"
+    return out if out.endswith("\n") else out + "\n"
+
+
+def discover_custom_packs(
+    config: ProjectConfig,
+    cwd: Path,
+) -> tuple[dict[str, Path], dict[str, list[Path]]]:
+    """Discover custom skills (`skills/<name>/SKILL.md`) and rule packs (`rules/<name>.md` or `rules/<name>/*.md`).
+
+    Earlier entries in `config.agents.pack_dirs` take precedence over later ones.
+    """
+    custom_skills: dict[str, Path] = {}
+    custom_rule_packs: dict[str, list[Path]] = {}
+
+    for pack_dir in _resolve_pack_dirs(config, cwd):
+        skills_root = pack_dir / "skills"
+        if skills_root.is_dir():
+            for child in sorted(skills_root.iterdir()):
+                if not child.is_dir() or not _safe_pack_name(child.name):
+                    continue
+                skill_md = child / "SKILL.md"
+                if skill_md.is_file() and child.name not in custom_skills:
+                    try:
+                        skill_md.resolve().relative_to(pack_dir)
+                    except ValueError:
+                        continue
+                    custom_skills[child.name] = skill_md
+
+        rules_root = pack_dir / "rules"
+        if rules_root.is_dir():
+            for child in sorted(rules_root.iterdir()):
+                if child.is_file() and child.suffix == ".md":
+                    pack_name = child.stem
+                    if not _safe_pack_name(pack_name) or pack_name in custom_rule_packs:
+                        continue
+                    try:
+                        child.resolve().relative_to(pack_dir)
+                    except ValueError:
+                        continue
+                    custom_rule_packs[pack_name] = [child]
+                elif child.is_dir() and _safe_pack_name(child.name):
+                    if child.name in custom_rule_packs:
+                        continue
+                    md_files: list[Path] = []
+                    for md in sorted(child.glob("*.md")):
+                        if not md.is_file():
+                            continue
+                        try:
+                            md.resolve().relative_to(pack_dir)
+                        except ValueError:
+                            continue
+                        md_files.append(md)
+                    if md_files:
+                        custom_rule_packs[child.name] = md_files
+
+    return custom_skills, custom_rule_packs
+
+
 SyncAction = Literal["create", "update", "unchanged", "delete", "skipped_unmanaged"]
 FileStatus = Literal["synced", "drifted", "missing", "unmanaged"]
 
@@ -315,8 +430,21 @@ If the CLI is unavailable:
 """
 
 
-def render_skill(name: str, config: ProjectConfig, *, locale: str | None = None) -> str:
-    """Render a bundled skill's SKILL.md content parameterized from ProjectConfig."""
+def render_skill(
+    name: str,
+    config: ProjectConfig,
+    *,
+    locale: str | None = None,
+    cwd: Path | None = None,
+) -> str:
+    """Render a bundled or custom skill's SKILL.md content parameterized from ProjectConfig."""
+    if not _safe_pack_name(name):
+        raise AgentSyncError(f"Invalid skill name '{name}'.")
+    if cwd is not None:
+        custom_skills, _ = discover_custom_packs(config, cwd)
+        if name in custom_skills:
+            raw = custom_skills[name].read_text(encoding="utf-8")
+            return _ensure_managed_marker(_substitute_pack_tokens(raw, config))
     if name == "spechatch-driven-development":
         return _render_skill_sdd(config)
     if name == "spechatch-context":
@@ -456,9 +584,25 @@ Keep the application SemVer version synchronized across manifests before committ
 
 
 def render_rule_pack(
-    pack: str, config: ProjectConfig, *, locale: str | None = None
+    pack: str,
+    config: ProjectConfig,
+    *,
+    locale: str | None = None,
+    cwd: Path | None = None,
 ) -> dict[str, str]:
-    """Render all rule files belonging to a named rule pack."""
+    """Render all rule files belonging to a named bundled or custom rule pack."""
+    if not _safe_pack_name(pack):
+        raise AgentSyncError(f"Invalid rule pack name '{pack}'.")
+    if cwd is not None:
+        _, custom_packs = discover_custom_packs(config, cwd)
+        if pack in custom_packs:
+            rendered_custom: dict[str, str] = {}
+            for md_file in custom_packs[pack]:
+                raw = md_file.read_text(encoding="utf-8")
+                rendered_custom[md_file.name] = _ensure_managed_marker(
+                    _substitute_pack_tokens(raw, config)
+                )
+            return rendered_custom
     if pack == "spechatch-core":
         return {
             "spechatch-spec-first.md": _render_rule_spec_first(config),
@@ -645,7 +789,7 @@ def sync_skills(
     report = SyncReport()
     # Validate all skill names even if targets are disabled.
     rendered: dict[str, str] = {
-        skill_name: render_skill(skill_name, config) for skill_name in config.agents.skills
+        skill_name: render_skill(skill_name, config, cwd=cwd) for skill_name in config.agents.skills
     }
 
     effective_dry_run = dry_run or show_diff
@@ -670,10 +814,10 @@ def sync_skills(
     return report
 
 
-def _desired_managed_rules(config: ProjectConfig) -> dict[str, str]:
+def _desired_managed_rules(config: ProjectConfig, cwd: Path | None = None) -> dict[str, str]:
     rules: dict[str, str] = {}
     for pack in config.agents.rule_packs:
-        rules.update(render_rule_pack(pack, config))
+        rules.update(render_rule_pack(pack, config, cwd=cwd))
     entrypoints_rule = render_command_entrypoints_rule(config)
     if entrypoints_rule is not None:
         rules["spechatch-command-entrypoints.md"] = entrypoints_rule
@@ -690,7 +834,7 @@ def sync_rules(
 ) -> SyncReport:
     """Render and sync configured rule packs + command entrypoints, and mirror to Cursor."""
     report = SyncReport()
-    desired_rules = _desired_managed_rules(config)
+    desired_rules = _desired_managed_rules(config, cwd=cwd)
     effective_dry_run = dry_run or show_diff
 
     rules_dir = cwd / ".agents" / "rules"
@@ -790,7 +934,7 @@ def list_skills(config: ProjectConfig, cwd: Path) -> list[AgentAssetStatus]:
 
     for root in roots:
         for skill_name in config.agents.skills:
-            expected = render_skill(skill_name, config)
+            expected = render_skill(skill_name, config, cwd=cwd)
             path = root / skill_name / "SKILL.md"
             statuses.append(
                 AgentAssetStatus(
@@ -805,7 +949,7 @@ def list_skills(config: ProjectConfig, cwd: Path) -> list[AgentAssetStatus]:
 
 def list_rules(config: ProjectConfig, cwd: Path) -> list[AgentAssetStatus]:
     """Inspect status of all configured managed rules across enabled targets."""
-    desired = _desired_managed_rules(config)
+    desired = _desired_managed_rules(config, cwd=cwd)
     statuses: list[AgentAssetStatus] = []
 
     rules_dir = cwd / ".agents" / "rules"
@@ -861,13 +1005,37 @@ def list_catalog(
     *,
     kind_filter: Literal["all", "skill", "rule_pack"] = "all",
     tier_filter: CatalogTier | None = None,
+    config: ProjectConfig | None = None,
+    cwd: Path | None = None,
 ) -> list[CatalogEntry]:
-    """Return catalog entries filtered by kind and optional tier."""
+    """Return catalog entries (built-in + optional custom packs) filtered by kind and tier."""
     entries: list[CatalogEntry] = []
+    custom_skills: dict[str, Path] = {}
+    custom_packs: dict[str, list[Path]] = {}
+    if config is not None and cwd is not None:
+        custom_skills, custom_packs = discover_custom_packs(config, cwd)
+
     if kind_filter in ("all", "skill"):
-        entries.extend(SKILL_CATALOG)
+        for entry in SKILL_CATALOG:
+            if entry.name not in custom_skills:
+                entries.append(entry)
+        for name, skill_path in sorted(custom_skills.items()):
+            raw = skill_path.read_text(encoding="utf-8")
+            summary = _extract_frontmatter_summary(raw, f"Custom skill ({skill_path.parent.name})")
+            entries.append(CatalogEntry(name=name, kind="skill", tier="custom", summary=summary))
+
     if kind_filter in ("all", "rule_pack"):
-        entries.extend(RULE_PACK_CATALOG)
+        for entry in RULE_PACK_CATALOG:
+            if entry.name not in custom_packs:
+                entries.append(entry)
+        for name, md_files in sorted(custom_packs.items()):
+            first_raw = md_files[0].read_text(encoding="utf-8")
+            fallback = f"Custom rule pack ({len(md_files)} file(s))"
+            summary = _extract_frontmatter_summary(first_raw, fallback)
+            entries.append(
+                CatalogEntry(name=name, kind="rule_pack", tier="custom", summary=summary)
+            )
+
     if tier_filter is not None:
         entries = [e for e in entries if e.tier == tier_filter]
     return entries
@@ -878,12 +1046,18 @@ def add_agent_packs(
     names: list[str],
     *,
     kind_filter: Literal["all", "skill", "rule_pack"] = "all",
+    cwd: Path | None = None,
 ) -> tuple[ProjectConfig, list[str], list[str]]:
-    """Add bundled skills and/or rule packs to `spechatch.project.yml` idempotently.
+    """Add bundled or custom skills/rule packs to `spechatch.project.yml` idempotently.
 
     Returns `(updated_config, added_names, already_present_names)`.
     """
     config = load_project_config(config_path)
+    effective_cwd = cwd or config_path.parent
+    custom_skills, custom_packs = discover_custom_packs(config, effective_cwd)
+    all_skills = set(AVAILABLE_SKILLS) | set(custom_skills.keys())
+    all_packs = set(AVAILABLE_RULE_PACKS) | set(custom_packs.keys())
+
     added: list[str] = []
     already: list[str] = []
 
@@ -891,16 +1065,16 @@ def add_agent_packs(
         name = raw_name.strip()
         if not name:
             continue
-        is_skill = name in AVAILABLE_SKILLS
-        is_pack = name in AVAILABLE_RULE_PACKS
+        is_skill = name in all_skills
+        is_pack = name in all_packs
 
         if kind_filter == "skill" and not is_skill:
             raise AgentSyncError(
-                f"Unknown skill '{name}'. Available skills: {', '.join(AVAILABLE_SKILLS)}"
+                f"Unknown skill '{name}'. Available skills: {', '.join(sorted(all_skills))}"
             )
         if kind_filter == "rule_pack" and not is_pack:
             raise AgentSyncError(
-                f"Unknown rule pack '{name}'. Available rule packs: {', '.join(AVAILABLE_RULE_PACKS)}"
+                f"Unknown rule pack '{name}'. Available rule packs: {', '.join(sorted(all_packs))}"
             )
         if not is_skill and not is_pack:
             raise AgentSyncError(
@@ -930,12 +1104,18 @@ def remove_agent_packs(
     names: list[str],
     *,
     kind_filter: Literal["all", "skill", "rule_pack"] = "all",
+    cwd: Path | None = None,
 ) -> tuple[ProjectConfig, list[str], list[str]]:
-    """Remove bundled skills and/or rule packs from `spechatch.project.yml`.
+    """Remove bundled or custom skills/rule packs from `spechatch.project.yml`.
 
     Returns `(updated_config, removed_names, not_enabled_names)`.
     """
     config = load_project_config(config_path)
+    effective_cwd = cwd or config_path.parent
+    custom_skills, custom_packs = discover_custom_packs(config, effective_cwd)
+    all_skills = set(AVAILABLE_SKILLS) | set(custom_skills.keys())
+    all_packs = set(AVAILABLE_RULE_PACKS) | set(custom_packs.keys())
+
     removed: list[str] = []
     not_enabled: list[str] = []
 
@@ -943,16 +1123,16 @@ def remove_agent_packs(
         name = raw_name.strip()
         if not name:
             continue
-        is_skill = name in AVAILABLE_SKILLS
-        is_pack = name in AVAILABLE_RULE_PACKS
+        is_skill = name in all_skills
+        is_pack = name in all_packs
 
         if kind_filter == "skill" and not is_skill and name not in config.agents.skills:
             raise AgentSyncError(
-                f"Unknown skill '{name}'. Available skills: {', '.join(AVAILABLE_SKILLS)}"
+                f"Unknown skill '{name}'. Available skills: {', '.join(sorted(all_skills))}"
             )
         if kind_filter == "rule_pack" and not is_pack and name not in config.agents.rule_packs:
             raise AgentSyncError(
-                f"Unknown rule pack '{name}'. Available rule packs: {', '.join(AVAILABLE_RULE_PACKS)}"
+                f"Unknown rule pack '{name}'. Available rule packs: {', '.join(sorted(all_packs))}"
             )
         if (
             not is_skill

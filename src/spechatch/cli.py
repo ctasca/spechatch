@@ -296,6 +296,7 @@ def _cmd_agent_group(
     if action == "catalog":
         enabled_skills: set[str] = set()
         enabled_packs: set[str] = set()
+        cfg_for_cat = None
         if config_path.is_file():
             try:
                 cfg_for_cat = load_project_config(config_path)
@@ -303,7 +304,12 @@ def _cmd_agent_group(
                 enabled_packs = set(cfg_for_cat.agents.rule_packs)
             except ConfigError:
                 pass
-        entries = list_catalog(kind_filter=kind_filter, tier_filter=args.tier)
+        entries = list_catalog(
+            kind_filter=kind_filter,
+            tier_filter=args.tier,
+            config=cfg_for_cat,
+            cwd=cwd,
+        )
         if not entries:
             print("No matching catalog entries.")
             return 0
@@ -330,7 +336,7 @@ def _cmd_agent_group(
     try:
         if action == "add":
             config, added, already = add_agent_packs(
-                config_path, args.names, kind_filter=kind_filter
+                config_path, args.names, kind_filter=kind_filter, cwd=cwd
             )
             if added:
                 print(f"Added to {config_path.name}: {', '.join(added)}")
@@ -347,7 +353,7 @@ def _cmd_agent_group(
 
         if action == "remove":
             config, removed, not_enabled = remove_agent_packs(
-                config_path, args.names, kind_filter=kind_filter
+                config_path, args.names, kind_filter=kind_filter, cwd=cwd
             )
             if removed:
                 print(f"Removed from {config_path.name}: {', '.join(removed)}")
@@ -1757,9 +1763,9 @@ def _add_list_sync_subparsers(parent: argparse.ArgumentParser, label: str) -> No
     cat_p = sub.add_parser("catalog", help=f"Browse available bundled {label} by tier.")
     cat_p.add_argument(
         "--tier",
-        choices=("core", "methodology", "tooling"),
+        choices=("core", "methodology", "tooling", "custom"),
         default=None,
-        help="Optional tier filter (core, methodology, or tooling).",
+        help="Optional tier filter (core, methodology, tooling, or custom).",
     )
     add_p = sub.add_parser(
         "add", help=f"Enable one or more bundled {label} in spechatch.project.yml."

@@ -181,6 +181,7 @@ class AgentsConfig(BaseModel):
         ]
     )
     rule_packs: list[str] = Field(default_factory=lambda: ["spechatch-core"])
+    pack_dirs: list[str] = Field(default_factory=lambda: [".spechatch/packs"])
 
 
 class CommandTargetConfig(BaseModel):

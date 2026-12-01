@@ -2,9 +2,9 @@
   <img src="media/spechatch-logo.svg" alt="spechatch — Spec-Driven Incubator" width="340" />
 </p>
 
-![Version](https://img.shields.io/badge/version-0.29.0-6366f1)
+![Version](https://img.shields.io/badge/version-0.30.0-6366f1)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
-![Tests](https://img.shields.io/badge/tests-190%20passed-22c55e)
+![Tests](https://img.shields.io/badge/tests-193%20passed-22c55e)
 [![Code style: ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Type checked: mypy](https://img.shields.io/badge/type--checked-mypy-blue?logo=python&logoColor=white)](https://mypy-lang.org/)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
@@ -12,7 +12,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-incubator-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 ![Databases](https://img.shields.io/badge/DB-Postgres%20%7C%20MySQL%20%7C%20SQLite-336791)
 ![Locales](https://img.shields.io/badge/locales-5%20languages-8b5cf6)
-![Specs](https://img.shields.io/badge/specs-41%20verified-10b981)
+![Specs](https://img.shields.io/badge/specs-42%20verified-10b981)
 
 **Spec-Driven Development (SDD) CLI, Native MCP Server & Multi-Project Incubator Server** for human + AI agent teams.
 
@@ -274,7 +274,7 @@ Generate a standalone `Makefile` (or non-destructively append/update a managed b
 #### `spechatch skills` / `spechatch rules` / `spechatch agents`
 Manage bundled SDD skills (3 core + 4 optional methodology skills: `spechatch-code-review`, `spechatch-bug-triage`, `spechatch-safe-refactor`, `spechatch-security-review`), rule packs (4 core + 5 methodology: `conventional-commits`, `tdd-first`, `security-hygiene`, `sql-migrations`, `docs-sync` + 4 tooling: `python-uv`, `typescript-strict`, `go-standard`, `rust-cargo`), canonical command entrypoint rules, and multi-agent mirrors across Antigravity (`.agents/`), Cursor (`.cursor/rules/*.mdc`), Claude Code (`.claude/skills/*/SKILL.md` + managed `CLAUDE.md` block), and Codex (managed `AGENTS.md` block). All Tier 1/2 packs are localized across all 5 BCP 47 locales.
 
-- `spechatch <skills|rules|agents> catalog [--tier core|methodology|tooling]` — Browse all bundled skills and rule packs by tier with enabled status.
+- `spechatch <skills|rules|agents> catalog [--tier core|methodology|tooling|custom]` — Browse all bundled and Tier 3 custom/team skills and rule packs (`agents.pack_dirs`, default `[".spechatch/packs"]`) with enabled status.
 - `spechatch <skills|rules|agents> add <NAME...> [--sync]` — Enable bundled skills/rule packs in `spechatch.project.yml` (and optionally sync immediately with `--sync`).
 - `spechatch <skills|rules|agents> remove <NAME...>` — Disable bundled skills/rule packs in `spechatch.project.yml`.
 - `spechatch <skills|rules|agents> list` — Show sync status (`synced`, `drifted`, `missing`, `unmanaged`).
@@ -516,6 +516,7 @@ agents:
   targets: [antigravity, cursor]   # Supports: antigravity, cursor, claude, codex
   skills: [spechatch-driven-development, spechatch-context, spechatch-sync-cursor]
   rule_packs: [spechatch-core]
+  pack_dirs: [.spechatch/packs]    # Optional repo-local or shared team skill/rule pack dirs
 
 commands:
   strict: true

@@ -114,17 +114,24 @@ def _read_env_file(path: Path) -> tuple[list[str], dict[str, str]]:
     return lines, entries
 
 
-_GLOBAL_DIR_GITIGNORE = "# Created by spechatch automatically.\n*\n"
-_LOCAL_DIR_GITIGNORE = "# Created by spechatch automatically.\n*\n!templates/\n!templates/**\n"
+_AUTO_GITIGNORE_HEADER = "# Created by spechatch automatically."
+_GLOBAL_DIR_GITIGNORE = f"{_AUTO_GITIGNORE_HEADER}\n*\n"
+_LOCAL_DIR_GITIGNORE = (
+    f"{_AUTO_GITIGNORE_HEADER}\n*\n!templates/\n!templates/**\n!packs/\n!packs/**\n"
+)
 
 
 def _ensure_dir_gitignore(directory: Path) -> None:
-    """Create a self-contained `.gitignore` inside a secrets directory if missing."""
+    """Create (or upgrade auto-generated) `.gitignore` inside a secrets directory."""
     gitignore_path = directory / ".gitignore"
+    expected = _LOCAL_DIR_GITIGNORE if directory.name == ".spechatch" else _GLOBAL_DIR_GITIGNORE
     if gitignore_path.exists():
+        if directory.name == ".spechatch":
+            existing = gitignore_path.read_text(encoding="utf-8")
+            if existing.startswith(_AUTO_GITIGNORE_HEADER) and "!packs/" not in existing:
+                gitignore_path.write_text(expected, encoding="utf-8")
         return
-    content = _LOCAL_DIR_GITIGNORE if directory.name == ".spechatch" else _GLOBAL_DIR_GITIGNORE
-    gitignore_path.write_text(content, encoding="utf-8")
+    gitignore_path.write_text(expected, encoding="utf-8")
 
 
 def _write_env_lines(path: Path, lines: list[str]) -> None:
