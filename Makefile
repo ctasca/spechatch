@@ -44,7 +44,7 @@ check: lint typecheck test
 
 bump-version:
 	@printf "$(BLUE)==> Bumping version across manifests...$(RESET)\n"
-	uv run python scripts/bump_version.py $(if $(VERSION),$(VERSION),$(if $(PART),$(PART),patch))
+	uv run python scripts/bump_semver_version.py $(if $(VERSION),$(VERSION),$(if $(PART),$(PART),patch))
 
 build-wheel:
 	@printf "$(BLUE)==> Building spechatch Python wheel in $(WHEELS_DIR)/...$(RESET)\n"

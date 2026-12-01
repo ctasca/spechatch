@@ -83,6 +83,12 @@ SKILL_CATALOG: tuple[CatalogEntry, ...] = (
         tier="methodology",
         summary="Security review checklist (secrets, authn/authz, input validation, exposure).",
     ),
+    CatalogEntry(
+        name="spechatch-semver",
+        kind="skill",
+        tier="methodology",
+        summary="Semantic Versioning (PATCH/MINOR/MAJOR) bump workflow, manifest sync, and pre-commit check.",
+    ),
 )
 
 RULE_PACK_CATALOG: tuple[CatalogEntry, ...] = (
@@ -139,6 +145,12 @@ RULE_PACK_CATALOG: tuple[CatalogEntry, ...] = (
         kind="rule_pack",
         tier="methodology",
         summary="Keep README.md, .env.example, and API/CLI docs synchronized with code changes.",
+    ),
+    CatalogEntry(
+        name="always-bump-semver",
+        kind="rule_pack",
+        tier="methodology",
+        summary="Always bump SemVer before git commit by triggering the spechatch-semver skill.",
     ),
     CatalogEntry(
         name="python-uv",
@@ -454,7 +466,15 @@ def render_skill(
         return _render_skill_sync_cursor(config)
     if name in _LOCALIZED_SKILLS:
         active_locale = locale or config.locale
-        body = t(f"skill.{name}.body", locale=active_locale, project=config.project)
+        bump_cmd, _ = _find_entrypoint_command(config, "bump-version", "make bump-version")
+        check_cmd, _ = _find_entrypoint_command(config, "check", "make check")
+        body = t(
+            f"skill.{name}.body",
+            locale=active_locale,
+            project=config.project,
+            bump_cmd=bump_cmd,
+            check_cmd=check_cmd,
+        )
         description = _LOCALIZED_SKILLS[name]
         return f"""---
 name: {name}
@@ -618,7 +638,15 @@ def render_rule_pack(
         return {"spechatch-release.md": _render_rule_release(config)}
     if pack in _LOCALIZED_RULE_PACKS:
         active_locale = locale or config.locale
-        body = t(f"rule.{pack}.body", locale=active_locale, project=config.project)
+        bump_cmd, _ = _find_entrypoint_command(config, "bump-version", "make bump-version")
+        check_cmd, _ = _find_entrypoint_command(config, "check", "make check")
+        body = t(
+            f"rule.{pack}.body",
+            locale=active_locale,
+            project=config.project,
+            bump_cmd=bump_cmd,
+            check_cmd=check_cmd,
+        )
         content = f"""---
 trigger: always_on
 ---
@@ -626,7 +654,12 @@ trigger: always_on
 
 {body}
 """
-        return {f"spechatch-{pack}.md": content}
+        filename = (
+            "spechatch-always-bump-semver-version.md"
+            if pack == "always-bump-semver"
+            else f"spechatch-{pack}.md"
+        )
+        return {filename: content}
 
     available = ", ".join(AVAILABLE_RULE_PACKS)
     raise AgentSyncError(f"Unknown rule pack '{pack}'. Available packs: {available}")

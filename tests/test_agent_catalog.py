@@ -29,9 +29,11 @@ from spechatch.i18n import SUPPORTED_LOCALES
 
 
 def test_catalog_contains_all_core_methodology_and_tooling_entries() -> None:
-    assert len(SKILL_CATALOG) == 7
-    assert len(RULE_PACK_CATALOG) == 13
-    assert len(list_catalog(kind_filter="all")) == 20
+    assert len(SKILL_CATALOG) == 8
+    assert len(RULE_PACK_CATALOG) == 14
+    assert len(list_catalog(kind_filter="all")) == 22
+    assert "spechatch-semver" in AVAILABLE_SKILLS
+    assert "always-bump-semver" in AVAILABLE_RULE_PACKS
     assert len(list_catalog(tier_filter="tooling")) == 4
     assert {e.name for e in list_catalog(tier_filter="tooling")} == {
         "python-uv",
@@ -67,6 +69,18 @@ def test_localized_optional_pack_uses_target_language() -> None:
 
     rule_de = render_rule_pack("python-uv", default_project_config("acme", locale="de-DE"))
     assert "Verwende `uv`" in rule_de["spechatch-python-uv.md"]
+
+    semver_en = render_skill("spechatch-semver", default_project_config("acme", locale="en-US"))
+    assert "make bump-version" in semver_en
+    assert "make check" in semver_en
+    assert "PATCH" in semver_en and "MINOR" in semver_en and "MAJOR" in semver_en
+
+    bump_rule = render_rule_pack(
+        "always-bump-semver", default_project_config("acme", locale="en-US")
+    )
+    assert "spechatch-always-bump-semver-version.md" in bump_rule
+    assert "spechatch-semver" in bump_rule["spechatch-always-bump-semver-version.md"]
+    assert "make bump-version" in bump_rule["spechatch-always-bump-semver-version.md"]
 
 
 def test_add_and_remove_agent_packs_idempotent_and_validated(tmp_path: Path) -> None:

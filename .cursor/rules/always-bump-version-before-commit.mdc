@@ -14,7 +14,7 @@ Always bump the application version number before making any git commit.
   - `make bump-version PART=minor` (for minor bumps)
   - `make bump-version PART=major` (for major bumps)
   - `make bump-version VERSION=x.y.z` (for explicit target version)
-- The bump script (`scripts/bump_version.py` via `make bump-version`) automatically synchronizes:
+- The bump script (`scripts/bump_semver_version.py` via `make bump-version`) automatically synchronizes:
   1. `pyproject.toml`: Updates `version = "<new_version>"`.
   2. `uv.lock`: Runs `uv sync` to update the lockfile.
   3. `README.md`: Updates version badge `![Version](https://img.shields.io/badge/version-<new_version>-6366f1)`.
