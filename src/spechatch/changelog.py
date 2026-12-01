@@ -1,0 +1,271 @@
+"""Deterministic Keep a Changelog generator from spechatch spec frontmatter."""
+
+from __future__ import annotations
+
+import os
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from spechatch.agents import MANAGED_MARKER
+from spechatch.config import ProjectConfig
+from spechatch.specs import SpecRecord, discover_specs
+
+_SEMVER_RE = re.compile(
+    r"^v?(?P<major>0|[1-9]\d*)\.(?P<minor>0|[1-9]\d*)\.(?P<patch>0|[1-9]\d*)"
+    r"(?:-(?P<pre>[0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$"
+)
+_DATE_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})")
+
+_FEATURE_KINDS: frozenset[str] = frozenset({"spec", "epic"})
+_FIX_KINDS: frozenset[str] = frozenset({"bugfix", "hotfix"})
+
+
+class ChangelogError(Exception):
+    """Raised when changelog generation fails (e.g. requested version not found)."""
+
+
+@dataclass(frozen=True)
+class ChangelogEntry:
+    """Single spec entry in a changelog release."""
+
+    spec_id: str
+    kind: str
+    title: str
+    status: str
+    section: str
+    link: str
+    date: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "spec_id": self.spec_id,
+            "kind": self.kind,
+            "title": self.title,
+            "status": self.status,
+            "section": self.section,
+            "link": self.link,
+            "date": self.date,
+        }
+
+
+@dataclass(frozen=True)
+class ChangelogRelease:
+    """Grouped changelog entries for a single SemVer release."""
+
+    version: str
+    date: str | None
+    entries: tuple[ChangelogEntry, ...] = field(default_factory=tuple)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "version": self.version,
+            "date": self.date,
+            "entries": [e.to_dict() for e in self.entries],
+        }
+
+
+@dataclass(frozen=True)
+class ChangelogReport:
+    """Structured changelog across all (or filtered) releases plus optional unreleased items."""
+
+    project: str
+    versions: tuple[ChangelogRelease, ...] = field(default_factory=tuple)
+    unreleased: tuple[ChangelogEntry, ...] = field(default_factory=tuple)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "project": self.project,
+            "versions": [r.to_dict() for r in self.versions],
+            "unreleased": [e.to_dict() for e in self.unreleased],
+        }
+
+
+def _normalize_version(raw: str) -> str:
+    cleaned = raw.strip()
+    if cleaned.startswith(("v", "V")) and len(cleaned) > 1 and cleaned[1].isdigit():
+        return cleaned[1:]
+    return cleaned
+
+
+def parse_semver_key(version: str) -> tuple[int, int, int, int, int, str]:
+    """Return a sort key that orders valid SemVer descending when reversed.
+
+    Stable releases sort higher than pre-releases of the same `(major, minor, patch)`.
+    Non-SemVer strings sort after valid SemVer strings by lexical order.
+    """
+    match = _SEMVER_RE.match(version.strip())
+    if not match:
+        return (0, 0, 0, 0, 0, version.strip())
+    major = int(match.group("major"))
+    minor = int(match.group("minor"))
+    patch = int(match.group("patch"))
+    pre = match.group("pre")
+    is_stable = 1 if pre is None else 0
+    return (1, major, minor, patch, is_stable, pre or "")
+
+
+def _extract_date(spec: SpecRecord) -> str | None:
+    for candidate in (spec.updated, spec.created):
+        if not candidate:
+            continue
+        match = _DATE_RE.match(candidate.strip())
+        if match:
+            return match.group(1)
+    return None
+
+
+def _section_for_kind(kind: str) -> str:
+    if kind in _FEATURE_KINDS:
+        return "Features"
+    if kind in _FIX_KINDS:
+        return "Bug Fixes"
+    return "Other"
+
+
+def _relative_link(base_dir: Path, target_file: Path) -> str:
+    rel = os.path.relpath(target_file.resolve(), base_dir.resolve())
+    return Path(rel).as_posix()
+
+
+def _status_category(config: ProjectConfig, status: str) -> str:
+    defn = config.statuses.definitions.get(status)
+    return defn.category if defn is not None else "open"
+
+
+def build_changelog(
+    config: ProjectConfig,
+    cwd: Path,
+    *,
+    version: str | None = None,
+    include_unreleased: bool = False,
+    base_dir: Path | None = None,
+) -> ChangelogReport:
+    """Build a deterministic `ChangelogReport` from specs discovered on disk."""
+    specs, _ = discover_specs(config, cwd)
+    link_base = (base_dir or cwd).resolve()
+
+    by_version: dict[str, list[ChangelogEntry]] = {}
+    unreleased_entries: list[ChangelogEntry] = []
+
+    for spec in specs:
+        category = _status_category(config, spec.status)
+        if category == "closed":
+            continue
+
+        entry = ChangelogEntry(
+            spec_id=spec.id,
+            kind=spec.kind,
+            title=spec.title,
+            status=spec.status,
+            section=_section_for_kind(spec.kind),
+            link=_relative_link(link_base, spec.primary_file),
+            date=_extract_date(spec),
+        )
+
+        if category == "complete" and spec.version and spec.version.strip():
+            ver = _normalize_version(spec.version)
+            by_version.setdefault(ver, []).append(entry)
+        elif include_unreleased and category != "complete":
+            unreleased_entries.append(entry)
+
+    section_rank = {"Features": 0, "Bug Fixes": 1, "Other": 2}
+
+    if version is not None:
+        target_ver = _normalize_version(version)
+        if target_ver not in by_version:
+            raise ChangelogError(f"No completed specs found for version '{target_ver}'.")
+        selected_versions = [target_ver]
+    else:
+        selected_versions = sorted(by_version.keys(), key=parse_semver_key, reverse=True)
+
+    releases: list[ChangelogRelease] = []
+    for ver in selected_versions:
+        entries = sorted(
+            by_version[ver],
+            key=lambda e: (section_rank.get(e.section, 99), e.spec_id),
+        )
+        dates = [e.date for e in entries if e.date]
+        release_date = max(dates) if dates else None
+        releases.append(
+            ChangelogRelease(
+                version=ver,
+                date=release_date,
+                entries=tuple(entries),
+            )
+        )
+
+    unreleased_sorted = tuple(
+        sorted(
+            unreleased_entries,
+            key=lambda e: (section_rank.get(e.section, 99), e.spec_id),
+        )
+    )
+
+    return ChangelogReport(
+        project=config.project,
+        versions=tuple(releases),
+        unreleased=unreleased_sorted if version is None else (),
+    )
+
+
+def _render_entries(entries: tuple[ChangelogEntry, ...]) -> list[str]:
+    lines: list[str] = []
+    for section in ("Features", "Bug Fixes", "Other"):
+        group = [e for e in entries if e.section == section]
+        if not group:
+            continue
+        lines.append(f"### {section}")
+        lines.append("")
+        for entry in group:
+            lines.append(f"- **{entry.spec_id}**: {entry.title} ([{entry.spec_id}]({entry.link}))")
+        lines.append("")
+    return lines
+
+
+def render_changelog_markdown(
+    report: ChangelogReport,
+    *,
+    single_version: bool = False,
+) -> str:
+    """Render a `ChangelogReport` as Keep a Changelog Markdown."""
+    lines: list[str] = []
+    if not single_version:
+        lines.extend(
+            [
+                "# Changelog",
+                "",
+                MANAGED_MARKER,
+                "",
+                f"All notable changes to **{report.project}** are documented in this file "
+                "(generated from `spechatch` specifications).",
+                "",
+            ]
+        )
+
+    if report.unreleased:
+        lines.append("## [Unreleased]")
+        lines.append("")
+        lines.extend(_render_entries(report.unreleased))
+
+    for release in report.versions:
+        heading = f"## [{release.version}]"
+        if release.date:
+            heading = f"{heading} - {release.date}"
+        lines.append(heading)
+        lines.append("")
+        lines.extend(_render_entries(release.entries))
+
+    if not report.versions and not report.unreleased:
+        lines.append("_No completed versioned specs found._")
+        lines.append("")
+
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def write_changelog(output_path: Path, content: str) -> None:
+    """Write changelog Markdown to `output_path` using UTF-8 and LF line endings."""
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with output_path.open("w", encoding="utf-8", newline="\n") as fh:
+        fh.write(content)

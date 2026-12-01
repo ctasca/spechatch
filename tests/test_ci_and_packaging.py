@@ -60,8 +60,16 @@ def test_github_workflows_ci_and_release_are_valid() -> None:
     ):
         assert expected in ci_steps_run
 
+    ci_uses = [str(s.get("uses", "")) for s in ci["jobs"]["check"]["steps"] if s.get("uses")]
+    assert "actions/checkout@v7" in ci_uses
+    assert "astral-sh/setup-uv@v10" in ci_uses
+
     rel_on = rel.get("on") or rel.get(True)
     assert "v*.*.*" in rel_on["push"]["tags"]
+    rel_uses = [str(s.get("uses", "")) for s in rel["jobs"]["release"]["steps"] if s.get("uses")]
+    assert "actions/checkout@v7" in rel_uses
+    assert "astral-sh/setup-uv@v10" in rel_uses
+    assert "softprops/action-gh-release@v3" in rel_uses
     rel_steps_run = "\n".join(str(s.get("run", "")) for s in rel["jobs"]["release"]["steps"])
     assert "uv build" in rel_steps_run
     assert "spechatch verify" in rel_steps_run

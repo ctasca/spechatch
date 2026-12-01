@@ -28,6 +28,12 @@ from spechatch.agents import (
     sync_skills,
 )
 from spechatch.blueprint import BlueprintError, create_blueprint
+from spechatch.changelog import (
+    ChangelogError,
+    build_changelog,
+    render_changelog_markdown,
+    write_changelog,
+)
 from spechatch.client import IncubatorClient, IncubatorClientError, make_idempotency_key
 from spechatch.completion import (
     SUPPORTED_SHELLS,
@@ -1846,6 +1852,7 @@ def _add_list_sync_subparsers(parent: argparse.ArgumentParser, label: str) -> No
 LOCAL_COMMANDS: frozenset[str] = frozenset(
     {
         "agents",
+        "changelog",
         "completion",
         "constitute",
         "create",
@@ -2150,6 +2157,51 @@ def _cmd_webhook(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
         return 1
 
     return 1
+
+
+def _cmd_changelog(args: argparse.Namespace, cwd: Path) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    output_path: Path | None = None
+    if args.output:
+        raw_out = Path(args.output)
+        output_path = raw_out if raw_out.is_absolute() else (cwd / raw_out)
+
+    base_dir = output_path.parent if output_path is not None else cwd
+
+    try:
+        report = build_changelog(
+            config,
+            cwd,
+            version=args.version,
+            include_unreleased=bool(args.include_unreleased),
+            base_dir=base_dir,
+        )
+    except ChangelogError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if args.as_json:
+        print(json.dumps(report.to_dict(), indent=2))
+        return 0
+
+    rendered = render_changelog_markdown(report, single_version=bool(args.version))
+    if output_path is not None:
+        write_changelog(output_path, rendered)
+        try:
+            rel = output_path.resolve().relative_to(cwd.resolve()).as_posix()
+        except ValueError:
+            rel = output_path.as_posix()
+        print(f"Wrote {rel} ({len(report.versions)} release(s)).")
+        return 0
+
+    print(rendered, end="")
+    return 0
 
 
 def _cmd_resolve(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
@@ -2844,6 +2896,37 @@ def build_parser() -> argparse.ArgumentParser:
         help="Emit machine-readable JSON verification report.",
     )
 
+    changelog_parser = subparsers.add_parser(
+        "changelog",
+        help="Generate Keep a Changelog Markdown or JSON from completed specs.",
+    )
+    changelog_parser.add_argument(
+        "--version",
+        dest="version",
+        default=None,
+        metavar="VER",
+        help="Render release notes for a single SemVer version (e.g. 0.39.0).",
+    )
+    changelog_parser.add_argument(
+        "-o",
+        "--output",
+        dest="output",
+        default=None,
+        metavar="PATH",
+        help="Write rendered Markdown to PATH instead of stdout (e.g. CHANGELOG.md).",
+    )
+    changelog_parser.add_argument(
+        "--include-unreleased",
+        action="store_true",
+        help="Include active non-done specs under an [Unreleased] section.",
+    )
+    changelog_parser.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit structured JSON instead of Markdown.",
+    )
+
     resolve_parser = subparsers.add_parser(
         "resolve",
         help="Deterministically resolve duplicate spec IDs and conflicted ROADMAP.md after merges.",
@@ -3285,6 +3368,8 @@ def run_cli(
         return _cmd_install_hooks(args, work_dir)
     if args.command == "verify":
         return _cmd_verify(args, work_dir, global_env=global_env)
+    if args.command == "changelog":
+        return _cmd_changelog(args, work_dir)
     if args.command == "resolve":
         return _cmd_resolve(args, work_dir, global_env=global_env)
     if args.command == "bootstrap":

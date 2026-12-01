@@ -143,6 +143,41 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
         files=(("spechatch.project.yml", "Project slug and counter definitions."),),
         see_also=("serve", "roadmap", "sync"),
     ),
+    "changelog": CommandDoc(
+        description=(
+            "Generate a deterministic Keep a Changelog Markdown document (or structured JSON) "
+            "directly from completed, versioned specifications on disk. Releases are ordered "
+            "by descending SemVer and grouped into Features (spec, epic), Bug Fixes (bugfix, "
+            "hotfix), and Other."
+        ),
+        examples=(
+            (
+                "spechatch changelog",
+                "Render the full changelog across all completed versions to stdout.",
+            ),
+            (
+                "spechatch changelog -o CHANGELOG.md",
+                "Write the deterministic changelog to CHANGELOG.md using UTF-8 LF line endings.",
+            ),
+            (
+                "spechatch changelog --version 0.39.0",
+                "Render release notes for a single SemVer version (useful for GitHub Releases).",
+            ),
+            (
+                "spechatch changelog --include-unreleased --json",
+                "Emit structured JSON including active non-done specs under unreleased.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "Changelog generated successfully."),
+            ("1", "Configuration error or requested --version has no completed specs."),
+        ),
+        files=(
+            ("spechatch.project.yml", "Project paths and status definitions."),
+            ("CHANGELOG.md", "Common target when passing -o / --output."),
+        ),
+        see_also=("roadmap", "verify", "new"),
+    ),
     "claim": CommandDoc(
         description=(
             "Acquire, renew, or release a soft advisory TTL lease on a specification in the Incubator "
