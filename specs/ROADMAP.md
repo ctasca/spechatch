@@ -64,6 +64,7 @@
 | `BUG-0004` | [Default BS- and NTH- prefixes for brainstorm and nice-to-have counters](bugfixes/BUG-0004-default-bs-and-nth-prefixes-for-brainstorm-and-nice-to-have.md) | `done` | `0.26.1` | 2026-11-30 15:04 |
 | `BUG-0005` | [Prevent Incubator counter lag and duplicate ID allocation](bugfixes/BUG-0005-prevent-incubator-counter-lag-and-duplicate-id-allocation.md) | `done` | `0.32.3` | 2026-12-01 11:04 |
 | `BUG-0006` | [Fix Windows CI path normalization in roadmap sync and MCP test_run test](bugfixes/BUG-0006-fix-windows-ci-path-normalization-in-roadmap-sync-and-mcp-te.md) | `done` | `0.38.1` | 2026-12-01 15:48 |
+| `BUG-0007` | [Pin astral-sh/setup-uv to v10.4.0 in GitHub Actions workflows](bugfixes/BUG-0007-pin-astral-sh-setup-uv-to-v10-4-0-in-github-actions-workflow.md) | `done` | `0.39.1` | 2026-12-01 16:24 |
 
 ## Hotfixes
 

@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.39.1] - 2026-12-01
+
+### Bug Fixes
+
+- **BUG-0007**: Pin astral-sh/setup-uv to v10.4.0 in GitHub Actions workflows ([BUG-0007](specs/bugfixes/BUG-0007-pin-astral-sh-setup-uv-to-v10-4-0-in-github-actions-workflow.md))
+
 ## [0.39.0] - 2026-12-01
 
 ### Features
