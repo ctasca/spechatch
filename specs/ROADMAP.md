@@ -62,6 +62,7 @@
 | `HF-0002` | [Add automatic .gitignore inside global and local spechatch secret directories](hotfixes/HF-0002-add-automatic-gitignore-inside-global-and-local-spechatch-se.md) | `done` | `0.12.1` | 2026-11-28 12:59 |
 | `HF-0003` | [Add --remote flag to spechatch roadmap sync to upsert specs to incubator DB](hotfixes/HF-0003-add-remote-flag-to-spechatch-roadmap-sync-to-upsert-specs-to.md) | `done` | `0.14.1` | 2026-11-28 13:59 |
 | `HF-0004` | [Sort CLI commands and subcommands alphabetically in help output](hotfixes/HF-0004-sort-cli-commands-and-subcommands-alphabetically-in-help-out.md) | `done` | `0.15.1` | 2026-11-28 14:23 |
+| `HF-0005` | [Refresh README sections, sync TOC, and remove redundant Roadmap section](hotfixes/HF-0005-refresh-readme-sections-sync-toc-and-remove-redundant-roadma.md) | `done` | `0.30.1` | 2026-12-01 09:24 |
 
 ## Brainstorms
 

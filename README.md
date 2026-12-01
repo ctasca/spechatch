@@ -2,7 +2,7 @@
   <img src="media/spechatch-logo.svg" alt="spechatch — Spec-Driven Incubator" width="340" />
 </p>
 
-![Version](https://img.shields.io/badge/version-0.30.0-6366f1)
+![Version](https://img.shields.io/badge/version-0.30.1-6366f1)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
 ![Tests](https://img.shields.io/badge/tests-193%20passed-22c55e)
 [![Code style: ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
@@ -12,11 +12,11 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-incubator-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 ![Databases](https://img.shields.io/badge/DB-Postgres%20%7C%20MySQL%20%7C%20SQLite-336791)
 ![Locales](https://img.shields.io/badge/locales-5%20languages-8b5cf6)
-![Specs](https://img.shields.io/badge/specs-42%20verified-10b981)
+![Specs](https://img.shields.io/badge/specs-43%20verified-10b981)
 
 **Spec-Driven Development (SDD) CLI, Native MCP Server & Multi-Project Incubator Server** for human + AI agent teams.
 
-`spechatch` keeps specifications as the living source of truth across one or many repositories: it scaffolds project constitutions, multi-lingual templates (`en-US`, `es-ES`, `it-IT`, `fr-FR`, `de-DE`), bundled AI agent skills & rules (Antigravity, Cursor, Claude Code, Codex), a native Model Context Protocol (MCP) server, monotonic spec IDs, deterministic roadmaps, Unix `man` pages, `sh-*` Makefile shortcuts, pre-commit spec-to-code drift verification, JUnit CI regression attribution, and an optional stateless FastAPI + PostgreSQL (Neon) / MySQL / MariaDB / SQLite incubator server for multi-developer and multi-agent coordination.
+`spechatch` keeps specifications as the living source of truth across one or many repositories: it scaffolds project constitutions, multi-lingual templates (`en-US`, `es-ES`, `it-IT`, `fr-FR`, `de-DE`), a 3-tier catalog of bundled & team-owned AI agent skills and rule packs (Antigravity, Cursor, Claude Code, Codex), a native Model Context Protocol (MCP) server, monotonic spec IDs (`promote` from `BS-*`/`NTH-*` to `spec`/`epic`), deterministic roadmaps ([specs/ROADMAP.md](./specs/ROADMAP.md)), single-command workspace diagnostics (`doctor`), zero-dependency shell autocompletion (`zsh`, `bash`, `fish`), Unix `man` pages, `sh-*` Makefile shortcuts, pre-commit spec-to-code drift verification, JUnit CI regression attribution, and an optional stateless FastAPI + PostgreSQL (Neon) / MySQL / MariaDB / SQLite incubator server for multi-developer and multi-agent coordination.
 
 ---
 
@@ -33,6 +33,7 @@
   - [Spec Authoring & Local Verification (`new`, `promote`, `step`, `test`, `verify`, `doctor`, `roadmap`, `install-hooks`)](#spec-authoring--local-verification)
   - [Secrets Management (`secret`)](#secrets-management)
   - [Incubator Server & Coordination (`serve`, `admin`, `bootstrap`, `healthcheck`, `ping`, `sync`, `approve`, `revise`, `claim`, `epic`, `context`)](#incubator-server--coordination)
+- [Agent Skills & Rule Packs (3-Tier Catalog)](#agent-skills--rule-packs-3-tier-catalog)
 - [Configuration (`spechatch.project.yml`)](#configuration-spechatchprojectyml)
 - [Secrets & Environment Variables (`SPECHATCH_*`)](#secrets--environment-variables-spechatch_)
 - [Incubator HTTP & SSE API](#incubator-http--sse-api)
@@ -40,19 +41,18 @@
   - [Endpoints Reference](#endpoints-reference)
 - [Docker Deployment](#docker-deployment)
 - [Development & Quality Gates (`Makefile`)](#development--quality-gates-makefile)
-- [Roadmap](#roadmap)
 
 ---
 
 ## Core Features
 
-- **Zero-Ambiguity Spec Lifecycle & Multi-Lingual Templates:** Multi-artifact specs (`specification.md`, `plan.md`, `tasks.md`) for full features, single-file stubs for `bugfix`, `hotfix`, `brainstorm`, `nice-to-have`, and `code-review`, plus first-class `epic` initiatives with flat child IDs and acyclic `depends_on` DAGs. Built-in BCP 47 localization (`en-US`, `es-ES`, `it-IT`, `fr-FR`, `de-DE`) keeps prose and roadmaps localized while preserving canonical English frontmatter keys and statuses.
-- **Project Constitution & Multi-Agent Packs:** `spechatch init --scan` and `spechatch constitute --scan` ground AI agents in your repository's real stack, test runners, and canonical command entrypoints across **Antigravity** (`.agents/`), **Cursor** (`.cursor/rules/*.mdc`), **Claude Code** (`.claude/skills/` + managed `CLAUDE.md`), and **Codex** (managed `AGENTS.md`).
-- **Native MCP Server (`[mcp]` extra):** `spechatch mcp` exposes 12 SDD tools and 3 live resources (`spechatch://constitution`, `spechatch://roadmap`, `spechatch://config`) over `stdio` or `streamable-http`, with optional `SPECHATCH_INCUBATOR_AUTO_SYNC=true` and graceful local fallback when the Incubator is offline.
-- **Developer Ergonomics (`man` Pages & `sh-*` Makefile Shortcuts):** Grouped `--help`, dynamically generated Unix `man` pages (`spechatch man [COMMAND] --install`), and `spechatch create makefile` for low-typing `make sh-*` wrappers (`sh-new`, `sh-verify`, `sh-roadmap`, `sh-ping`, etc.).
+- **Zero-Ambiguity Spec Lifecycle & Ideation Promotion:** Multi-artifact specs (`specification.md`, `plan.md`, `tasks.md`) for full features, single-file stubs for `bugfix` (`BUG-*`), `hotfix` (`HF-*`), `brainstorm` (`BS-*`), `nice-to-have` (`NTH-*`), and `code-review` (`CR-*`), first-class `epic` (`E-*`) initiatives with acyclic `depends_on` DAGs, and `spechatch promote` to graduate `BS-*`/`NTH-*` ideas into full specs or epics with full `promoted_from`/`promoted_to` audit trails. Built-in BCP 47 localization (`en-US`, `es-ES`, `it-IT`, `fr-FR`, `de-DE`) keeps prose and roadmaps localized while preserving canonical English frontmatter keys and statuses.
+- **Project Constitution & 3-Tier Multi-Agent Packs:** `spechatch init --scan` and `spechatch constitute --scan` ground AI agents in your repository's real stack, test runners, and canonical command entrypoints across **Antigravity** (`.agents/`), **Cursor** (`.cursor/rules/*.mdc`), **Claude Code** (`.claude/skills/` + managed `CLAUDE.md`), and **Codex** (managed `AGENTS.md`). Browse and toggle 20 bundled packs (Core, Tier 1 Methodology, Tier 2 Stack-Detected Tooling) plus **Tier 3 Custom/Team packs** from `.spechatch/packs/` or shared directories (`agents.pack_dirs`).
+- **Native MCP Server (`[mcp]` extra) & Auto-Sync:** `spechatch mcp` exposes **14 SDD tools** and **3 live resources** (`spechatch://constitution`, `spechatch://roadmap`, `spechatch://config`) over `stdio` or `streamable-http`. Setting `SPECHATCH_INCUBATOR_AUTO_SYNC=true` enables automatic Incubator sync across both CLI commands (with `--local` opt-out) and MCP tools, falling back gracefully with a warning when offline.
+- **Developer Ergonomics (`doctor`, Autocompletion, `man` Pages & `sh-*` Shortcuts):** Single-command workspace audit (`spechatch doctor`), zero-dependency native shell autocompletion (`spechatch completion <zsh|bash|fish> --install` with live spec-ID completion), grouped `--help`, dynamically generated Unix `man` pages (`spechatch man [COMMAND] --install`), and `spechatch create makefile` for low-typing `make sh-*` wrappers.
 - **Deterministic Validation & Pre-Commit Drift Guard:** `spechatch test`, `spechatch test run`, and `spechatch verify --staged` enforce frontmatter schemas, Clarify ambiguity gates (`[NEEDS CLARIFICATION]`), dead test-link detection, non-empty JUnit execution (`executed_count > 0`), roadmap sync, and `files:`/`contracts:` spec-to-implementation drift checks (`mode: advisory | strict`).
 - **Multi-Project Incubator Server (`[incubator]` & `[mysql]` extras):** FastAPI + SQLModel + Alembic supporting Neon/PostgreSQL, MySQL 8+/MariaDB 10.6+ (`[mysql]`), and local SQLite with `SPECHATCH_TABLE_PREFIX`, live DB healthchecks (`SELECT 1`), Argon2id users, SHA-256 `shk_*` API keys (`actor_type: human | agent | ci`), project RBAC, atomic monotonic IDs (`Idempotency-Key`), human-only checkpoint approvals, living revisions with Change Deltas, soft advisory TTL leases, Epics DAG roll-up, live SSE streams, JUnit CI regression attribution (`health: healthy | regressed`), and HMAC-SHA256 signed filtered webhooks.
-- **Project-Scoped Local & Global Secrets:** `spechatch secret` manages `0600`-permissioned `.env` stores (`~/.config/spechatch/.env` with `SPECHATCH_<SECRET_PREFIX>_<KEY>` isolation + `.spechatch/.env` auto-gitignored overrides) and automatically trims stray outer whitespace on write.
+- **Project-Scoped Local & Global Secrets:** `spechatch secret` manages `0600`-permissioned `.env` stores (`~/.config/spechatch/.env` with `SPECHATCH_<SECRET_PREFIX>_<KEY>` isolation + `.spechatch/.env` auto-gitignored overrides that keep `.spechatch/templates/` and `.spechatch/packs/` committable) and automatically trims stray outer whitespace on write.
 
 ---
 
@@ -103,13 +103,15 @@ uv run spechatch create makefile --append
 uv run spechatch new epic "User Authentication"
 uv run spechatch new spec "JWT Login Flow" --epic E-0001 --version 0.2.0
 
-# 6. Validate specs, sync specs/ROADMAP.md, and run pre-commit verification
+# 6. Validate specs, sync specs/ROADMAP.md, and audit workspace health
 uv run spechatch test
 uv run spechatch roadmap sync
 uv run spechatch verify
+uv run spechatch doctor --skip-remote
 
-# 7. Optional: install the managed .git/hooks/pre-commit shim and Unix man pages
+# 7. Optional: install pre-commit hook, shell autocompletion, and Unix man pages
 uv run spechatch install-hooks
+uv run spechatch completion zsh --install
 uv run spechatch man --install
 ```
 
@@ -460,6 +462,32 @@ Fetch project orientation context (active specs, active leases, regressed specs,
 
 ---
 
+## Agent Skills & Rule Packs (3-Tier Catalog)
+
+`spechatch` organizes AI agent skills and rule packs into three opt-in tiers so repositories stay lean while getting immediate day-1 guardrails:
+
+| Tier | Contents | Localization & Behavior |
+| :--- | :--- | :--- |
+| **Core** | **Skills:** `spechatch-driven-development`, `spechatch-context`, `spechatch-sync-cursor`<br>**Rules:** `spechatch-core`, `gitflow`, `quality-gate`, `release` | Parameterized from `spechatch.project.yml` (`paths`, `statuses`, `commands.entrypoints`). |
+| **Tier 1 — Methodology** | **Skills:** `spechatch-code-review`, `spechatch-bug-triage`, `spechatch-safe-refactor`, `spechatch-security-review`<br>**Rules:** `conventional-commits`, `tdd-first`, `security-hygiene`, `sql-migrations`, `docs-sync` | Stack-agnostic, timeless engineering practices; localized across all 5 BCP 47 locales (`en-US`, `es-ES`, `it-IT`, `fr-FR`, `de-DE`). |
+| **Tier 2 — Tooling** | **Rules:** `python-uv`, `typescript-strict`, `go-standard`, `rust-cargo` | Suggested by `spechatch init --scan` (or auto-enabled with `--auto-packs`); localized across all 5 locales. |
+| **Tier 3 — Custom / Team** | Repo-local `.spechatch/packs/` or shared company/submodule dirs listed in `agents.pack_dirs` | Drop skills at `skills/<name>/SKILL.md` and rule packs at `rules/<name>.md` or `rules/<name>/*.md`. Supports `{{project}}`/`{{specs_dir}}`/`{{locale}}` substitution, auto-injects `<!-- managed-by: spechatch -->`, can override built-in packs, and mirrors to Antigravity, Cursor, Claude Code, and Codex. |
+
+```bash
+# Browse all bundled + custom packs by tier
+spechatch agents catalog
+spechatch agents catalog --tier tooling
+spechatch agents catalog --tier custom
+
+# Enable packs in spechatch.project.yml and sync across all targets
+spechatch agents add spechatch-code-review tdd-first python-uv --sync
+
+# Disable a pack
+spechatch agents remove tdd-first
+```
+
+---
+
 ## Configuration (`spechatch.project.yml`)
 
 Generated by `spechatch init [--scan]` and validated via Pydantic (`src/spechatch/config.py`):
@@ -651,24 +679,15 @@ docker run --rm -p 8787:8787 \
 Always run project tasks through the canonical `Makefile` targets:
 
 ```bash
-make lint           # uv run --all-extras ruff check & ruff format --check
-make format         # Auto-fix lint issues and format code
-make typecheck      # uv run --all-extras mypy src/spechatch
-make test           # uv run --all-extras pytest
-make check          # Full quality gate: lint + typecheck + test
-make bump-version   # Bump SemVer across pyproject.toml, uv.lock, and README.md (PART=patch|minor|major)
-make build-wheel    # Build Python wheel distribution
-make sh-help        # List all low-typing spechatch `sh-*` Makefile shortcuts
+make lint                # uv run --all-extras ruff check & ruff format --check
+make format              # Auto-fix lint issues and format code
+make typecheck           # uv run --all-extras mypy src/spechatch
+make test                # uv run --all-extras pytest
+make check               # Full quality gate: lint + typecheck + test
+make bump-version        # Bump SemVer across pyproject.toml, uv.lock, and README.md (PART=patch|minor|major)
+make build-wheel         # Build Python wheel distribution
+make refresh-completion  # Reinstall and reload local zsh autocompletion
+make sh-help             # List all low-typing spechatch `sh-*` Makefile shortcuts
 ```
 
----
-
-## Roadmap
-
-- **Phase 1 (`v0.1.0`–`v0.4.x`, Shipped):** Local SDD CLI, config schema, repo scanner, constitution, bundled skills/rules + Cursor mirroring, 7 spec kinds, Clarify linter, dead-link checks, deterministic `ROADMAP.md`.
-- **Phase 2 (`v0.5.0`–`v0.8.0`, Shipped — `E-0001`):** Local/global project-prefixed secrets, SQLModel + Alembic migrations (`0001`–`0003`), Neon PostgreSQL support, multi-project Auth/RBAC & `shk_*` API keys, atomic IDs, human checkpoints, living revisions, soft leases, Epics DAG, `/context`, SSE `/events`, offline `DRAFT-*` `sync`, stateless `Dockerfile`.
-- **Phase 3 (`v0.9.0`–`v0.11.0`, Shipped — `E-0002`):** Executable `before-spec`/`after-spec` hooks with `kinds:` filter, `spechatch step`, `spechatch install-hooks`, `spechatch verify --staged` with `files:`/`contracts:` drift guard & non-empty JUnit gate, `spechatch test ingest --junit` CI regression attribution, and filtered HMAC-SHA256 webhooks (migration `0004`).
-- **Developer Ergonomics & i18n (`v0.12.0`–`v0.17.x`, Shipped):** DB-backed project governance settings (migration `0005`), `spechatch admin` break-glass CLI, language-agnostic `spechatch test run`, BCP 47 multi-lingual templates & roadmap (`en-US`, `es-ES`, `it-IT`, `fr-FR`, `de-DE`), grouped `--help`, and Unix `man` pages (`spechatch man`).
-- **Phase 4 (`v0.18.0`–`v0.19.0`, Shipped):** Native MCP server (`[mcp]` extra, 12 tools + 3 resources), Claude Code & Codex agent sync targets (`000018`), and configurable default author handle `SPECHATCH_AUTHOR` (`000019`).
-- **Phase 5 (`v0.20.0`–`v0.25.0`, Shipped):** Live DB healthcheck & `spechatch ping` (`000020`), `SPECHATCH_INCUBATOR_AUTO_SYNC` (`000021`), automatic secret whitespace trimming (`000022`), MySQL 8+/MariaDB 10.6+ `[mysql]` support (`000023`), `spechatch_test_run` MCP tool (`000024`), `sh-*` Makefile shortcuts & `spechatch create makefile` (`000025`), and rich CLI descriptions & comprehensive Unix `man` documentation (`000026`).
-- **Phase 6 (Future / Deferred):** Standalone React + Vite Web Board (`web/`) with JWT + refresh tokens and optional TOTP MFA.
+For the live, auto-generated list of all completed and in-progress specs, see [specs/ROADMAP.md](./specs/ROADMAP.md).
