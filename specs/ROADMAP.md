@@ -42,6 +42,7 @@
 | `000027` | [Shell Autocompletion for Zsh, Bash, and Fish](000027-shell-autocompletion-for-zsh-bash-and-fish/specification.md) | `done` | - | `0.26.0` | 5/5 | 2026-11-30 14:44 |
 | `000028` | [Promote Brainstorm and Nice-to-Have Specs](000028-promote-brainstorm-and-nice-to-have-specs/specification.md) | `done` | - | `0.27.0` | 5/5 | 2026-11-30 15:16 |
 | `000029` | [Out-of-the-Box Optional Skills and Rules Catalog](000029-out-of-the-box-optional-skills-and-rules-strategy/specification.md) | `done` | - | `0.28.0` | 6/6 | 2026-11-30 15:48 |
+| `000030` | [Doctor Diagnostics and CLI Incubator Auto-Sync](000030-doctor-diagnostics-and-cli-incubator-auto-sync/specification.md) | `done` | - | `0.29.0` | 5/5 | 2026-12-01 08:49 |
 
 ## Bugfixes
 

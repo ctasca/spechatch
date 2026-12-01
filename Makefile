@@ -1,4 +1,4 @@
-.PHONY: help test lint format typecheck check bump-version build-wheel
+.PHONY: help test lint format typecheck check bump-version build-wheel refresh-completion
 
 WHEELS_DIR ?= dist/wheels
 
@@ -18,6 +18,7 @@ help:
 	@printf "  $(CYAN)%-24s$(RESET) %s\n" "make check" "Run linting, type checking, and tests"
 	@printf "  $(CYAN)%-24s$(RESET) %s\n" "make bump-version" "Bump SemVer version across manifests (PART=patch|minor|major or VERSION=x.y.z)"
 	@printf "  $(CYAN)%-24s$(RESET) %s\n" "make build-wheel" "Build spechatch Python wheel in dist/wheels/"
+	@printf "  $(CYAN)%-24s$(RESET) %s\n" "make refresh-completion" "Install and reload zsh autocompletion"
 	@printf "  $(CYAN)%-24s$(RESET) %s\n" "make sh-help" "List all spechatch sh-* CLI shortcuts"
 
 test:
@@ -51,11 +52,14 @@ build-wheel:
 	mkdir -p $(WHEELS_DIR)
 	uv build --wheel --out-dir $(WHEELS_DIR)
 
+refresh-completion:
+	zsh -c 'uv run --all-extras spechatch completion zsh --install && unfunction _spechatch 2>/dev/null; autoload -Uz _spechatch'
+
 # --- spechatch:begin ---
 # Managed by `spechatch create makefile` — edit outside these markers freely.
 SPECHATCH ?= uv run --all-extras spechatch
 
-.PHONY: sh-help sh-init sh-constitute sh-new sh-test sh-test-run sh-verify sh-roadmap sh-roadmap-diff sh-step sh-agents sh-hooks sh-secret-list sh-blueprint sh-man sh-mcp sh-serve sh-ping sh-bootstrap sh-sync sh-context sh-claim sh-approve sh-revise sh-epic
+.PHONY: sh-help sh-init sh-constitute sh-new sh-test sh-test-run sh-verify sh-doctor sh-roadmap sh-roadmap-diff sh-step sh-agents sh-hooks sh-secret-list sh-blueprint sh-man sh-mcp sh-serve sh-ping sh-bootstrap sh-sync sh-context sh-claim sh-approve sh-revise sh-epic
 
 sh-help:
 	@printf "spechatch Makefile shortcuts (SPECHATCH=$(SPECHATCH)):\n\n"
@@ -66,6 +70,7 @@ sh-help:
 	@printf "    %-22s %s\n" "make sh-test" "Validate spec frontmatter, links & clarify markers"
 	@printf "    %-22s %s\n" "make sh-test-run" "Run configured test runners ([REMOTE=1] [RUNNER=...])"
 	@printf "    %-22s %s\n" "make sh-verify" "Verify specs, roadmap & drift ([STAGED=1])"
+	@printf "    %-22s %s\n" "make sh-doctor" "Audit config, specs, hooks, agents, secrets & DB"
 	@printf "    %-22s %s\n" "make sh-roadmap" "Sync specs/ROADMAP.md ([REMOTE=1])"
 	@printf "    %-22s %s\n" "make sh-roadmap-diff" "Check specs/ROADMAP.md for drift"
 	@printf "    %-22s %s\n" "make sh-step" "Report tasks.md progress (ID=000001 [REMOTE=1])"
@@ -103,6 +108,9 @@ sh-test-run:
 
 sh-verify:
 	$(SPECHATCH) verify $(if $(STAGED),--staged,) $(ARGS)
+
+sh-doctor:
+	$(SPECHATCH) doctor $(if $(SKIP_REMOTE),--skip-remote,) $(if $(STRICT),--strict,) $(if $(JSON),--json,) $(ARGS)
 
 sh-roadmap:
 	$(SPECHATCH) roadmap sync $(if $(REMOTE),--remote,) $(ARGS)

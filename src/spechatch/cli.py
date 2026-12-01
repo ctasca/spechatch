@@ -42,6 +42,7 @@ from spechatch.config import (
     render_project_config_yaml,
 )
 from spechatch.constitution import ConstitutionError, render_constitution_markdown
+from spechatch.doctor import run_doctor
 from spechatch.hooks import (
     HookError,
     HookPayload,
@@ -83,7 +84,7 @@ from spechatch.secrets import (
     mask_secret,
     put_secret,
 )
-from spechatch.settings import get_settings, load_settings
+from spechatch.settings import SpechatchSettings, get_settings, load_settings
 from spechatch.specs import (
     PROMOTE_TARGET_KINDS,
     SpecError,
@@ -125,6 +126,20 @@ def _resolve_active_locale(
         env_locale=env_locale,
         project_locale=project_locale,
     )
+
+
+def _resolve_cli_remote(
+    args: argparse.Namespace,
+    settings: SpechatchSettings,
+) -> tuple[bool, bool]:
+    """Resolve `(use_remote, is_auto)` from `--remote`, `--local`, and `SPECHATCH_INCUBATOR_AUTO_SYNC`."""
+    if getattr(args, "local_only", False):
+        return False, False
+    if getattr(args, "remote", False):
+        return True, False
+    if settings.incubator_auto_sync:
+        return True, True
+    return False, False
 
 
 def _print_sync_report(report: SyncReport, cwd: Path, *, dry_run: bool) -> None:
@@ -426,7 +441,9 @@ def _cmd_new(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = N
             print(f"Error: {exc}", file=sys.stderr)
             return 1
 
-    if args.remote and not args.offline and not explicit_id:
+    settings = load_settings(cwd=cwd, global_env=global_env)
+    use_remote, is_auto = _resolve_cli_remote(args, settings)
+    if use_remote and not args.offline and not explicit_id:
         if args.kind not in config.paths.kinds:
             valid = ", ".join(config.paths.kinds.keys())
             print(f"Error: Unknown spec kind '{args.kind}'. Valid kinds: {valid}", file=sys.stderr)
@@ -451,11 +468,18 @@ def _cmd_new(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = N
             )
             explicit_id = str(alloc["id"])
         except IncubatorClientError as exc:
-            print(
-                f"Error: {exc}\nTip: Pass --offline to create a local DRAFT spec without the incubator.",
-                file=sys.stderr,
-            )
-            return 1
+            if is_auto:
+                print(
+                    f"Warning: auto-sync skipped remote ID allocation ({exc}); creating locally.",
+                    file=sys.stderr,
+                )
+                remote_client = None
+            else:
+                print(
+                    f"Error: {exc}\nTip: Pass --offline to create a local DRAFT spec without the incubator.",
+                    file=sys.stderr,
+                )
+                return 1
 
     try:
         active_locale = _resolve_active_locale(
@@ -551,7 +575,8 @@ def _cmd_promote(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
 
     explicit_id = args.id
     remote_client: IncubatorClient | None = None
-    if args.remote:
+    use_remote, is_auto = _resolve_cli_remote(args, settings)
+    if use_remote:
         remote_client = IncubatorClient(
             base_url=settings.url,
             api_key=settings.effective_api_key,
@@ -577,8 +602,15 @@ def _cmd_promote(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
                 )
                 explicit_id = str(alloc["id"])
             except IncubatorClientError as exc:
-                print(f"Error allocating remote ID: {exc}", file=sys.stderr)
-                return 1
+                if is_auto:
+                    print(
+                        f"Warning: auto-sync skipped remote ID allocation ({exc}); promoting locally.",
+                        file=sys.stderr,
+                    )
+                    remote_client = None
+                else:
+                    print(f"Error allocating remote ID: {exc}", file=sys.stderr)
+                    return 1
 
     try:
         updated_source, target = promote_spec(
@@ -730,7 +762,9 @@ def _cmd_step(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = 
         print(f"Error: Spec '{args.spec_id}' not found.", file=sys.stderr)
         return 1
 
-    if args.remote:
+    settings = load_settings(cwd=cwd, global_env=global_env)
+    use_remote, is_auto = _resolve_cli_remote(args, settings)
+    if use_remote:
         client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
         try:
             client.upsert_roadmap(
@@ -739,8 +773,11 @@ def _cmd_step(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = 
                 constitution_hash=compute_constitution_hash(config, cwd),
             )
         except IncubatorClientError as exc:
-            print(f"Error: {exc}", file=sys.stderr)
-            return 1
+            if is_auto:
+                print(f"Warning: auto-sync skipped ({exc}).", file=sys.stderr)
+            else:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
 
     print(
         f"{matched.id} ({matched.kind}, status={matched.status}): "
@@ -1401,7 +1438,9 @@ def _cmd_test_ingest(
         for test_id in item.failed_tests:
             print(f"  - {test_id}")
 
-    if args.remote:
+    settings = load_settings(cwd=cwd, global_env=global_env)
+    use_remote, is_auto = _resolve_cli_remote(args, settings)
+    if use_remote:
         client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
         try:
             res = client.ingest_tests(
@@ -1415,8 +1454,11 @@ def _cmd_test_ingest(
                 f"({len(res['regressed_spec_ids'])} regressed, {len(res['healthy_spec_ids'])} healthy)."
             )
         except IncubatorClientError as exc:
-            print(f"Error: {exc}", file=sys.stderr)
-            return 1
+            if is_auto:
+                print(f"Warning: auto-sync skipped test ingest ({exc}).", file=sys.stderr)
+            else:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
 
     print(
         f"Attributed {len(cases)} test case(s) across {len(attributions)} spec(s): "
@@ -1461,7 +1503,9 @@ def _cmd_test_run(
         for test_id in item.failed_tests:
             print(f"  - {test_id}")
 
-    if args.remote and attributions:
+    settings = load_settings(cwd=cwd, global_env=global_env)
+    use_remote, is_auto = _resolve_cli_remote(args, settings)
+    if use_remote and attributions:
         auto_commit, auto_branch = detect_git_commit_and_branch(cwd)
         commit_sha = args.commit or auto_commit
         branch = args.branch or auto_branch
@@ -1478,8 +1522,11 @@ def _cmd_test_run(
                 f"({len(res['regressed_spec_ids'])} regressed, {len(res['healthy_spec_ids'])} healthy)."
             )
         except IncubatorClientError as exc:
-            print(f"Error: {exc}", file=sys.stderr)
-            return 1
+            if is_auto:
+                print(f"Warning: auto-sync skipped test ingest ({exc}).", file=sys.stderr)
+            else:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
 
     print(
         f"Ran tests: {len(cases)} case(s) across {len(attributions)} spec(s): "
@@ -1563,7 +1610,9 @@ def _cmd_roadmap(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
         else:
             print(f"{prefix}Unchanged {rel}")
 
-        if getattr(args, "remote", False):
+        settings = load_settings(cwd=cwd, global_env=global_env)
+        use_remote, is_auto = _resolve_cli_remote(args, settings)
+        if use_remote:
             specs, _ = discover_specs(config, cwd)
             if args.dry_run:
                 print(
@@ -1580,6 +1629,12 @@ def _cmd_roadmap(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
                         constitution_hash=const_hash,
                     )
             except IncubatorClientError as exc:
+                if is_auto:
+                    print(
+                        f"Warning: auto-sync skipped roadmap upsert ({exc}).",
+                        file=sys.stderr,
+                    )
+                    return 0
                 print(f"Error syncing roadmap to incubator: {exc}", file=sys.stderr)
                 return 1
             print(f"Synced {len(specs)} spec(s) to incubator project '{config.project}'.")
@@ -1748,6 +1803,7 @@ LOCAL_COMMANDS: frozenset[str] = frozenset(
         "completion",
         "constitute",
         "create",
+        "doctor",
         "init",
         "install-hooks",
         "man",
@@ -1888,6 +1944,34 @@ def _cmd_completion(args: argparse.Namespace, parser: argparse.ArgumentParser) -
 
     print(script, end="")
     return 0
+
+
+def _cmd_doctor(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    cfg_path = _resolve_config_path(args.config, cwd) if args.config else None
+    report = run_doctor(
+        cwd,
+        config_path=cfg_path,
+        global_env=global_env,
+        skip_remote=bool(args.skip_remote),
+        timeout=float(args.timeout),
+        strict=bool(args.strict),
+    )
+    if args.as_json:
+        print(json.dumps(report.model_dump(), indent=2))
+        return 0 if report.passed else 1
+
+    for check in report.checks:
+        tag = {"ok": "OK  ", "warn": "WARN", "error": "FAIL"}[check.status]
+        print(f"[{tag}] {check.name:13s} {check.summary}")
+        if check.hint:
+            print(f"       -> {check.hint}")
+
+    verdict = "PASSED" if report.passed else "FAILED"
+    print(
+        f"Doctor {verdict}: {len(report.checks)} check(s), "
+        f"{report.error_count} error(s), {report.warn_count} warning(s)."
+    )
+    return 0 if report.passed else 1
 
 
 def _cmd_mcp(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
@@ -2106,6 +2190,33 @@ def build_parser() -> argparse.ArgumentParser:
         help="Custom target directory for --install.",
     )
 
+    doctor_parser = subparsers.add_parser(
+        "doctor",
+        help="Run a single-command health and configuration audit of this spechatch workspace.",
+    )
+    doctor_parser.add_argument(
+        "--skip-remote",
+        action="store_true",
+        help="Skip the Incubator HTTP/DB health probe (for offline workspaces).",
+    )
+    doctor_parser.add_argument(
+        "--timeout",
+        type=float,
+        default=5.0,
+        help="HTTP timeout in seconds for the Incubator probe (default: 5.0).",
+    )
+    doctor_parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="Treat warnings as failures (exit code 1).",
+    )
+    doctor_parser.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Print diagnostic report as machine-readable JSON.",
+    )
+
     mcp_parser = subparsers.add_parser(
         "mcp",
         help="Start the native Model Context Protocol (MCP) server for AI coding agents.",
@@ -2288,10 +2399,17 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Allocate a non-colliding DRAFT-YYYYMMDD-<slug> ID without advancing counters.",
     )
-    new_parser.add_argument(
+    new_sync_group = new_parser.add_mutually_exclusive_group()
+    new_sync_group.add_argument(
         "--remote",
         action="store_true",
         help="Allocate the spec ID atomically from the configured incubator server.",
+    )
+    new_sync_group.add_argument(
+        "--local",
+        dest="local_only",
+        action="store_true",
+        help="Force local-only creation even when SPECHATCH_INCUBATOR_AUTO_SYNC=true.",
     )
     new_parser.add_argument("--id", default=None, help="Explicit spec ID override.")
     new_parser.add_argument(
@@ -2337,10 +2455,17 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Author handle (defaults to SPECHATCH_AUTHOR or source authors).",
     )
-    promote_parser.add_argument(
+    promote_sync_group = promote_parser.add_mutually_exclusive_group()
+    promote_sync_group.add_argument(
         "--remote",
         action="store_true",
         help="Atomically allocate target ID from the incubator and upsert both specs.",
+    )
+    promote_sync_group.add_argument(
+        "--local",
+        dest="local_only",
+        action="store_true",
+        help="Force local-only promotion even when SPECHATCH_INCUBATOR_AUTO_SYNC=true.",
     )
     promote_parser.add_argument("--id", default=None, help="Explicit target spec ID override.")
     promote_parser.add_argument(
@@ -2359,10 +2484,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="Report tasks.md progress for a spec and optionally sync to the incubator.",
     )
     step_parser.add_argument("spec_id", help="Spec ID to inspect/sync.")
-    step_parser.add_argument(
+    step_sync_group = step_parser.add_mutually_exclusive_group()
+    step_sync_group.add_argument(
         "--remote",
         action="store_true",
         help="Upsert updated task counts to the incubator ledger.",
+    )
+    step_sync_group.add_argument(
+        "--local",
+        dest="local_only",
+        action="store_true",
+        help="Skip remote upsert even when SPECHATCH_INCUBATOR_AUTO_SYNC=true.",
     )
 
     install_hooks_parser = subparsers.add_parser(
@@ -2571,10 +2703,17 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Optional configured test runner name to execute (use with 'spechatch test run').",
     )
-    test_parser.add_argument(
+    test_sync_group = test_parser.add_mutually_exclusive_group()
+    test_sync_group.add_argument(
         "--remote",
         action="store_true",
         help="Push JUnit attribution results to the incubator server.",
+    )
+    test_sync_group.add_argument(
+        "--local",
+        dest="local_only",
+        action="store_true",
+        help="Skip remote test ingest even when SPECHATCH_INCUBATOR_AUTO_SYNC=true.",
     )
 
     roadmap_parser = subparsers.add_parser(
@@ -2588,10 +2727,17 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Preview roadmap diff without writing to disk.",
     )
-    rm_sync.add_argument(
+    rm_sync_group = rm_sync.add_mutually_exclusive_group()
+    rm_sync_group.add_argument(
         "--remote",
         action="store_true",
         help="Also upsert all local specs to the incubator database ledger.",
+    )
+    rm_sync_group.add_argument(
+        "--local",
+        dest="local_only",
+        action="store_true",
+        help="Update local ROADMAP.md only, even when SPECHATCH_INCUBATOR_AUTO_SYNC=true.",
     )
     roadmap_sub.add_parser("diff", help="Check for drift between disk specs and roadmap file.")
 
@@ -2706,6 +2852,8 @@ def run_cli(
         return _cmd_man(args, parser)
     if args.command == "completion":
         return _cmd_completion(args, parser)
+    if args.command == "doctor":
+        return _cmd_doctor(args, work_dir, global_env=global_env)
     if args.command == "mcp":
         return _cmd_mcp(args, work_dir, global_env=global_env)
     if args.command in ("healthcheck", "ping"):

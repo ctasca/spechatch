@@ -2,9 +2,9 @@
   <img src="media/spechatch-logo.svg" alt="spechatch — Spec-Driven Incubator" width="340" />
 </p>
 
-![Version](https://img.shields.io/badge/version-0.28.1-6366f1)
+![Version](https://img.shields.io/badge/version-0.29.0-6366f1)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
-![Tests](https://img.shields.io/badge/tests-186%20passed-22c55e)
+![Tests](https://img.shields.io/badge/tests-190%20passed-22c55e)
 [![Code style: ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Type checked: mypy](https://img.shields.io/badge/type--checked-mypy-blue?logo=python&logoColor=white)](https://mypy-lang.org/)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
@@ -12,7 +12,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-incubator-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 ![Databases](https://img.shields.io/badge/DB-Postgres%20%7C%20MySQL%20%7C%20SQLite-336791)
 ![Locales](https://img.shields.io/badge/locales-5%20languages-8b5cf6)
-![Specs](https://img.shields.io/badge/specs-40%20verified-10b981)
+![Specs](https://img.shields.io/badge/specs-41%20verified-10b981)
 
 **Spec-Driven Development (SDD) CLI, Native MCP Server & Multi-Project Incubator Server** for human + AI agent teams.
 
@@ -30,7 +30,7 @@
 - [CLI Reference](#cli-reference)
   - [Global Options (`man`, `completion`, `mcp`)](#global-options)
   - [Project & Agent Setup (`init`, `constitute`, `create`, `skills`, `rules`, `agents`)](#project--agent-setup)
-  - [Spec Authoring & Local Verification (`new`, `promote`, `step`, `test`, `verify`, `roadmap`, `install-hooks`)](#spec-authoring--local-verification)
+  - [Spec Authoring & Local Verification (`new`, `promote`, `step`, `test`, `verify`, `doctor`, `roadmap`, `install-hooks`)](#spec-authoring--local-verification)
   - [Secrets Management (`secret`)](#secrets-management)
   - [Incubator Server & Coordination (`serve`, `admin`, `bootstrap`, `healthcheck`, `ping`, `sync`, `approve`, `revise`, `claim`, `epic`, `context`)](#incubator-server--coordination)
 - [Configuration (`spechatch.project.yml`)](#configuration-spechatchprojectyml)
@@ -203,7 +203,7 @@ spechatch completion fish | source
 Start the native Model Context Protocol (MCP) server for AI coding agents (Antigravity, Cursor, Claude Code, Codex). Requires the optional `[mcp]` extra (`uv sync --extra mcp` or `pip install spechatch[mcp]`). Works standalone locally and automatically syncs with the Incubator when `SPECHATCH_INCUBATOR_AUTO_SYNC=true` (falling back gracefully with a warning if the server is unreachable).
 
 - **Resources (3):** `spechatch://constitution`, `spechatch://roadmap`, `spechatch://config`.
-- **Tools (13):** `spechatch_context`, `spechatch_list_specs`, `spechatch_new_spec`, `spechatch_promote`, `spechatch_step`, `spechatch_verify`, `spechatch_roadmap_sync`, `spechatch_claim`, `spechatch_revise`, `spechatch_epic_status`, `spechatch_epic_next`, `spechatch_healthcheck`, `spechatch_test_run`.
+- **Tools (14):** `spechatch_context`, `spechatch_list_specs`, `spechatch_new_spec`, `spechatch_promote`, `spechatch_step`, `spechatch_verify`, `spechatch_doctor`, `spechatch_roadmap_sync`, `spechatch_claim`, `spechatch_revise`, `spechatch_epic_status`, `spechatch_epic_next`, `spechatch_healthcheck`, `spechatch_test_run`.
 
 | Option | Description |
 | :--- | :--- |
@@ -359,6 +359,16 @@ Unified offline pre-commit and CI gate combining spec validation, roadmap drift 
 | `--json` | Emit a machine-readable JSON verification report. |
 
 Respects `mode` in `spechatch.project.yml`: exits `1` on findings in `strict` mode; prints warnings and exits `0` in `advisory` mode.
+
+#### `spechatch doctor`
+Run a read-only, single-command diagnostic audit of your workspace (`config`, `constitution`, `specs`, `git-hooks`, `agents`, `secrets`, `shell-docs`, and `incubator`).
+
+| Option | Description |
+| :--- | :--- |
+| `--skip-remote` | Skip the Incubator HTTP/DB health probe (for standalone offline workspaces). |
+| `--timeout SECONDS` | HTTP timeout in seconds for the Incubator probe (default `5.0`). |
+| `--strict` | Treat warnings as failures (exit code `1`). |
+| `--json` | Emit a machine-readable JSON diagnostic report. |
 
 #### `spechatch roadmap`
 - `spechatch roadmap sync [--dry-run] [--remote]` — Deterministically render `specs/ROADMAP.md` grouped by kind (`Epics`, `Specs`, `Bugfixes`, `Hotfixes`, etc.) with `Version` and `YYYY-MM-DD HH:MM` timestamps. Pass `--remote` to also upsert all local specs to the incubator database (`developer+` role).
@@ -539,7 +549,7 @@ See [.env.example](./.env.example) for a ready-to-copy template.
 | `SPECHATCH_CONFIG` | `spechatch.project.yml` | Default path to project configuration file. |
 | `SPECHATCH_LOCALE` | *(unset; falls back to project `locale` / `en-US`)* | BCP 47 locale override for generated templates and roadmap (`en-US`, `es-ES`, `it-IT`, `fr-FR`, `de-DE`). |
 | `SPECHATCH_AUTHOR` | *(unset)* | Default author handle auto-populated into frontmatter `authors:` by `spechatch new` and `spechatch_new_spec` (overridden by `--author`). |
-| `SPECHATCH_INCUBATOR_AUTO_SYNC` | `false` | Set `true` so MCP tools (`spechatch_new_spec`, `spechatch_roadmap_sync`, `spechatch_step`, `spechatch_context`, `spechatch_test_run`) automatically sync with the Incubator when `remote` is omitted (gracefully warns and continues locally if unreachable). |
+| `SPECHATCH_INCUBATOR_AUTO_SYNC` | `false` | Set `true` so both CLI commands (`new`, `promote`, `roadmap sync`, `step`, `test run`/`ingest`; pass `--local` to opt out) and MCP tools automatically sync with the Incubator (gracefully warns and continues locally if unreachable). |
 | `SPECHATCH_API_KEY` | *(unset)* | Bearer API key (`shk_...`) for authenticating against the incubator. |
 | `SPECHATCH_API_TOKEN` | *(unset)* | Legacy alias for `SPECHATCH_API_KEY`. |
 | `SPECHATCH_DATABASE_URL` | `sqlite:///spechatch.db` | PostgreSQL/Neon (`postgres://`/`postgresql://` → `postgresql+psycopg://`), MySQL/MariaDB (`mysql://`/`mariadb://` → `mysql+pymysql://`, requires `[mysql]` extra), or local SQLite fallback. |

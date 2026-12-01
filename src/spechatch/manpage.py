@@ -291,6 +291,34 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
         ),
         see_also=("init", "constitute", "new"),
     ),
+    "doctor": CommandDoc(
+        description=(
+            "Run a read-only, single-command diagnostic audit of this spechatch workspace. Checks "
+            "spechatch.project.yml validity, constitution.md presence, spec & roadmap verification, "
+            "managed git pre-commit hook status, agent skills/rules sync drift, secret file "
+            "permissions (0600) and environment summary (without ever printing secret values), "
+            "installed shell completions and man pages, and live Incubator HTTP/DB health."
+        ),
+        examples=(
+            (
+                "spechatch doctor",
+                "Run all 8 workspace diagnostic checks and print actionable hints for any warnings.",
+            ),
+            (
+                "spechatch doctor --skip-remote --json",
+                "Run offline local diagnostics and emit a machine-readable JSON report.",
+            ),
+            (
+                "spechatch doctor --strict",
+                "Fail with exit code 1 on any warning as well as any error (ideal for CI checks).",
+            ),
+        ),
+        exit_codes=(
+            ("0", "No errors detected (and no warnings when --strict is set)."),
+            ("1", "One or more errors detected (or warnings when --strict is set)."),
+        ),
+        see_also=("verify", "healthcheck", "agents", "install-hooks"),
+    ),
     "epic": CommandDoc(
         description=(
             "Inspect multi-spec Epic initiatives tracked in the Incubator. Displays dynamically "

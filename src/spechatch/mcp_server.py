@@ -8,6 +8,7 @@ from typing import Any, Literal
 
 from spechatch.client import IncubatorClient, IncubatorClientError, make_idempotency_key
 from spechatch.config import ConfigError, ProjectConfig, load_project_config
+from spechatch.doctor import run_doctor
 from spechatch.i18n import LocaleError, resolve_locale
 from spechatch.junit import (
     JUnitParseError,
@@ -755,6 +756,24 @@ class SpechatchMCPToolset:
             payload["warning"] = remote_warning
         return payload
 
+    def doctor(
+        self,
+        *,
+        skip_remote: bool = False,
+        timeout: float = 5.0,
+        strict: bool = False,
+    ) -> dict[str, Any]:
+        """Run a full workspace diagnostic audit (config, specs, hooks, agents, secrets, incubator)."""
+        report = run_doctor(
+            self.cwd,
+            config_path=self.config_path,
+            global_env=self.global_env,
+            skip_remote=skip_remote,
+            timeout=timeout,
+            strict=strict,
+        )
+        return report.model_dump()
+
 
 def _load_mcp_server_class() -> type[Any]:
     """Import MCPServer (mcp>=2) with fallback to FastMCP (mcp 1.x)."""
@@ -951,6 +970,15 @@ def create_mcp_server(
             force=force,
             remote=remote,
         )
+
+    @mcp.tool()
+    def spechatch_doctor(
+        skip_remote: bool = False,
+        timeout: float = 5.0,
+        strict: bool = False,
+    ) -> dict[str, Any]:
+        """Run a single-command health and configuration audit of this spechatch workspace."""
+        return toolset.doctor(skip_remote=skip_remote, timeout=timeout, strict=strict)
 
     return mcp
 
