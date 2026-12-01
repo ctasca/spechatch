@@ -304,9 +304,33 @@ class ProjectWebhook(SQLModel, table=True):
     project_id: str = Field(index=True, max_length=64, nullable=False)
     url: str = Field(max_length=512, nullable=False)
     events_json: str = Field(default="[]", nullable=False)
+    payload_format: str = Field(default="json", max_length=32, nullable=False)
     secret: str | None = Field(default=None, max_length=256, nullable=True)
     is_active: bool = Field(default=True, nullable=False)
     created_at: datetime = Field(
+        default_factory=lambda: datetime.now(UTC),
+        sa_type=DateTime(timezone=True),
+        nullable=False,
+    )
+
+
+class WebhookDelivery(SQLModel, table=True):
+    """Audit record for an outbound webhook delivery attempt."""
+
+    __tablename__: ClassVar[Any] = prefixed_table_name("webhook_deliveries")
+    __logical_name__: ClassVar[str] = "webhook_deliveries"
+
+    id: str = Field(primary_key=True, max_length=64)
+    webhook_id: str = Field(index=True, max_length=64, nullable=False)
+    project_id: str = Field(index=True, max_length=64, nullable=False)
+    event: str = Field(max_length=64, nullable=False)
+    spec_id: str | None = Field(default=None, max_length=64, nullable=True)
+    status_code: int | None = Field(default=None, nullable=True)
+    success: bool = Field(default=False, nullable=False)
+    latency_ms: float = Field(default=0.0, nullable=False)
+    attempts: int = Field(default=1, nullable=False)
+    error: str | None = Field(default=None, max_length=512, nullable=True)
+    delivered_at: datetime = Field(
         default_factory=lambda: datetime.now(UTC),
         sa_type=DateTime(timezone=True),
         nullable=False,
@@ -347,6 +371,7 @@ _PREFIXED_MODELS: tuple[tuple[type[SQLModel], str], ...] = (
     (SpecApproval, "spec_approvals"),
     (SpecRevision, "spec_revisions"),
     (ProjectWebhook, "project_webhooks"),
+    (WebhookDelivery, "webhook_deliveries"),
     (ProjectSettings, "project_settings"),
 )
 
@@ -695,10 +720,20 @@ class IngestTestsResponse(BaseModel):
     healthy_spec_ids: list[str] = PydanticField(default_factory=list)
 
 
+WebhookFormat = Literal["json", "slack", "discord", "teams"]
+
+
 class WebhookCreateRequest(BaseModel):
     url: str = PydanticField(min_length=1, max_length=512)
     events: list[str] = PydanticField(default_factory=list)
+    payload_format: WebhookFormat = "json"
     secret: str | None = PydanticField(default=None, max_length=256)
+
+
+class WebhookUpdateRequest(BaseModel):
+    events: list[str] | None = None
+    payload_format: WebhookFormat | None = None
+    is_active: bool | None = None
 
 
 class WebhookView(BaseModel):
@@ -706,9 +741,24 @@ class WebhookView(BaseModel):
     project_id: str
     url: str
     events: list[str] = PydanticField(default_factory=list)
+    payload_format: str = "json"
     has_secret: bool = False
     is_active: bool = True
     created_at: datetime
+
+
+class WebhookDeliveryView(BaseModel):
+    id: str
+    webhook_id: str
+    project_id: str
+    event: str
+    spec_id: str | None = None
+    status_code: int | None = None
+    success: bool = False
+    latency_ms: float = 0.0
+    attempts: int = 1
+    error: str | None = None
+    delivered_at: datetime
 
 
 class ProjectSettingsView(BaseModel):

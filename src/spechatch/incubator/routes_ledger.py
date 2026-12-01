@@ -6,7 +6,7 @@ import json
 import threading
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Header, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, status
 from sqlmodel import col, select
 
 from spechatch.incubator.crypto import new_id
@@ -30,6 +30,7 @@ from spechatch.incubator.models import (
     TestRunView,
     UpsertRoadmapRequest,
 )
+from spechatch.incubator.notifier import schedule_webhook_dispatch
 
 router = APIRouter(prefix="/api/spechatch/v1/projects/{slug}", tags=["ledger"])
 
@@ -330,19 +331,32 @@ def upsert_roadmap(
     payload: UpsertRoadmapRequest,
     session: SessionDep,
     principal: PrincipalDep,
+    background_tasks: BackgroundTasks,
 ) -> RoadmapRowView:
     """Create or update a spec row in the project's live roadmap ledger."""
     project = assert_project_access(session, principal, slug, min_role="developer")
+    existing = session.exec(
+        select(SpecLedgerRow).where(
+            SpecLedgerRow.project_id == project.id,
+            SpecLedgerRow.spec_id == payload.spec_id,
+        )
+    ).first()
+    is_new = existing is None
+    prev_status = existing.status if existing is not None else None
+    prev_version = existing.version if existing is not None else None
+
     row = _upsert_roadmap_row(session, project.id, payload, default_owner=principal.username)
     session.commit()
     session.refresh(row)
-    get_event_bus().publish(
+    ev = get_event_bus().publish(
         event="roadmap.upserted",
         project_slug=project.slug,
         spec_id=row.spec_id,
         actor=principal.username,
-        data={"status": row.status, "kind": row.kind},
+        data={"status": row.status, "kind": row.kind, "version": row.version},
     )
+    if is_new or prev_status != row.status or prev_version != row.version:
+        schedule_webhook_dispatch(background_tasks, session, project.id, ev)
     return to_roadmap_view(row)
 
 
@@ -438,6 +452,7 @@ def abandon_spec(
     spec_id: str,
     session: SessionDep,
     principal: PrincipalDep,
+    background_tasks: BackgroundTasks,
 ) -> RoadmapRowView:
     """Mark a spec as `abandoned` without ever reusing its allocated ID."""
     project = assert_project_access(session, principal, slug, min_role="developer")
@@ -460,12 +475,13 @@ def abandon_spec(
     session.add(row)
     session.commit()
     session.refresh(row)
-    get_event_bus().publish(
+    ev = get_event_bus().publish(
         event="spec.abandoned",
         project_slug=project.slug,
         spec_id=spec_id,
         actor=principal.username,
     )
+    schedule_webhook_dispatch(background_tasks, session, project.id, ev)
     return to_roadmap_view(row)
 
 

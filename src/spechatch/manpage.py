@@ -782,6 +782,33 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
         ),
         see_also=("test", "install-hooks", "revise", "roadmap"),
     ),
+    "webhook": CommandDoc(
+        description=(
+            "Manage project-scoped actionable webhooks on the Incubator server: register endpoints "
+            "with event filters and payload format presets (json, slack, discord, teams), list "
+            "webhooks, toggle active state, send a signed webhook.ping test delivery, inspect "
+            "recent delivery logs, or delete webhooks."
+        ),
+        examples=(
+            (
+                "spechatch webhook add https://hooks.slack.com/services/... --events spec.regressed,spec.approved --format slack",
+                "Register a Slack webhook for regression and approval alerts.",
+            ),
+            (
+                "spechatch webhook test whk_0123456789abcdef",
+                "Send a signed webhook.ping delivery and print HTTP status and latency.",
+            ),
+            (
+                "spechatch webhook deliveries whk_0123456789abcdef",
+                "Inspect the most recent delivery attempts persisted in the Incubator DB.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "Webhook operation succeeded."),
+            ("1", "Incubator unreachable, authentication failed, or webhook not found."),
+        ),
+        see_also=("serve", "test", "approve", "claim"),
+    ),
 }
 
 

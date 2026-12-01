@@ -2,15 +2,15 @@
 id: BS-0003
 kind: brainstorm
 title: Completing Actionable Webhooks and CLI Management
-status: draft
+status: done
 authors:
 - ctasca
-created: '2026-12-01 12:24'
-updated: '2026-12-01 12:29'
+created: 2026-12-01 12:24
+updated: 2026-12-01 13:22
 tests:
   required: false
+promoted_to: '000036'
 ---
-
 # BS-0003 — Completing Actionable Webhooks and CLI Management
 
 ## 1. Problem
@@ -64,3 +64,5 @@ Pursue **Option B (Full Actionable Webhooks Pipeline)** in a single-process Fast
 - ~~Should `roadmap.upserted` only fire webhooks when `status` or `version` actually changes (to avoid noisy sync loops)?~~ **Decided:** Yes — only fire `roadmap.upserted` webhooks on initial spec creation or when `status` or `version` actually changes.
 - ~~Should `WebhookDelivery` logs be stored in the Incubator DB (requiring an Alembic migration) with a rolling retention cap (e.g., last 50 deliveries per webhook), or kept in-memory/structured logs first?~~ **Decided:** Store `WebhookDelivery` logs in the Incubator DB (via Alembic migration) with a rolling retention cap (e.g., last 50 deliveries per webhook).
 - ~~Should payload format presets (`slack`, `discord`, `teams`) be included in v1 of this spec or deferred to a follow-up?~~ **Decided:** Yes — include `json` (default), `slack`, `discord`, and `teams` payload format presets in v1.
+
+> Promoted to `000036` ([specs/000036-completing-actionable-webhooks-and-cli-management/specification.md](specs/000036-completing-actionable-webhooks-and-cli-management/specification.md)) on 2026-12-01 13:22.

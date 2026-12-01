@@ -38,6 +38,7 @@ from spechatch.completion import (
 )
 from spechatch.config import (
     ConfigError,
+    ProjectConfig,
     default_project_config,
     load_project_config,
     render_project_config_yaml,
@@ -1877,6 +1878,7 @@ INCUBATOR_COMMANDS: frozenset[str] = frozenset(
         "revise",
         "serve",
         "sync",
+        "webhook",
     }
 )
 
@@ -1988,6 +1990,124 @@ def _cmd_completion(args: argparse.Namespace, parser: argparse.ArgumentParser) -
 
     print(script, end="")
     return 0
+
+
+def _cmd_webhook(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    sub = getattr(args, "webhook_command", None)
+    if not sub:
+        print(
+            "Error: specify a webhook subcommand (add, list, test, toggle, deliveries, delete).",
+            file=sys.stderr,
+        )
+        return 1
+
+    config_path = _resolve_config_path(args.config, cwd)
+    config: ProjectConfig | None = None
+    if config_path.is_file():
+        try:
+            config = load_project_config(config_path)
+        except ConfigError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+    project_slug = getattr(args, "project", None) or (
+        config.project if config is not None else None
+    )
+    if not project_slug:
+        print(
+            "Error: could not determine project slug (pass --project SLUG or run inside a spechatch repo).",
+            file=sys.stderr,
+        )
+        return 1
+
+    settings = load_settings(cwd=cwd, global_env=global_env)
+    client = (
+        IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+        if config is not None
+        else IncubatorClient(base_url=settings.url, api_key=settings.effective_api_key)
+    )
+
+    try:
+        if sub == "add":
+            events = [e.strip() for e in args.events.split(",") if e.strip()] if args.events else []
+            created = client.create_webhook(
+                project_slug,
+                url=args.url,
+                events=events,
+                payload_format=args.format,
+                secret=args.secret,
+            )
+            print(
+                f"Registered webhook {created['id']} ({created.get('payload_format', 'json')}) "
+                f"-> {created['url']} [events={','.join(created.get('events') or ['*'])}]"
+            )
+            return 0
+
+        if sub == "list":
+            rows = client.list_webhooks(project_slug)
+            if args.as_json:
+                print(json.dumps(rows, indent=2))
+                return 0
+            if not rows:
+                print(f"No webhooks registered for project '{project_slug}'.")
+                return 0
+            for r in rows:
+                state = "active" if r.get("is_active") else "disabled"
+                sec = "signed" if r.get("has_secret") else "unsigned"
+                evs = ",".join(r.get("events") or ["*"])
+                fmt = r.get("payload_format", "json")
+                print(f"{r['id']}  [{state}, {fmt}, {sec}]  events={evs}  {r['url']}")
+            return 0
+
+        if sub == "toggle":
+            is_active = bool(args.enable)
+            updated = client.update_webhook(project_slug, args.webhook_id, is_active=is_active)
+            state = "enabled" if updated.get("is_active") else "disabled"
+            print(f"Webhook {updated['id']} is now {state}.")
+            return 0
+
+        if sub == "test":
+            res = client.test_webhook(project_slug, args.webhook_id)
+            if res.get("success"):
+                print(
+                    f"Webhook {args.webhook_id} ping OK "
+                    f"(HTTP {res.get('status_code')}, {res.get('latency_ms')}ms)."
+                )
+                return 0
+            print(
+                f"Webhook {args.webhook_id} ping FAILED "
+                f"(status={res.get('status_code')}, error={res.get('error')}).",
+                file=sys.stderr,
+            )
+            return 1
+
+        if sub == "deliveries":
+            rows = client.list_webhook_deliveries(project_slug, args.webhook_id, limit=args.limit)
+            if args.as_json:
+                print(json.dumps(rows, indent=2))
+                return 0
+            if not rows:
+                print(f"No deliveries recorded for webhook '{args.webhook_id}'.")
+                return 0
+            for d in rows:
+                tag = "OK  " if d.get("success") else "FAIL"
+                code = d.get("status_code") or "-"
+                err = f" ({d['error']})" if d.get("error") else ""
+                print(
+                    f"[{tag}] {d.get('delivered_at')}  {d.get('event')}  "
+                    f"http={code}  {d.get('latency_ms')}ms  attempts={d.get('attempts')}{err}"
+                )
+            return 0
+
+        if sub == "delete":
+            client.delete_webhook(project_slug, args.webhook_id)
+            print(f"Deleted webhook {args.webhook_id} from project '{project_slug}'.")
+            return 0
+    except IncubatorClientError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    return 1
 
 
 def _cmd_doctor(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
@@ -2626,6 +2746,53 @@ def build_parser() -> argparse.ArgumentParser:
         help="Emit machine-readable JSON verification report.",
     )
 
+    webhook_parser = subparsers.add_parser(
+        "webhook",
+        help="Manage project-scoped actionable webhooks on the Incubator server.",
+    )
+    webhook_sub = webhook_parser.add_subparsers(dest="webhook_command")
+
+    wh_add = webhook_sub.add_parser("add", help="Register a new project webhook.")
+    wh_add.add_argument("url", help="Target HTTP(S) webhook URL.")
+    wh_add.add_argument(
+        "--events",
+        default=None,
+        help="Comma-separated event filter (e.g. spec.regressed,spec.approved; empty = all).",
+    )
+    wh_add.add_argument(
+        "--format",
+        choices=("json", "slack", "discord", "teams"),
+        default="json",
+        help="Payload format preset (default: json).",
+    )
+    wh_add.add_argument("--secret", default=None, help="Optional HMAC-SHA256 signing secret.")
+    wh_add.add_argument("--project", default=None, help="Override project slug.")
+
+    wh_del = webhook_sub.add_parser("delete", help="Delete a registered webhook.")
+    wh_del.add_argument("webhook_id", help="Webhook ID (e.g. whk_...).")
+    wh_del.add_argument("--project", default=None, help="Override project slug.")
+
+    wh_dlv = webhook_sub.add_parser("deliveries", help="List recent webhook delivery logs.")
+    wh_dlv.add_argument("webhook_id", help="Webhook ID (e.g. whk_...).")
+    wh_dlv.add_argument("--limit", type=int, default=20, help="Max deliveries to show (1-50).")
+    wh_dlv.add_argument("--project", default=None, help="Override project slug.")
+    wh_dlv.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    wh_list = webhook_sub.add_parser("list", help="List webhooks registered for the project.")
+    wh_list.add_argument("--project", default=None, help="Override project slug.")
+    wh_list.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    wh_test = webhook_sub.add_parser("test", help="Send a signed webhook.ping test delivery.")
+    wh_test.add_argument("webhook_id", help="Webhook ID (e.g. whk_...).")
+    wh_test.add_argument("--project", default=None, help="Override project slug.")
+
+    wh_toggle = webhook_sub.add_parser("toggle", help="Enable or disable a webhook.")
+    wh_toggle.add_argument("webhook_id", help="Webhook ID (e.g. whk_...).")
+    wh_toggle_grp = wh_toggle.add_mutually_exclusive_group(required=True)
+    wh_toggle_grp.add_argument("--enable", action="store_true", help="Enable the webhook.")
+    wh_toggle_grp.add_argument("--disable", action="store_true", help="Disable the webhook.")
+    wh_toggle.add_argument("--project", default=None, help="Override project slug.")
+
     subparsers.add_parser(
         "bootstrap",
         help="Seed incubator counters and ledger rows from existing specs on disk.",
@@ -2986,6 +3153,8 @@ def run_cli(
         return _cmd_roadmap(args, work_dir, global_env=global_env)
     if args.command == "secret":
         return _cmd_secret(args, work_dir, global_env=global_env)
+    if args.command == "webhook":
+        return _cmd_webhook(args, work_dir, global_env=global_env)
 
     parser.print_help()
     return 0

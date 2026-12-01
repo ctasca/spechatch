@@ -8,7 +8,7 @@ from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 from sqlmodel import col, select
 
@@ -41,9 +41,17 @@ from spechatch.incubator.models import (
     SpecRevision,
     SpecTestRun,
     WebhookCreateRequest,
+    WebhookDelivery,
+    WebhookDeliveryView,
+    WebhookUpdateRequest,
     WebhookView,
 )
-from spechatch.incubator.notifier import dispatch_webhooks
+from spechatch.incubator.notifier import (
+    WebhookValidationError,
+    deliver_single_webhook,
+    schedule_webhook_dispatch,
+    validate_webhook_url,
+)
 from spechatch.incubator.routes_ledger import (
     is_lease_active,
     parse_json_list,
@@ -194,6 +202,7 @@ def approve_spec(
     payload: ApprovalCreateRequest,
     session: SessionDep,
     principal: PrincipalDep,
+    background_tasks: BackgroundTasks,
 ) -> ApprovalView:
     """Record a human checkpoint approval bound to `phase`, `content_hash`, and `constitution_hash`."""
     project = assert_project_access(session, principal, slug, min_role="maintainer")
@@ -232,7 +241,7 @@ def approve_spec(
     session.commit()
     session.refresh(approval)
 
-    get_event_bus().publish(
+    ev = get_event_bus().publish(
         event="spec.approved",
         project_slug=project.slug,
         spec_id=spec_id,
@@ -240,6 +249,7 @@ def approve_spec(
         next_action=f"Proceed past '{payload.phase}' phase",
         data={"phase": payload.phase, "content_hash": approval.content_hash},
     )
+    schedule_webhook_dispatch(background_tasks, session, project.id, ev)
     return _to_approval_view(approval)
 
 
@@ -277,6 +287,7 @@ def revise_spec(
     payload: ReviseRequest,
     session: SessionDep,
     principal: PrincipalDep,
+    background_tasks: BackgroundTasks,
 ) -> RevisionView:
     """Open a new living revision (`rev + 1`) with Change Deltas and reopen completed specs."""
     project = assert_project_access(session, principal, slug, min_role="developer")
@@ -307,7 +318,7 @@ def revise_spec(
     session.commit()
     session.refresh(revision)
 
-    get_event_bus().publish(
+    ev = get_event_bus().publish(
         event="spec.revised",
         project_slug=project.slug,
         spec_id=spec_id,
@@ -315,6 +326,7 @@ def revise_spec(
         next_action=f"Update tests and re-approve rev {next_rev}",
         data={"rev": next_rev, "summary": payload.summary},
     )
+    schedule_webhook_dispatch(background_tasks, session, project.id, ev)
     return _to_revision_view(revision)
 
 
@@ -348,6 +360,7 @@ def claim_spec(
     payload: ClaimRequest,
     session: SessionDep,
     principal: PrincipalDep,
+    background_tasks: BackgroundTasks,
 ) -> ClaimView:
     """Acquire or renew a soft advisory TTL lease on a spec."""
     project = assert_project_access(session, principal, slug, min_role="developer")
@@ -380,7 +393,7 @@ def claim_spec(
     session.commit()
     session.refresh(row)
 
-    get_event_bus().publish(
+    ev = get_event_bus().publish(
         event="spec.claimed",
         project_slug=project.slug,
         spec_id=spec_id,
@@ -388,6 +401,7 @@ def claim_spec(
         next_action="Implement and submit tests before lease expires",
         data={"ttl_seconds": payload.ttl_seconds},
     )
+    schedule_webhook_dispatch(background_tasks, session, project.id, ev)
     return ClaimView(
         spec_id=spec_id,
         claimed_by=row.claimed_by,
@@ -402,6 +416,7 @@ def release_claim(
     spec_id: str,
     session: SessionDep,
     principal: PrincipalDep,
+    background_tasks: BackgroundTasks,
 ) -> ClaimView:
     """Release an active soft advisory lease on a spec."""
     project = assert_project_access(session, principal, slug, min_role="developer")
@@ -412,13 +427,14 @@ def release_claim(
     session.add(row)
     session.commit()
 
-    get_event_bus().publish(
+    ev = get_event_bus().publish(
         event="spec.released",
         project_slug=project.slug,
         spec_id=spec_id,
         actor=principal.username,
         next_action="Spec is available for another agent or developer",
     )
+    schedule_webhook_dispatch(background_tasks, session, project.id, ev)
     return ClaimView(spec_id=spec_id, claimed_by=None, lease_expires_at=None, active=False)
 
 
@@ -613,6 +629,7 @@ def ingest_test_results(
     payload: IngestTestsRequest,
     session: SessionDep,
     principal: PrincipalDep,
+    background_tasks: BackgroundTasks,
 ) -> IngestTestsResponse:
     """Ingest CI JUnit attribution results, update live spec health, and emit regression alerts."""
     project = assert_project_access(session, principal, slug, min_role="developer")
@@ -671,8 +688,24 @@ def ingest_test_results(
                 )
             )
         elif item.executed_count > 0:
+            was_regressed = row.health == "regressed"
             row.health = "healthy"
             healthy_ids.append(item.spec_id)
+            if was_regressed:
+                events_to_dispatch.append(
+                    get_event_bus().publish(
+                        event="spec.recovered",
+                        project_slug=project.slug,
+                        spec_id=item.spec_id,
+                        actor=principal.username,
+                        next_action="Spec tests are green again",
+                        data={
+                            "commit_sha": payload.commit_sha,
+                            "branch": payload.branch,
+                            "executed_count": item.executed_count,
+                        },
+                    )
+                )
 
         session.add(run)
         session.add(row)
@@ -681,7 +714,7 @@ def ingest_test_results(
     session.commit()
 
     for ev in events_to_dispatch:
-        dispatch_webhooks(session, project.id, ev)
+        schedule_webhook_dispatch(background_tasks, session, project.id, ev)
 
     return IngestTestsResponse(
         project_slug=project.slug,
@@ -702,10 +735,47 @@ def _to_webhook_view(row: ProjectWebhook) -> WebhookView:
         project_id=row.project_id,
         url=row.url,
         events=parse_json_list(row.events_json),
+        payload_format=row.payload_format,
         has_secret=bool(row.secret),
         is_active=row.is_active,
         created_at=row.created_at,
     )
+
+
+def _to_delivery_view(row: WebhookDelivery) -> WebhookDeliveryView:
+    return WebhookDeliveryView(
+        id=row.id,
+        webhook_id=row.webhook_id,
+        project_id=row.project_id,
+        event=row.event,
+        spec_id=row.spec_id,
+        status_code=row.status_code,
+        success=row.success,
+        latency_ms=row.latency_ms,
+        attempts=row.attempts,
+        error=row.error,
+        delivered_at=row.delivered_at,
+    )
+
+
+def _get_webhook_or_404(
+    session: SessionDep,
+    project_id: str,
+    slug: str,
+    webhook_id: str,
+) -> ProjectWebhook:
+    hook = session.exec(
+        select(ProjectWebhook).where(
+            ProjectWebhook.project_id == project_id,
+            ProjectWebhook.id == webhook_id,
+        )
+    ).first()
+    if hook is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Webhook '{webhook_id}' not found in project '{slug}'.",
+        )
+    return hook
 
 
 @router.post("/webhooks", response_model=WebhookView, status_code=status.HTTP_201_CREATED)
@@ -717,11 +787,20 @@ def create_webhook(
 ) -> WebhookView:
     """Register a project-scoped filtered webhook endpoint."""
     project = assert_project_access(session, principal, slug, min_role="maintainer")
+    try:
+        validated_url = validate_webhook_url(payload.url)
+    except WebhookValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+
     hook = ProjectWebhook(
         id=new_id("whk"),
         project_id=project.id,
-        url=payload.url.strip(),
+        url=validated_url,
         events_json=json.dumps(payload.events),
+        payload_format=payload.payload_format,
         secret=payload.secret,
         is_active=True,
         created_at=datetime.now(UTC),
@@ -748,6 +827,73 @@ def list_webhooks(
     return [_to_webhook_view(r) for r in rows]
 
 
+@router.patch("/webhooks/{webhook_id}", response_model=WebhookView)
+def update_webhook(
+    slug: str,
+    webhook_id: str,
+    payload: WebhookUpdateRequest,
+    session: SessionDep,
+    principal: PrincipalDep,
+) -> WebhookView:
+    """Update a webhook's active state, event filters, or payload format."""
+    project = assert_project_access(session, principal, slug, min_role="maintainer")
+    hook = _get_webhook_or_404(session, project.id, slug, webhook_id)
+    if payload.events is not None:
+        hook.events_json = json.dumps(payload.events)
+    if payload.payload_format is not None:
+        hook.payload_format = payload.payload_format
+    if payload.is_active is not None:
+        hook.is_active = payload.is_active
+    session.add(hook)
+    session.commit()
+    session.refresh(hook)
+    return _to_webhook_view(hook)
+
+
+@router.post("/webhooks/{webhook_id}/test", response_model=WebhookDeliveryView)
+def test_webhook(
+    slug: str,
+    webhook_id: str,
+    session: SessionDep,
+    principal: PrincipalDep,
+) -> WebhookDeliveryView:
+    """Send a synchronous signed `webhook.ping` delivery and return the result."""
+    project = assert_project_access(session, principal, slug, min_role="maintainer")
+    hook = _get_webhook_or_404(session, project.id, slug, webhook_id)
+    ev = get_event_bus().publish(
+        event="webhook.ping",
+        project_slug=project.slug,
+        actor=principal.username,
+        next_action="Webhook connectivity verified",
+        data={"webhook_id": hook.id},
+    )
+    delivery = deliver_single_webhook(session, hook, ev, max_retries=0)
+    return _to_delivery_view(delivery)
+
+
+@router.get("/webhooks/{webhook_id}/deliveries", response_model=list[WebhookDeliveryView])
+def list_webhook_deliveries(
+    slug: str,
+    webhook_id: str,
+    session: SessionDep,
+    principal: PrincipalDep,
+    limit: int = Query(default=20, ge=1, le=50),
+) -> list[WebhookDeliveryView]:
+    """List recent delivery audit records for a webhook (newest first)."""
+    project = assert_project_access(session, principal, slug, min_role="viewer")
+    _get_webhook_or_404(session, project.id, slug, webhook_id)
+    rows = session.exec(
+        select(WebhookDelivery)
+        .where(
+            WebhookDelivery.project_id == project.id,
+            WebhookDelivery.webhook_id == webhook_id,
+        )
+        .order_by(col(WebhookDelivery.delivered_at).desc(), col(WebhookDelivery.id).desc())
+        .limit(limit)
+    ).all()
+    return [_to_delivery_view(r) for r in rows]
+
+
 @router.delete("/webhooks/{webhook_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_webhook(
     slug: str,
@@ -757,17 +903,7 @@ def delete_webhook(
 ) -> None:
     """Delete a registered webhook from a project."""
     project = assert_project_access(session, principal, slug, min_role="maintainer")
-    hook = session.exec(
-        select(ProjectWebhook).where(
-            ProjectWebhook.project_id == project.id,
-            ProjectWebhook.id == webhook_id,
-        )
-    ).first()
-    if hook is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Webhook '{webhook_id}' not found in project '{slug}'.",
-        )
+    hook = _get_webhook_or_404(session, project.id, slug, webhook_id)
     session.delete(hook)
     session.commit()
 

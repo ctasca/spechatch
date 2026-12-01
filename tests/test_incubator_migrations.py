@@ -56,9 +56,13 @@ def test_alembic_upgrade_and_downgrade_default_prefix(
         "spechatch_spec_approvals",
         "spechatch_spec_revisions",
         "spechatch_project_webhooks",
+        "spechatch_webhook_deliveries",
         "spechatch_project_settings",
         "spechatch_alembic_version",
     }.issubset(tables)
+
+    wh_cols = {c["name"] for c in inspect(engine).get_columns("spechatch_project_webhooks")}
+    assert "payload_format" in wh_cols
 
     ledger_cols = {c["name"] for c in inspect(engine).get_columns("spechatch_spec_ledger")}
     assert {
@@ -72,6 +76,12 @@ def test_alembic_upgrade_and_downgrade_default_prefix(
         "last_regression_branch",
         "last_regression_test",
     }.issubset(ledger_cols)
+
+    downgrade_migrations("0005_project_settings", database_url=db_url)
+    tables_005 = set(inspect(engine).get_table_names())
+    assert "spechatch_webhook_deliveries" not in tables_005
+    wh_cols_005 = {c["name"] for c in inspect(engine).get_columns("spechatch_project_webhooks")}
+    assert "payload_format" not in wh_cols_005
 
     downgrade_migrations("0004_health_and_webhooks", database_url=db_url)
     tables_004 = set(inspect(engine).get_table_names())
@@ -99,6 +109,19 @@ def test_alembic_upgrade_and_downgrade_default_prefix(
     get_settings.cache_clear()
 
 
+def test_alembic_revision_ids_fit_postgres_varchar32() -> None:
+    from alembic.script import ScriptDirectory
+
+    from spechatch.incubator.database import get_alembic_config
+
+    script = ScriptDirectory.from_config(get_alembic_config())
+    for rev in script.walk_revisions():
+        assert len(rev.revision) <= 32, (
+            f"Alembic revision ID '{rev.revision}' exceeds PostgreSQL VARCHAR(32) limit "
+            f"({len(rev.revision)} chars)."
+        )
+
+
 def test_alembic_upgrade_custom_prefix(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     db_url = f"sqlite:///{tmp_path / 'test_custom.db'}"
     monkeypatch.setenv("SPECHATCH_DATABASE_URL", db_url)
@@ -115,6 +138,7 @@ def test_alembic_upgrade_custom_prefix(tmp_path: Path, monkeypatch: pytest.Monke
         "acme_projects",
         "acme_project_memberships",
         "acme_auth_audit_events",
+        "acme_webhook_deliveries",
         "acme_alembic_version",
     }.issubset(tables)
 

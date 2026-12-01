@@ -291,3 +291,248 @@ def test_cli_test_run_executes_configured_runner_and_syncs_health_remote(
     clear_engine_cache()
     get_settings.cache_clear()
     get_event_bus().clear()
+
+
+def test_webhooks_presets_lifecycle_retries_retention_ssrf_and_cli(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    db_url = f"sqlite:///{tmp_path / 'webhooks_full.db'}"
+    monkeypatch.setenv("SPECHATCH_DATABASE_URL", db_url)
+    monkeypatch.setenv("SPECHATCH_TABLE_PREFIX", "spechatch_")
+    monkeypatch.setenv("SPECHATCH_AUTH_ENABLED", "false")
+    monkeypatch.setenv("SPECHATCH_URL", "http://incubator.test")
+    get_settings.cache_clear()
+    clear_engine_cache()
+    get_event_bus().clear()
+
+    delivered: list[tuple[str, dict[str, str], bytes]] = []
+    fail_once_state = {"remaining_500s": 0}
+
+    with TestClient(create_app(run_startup=True)) as client:
+
+        def _fake_urlopen(req: urllib.request.Request, timeout: float = 10.0) -> _FakeHTTPResponse:
+            url = req.full_url
+            headers = {k.lower(): v for k, v in req.header_items()}
+            body = req.data if isinstance(req.data, bytes) else b""
+            if url.startswith("http://incubator.test"):
+                path = "/" + url.split("://", 1)[1].split("/", 1)[1]
+                resp = client.request(
+                    req.get_method(), path, headers=dict(req.header_items()), content=body or None
+                )
+                if resp.status_code >= 400:
+                    raise urllib.error.HTTPError(
+                        url,
+                        resp.status_code,
+                        resp.reason_phrase,
+                        hdrs=None,
+                        fp=io.BytesIO(resp.content),  # type: ignore[arg-type]
+                    )
+                return _FakeHTTPResponse(resp.content, status=resp.status_code)
+
+            if fail_once_state["remaining_500s"] > 0:
+                fail_once_state["remaining_500s"] -= 1
+                raise urllib.error.HTTPError(
+                    url,
+                    503,
+                    "Service Unavailable",
+                    hdrs=None,
+                    fp=io.BytesIO(b"retry"),  # type: ignore[arg-type]
+                )
+            delivered.append((url, headers, body))
+            return _FakeHTTPResponse(b'{"ok": true}', status=200)
+
+        monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen)
+
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects", json={"slug": "acme", "name": "Acme"}
+            ).status_code
+            == 201
+        )
+
+        # 1. SSRF / invalid scheme rejected
+        bad_scheme = client.post(
+            "/api/spechatch/v1/projects/acme/webhooks",
+            json={"url": "file:///etc/passwd", "events": ["*"]},
+        )
+        assert bad_scheme.status_code == 400
+        bad_meta = client.post(
+            "/api/spechatch/v1/projects/acme/webhooks",
+            json={"url": "http://169.254.169.254/latest/meta-data/", "events": ["*"]},
+        )
+        assert bad_meta.status_code == 400
+
+        # 2. Register Slack + Discord + Teams + JSON webhooks via CLI & API
+        repo = tmp_path / "acme_repo"
+        repo.mkdir()
+        assert run_cli(["init", "--project", "acme"], cwd=repo) == 0
+        capsys.readouterr()
+
+        assert (
+            run_cli(
+                [
+                    "webhook",
+                    "add",
+                    "https://hooks.example.test/slack",
+                    "--events",
+                    "roadmap.upserted,spec.claimed,spec.released,spec.approved,spec.revised,spec.abandoned,spec.recovered",
+                    "--format",
+                    "slack",
+                    "--secret",
+                    "s3cr3t",
+                ],
+                cwd=repo,
+            )
+            == 0
+        )
+        add_out = capsys.readouterr().out
+        assert "Registered webhook whk_" in add_out
+        wh_id = add_out.split()[2]
+
+        wh_discord = client.post(
+            "/api/spechatch/v1/projects/acme/webhooks",
+            json={
+                "url": "https://hooks.example.test/discord",
+                "events": ["spec.claimed"],
+                "payload_format": "discord",
+            },
+        ).json()
+        wh_teams = client.post(
+            "/api/spechatch/v1/projects/acme/webhooks",
+            json={
+                "url": "https://hooks.example.test/teams",
+                "events": ["spec.claimed"],
+                "payload_format": "teams",
+            },
+        ).json()
+
+        # 3. CLI list & test ping
+        assert run_cli(["webhook", "list"], cwd=repo) == 0
+        list_out = capsys.readouterr().out
+        assert wh_id in list_out and "slack" in list_out
+
+        assert run_cli(["webhook", "test", wh_id], cwd=repo) == 0
+        test_out = capsys.readouterr().out
+        assert "ping OK" in test_out
+        assert delivered[-1][1]["x-spechatch-event"] == "webhook.ping"
+        assert "text" in json.loads(delivered[-1][2].decode("utf-8"))
+
+        # 4. Conditional roadmap.upserted: fires on create, NOT on unchanged re-upsert, fires on status change
+        delivered.clear()
+        r_up1 = client.post(
+            "/api/spechatch/v1/projects/acme/roadmap",
+            json={
+                "spec_id": "000001",
+                "kind": "spec",
+                "title": "Auth",
+                "status": "draft",
+                "version": "0.1.0",
+            },
+        )
+        assert r_up1.status_code == 200
+        assert len(delivered) == 1
+        assert delivered[-1][1]["x-spechatch-event"] == "roadmap.upserted"
+
+        delivered.clear()
+        r_up2 = client.post(
+            "/api/spechatch/v1/projects/acme/roadmap",
+            json={
+                "spec_id": "000001",
+                "kind": "spec",
+                "title": "Auth Updated Title",
+                "status": "draft",
+                "version": "0.1.0",
+            },
+        )
+        assert r_up2.status_code == 200
+        assert len(delivered) == 0  # status and version unchanged -> no noisy webhook!
+
+        r_up3 = client.post(
+            "/api/spechatch/v1/projects/acme/roadmap",
+            json={
+                "spec_id": "000001",
+                "kind": "spec",
+                "title": "Auth",
+                "status": "in_progress",
+                "version": "0.1.0",
+            },
+        )
+        assert r_up3.status_code == 200
+        assert len(delivered) == 1
+
+        # 5. Lifecycle events + Slack/Discord/Teams presets + transient 503 retry
+        delivered.clear()
+        fail_once_state["remaining_500s"] = 1
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects/acme/specs/000001/claim", json={"ttl_seconds": 600}
+            ).status_code
+            == 200
+        )
+        events_by_url = {u: json.loads(b.decode("utf-8")) for u, _, b in delivered}
+        assert "text" in events_by_url["https://hooks.example.test/slack"]
+        assert "content" in events_by_url["https://hooks.example.test/discord"]
+        teams_payload = events_by_url["https://hooks.example.test/teams"]
+        assert "text" in teams_payload
+        assert teams_payload["type"] == "message"
+        assert (
+            teams_payload["attachments"][0]["contentType"]
+            == "application/vnd.microsoft.card.adaptive"
+        )
+
+        assert (
+            client.delete("/api/spechatch/v1/projects/acme/specs/000001/claim").status_code == 200
+        )
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects/acme/specs/000001/approvals", json={"phase": "plan"}
+            ).status_code
+            == 201
+        )
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects/acme/specs/000001/revise", json={"summary": "v2"}
+            ).status_code
+            == 201
+        )
+        assert (
+            client.post("/api/spechatch/v1/projects/acme/specs/000001/abandon").status_code == 200
+        )
+
+        seen_events = {h["x-spechatch-event"] for _, h, _ in delivered}
+        assert {
+            "spec.claimed",
+            "spec.released",
+            "spec.approved",
+            "spec.revised",
+            "spec.abandoned",
+        }.issubset(seen_events)
+
+        # 6. CLI toggle disable -> no deliveries, then re-enable + deliveries log + delete
+        assert run_cli(["webhook", "toggle", wh_id, "--disable"], cwd=repo) == 0
+        assert "disabled" in capsys.readouterr().out
+        assert run_cli(["webhook", "deliveries", wh_id], cwd=repo) == 0
+        dlv_out = capsys.readouterr().out
+        assert "[OK  ]" in dlv_out
+
+        # 7. Rolling 50-row retention cap check via 55 test pings on wh_discord
+        for _ in range(55):
+            assert (
+                client.post(
+                    f"/api/spechatch/v1/projects/acme/webhooks/{wh_discord['id']}/test"
+                ).status_code
+                == 200
+            )
+        dlvs = client.get(
+            f"/api/spechatch/v1/projects/acme/webhooks/{wh_discord['id']}/deliveries?limit=50"
+        ).json()
+        assert len(dlvs) == 50
+
+        assert run_cli(["webhook", "delete", wh_teams["id"]], cwd=repo) == 0
+        assert "Deleted webhook" in capsys.readouterr().out
+
+    clear_engine_cache()
+    get_settings.cache_clear()
+    get_event_bus().clear()

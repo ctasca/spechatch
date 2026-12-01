@@ -2,9 +2,9 @@
   <img src="media/spechatch-logo.svg" alt="spechatch — Spec-Driven Incubator" width="340" />
 </p>
 
-![Version](https://img.shields.io/badge/version-0.34.1-6366f1)
+![Version](https://img.shields.io/badge/version-0.35.0-6366f1)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
-![Tests](https://img.shields.io/badge/tests-207%20passed-22c55e)
+![Tests](https://img.shields.io/badge/tests-209%20passed-22c55e)
 [![Code style: ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Type checked: mypy](https://img.shields.io/badge/type--checked-mypy-blue?logo=python&logoColor=white)](https://mypy-lang.org/)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
@@ -12,7 +12,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-incubator-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 ![Databases](https://img.shields.io/badge/DB-Postgres%20%7C%20MySQL%20%7C%20SQLite-336791)
 ![Locales](https://img.shields.io/badge/locales-5%20languages-8b5cf6)
-![Specs](https://img.shields.io/badge/specs-51%20verified-10b981)
+![Specs](https://img.shields.io/badge/specs-52%20verified-10b981)
 
 **Spec-Driven Development (SDD) CLI, Native MCP Server & Multi-Project Incubator Server** for human + AI agent teams.
 
@@ -32,7 +32,7 @@
   - [Project & Agent Setup (`init`, `constitute`, `create`, `skills`, `rules`, `agents`)](#project--agent-setup)
   - [Spec Authoring & Local Verification (`new`, `promote`, `step`, `test`, `verify`, `doctor`, `roadmap`, `install-hooks`)](#spec-authoring--local-verification)
   - [Secrets Management (`secret`)](#secrets-management)
-  - [Incubator Server & Coordination (`serve`, `admin`, `bootstrap`, `healthcheck`, `ping`, `sync`, `approve`, `revise`, `claim`, `epic`, `context`)](#incubator-server--coordination)
+  - [Incubator Server & Coordination (`serve`, `admin`, `bootstrap`, `healthcheck`, `ping`, `sync`, `approve`, `revise`, `claim`, `epic`, `context`, `webhook`)](#incubator-server--coordination)
 - [Agent Skills & Rule Packs (3-Tier Catalog)](#agent-skills--rule-packs-3-tier-catalog)
 - [Configuration (`spechatch.project.yml`)](#configuration-spechatchprojectyml)
 - [Secrets & Environment Variables (`SPECHATCH_*`)](#secrets--environment-variables-spechatch_)
@@ -583,6 +583,16 @@ Acquire, renew, or release a soft advisory TTL lease (default 30 min; `60`–`86
 - `spechatch epic status <epic_id>` — Show dynamically computed child progress (`done/total`, `active`, `ready`, `blocked`, `derived_status`).
 - `spechatch epic next <epic_id>` — List unblocked, unleased child specs ready for parallel dispatch.
 
+#### `spechatch webhook <add|list|test|toggle|deliveries|delete>`
+Manage project-scoped actionable webhooks on the Incubator server (dispatched asynchronously on `spec.claimed`, `spec.released`, `spec.approved`, `spec.revised`, `spec.regressed`, `spec.recovered`, `spec.abandoned`, and status/version-changing `roadmap.upserted` events):
+
+- `spechatch webhook add <url> [--events CSV] [--format json|slack|discord|teams] [--secret STR]` — Register a project webhook with optional event filtering, payload preset, and HMAC-SHA256 signing.
+- `spechatch webhook list [--json]` — List project webhooks (secrets are never exposed).
+- `spechatch webhook test <webhook_id>` — Send a synchronous signed `webhook.ping` delivery and report HTTP status and latency.
+- `spechatch webhook toggle <webhook_id> --enable|--disable` — Enable or disable a webhook.
+- `spechatch webhook deliveries <webhook_id> [--limit 20] [--json]` — Inspect persisted delivery logs (rolling 50-row retention per webhook).
+- `spechatch webhook delete <webhook_id>` — Delete a webhook.
+
 #### `spechatch context [--spec SPEC_ID] [--json]`
 Fetch project orientation context (active specs, active leases, regressed specs, parent epic, upstream `depends_on`, active siblings, and local `constitution.md` hash).
 
@@ -779,7 +789,7 @@ The developer then stores the returned `shk_*` key on their machine with `specha
 | | `GET /projects/{slug}/context?spec_id=...` | `viewer+` | Agent orientation context (active specs, leases, regressed specs, epic/upstream deps). |
 | | `GET /projects/{slug}/events` | `viewer+` | Typed Server-Sent Events (`text/event-stream`). |
 | **CI & Webhooks** | `POST /projects/{slug}/tests/ingest` | `developer+` | Ingest JUnit attribution results, update live `health`, emit `spec.regressed`. |
-| | `POST /projects/{slug}/webhooks`, `GET .../webhooks`, `DELETE .../webhooks/{id}` | `maintainer+` / `viewer+` | Register, list (masked), and delete filtered HMAC-SHA256 webhooks. |
+| | `POST /projects/{slug}/webhooks`, `GET .../webhooks`, `PATCH .../webhooks/{id}`, `POST .../webhooks/{id}/test`, `GET .../webhooks/{id}/deliveries`, `DELETE .../webhooks/{id}` | `maintainer+` / `viewer+` | Register (`json`/`slack`/`discord`/`teams`), list (masked), toggle, ping-test, inspect delivery logs, and delete filtered HMAC-SHA256 webhooks. |
 
 ---
 

@@ -411,12 +411,18 @@ class IncubatorClient:
         *,
         url: str,
         events: list[str] | None = None,
+        payload_format: str = "json",
         secret: str | None = None,
     ) -> dict[str, Any]:
         result: dict[str, Any] = self._request(
             "POST",
             f"/api/spechatch/v1/projects/{project_slug}/webhooks",
-            payload={"url": url, "events": events or [], "secret": secret},
+            payload={
+                "url": url,
+                "events": events or [],
+                "payload_format": payload_format,
+                "secret": secret,
+            },
         )
         return result
 
@@ -424,6 +430,49 @@ class IncubatorClient:
         result: list[dict[str, Any]] = self._request(
             "GET",
             f"/api/spechatch/v1/projects/{project_slug}/webhooks",
+        )
+        return result
+
+    def update_webhook(
+        self,
+        project_slug: str,
+        webhook_id: str,
+        *,
+        events: list[str] | None = None,
+        payload_format: str | None = None,
+        is_active: bool | None = None,
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {}
+        if events is not None:
+            body["events"] = events
+        if payload_format is not None:
+            body["payload_format"] = payload_format
+        if is_active is not None:
+            body["is_active"] = is_active
+        result: dict[str, Any] = self._request(
+            "PATCH",
+            f"/api/spechatch/v1/projects/{project_slug}/webhooks/{webhook_id}",
+            payload=body,
+        )
+        return result
+
+    def test_webhook(self, project_slug: str, webhook_id: str) -> dict[str, Any]:
+        result: dict[str, Any] = self._request(
+            "POST",
+            f"/api/spechatch/v1/projects/{project_slug}/webhooks/{webhook_id}/test",
+        )
+        return result
+
+    def list_webhook_deliveries(
+        self,
+        project_slug: str,
+        webhook_id: str,
+        *,
+        limit: int = 20,
+    ) -> list[dict[str, Any]]:
+        result: list[dict[str, Any]] = self._request(
+            "GET",
+            f"/api/spechatch/v1/projects/{project_slug}/webhooks/{webhook_id}/deliveries?limit={limit}",
         )
         return result
 
