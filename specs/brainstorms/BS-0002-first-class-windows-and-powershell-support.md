@@ -6,7 +6,7 @@ status: draft
 authors:
 - ctasca
 created: 2026-12-01 10:29
-updated: 2026-12-01 10:29
+updated: 2026-12-01 10:51
 tests:
   required: false
 ---
@@ -50,8 +50,9 @@ Today, `spechatch` is developed and tested primarily on macOS/Linux. While core 
      - `.as_posix()` on all relative paths emitted in `mcp_server.py` and CLI/roadmap outputs.
      - Explicit `newline="\n"` when writing generated Markdown/YAML files.
    - **Pillar 2 — Native PowerShell & Windows CLI UX**:
-     - Add `spechatch completion powershell [--install]` using native `Register-ArgumentCompleter -Native -CommandName spechatch` (zero-dependency, completing subcommands, flags, and live spec/epic IDs from `specs/`).
-     - Make `spechatch doctor` Windows-aware: check PowerShell completion on `nt`, mark Unix `man` pages as `ok (not applicable on Windows; use 'spechatch <cmd> --help')`, and verify Git for Windows `sh` if hooks are installed.
+     - Add `spechatch completion powershell [--install]` using native `Register-ArgumentCompleter -Native -CommandName spechatch` (zero-dependency, completing subcommands, flags, and live spec/epic IDs from `specs/`). `--install` writes `spechatch.ps1` and prints the `$PROFILE` dot-source snippet without modifying `$PROFILE` automatically (matching `zsh`/`bash`).
+     - Make `spechatch doctor` Windows-aware: check PowerShell completion on `nt`, mark Unix `man` pages as `ok (not applicable on Windows; use 'spechatch <cmd> --help')`, verify Git for Windows `sh` if hooks are installed, and warn on console encoding only if `sys.stdout.encoding` is non-UTF-8 (e.g., `cp1252`), suggesting Windows Terminal / PowerShell 7+ (`pwsh`) or `PYTHONUTF8=1`.
+     - Add `spechatch create justfile` alongside `spechatch create makefile` (with `set windows-shell := ["powershell.exe", "-NoLogo", "-Command"]` and matching `sh-*` recipes) plus `justfile` entrypoint detection in `scanner.py`. Skip generating a `.ps1` wrapper script (redundant with direct `spechatch` CLI + PowerShell completion and prone to Windows Execution Policy blocks).
      - Keep `~/.config/spechatch/.env` consistent across platforms (documenting NTFS user-profile permissions).
    - **Pillar 3 — Windows IDEs & AI Agents**:
      - Document Windows global + portable project-local MCP configs in `README.md` for Antigravity (`%USERPROFILE%\.gemini\antigravity\mcp_config.json` + `.agents/plugins/`), VS Code Copilot (`%APPDATA%\Code\User\mcp.json` + `.vscode/mcp.json` with `${workspaceFolder}`), Cursor (`%USERPROFILE%\.cursor\mcp.json`), Claude Code (`%USERPROFILE%\.claude.json`), Codex CLI (`%USERPROFILE%\.codex\config.toml`), and Windsurf.
@@ -71,6 +72,7 @@ Today, `spechatch` is developed and tested primarily on macOS/Linux. While core 
 ## 3. Recommendation
 
 Pursue **Option B (Full First-Class Windows & Windows-IDE Support)**, sequenced cleanly with Phase 6c:
+- Support both **`Makefile`** (`spechatch create makefile`) and **`justfile`** (`spechatch create justfile` + `scanner.py` detection), skipping standalone `.ps1` task wrappers.
 - Promote `BS-0002` into a full spec (`spechatch promote BS-0002 --to spec`) once ready to implement.
 - Pair the implementation with the Phase 6c GitHub Actions CI workflow so `windows-latest` immediately validates every fix and prevents regressions going forward.
 
@@ -78,6 +80,6 @@ Pursue **Option B (Full First-Class Windows & Windows-IDE Support)**, sequenced 
 
 ## 4. Open Questions
 
-- Should we also add a Windows-native task runner generator (e.g., `spechatch create justfile` or `spechatch create ps1`) alongside `spechatch create makefile`, or keep `Makefile` + `uv run spechatch ...`?
-- Should `spechatch completion powershell --install` append a dot-source line to `$PROFILE` automatically or only print the snippet (matching `zsh`/`bash` behavior)?
-- Should `spechatch doctor` on Windows check PowerShell version (`5.1` vs `7+`) and warn if `PYTHONUTF8` is unset?
+- ~~Should we also add a Windows-native task runner generator?~~ **Decided:** Support both `Makefile` and `justfile` (`spechatch create justfile` + `scanner.py` detection); skip `.ps1` wrappers.
+- ~~Should `spechatch completion powershell --install` append a dot-source line to `$PROFILE` automatically or only print the snippet (matching `zsh`/`bash` behavior)?~~ **Decided:** Write `spechatch.ps1` and print the `$PROFILE` snippet only (never silently mutate user dotfiles).
+- ~~Should `spechatch doctor` on Windows check PowerShell version (`5.1` vs `7+`) and warn if `PYTHONUTF8` is unset?~~ **Decided:** Do not warn unconditionally on `PYTHONUTF8`; check actual `sys.stdout.encoding` on Windows and warn only when non-UTF-8 (e.g., `cp1252`), suggesting Windows Terminal / PowerShell 7+ (`pwsh`) or `PYTHONUTF8=1`.
