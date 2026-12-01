@@ -71,6 +71,7 @@ from spechatch.manpage import (
     view_manpage,
 )
 from spechatch.mcp_server import MCPServerError, run_mcp_server
+from spechatch.resolve import resolve_conflicts
 from spechatch.roadmap import diff_roadmap, sync_roadmap
 from spechatch.runner import validate_specs
 from spechatch.scanner import build_config_from_scan, recommended_rule_packs, scan_repository
@@ -1855,6 +1856,7 @@ LOCAL_COMMANDS: frozenset[str] = frozenset(
         "mcp",
         "new",
         "promote",
+        "resolve",
         "roadmap",
         "rules",
         "secret",
@@ -2108,6 +2110,62 @@ def _cmd_webhook(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
         return 1
 
     return 1
+
+
+def _cmd_resolve(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+        active_locale = _resolve_active_locale(
+            args, cwd, project_locale=config.locale, global_env=global_env
+        )
+    except (ConfigError, LocaleError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        report = resolve_conflicts(
+            config,
+            cwd,
+            keep_paths=list(args.keep or []),
+            dry_run=bool(args.dry_run),
+            locale=active_locale,
+        )
+    except SpecError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if args.as_json:
+        print(json.dumps(report.model_dump(), indent=2))
+        return 0 if report.passed else 1
+
+    prefix = "[dry-run] " if report.dry_run else ""
+    if report.clean:
+        print(f"{prefix}No duplicate spec IDs or roadmap conflicts found.")
+        return 0
+
+    for action in report.renumbered:
+        verb = "Would renumber" if report.dry_run else "Renumbered"
+        print(
+            f"{prefix}{verb} duplicate {action.old_id} -> {action.new_id} "
+            f"({action.old_path} -> {action.new_path}; kept {action.kept_path})"
+        )
+
+    if report.roadmap_resolved:
+        reason = "conflict markers cleared" if report.roadmap_had_conflicts else "synced"
+        verb = "Would regenerate" if report.dry_run else "Regenerated"
+        print(f"{prefix}{verb} {config.paths.roadmap_file} ({reason}).")
+
+    if report.prose_conflicts:
+        print(
+            f"{prefix}Unresolved Git prose conflict markers found (left untouched — resolve manually):",
+            file=sys.stderr,
+        )
+        for path in report.prose_conflicts:
+            print(f"  - {path}", file=sys.stderr)
+        return 1
+
+    return 0
 
 
 def _cmd_doctor(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
@@ -2746,6 +2804,29 @@ def build_parser() -> argparse.ArgumentParser:
         help="Emit machine-readable JSON verification report.",
     )
 
+    resolve_parser = subparsers.add_parser(
+        "resolve",
+        help="Deterministically resolve duplicate spec IDs and conflicted ROADMAP.md after merges.",
+    )
+    resolve_parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Preview planned renumbering and roadmap regeneration without writing files.",
+    )
+    resolve_parser.add_argument(
+        "--keep",
+        action="append",
+        default=None,
+        metavar="PATH",
+        help="Spec path that should retain its original ID when resolving a duplicate (repeatable).",
+    )
+    resolve_parser.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit machine-readable JSON resolution report.",
+    )
+
     webhook_parser = subparsers.add_parser(
         "webhook",
         help="Manage project-scoped actionable webhooks on the Incubator server.",
@@ -3129,6 +3210,8 @@ def run_cli(
         return _cmd_install_hooks(args, work_dir)
     if args.command == "verify":
         return _cmd_verify(args, work_dir, global_env=global_env)
+    if args.command == "resolve":
+        return _cmd_resolve(args, work_dir, global_env=global_env)
     if args.command == "bootstrap":
         return _cmd_bootstrap(args, work_dir, global_env=global_env)
     if args.command == "serve":

@@ -49,6 +49,7 @@
 | `000034` | [Bundled Acceptance Criteria Rule Pack](000034-bundled-acceptance-criteria-rule-pack/specification.md) | `done` | - | `0.33.0` | 4/4 | 2026-12-01 11:13 |
 | `000035` | [First-Class Windows and PowerShell Support](000035-first-class-windows-and-powershell-support/specification.md) | `done` | - | `0.34.0` | 6/6 | 2026-12-01 11:44 |
 | `000036` | [Completing Actionable Webhooks and CLI Management](000036-completing-actionable-webhooks-and-cli-management/specification.md) | `done` | - | `0.35.0` | 5/5 | 2026-12-01 14:02 |
+| `000037` | [Deterministic Spec and Roadmap Conflict Resolution (resolve)](000037-deterministic-spec-and-roadmap-conflict-resolution-resolve/specification.md) | `done` | - | `0.36.0` | 3/3 | 2026-12-01 14:47 |
 
 ## Bugfixes
 

@@ -591,6 +591,30 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
         files=(("specs/ROADMAP.md", "Deterministically generated roadmap table."),),
         see_also=("new", "verify", "bootstrap"),
     ),
+    "resolve": CommandDoc(
+        description=(
+            "Deterministically resolve post-merge SDD conflicts in standalone or multi-branch "
+            "repositories: renumbers duplicate spec IDs (keeping the earliest or --keep spec), "
+            "regenerates conflicted specs/ROADMAP.md, and reports any spec files containing "
+            "unresolved prose Git conflict markers without touching them."
+        ),
+        examples=(
+            (
+                "spechatch resolve --dry-run",
+                "Preview planned duplicate ID renumbering and roadmap regeneration.",
+            ),
+            (
+                "spechatch resolve --keep specs/000005-search",
+                "Resolve duplicate ID 000005 while keeping specs/000005-search on 000005.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "Repository is clean or all duplicate ID and roadmap conflicts were resolved."),
+            ("1", "Unresolved prose Git conflict markers remain in spec files, or config error."),
+        ),
+        files=(("specs/ROADMAP.md", "Regenerated cleanly when conflicted or drifted."),),
+        see_also=("roadmap", "verify", "sync"),
+    ),
     "rules": CommandDoc(
         description=(
             "List or synchronize bundled SDD rule packs (spechatch-core, gitflow, quality-gate, "
