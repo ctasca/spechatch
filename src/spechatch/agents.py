@@ -23,6 +23,7 @@ AVAILABLE_TARGETS: tuple[str, ...] = (
     "cursor",
     "claude",
     "codex",
+    "copilot",
 )
 
 CatalogKind = Literal["skill", "rule_pack"]
@@ -777,6 +778,12 @@ def _render_consolidated_instructions(
     return "\n".join(lines).rstrip() + "\n"
 
 
+def _render_copilot_instruction_file(raw_rule_md: str) -> str:
+    """Render a `.github/instructions/<stem>.instructions.md` file with `applyTo: "**"`."""
+    body = _strip_frontmatter_and_marker(raw_rule_md)
+    return f'---\napplyTo: "**"\n---\n{MANAGED_MARKER}\n\n{body}\n'
+
+
 def sync_skills(
     config: ProjectConfig,
     cwd: Path,
@@ -798,6 +805,8 @@ def sync_skills(
         skill_roots.append(cwd / ".agents" / "skills")
     if "claude" in config.agents.targets:
         skill_roots.append(cwd / ".claude" / "skills")
+    if "copilot" in config.agents.targets:
+        skill_roots.append(cwd / ".github" / "skills")
 
     for root in skill_roots:
         for skill_name, content in rendered.items():
@@ -920,6 +929,47 @@ def sync_rules(
             )
         )
 
+    if "copilot" in config.agents.targets:
+        copilot_md = _render_consolidated_instructions(
+            config, projected_rules, title="GitHub Copilot Instructions"
+        )
+        report.items.append(
+            _write_managed_file(
+                cwd / ".github" / "copilot-instructions.md",
+                copilot_md,
+                dry_run=effective_dry_run,
+                show_diff=show_diff,
+                force=force,
+            )
+        )
+        instr_dir = cwd / ".github" / "instructions"
+        desired_instr_names: set[str] = set()
+        for md_name, md_content in sorted(projected_rules.items()):
+            instr_name = f"{Path(md_name).stem}.instructions.md"
+            desired_instr_names.add(instr_name)
+            instr_content = _render_copilot_instruction_file(md_content)
+            report.items.append(
+                _write_managed_file(
+                    instr_dir / instr_name,
+                    instr_content,
+                    dry_run=effective_dry_run,
+                    show_diff=show_diff,
+                    force=force,
+                )
+            )
+        if instr_dir.is_dir():
+            for existing_instr in sorted(instr_dir.glob("*.instructions.md")):
+                if existing_instr.name not in desired_instr_names:
+                    old_text = existing_instr.read_text(encoding="utf-8")
+                    if MANAGED_MARKER not in old_text and not force:
+                        continue
+                    if not effective_dry_run:
+                        existing_instr.unlink()
+                    diff = _compute_diff(old_text, "", existing_instr) if show_diff else None
+                    report.items.append(
+                        SyncItemResult(path=existing_instr, action="delete", diff=diff)
+                    )
+
     return report
 
 
@@ -931,6 +981,8 @@ def list_skills(config: ProjectConfig, cwd: Path) -> list[AgentAssetStatus]:
         roots.append(cwd / ".agents" / "skills")
     if "claude" in config.agents.targets:
         roots.append(cwd / ".claude" / "skills")
+    if "copilot" in config.agents.targets:
+        roots.append(cwd / ".github" / "skills")
 
     for root in roots:
         for skill_name in config.agents.skills:
@@ -997,6 +1049,33 @@ def list_rules(config: ProjectConfig, cwd: Path) -> list[AgentAssetStatus]:
                 status=_inspect_file_status(agents_path, agents_expected),
             )
         )
+
+    if "copilot" in config.agents.targets:
+        copilot_path = cwd / ".github" / "copilot-instructions.md"
+        copilot_expected = _render_consolidated_instructions(
+            config, projected_rules, title="GitHub Copilot Instructions"
+        )
+        statuses.append(
+            AgentAssetStatus(
+                name=".github/copilot-instructions.md",
+                kind="rule",
+                path=copilot_path,
+                status=_inspect_file_status(copilot_path, copilot_expected),
+            )
+        )
+        instr_dir = cwd / ".github" / "instructions"
+        for md_name, md_content in sorted(projected_rules.items()):
+            instr_name = f"{Path(md_name).stem}.instructions.md"
+            instr_path = instr_dir / instr_name
+            instr_expected = _render_copilot_instruction_file(md_content)
+            statuses.append(
+                AgentAssetStatus(
+                    name=f".github/instructions/{instr_name}",
+                    kind="rule",
+                    path=instr_path,
+                    status=_inspect_file_status(instr_path, instr_expected),
+                )
+            )
 
     return statuses
 

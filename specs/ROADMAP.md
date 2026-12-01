@@ -44,6 +44,7 @@
 | `000029` | [Out-of-the-Box Optional Skills and Rules Catalog](000029-out-of-the-box-optional-skills-and-rules-strategy/specification.md) | `done` | - | `0.28.0` | 6/6 | 2026-11-30 15:48 |
 | `000030` | [Doctor Diagnostics and CLI Incubator Auto-Sync](000030-doctor-diagnostics-and-cli-incubator-auto-sync/specification.md) | `done` | - | `0.29.0` | 5/5 | 2026-12-01 08:49 |
 | `000031` | [Tier 3 Custom and Team-Owned Agent Packs](000031-tier-3-custom-and-team-owned-agent-packs/specification.md) | `done` | - | `0.30.0` | 6/6 | 2026-12-01 09:09 |
+| `000032` | [Native VS Code and GitHub Copilot Agent Sync Target](000032-native-vs-code-and-github-copilot-agent-sync-target/specification.md) | `done` | - | `0.31.0` | 3/3 | 2026-12-01 09:47 |
 
 ## Bugfixes
 

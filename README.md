@@ -2,9 +2,9 @@
   <img src="media/spechatch-logo.svg" alt="spechatch — Spec-Driven Incubator" width="340" />
 </p>
 
-![Version](https://img.shields.io/badge/version-0.30.1-6366f1)
+![Version](https://img.shields.io/badge/version-0.31.0-6366f1)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
-![Tests](https://img.shields.io/badge/tests-193%20passed-22c55e)
+![Tests](https://img.shields.io/badge/tests-195%20passed-22c55e)
 [![Code style: ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Type checked: mypy](https://img.shields.io/badge/type--checked-mypy-blue?logo=python&logoColor=white)](https://mypy-lang.org/)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
@@ -12,7 +12,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-incubator-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 ![Databases](https://img.shields.io/badge/DB-Postgres%20%7C%20MySQL%20%7C%20SQLite-336791)
 ![Locales](https://img.shields.io/badge/locales-5%20languages-8b5cf6)
-![Specs](https://img.shields.io/badge/specs-43%20verified-10b981)
+![Specs](https://img.shields.io/badge/specs-44%20verified-10b981)
 
 **Spec-Driven Development (SDD) CLI, Native MCP Server & Multi-Project Incubator Server** for human + AI agent teams.
 
@@ -47,7 +47,7 @@
 ## Core Features
 
 - **Zero-Ambiguity Spec Lifecycle & Ideation Promotion:** Multi-artifact specs (`specification.md`, `plan.md`, `tasks.md`) for full features, single-file stubs for `bugfix` (`BUG-*`), `hotfix` (`HF-*`), `brainstorm` (`BS-*`), `nice-to-have` (`NTH-*`), and `code-review` (`CR-*`), first-class `epic` (`E-*`) initiatives with acyclic `depends_on` DAGs, and `spechatch promote` to graduate `BS-*`/`NTH-*` ideas into full specs or epics with full `promoted_from`/`promoted_to` audit trails. Built-in BCP 47 localization (`en-US`, `es-ES`, `it-IT`, `fr-FR`, `de-DE`) keeps prose and roadmaps localized while preserving canonical English frontmatter keys and statuses.
-- **Project Constitution & 3-Tier Multi-Agent Packs:** `spechatch init --scan` and `spechatch constitute --scan` ground AI agents in your repository's real stack, test runners, and canonical command entrypoints across **Antigravity** (`.agents/`), **Cursor** (`.cursor/rules/*.mdc`), **Claude Code** (`.claude/skills/` + managed `CLAUDE.md`), and **Codex** (managed `AGENTS.md`). Browse and toggle 20 bundled packs (Core, Tier 1 Methodology, Tier 2 Stack-Detected Tooling) plus **Tier 3 Custom/Team packs** from `.spechatch/packs/` or shared directories (`agents.pack_dirs`).
+- **Project Constitution & 3-Tier Multi-Agent Packs:** `spechatch init --scan` and `spechatch constitute --scan` ground AI agents in your repository's real stack, test runners, and canonical command entrypoints across **Antigravity** (`.agents/`), **Cursor** (`.cursor/rules/*.mdc`), **Claude Code** (`.claude/skills/` + managed `CLAUDE.md`), **Codex** (managed `AGENTS.md`), and **VS Code / GitHub Copilot** (`.github/skills/`, `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md`). Browse and toggle 20 bundled packs (Core, Tier 1 Methodology, Tier 2 Stack-Detected Tooling) plus **Tier 3 Custom/Team packs** from `.spechatch/packs/` or shared directories (`agents.pack_dirs`).
 - **Native MCP Server (`[mcp]` extra) & Auto-Sync:** `spechatch mcp` exposes **14 SDD tools** and **3 live resources** (`spechatch://constitution`, `spechatch://roadmap`, `spechatch://config`) over `stdio` or `streamable-http`. Setting `SPECHATCH_INCUBATOR_AUTO_SYNC=true` enables automatic Incubator sync across both CLI commands (with `--local` opt-out) and MCP tools, falling back gracefully with a warning when offline.
 - **Developer Ergonomics (`doctor`, Autocompletion, `man` Pages & `sh-*` Shortcuts):** Single-command workspace audit (`spechatch doctor`), zero-dependency native shell autocompletion (`spechatch completion <zsh|bash|fish> --install` with live spec-ID completion), grouped `--help`, dynamically generated Unix `man` pages (`spechatch man [COMMAND] --install`), and `spechatch create makefile` for low-typing `make sh-*` wrappers.
 - **Deterministic Validation & Pre-Commit Drift Guard:** `spechatch test`, `spechatch test run`, and `spechatch verify --staged` enforce frontmatter schemas, Clarify ambiguity gates (`[NEEDS CLARIFICATION]`), dead test-link detection, non-empty JUnit execution (`executed_count > 0`), roadmap sync, and `files:`/`contracts:` spec-to-implementation drift checks (`mode: advisory | strict`).
@@ -213,7 +213,20 @@ Start the native Model Context Protocol (MCP) server for AI coding agents (Antig
 | `--host HOST` | Bind host for `streamable-http` (default `127.0.0.1`). |
 | `--port PORT` | Bind port for `streamable-http` (default `8788`). |
 
-Example MCP client configuration (`stdio`):
+#### MCP Client Configuration (Project-Local vs. Global)
+
+| IDE / Agent | Project-Local Config | Global User Config | Root Key |
+| :--- | :--- | :--- | :--- |
+| **Antigravity** | `.agents/plugins/spechatch/mcp_config.json` *(via workspace plugin)* | `~/.gemini/config/mcp_config.json` | `mcpServers` |
+| **Cursor** | `.cursor/mcp.json` | `~/.cursor/mcp.json` | `mcpServers` |
+| **VS Code (Copilot)** | `.vscode/mcp.json` | User `mcp.json` (`MCP: Open User Configuration`) | `servers` |
+| **Claude Code** | `.mcp.json` | `~/.claude.json` *(or `claude mcp add ...`)* | `mcpServers` |
+| **Codex CLI** | `.codex/config.toml` | `~/.codex/config.toml` | `[mcp_servers.spechatch]` |
+| **Windsurf** | — | `~/.codeium/windsurf/mcp_config.json` | `mcpServers` |
+
+> **Tip (macOS / GUI IDEs):** Desktop apps often do not inherit your shell `PATH`. For **global** configs, use the absolute path to `uv` (run `which uv`, e.g. `/Users/<you>/.local/bin/uv`) and pass `--directory /path/to/your/repo` so `uv` finds your project's `pyproject.toml` and `spechatch.project.yml`.
+
+**1. Project-Local — Cursor (`.cursor/mcp.json`) & Claude Code (`.mcp.json`):**
 
 ```json
 {
@@ -224,6 +237,83 @@ Example MCP client configuration (`stdio`):
     }
   }
 }
+```
+
+**2. Global — Antigravity (`~/.gemini/config/mcp_config.json`), Cursor (`~/.cursor/mcp.json`), Claude Code & Windsurf:**
+
+```json
+{
+  "mcpServers": {
+    "spechatch": {
+      "command": "/Users/<you>/.local/bin/uv",
+      "args": [
+        "run",
+        "--directory",
+        "/path/to/your/repo",
+        "--extra",
+        "mcp",
+        "spechatch",
+        "mcp"
+      ]
+    }
+  }
+}
+```
+
+**3. VS Code / GitHub Copilot — Project-Local (`.vscode/mcp.json`) or Global User `mcp.json`:**
+
+```json
+{
+  "servers": {
+    "spechatch": {
+      "type": "stdio",
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory",
+        "${workspaceFolder}",
+        "--extra",
+        "mcp",
+        "spechatch",
+        "mcp"
+      ]
+    }
+  }
+}
+```
+
+*(For VS Code's global User `mcp.json`, replace `"uv"` with `/Users/<you>/.local/bin/uv` and `"${workspaceFolder}"` with your repo path — or use a globally installed `spechatch` via `uv tool install ".[incubator,mcp,mysql]"`.)*
+
+**4. Antigravity — Project-Local Workspace Plugin (`.agents/plugins/spechatch/`):**
+
+Create two files inside your repo so Antigravity discovers and scopes the MCP server strictly to that workspace:
+
+```json
+// .agents/plugins/spechatch/plugin.json
+{
+  "name": "spechatch"
+}
+```
+
+```json
+// .agents/plugins/spechatch/mcp_config.json
+{
+  "mcpServers": {
+    "spechatch": {
+      "command": "/Users/<you>/.local/bin/uv",
+      "args": ["run", "--extra", "mcp", "spechatch", "mcp"]
+    }
+  }
+}
+```
+
+**5. Codex CLI — Project-Local (`.codex/config.toml`) or Global (`~/.codex/config.toml`):**
+
+```toml
+[mcp_servers.spechatch]
+command = "uv"
+args = ["run", "--extra", "mcp", "spechatch", "mcp"]
+# For global ~/.codex/config.toml, use absolute uv path and add "--directory", "/path/to/your/repo"
 ```
 
 ---
@@ -541,7 +631,7 @@ hooks:
   after-spec: []                   # Each entry supports optional `kinds: [hotfix, ...]` filter
 
 agents:
-  targets: [antigravity, cursor]   # Supports: antigravity, cursor, claude, codex
+  targets: [antigravity, cursor]   # Supports: antigravity, cursor, claude, codex, copilot
   skills: [spechatch-driven-development, spechatch-context, spechatch-sync-cursor]
   rule_packs: [spechatch-core]
   pack_dirs: [.spechatch/packs]    # Optional repo-local or shared team skill/rule pack dirs
