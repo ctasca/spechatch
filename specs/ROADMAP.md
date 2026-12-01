@@ -46,6 +46,7 @@
 | `000031` | [Tier 3 Custom and Team-Owned Agent Packs](000031-tier-3-custom-and-team-owned-agent-packs/specification.md) | `done` | - | `0.30.0` | 6/6 | 2026-12-01 09:09 |
 | `000032` | [Native VS Code and GitHub Copilot Agent Sync Target](000032-native-vs-code-and-github-copilot-agent-sync-target/specification.md) | `done` | - | `0.31.0` | 3/3 | 2026-12-01 09:47 |
 | `000033` | [Bundled SemVer Versioning Skill and Script Rename](000033-bundled-semver-versioning-skill-and-script-rename/specification.md) | `done` | - | `0.32.0` | 4/4 | 2026-12-01 10:06 |
+| `000034` | [Bundled Acceptance Criteria Rule Pack](000034-bundled-acceptance-criteria-rule-pack/specification.md) | `done` | - | `0.33.0` | 4/4 | 2026-12-01 11:13 |
 
 ## Bugfixes
 

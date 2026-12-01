@@ -153,6 +153,12 @@ RULE_PACK_CATALOG: tuple[CatalogEntry, ...] = (
         summary="Always bump SemVer before git commit by triggering the spechatch-semver skill.",
     ),
     CatalogEntry(
+        name="acceptance-criteria",
+        kind="rule_pack",
+        tier="methodology",
+        summary="Write testable Acceptance Criteria in GIVEN / WHEN / THEN (BDD) format across specs.",
+    ),
+    CatalogEntry(
         name="python-uv",
         kind="rule_pack",
         tier="tooling",

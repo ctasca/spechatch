@@ -30,10 +30,11 @@ from spechatch.i18n import SUPPORTED_LOCALES
 
 def test_catalog_contains_all_core_methodology_and_tooling_entries() -> None:
     assert len(SKILL_CATALOG) == 8
-    assert len(RULE_PACK_CATALOG) == 14
-    assert len(list_catalog(kind_filter="all")) == 22
+    assert len(RULE_PACK_CATALOG) == 15
+    assert len(list_catalog(kind_filter="all")) == 23
     assert "spechatch-semver" in AVAILABLE_SKILLS
     assert "always-bump-semver" in AVAILABLE_RULE_PACKS
+    assert "acceptance-criteria" in AVAILABLE_RULE_PACKS
     assert len(list_catalog(tier_filter="tooling")) == 4
     assert {e.name for e in list_catalog(tier_filter="tooling")} == {
         "python-uv",
@@ -81,6 +82,14 @@ def test_localized_optional_pack_uses_target_language() -> None:
     assert "spechatch-always-bump-semver-version.md" in bump_rule
     assert "spechatch-semver" in bump_rule["spechatch-always-bump-semver-version.md"]
     assert "make bump-version" in bump_rule["spechatch-always-bump-semver-version.md"]
+
+    ac_rule = render_rule_pack(
+        "acceptance-criteria", default_project_config("acme", locale="en-US")
+    )
+    assert "spechatch-acceptance-criteria.md" in ac_rule
+    ac_body = ac_rule["spechatch-acceptance-criteria.md"]
+    assert "GIVEN / WHEN / THEN" in ac_body
+    assert "brainstorm" in ac_body and "nice-to-have" in ac_body
 
 
 def test_add_and_remove_agent_packs_idempotent_and_validated(tmp_path: Path) -> None:
