@@ -1,16 +1,47 @@
 [project]
 name = "spechatch"
-version = "0.37.0"
-description = "Add your description here"
+version = "0.38.0"
+description = "Spec-Driven Development (SDD) CLI, Native MCP Server & Multi-Project Incubator Server for human + AI agent teams."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
-    { name = "Carlo Tasca", email = "[EMAIL_ADDRESS]" }
+    { name = "Carlo Tasca" }
+]
+keywords = [
+    "sdd",
+    "spec-driven-development",
+    "ai-agents",
+    "mcp",
+    "model-context-protocol",
+    "cli",
+    "roadmap",
+    "fastapi",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Documentation",
+    "Topic :: Software Development :: Quality Assurance",
+    "Typing :: Typed",
 ]
 requires-python = ">=3.11"
 dependencies = [
     "pydantic-settings>=2.16.3",
     "pyyaml>=6.0.4",
 ]
+
+[project.urls]
+Homepage = "https://spechatch.dev"
+Documentation = "https://github.com/ctasca/spechatch#readme"
+Repository = "https://github.com/ctasca/spechatch"
+Issues = "https://github.com/ctasca/spechatch/issues"
 
 [project.scripts]
 spechatch = "spechatch.cli:main"

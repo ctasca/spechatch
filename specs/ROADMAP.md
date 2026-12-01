@@ -51,6 +51,7 @@
 | `000036` | [Completing Actionable Webhooks and CLI Management](000036-completing-actionable-webhooks-and-cli-management/specification.md) | `done` | - | `0.35.0` | 5/5 | 2026-12-01 14:02 |
 | `000037` | [Deterministic Spec and Roadmap Conflict Resolution (resolve)](000037-deterministic-spec-and-roadmap-conflict-resolution-resolve/specification.md) | `done` | - | `0.36.0` | 3/3 | 2026-12-01 14:47 |
 | `000038` | [Rich Webhook Notifications and Local Payload Templates](000038-rich-webhook-notifications-and-local-payload-templates/specification.md) | `done` | - | `0.37.0` | 4/4 | 2026-12-01 15:13 |
+| `000039` | [Multi-OS GitHub Actions CI, Release Workflow, and OSS Metadata](000039-multi-os-github-actions-ci-release-workflow-and-oss-metadata/specification.md) | `done` | - | `0.38.0` | 3/3 | 2026-12-01 15:38 |
 
 ## Bugfixes
 
