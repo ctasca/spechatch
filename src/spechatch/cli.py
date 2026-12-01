@@ -1646,9 +1646,9 @@ def _cmd_roadmap(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
         )
         prefix = "[dry-run] " if args.dry_run else ""
         try:
-            rel = roadmap_path.relative_to(cwd)
+            rel = roadmap_path.relative_to(cwd).as_posix()
         except ValueError:
-            rel = roadmap_path
+            rel = roadmap_path.as_posix()
         if changed:
             print(f"{prefix}Updated {rel}")
             if args.dry_run and diff_text:

@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 from fastapi.testclient import TestClient
 
 from spechatch.cli import run_cli
@@ -218,12 +219,11 @@ def test_mcp_test_run_local_auto_sync_and_fallback(
         encoding="utf-8",
     )
     cfg_path = repo / "spechatch.project.yml"
-    cfg_text = cfg_path.read_text(encoding="utf-8")
-    cfg_text = cfg_text.replace(
-        "  runners: {}",
-        f'  runners:\n    fake:\n      command: "{_sys.executable} {runner_script} {{report}}"',
-    )
-    cfg_path.write_text(cfg_text, encoding="utf-8")
+    cfg_data = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
+    cfg_data.setdefault("tests", {})["runners"] = {
+        "fake": {"command": f'"{_sys.executable}" "{runner_script}" {{report}}'}
+    }
+    cfg_path.write_text(yaml.safe_dump(cfg_data, sort_keys=False), encoding="utf-8")
 
     (repo / "tests").mkdir()
     (repo / "tests" / "test_demo.py").write_text("def test_ok(): pass\n", encoding="utf-8")
