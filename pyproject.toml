@@ -1,6 +1,6 @@
 [project]
 name = "spechatch"
-version = "0.34.0"
+version = "0.34.1"
 description = "Add your description here"
 readme = "README.md"
 authors = [
