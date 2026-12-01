@@ -55,6 +55,7 @@
 | `BUG-0002` | [Group roadmap by kind and remove duplicate epic rows](bugfixes/BUG-0002-group-roadmap-by-kind-and-remove-duplicate-epic-rows.md) | `done` | `0.5.1` | 2026-11-27 15:31 |
 | `BUG-0003` | [Expose HTTPBearer security scheme in OpenAPI for Swagger UI Authorize button](bugfixes/BUG-0003-expose-httpbearer-security-scheme-in-openapi-for-swagger-ui.md) | `done` | `0.12.2` | 2026-11-28 13:18 |
 | `BUG-0004` | [Default BS- and NTH- prefixes for brainstorm and nice-to-have counters](bugfixes/BUG-0004-default-bs-and-nth-prefixes-for-brainstorm-and-nice-to-have.md) | `done` | `0.26.1` | 2026-11-30 15:04 |
+| `BUG-0005` | [Prevent Incubator counter lag and duplicate ID allocation](bugfixes/BUG-0005-prevent-incubator-counter-lag-and-duplicate-id-allocation.md) | `done` | `0.32.3` | 2026-12-01 11:04 |
 
 ## Hotfixes
 

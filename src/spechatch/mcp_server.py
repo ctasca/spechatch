@@ -25,6 +25,7 @@ from spechatch.specs import (
     compute_constitution_hash,
     create_spec,
     discover_specs,
+    next_local_counter_value,
     promote_spec,
     slugify,
 )
@@ -263,6 +264,8 @@ class SpechatchMCPToolset:
                 valid = ", ".join(config.paths.kinds.keys())
                 return {"error": f"Unknown spec kind '{kind}'. Valid kinds: {valid}"}
             eff_name, counter_cfg = _resolve_effective_counter(config, kind)
+            local_specs, _ = discover_specs(config, self.cwd)
+            local_floor = next_local_counter_value(config, kind, local_specs)
             candidate_client = self._client(config)
             idem_key = make_idempotency_key(
                 config.project,
@@ -275,7 +278,7 @@ class SpechatchMCPToolset:
                     config.project,
                     counter_name=eff_name,
                     prefix=counter_cfg.prefix or "",
-                    start=counter_cfg.start if counter_cfg.start is not None else 1,
+                    start=local_floor,
                     pad=counter_cfg.pad if counter_cfg.pad is not None else 6,
                     step=counter_cfg.step if counter_cfg.step is not None else 1,
                     idempotency_key=idem_key,
@@ -686,7 +689,8 @@ class SpechatchMCPToolset:
             prefix = counter_cfg.prefix if counter_cfg.prefix is not None else ""
             pad = counter_cfg.pad if counter_cfg.pad is not None else 6
             step = counter_cfg.step if counter_cfg.step is not None else 1
-            start = counter_cfg.start if counter_cfg.start is not None else 1
+            local_specs, _ = discover_specs(config, self.cwd)
+            start = next_local_counter_value(config, to_kind, local_specs)
             idem_key = make_idempotency_key(
                 config.project, f"promote-{to_kind}", spec_id, title or ""
             )

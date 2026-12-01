@@ -93,6 +93,7 @@ from spechatch.specs import (
     compute_constitution_hash,
     create_spec,
     discover_specs,
+    next_local_counter_value,
     promote_spec,
     rewrite_spec_id_on_disk,
     slugify,
@@ -455,6 +456,8 @@ def _cmd_new(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = N
             print(f"Error: Unknown spec kind '{args.kind}'. Valid kinds: {valid}", file=sys.stderr)
             return 1
         eff_name, counter_cfg = _resolve_effective_counter(config, args.kind)
+        local_specs, _ = discover_specs(config, cwd)
+        local_floor = next_local_counter_value(config, args.kind, local_specs)
         remote_client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
         idem_key = make_idempotency_key(
             config.project,
@@ -467,7 +470,7 @@ def _cmd_new(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = N
                 config.project,
                 counter_name=eff_name,
                 prefix=counter_cfg.prefix or "",
-                start=counter_cfg.start if counter_cfg.start is not None else 1,
+                start=local_floor,
                 pad=counter_cfg.pad if counter_cfg.pad is not None else 6,
                 step=counter_cfg.step if counter_cfg.step is not None else 1,
                 idempotency_key=idem_key,
@@ -592,7 +595,8 @@ def _cmd_promote(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
             prefix = counter_cfg.prefix if counter_cfg.prefix is not None else ""
             pad = counter_cfg.pad if counter_cfg.pad is not None else 6
             step = counter_cfg.step if counter_cfg.step is not None else 1
-            start = counter_cfg.start if counter_cfg.start is not None else 1
+            local_specs, _ = discover_specs(config, cwd)
+            start = next_local_counter_value(config, to_kind, local_specs)
             idem_key = make_idempotency_key(
                 config.project, f"promote-{to_kind}", args.spec_id, args.title or ""
             )
@@ -1352,13 +1356,15 @@ def _cmd_sync(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = 
 
     for draft in drafts:
         eff_name, ctr_cfg = _resolve_effective_counter(config, draft.kind)
+        current_specs, _ = discover_specs(config, cwd)
+        local_floor = next_local_counter_value(config, draft.kind, current_specs)
         idem_key = f"sync:{config.project}:{draft.id}"
         try:
             alloc = client.allocate_id(
                 config.project,
                 counter_name=eff_name,
                 prefix=ctr_cfg.prefix or "",
-                start=ctr_cfg.start if ctr_cfg.start is not None else 1,
+                start=local_floor,
                 pad=ctr_cfg.pad if ctr_cfg.pad is not None else 6,
                 step=ctr_cfg.step if ctr_cfg.step is not None else 1,
                 idempotency_key=idem_key,

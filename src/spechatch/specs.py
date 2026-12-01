@@ -114,6 +114,33 @@ def _resolve_effective_counter(config: ProjectConfig, kind: str) -> tuple[str, C
     return counter_name, cfg
 
 
+def next_local_counter_value(
+    config: ProjectConfig,
+    kind: str,
+    existing: list[SpecRecord],
+) -> int:
+    """Compute the next numeric counter value from local specs for `kind`."""
+    eff_name, counter_cfg = _resolve_effective_counter(config, kind)
+    prefix = counter_cfg.prefix or ""
+    start = counter_cfg.start if counter_cfg.start is not None else 1
+    step = counter_cfg.step if counter_cfg.step is not None else 1
+
+    highest: int | None = None
+    for spec in existing:
+        spec_eff_name, _ = _resolve_effective_counter(config, spec.kind)
+        if spec_eff_name != eff_name:
+            continue
+        if prefix and not spec.id.startswith(prefix):
+            continue
+        numeric_part = spec.id[len(prefix) :]
+        if numeric_part.isdigit():
+            val = int(numeric_part)
+            if highest is None or val > highest:
+                highest = val
+
+    return start if highest is None else max(start, highest + step)
+
+
 def allocate_next_id(
     config: ProjectConfig,
     kind: str,
@@ -135,26 +162,10 @@ def allocate_next_id(
             suffix += 1
         return f"{base}-{suffix}"
 
-    eff_name, counter_cfg = _resolve_effective_counter(config, kind)
+    _, counter_cfg = _resolve_effective_counter(config, kind)
     prefix = counter_cfg.prefix or ""
-    start = counter_cfg.start if counter_cfg.start is not None else 1
     pad = counter_cfg.pad if counter_cfg.pad is not None else 6
-    step = counter_cfg.step if counter_cfg.step is not None else 1
-
-    highest: int | None = None
-    for spec in existing:
-        spec_eff_name, _ = _resolve_effective_counter(config, spec.kind)
-        if spec_eff_name != eff_name:
-            continue
-        if prefix and not spec.id.startswith(prefix):
-            continue
-        numeric_part = spec.id[len(prefix) :]
-        if numeric_part.isdigit():
-            val = int(numeric_part)
-            if highest is None or val > highest:
-                highest = val
-
-    next_num = start if highest is None else max(start, highest + step)
+    next_num = next_local_counter_value(config, kind, existing)
     return f"{prefix}{next_num:0{pad}d}"
 
 

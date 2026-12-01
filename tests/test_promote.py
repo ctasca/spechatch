@@ -113,3 +113,36 @@ def test_mcp_toolset_promote(tmp_path: Path) -> None:
     assert res["source_status"] == "done"
     assert res["id"] == "000001"
     assert res["kind"] == "spec"
+
+
+def test_cli_promote_remote_passes_local_high_water_mark(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = _setup_repo(tmp_path)
+    assert run_cli(["new", "spec", "First Spec"], cwd=repo) == 0
+    assert run_cli(["new", "spec", "Second Spec"], cwd=repo) == 0
+    assert run_cli(["new", "brainstorm", "Remote Promote Idea"], cwd=repo) == 0
+
+    captured: dict[str, object] = {}
+
+    def fake_allocate_id(self: object, project_slug: str, **kwargs: object) -> dict[str, object]:
+        captured["project_slug"] = project_slug
+        captured.update(kwargs)
+        start = int(kwargs["start"])  # type: ignore[call-overload]
+        return {"id": f"{start:06d}", "counter_name": kwargs["counter_name"], "reused": False}
+
+    def fake_upsert_roadmap(self: object, project_slug: str, **kwargs: object) -> dict[str, object]:
+        return {"spec_id": kwargs.get("spec_id")}
+
+    from spechatch.client import IncubatorClient
+
+    monkeypatch.setattr(IncubatorClient, "allocate_id", fake_allocate_id)
+    monkeypatch.setattr(IncubatorClient, "upsert_roadmap", fake_upsert_roadmap)
+
+    rc = run_cli(
+        ["promote", "BS-0001", "--to", "spec", "--remote"],
+        cwd=repo,
+        global_env=tmp_path / "missing.env",
+    )
+    assert rc == 0
+    assert captured["start"] == 3

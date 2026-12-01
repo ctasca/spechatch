@@ -251,5 +251,44 @@ def test_atomic_idempotent_ids_roadmap_tests_abandon_and_rbac(
         assert r_upgraded.status_code == 200
         assert r_upgraded.json()["owner"] == "dev"
 
+        # BUG-0005: upserting 000099 via /roadmap advances the 'global' counter -> next ID is 000100
+        r_after_upsert = client.post(
+            "/api/spechatch/v1/projects/normify/ids",
+            headers={**dev_headers, "Idempotency-Key": "after-roadmap-upsert"},
+            json={"counter_name": "global", "prefix": "", "start": 1, "pad": 6, "step": 1},
+        )
+        assert r_after_upsert.status_code == 201
+        assert r_after_upsert.json()["id"] == "000100"
+
+        # BUG-0005: allocate_id floors against existing SpecLedgerRow even before counter exists
+        r_bs_up = client.post(
+            "/api/spechatch/v1/projects/normify/roadmap",
+            headers=dev_headers,
+            json={
+                "spec_id": "BS-0007",
+                "kind": "brainstorm",
+                "title": "Existing Brainstorm",
+                "status": "draft",
+            },
+        )
+        assert r_bs_up.status_code == 200
+        r_bs_alloc = client.post(
+            "/api/spechatch/v1/projects/normify/ids",
+            headers={**dev_headers, "Idempotency-Key": "bs-after-ledger"},
+            json={"counter_name": "brainstorm", "prefix": "BS-", "start": 1, "pad": 4, "step": 1},
+        )
+        assert r_bs_alloc.status_code == 201
+        assert r_bs_alloc.json()["id"] == "BS-0008"
+
+        # BUG-0005: stale idempotency record below payload.start is healed instead of colliding
+        r_healed = client.post(
+            "/api/spechatch/v1/projects/normify/ids",
+            headers={**dev_headers, "Idempotency-Key": "after-abandon"},
+            json={"counter_name": "global", "prefix": "", "start": 105, "pad": 6, "step": 1},
+        )
+        assert r_healed.status_code == 201
+        assert r_healed.json()["id"] == "000105"
+        assert r_healed.json()["reused"] is False
+
     clear_engine_cache()
     get_settings.cache_clear()

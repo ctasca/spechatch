@@ -127,6 +127,51 @@ def _assert_acyclic_dependencies(
         stack.extend(graph.get(current, ()))
 
 
+def _parse_counter_numeric(spec_id: str, prefix: str) -> int | None:
+    """Extract the numeric counter suffix from `spec_id` if it matches `prefix`."""
+    if prefix:
+        if not spec_id.startswith(prefix):
+            return None
+        suffix = spec_id[len(prefix) :]
+    else:
+        suffix = spec_id
+    if not suffix or not suffix.isdigit():
+        return None
+    return int(suffix)
+
+
+def _max_ledger_counter_value(session: SessionDep, project_id: str, prefix: str) -> int | None:
+    """Return the highest numeric ID currently stored in `SpecLedgerRow` for `(project_id, prefix)`."""
+    rows = session.exec(
+        select(SpecLedgerRow.spec_id).where(SpecLedgerRow.project_id == project_id)
+    ).all()
+    highest: int | None = None
+    for spec_id in rows:
+        num = _parse_counter_numeric(spec_id, prefix)
+        if num is not None and (highest is None or num > highest):
+            highest = num
+    return highest
+
+
+def _advance_matching_counters(
+    session: SessionDep,
+    project_id: str,
+    spec_id: str,
+    now: datetime,
+) -> None:
+    """Advance any `SpecCounter` whose prefix matches `spec_id` past its numeric value."""
+    counters = session.exec(select(SpecCounter).where(SpecCounter.project_id == project_id)).all()
+    for counter in counters:
+        num = _parse_counter_numeric(spec_id, counter.prefix)
+        if num is None:
+            continue
+        min_next = num + counter.step
+        if counter.next_value < min_next:
+            counter.next_value = min_next
+            counter.updated_at = now
+            session.add(counter)
+
+
 def _upsert_roadmap_row(
     session: SessionDep,
     project_id: str,
@@ -182,6 +227,7 @@ def _upsert_roadmap_row(
         row.updated_at = now
 
     session.add(row)
+    _advance_matching_counters(session, project_id, row.spec_id, now)
     return row
 
 
@@ -211,11 +257,13 @@ def allocate_id(
             )
         ).first()
         if existing_idem is not None:
-            return AllocateIdResponse(
-                id=existing_idem.allocated_id,
-                counter_name=existing_idem.counter_name,
-                reused=True,
-            )
+            existing_num = _parse_counter_numeric(existing_idem.allocated_id, payload.prefix)
+            if existing_num is None or existing_num >= payload.start:
+                return AllocateIdResponse(
+                    id=existing_idem.allocated_id,
+                    counter_name=existing_idem.counter_name,
+                    reused=True,
+                )
 
         stmt = select(SpecCounter).where(
             SpecCounter.project_id == project.id,
@@ -228,8 +276,13 @@ def allocate_id(
         counter = session.exec(stmt).first()
         now = datetime.now(UTC)
 
+        effective_prefix = counter.prefix if counter is not None else payload.prefix
+        effective_step = counter.step if counter is not None else payload.step
+        max_ledger = _max_ledger_counter_value(session, project.id, effective_prefix)
+        ledger_floor = (max_ledger + effective_step) if max_ledger is not None else payload.start
+
         if counter is None:
-            issued_num = payload.start
+            issued_num = max(payload.start, ledger_floor)
             counter = SpecCounter(
                 id=new_id("cnt"),
                 project_id=project.id,
@@ -241,22 +294,27 @@ def allocate_id(
                 updated_at=now,
             )
         else:
-            issued_num = max(counter.next_value, payload.start)
+            issued_num = max(counter.next_value, payload.start, ledger_floor)
             counter.next_value = issued_num + counter.step
             counter.updated_at = now
 
         formatted_id = f"{counter.prefix}{issued_num:0{counter.pad}d}"
 
-        idem = IdempotencyRecord(
-            id=new_id("idm"),
-            project_id=project.id,
-            idempotency_key=clean_key,
-            counter_name=payload.counter_name,
-            allocated_id=formatted_id,
-            created_at=now,
-        )
         session.add(counter)
-        session.add(idem)
+        if existing_idem is not None:
+            existing_idem.allocated_id = formatted_id
+            existing_idem.created_at = now
+            session.add(existing_idem)
+        else:
+            idem = IdempotencyRecord(
+                id=new_id("idm"),
+                project_id=project.id,
+                idempotency_key=clean_key,
+                counter_name=payload.counter_name,
+                allocated_id=formatted_id,
+                created_at=now,
+            )
+            session.add(idem)
         session.commit()
 
         return AllocateIdResponse(
