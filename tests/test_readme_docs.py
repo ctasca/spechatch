@@ -90,7 +90,9 @@ def test_docs_guides_and_images_integrity() -> None:
     for rel_guide in expected_guides:
         guide_path = REPO_ROOT / rel_guide
         assert guide_path.is_file(), f"Missing documentation guide: {rel_guide}"
-        assert f"./{rel_guide}" in readme, f"README.md missing link to ./{rel_guide}"
+        assert f"https://github.com/ctasca/spechatch/blob/main/{rel_guide}" in readme, (
+            f"README.md missing PyPI-safe GitHub link to {rel_guide}"
+        )
 
         content = guide_path.read_text(encoding="utf-8")
         for img_rel in re.findall(r"!\[[^\]]*\]\((images/[^)]+)\)", content):

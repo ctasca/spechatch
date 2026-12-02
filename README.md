@@ -1,10 +1,10 @@
 <p>
-  <img src="media/spechatch-logo.svg" alt="spechatch — Spec-Driven Incubator" width="340" />
+  <img src="https://raw.githubusercontent.com/ctasca/spechatch/main/media/spechatch-logo.svg" alt="spechatch — Spec-Driven Incubator" width="340" />
 </p>
 
-![Version](https://img.shields.io/badge/version-0.47.1-6366f1)
+![Version](https://img.shields.io/badge/version-0.47.2-6366f1)
 [![CI](https://img.shields.io/badge/CI-passing-brightgreen.svg)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
 ![Tests](https://img.shields.io/badge/tests-234%20passed-22c55e)
 [![Code style: ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
@@ -18,7 +18,7 @@
 
 **Spec-Driven Development (SDD) CLI, Native MCP Server & Multi-Project Incubator Server** for human + AI agent teams.
 
-`spechatch` keeps specifications as the living source of truth across one or many repositories: it scaffolds project constitutions, multi-lingual templates (`en-US`, `es-ES`, `it-IT`, `fr-FR`, `de-DE`), a 3-tier catalog of bundled & team-owned AI agent skills and rule packs (Antigravity, Cursor, Claude Code, Codex, VS Code / GitHub Copilot), a native Model Context Protocol (MCP) server, monotonic spec IDs (`promote` from `BS-*`/`NTH-*` to `spec`/`epic`), deterministic roadmaps ([specs/ROADMAP.md](./specs/ROADMAP.md)), Keep a Changelog generation (`changelog`), SemVer/CalVer manifest bumping (`version`), single-command workspace diagnostics (`doctor`), zero-dependency shell autocompletion (`zsh`, `bash`, `fish`, `powershell`), Unix `man` pages, `sh-*` Makefile & `justfile` shortcuts, pre-commit spec-to-code drift verification, JUnit CI regression attribution, and an optional stateless FastAPI + PostgreSQL (Neon) / MySQL / MariaDB / SQLite incubator server for multi-developer and multi-agent coordination.
+`spechatch` keeps specifications as the living source of truth across one or many repositories: it scaffolds project constitutions, multi-lingual templates (`en-US`, `es-ES`, `it-IT`, `fr-FR`, `de-DE`), a 3-tier catalog of bundled & team-owned AI agent skills and rule packs (Antigravity, Cursor, Claude Code, Codex, VS Code / GitHub Copilot), a native Model Context Protocol (MCP) server, monotonic spec IDs (`promote` from `BS-*`/`NTH-*` to `spec`/`epic`), deterministic roadmaps ([specs/ROADMAP.md](https://github.com/ctasca/spechatch/blob/main/specs/ROADMAP.md)), Keep a Changelog generation (`changelog`), SemVer/CalVer manifest bumping (`version`), single-command workspace diagnostics (`doctor`), zero-dependency shell autocompletion (`zsh`, `bash`, `fish`, `powershell`), Unix `man` pages, `sh-*` Makefile & `justfile` shortcuts, pre-commit spec-to-code drift verification, JUnit CI regression attribution, and an optional stateless FastAPI + PostgreSQL (Neon) / MySQL / MariaDB / SQLite incubator server for multi-developer and multi-agent coordination.
 
 ---
 
@@ -53,12 +53,12 @@ Prefer a step-by-step walkthrough with screenshots over the full reference below
 
 | Guide | What You'll Learn |
 | :--- | :--- |
-| **[Methodology & Philosophy](./docs/methodology-and-philosophy.md)** | Why SDD solves team/agent sync (`specdriven.ai` + TDD + BDD), human-in-the-loop checkpoints, architecture blueprinting, `GIVEN / WHEN / THEN` living docs, and canonical `Makefile`/`justfile` command entrypoints. |
-| **[Getting Started (Local SDD)](./docs/getting-started.md)** | Install `spechatch`, scan your repo, author & promote specs, sync `ROADMAP.md`, bump versions, and generate `CHANGELOG.md`. |
-| **[AI Agents & Native MCP](./docs/ai-agents-and-mcp.md)** | Browse & sync the 29-pack catalog across Antigravity, Cursor, Claude Code, Codex & Copilot, build custom packs, and wire up the 15-tool MCP server. |
-| **[Incubator Server Setup](./docs/incubator-setup.md)** | Deploy the multi-project FastAPI Incubator (Neon PostgreSQL, MySQL/MariaDB, SQLite, or Docker), bootstrap RBAC, manage users/keys/projects via CLI, and ingest test health. |
-| **[Webhooks & Notifications](./docs/webhooks-and-notifications.md)** | Stream HMAC-SHA256 signed lifecycle, regression, and version-bump alerts to Slack, Discord, Microsoft Teams, or custom JSON/Markdown templates. |
-| **[Complete CLI Reference](./docs/cli-reference.md)** | Exhaustive reference of all 34 CLI commands, every nested subcommand, flag, option, example, file, and exit code (generated from `spechatch man`). |
+| **[Methodology & Philosophy](https://github.com/ctasca/spechatch/blob/main/docs/methodology-and-philosophy.md)** | Why SDD solves team/agent sync (`specdriven.ai` + TDD + BDD), human-in-the-loop checkpoints, architecture blueprinting, `GIVEN / WHEN / THEN` living docs, and canonical `Makefile`/`justfile` command entrypoints. |
+| **[Getting Started (Local SDD)](https://github.com/ctasca/spechatch/blob/main/docs/getting-started.md)** | Install `spechatch`, scan your repo, author & promote specs, sync `ROADMAP.md`, bump versions, and generate `CHANGELOG.md`. |
+| **[AI Agents & Native MCP](https://github.com/ctasca/spechatch/blob/main/docs/ai-agents-and-mcp.md)** | Browse & sync the 29-pack catalog across Antigravity, Cursor, Claude Code, Codex & Copilot, build custom packs, and wire up the 15-tool MCP server. |
+| **[Incubator Server Setup](https://github.com/ctasca/spechatch/blob/main/docs/incubator-setup.md)** | Deploy the multi-project FastAPI Incubator (Neon PostgreSQL, MySQL/MariaDB, SQLite, or Docker), bootstrap RBAC, manage users/keys/projects via CLI, and ingest test health. |
+| **[Webhooks & Notifications](https://github.com/ctasca/spechatch/blob/main/docs/webhooks-and-notifications.md)** | Stream HMAC-SHA256 signed lifecycle, regression, and version-bump alerts to Slack, Discord, Microsoft Teams, or custom JSON/Markdown templates. |
+| **[Complete CLI Reference](https://github.com/ctasca/spechatch/blob/main/docs/cli-reference.md)** | Exhaustive reference of all 34 CLI commands, every nested subcommand, flag, option, example, file, and exit code (generated from `spechatch man`). |
 
 ---
 
@@ -768,7 +768,7 @@ All runtime configuration is loaded through `SpechatchSettings` (`pydantic-setti
 
 Within each layer, project-prefixed `SPECHATCH_<SECRET_PREFIX>_<KEY>` overrides shared `SPECHATCH_<KEY>`. When running inside a project directory, `load_settings()` automatically detects `secret_prefix` from `spechatch.project.yml`.
 
-See [.env.example](./.env.example) for a ready-to-copy template.
+See [.env.example](https://github.com/ctasca/spechatch/blob/main/.env.example) for a ready-to-copy template.
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
@@ -847,7 +847,7 @@ The developer then stores the returned `shk_*` key on their machine with `specha
 
 ## Docker Deployment
 
-The included stateless, non-root [Dockerfile](./Dockerfile) connects directly to Neon PostgreSQL, any external PostgreSQL 15+, or MySQL 8+/MariaDB 10.6+ (with `[mysql]` extra) via `SPECHATCH_DATABASE_URL`. For external projects, you can scaffold a PyPI-based `Dockerfile` + `.dockerignore` in one command with `spechatch incubator init`:
+The included stateless, non-root [Dockerfile](https://github.com/ctasca/spechatch/blob/main/Dockerfile) connects directly to Neon PostgreSQL, any external PostgreSQL 15+, or MySQL 8+/MariaDB 10.6+ (with `[mysql]` extra) via `SPECHATCH_DATABASE_URL`. For external projects, you can scaffold a PyPI-based `Dockerfile` + `.dockerignore` in one command with `spechatch incubator init`:
 
 ```bash
 # Build locally (from this repo or after `spechatch incubator init`)
@@ -866,5 +866,5 @@ docker run --rm -p 8787:8787 \
 
 ## Contributing & Roadmap
 
-- For local development setup, quality gates (`Makefile` / `uv`), and contribution guidelines, see [CONTRIBUTING.md](./CONTRIBUTING.md).
-- For the live, auto-generated list of all completed and in-progress specs, see [specs/ROADMAP.md](./specs/ROADMAP.md).
+- For local development setup, quality gates (`Makefile` / `uv`), and contribution guidelines, see [CONTRIBUTING.md](https://github.com/ctasca/spechatch/blob/main/CONTRIBUTING.md).
+- For the live, auto-generated list of all completed and in-progress specs, see [specs/ROADMAP.md](https://github.com/ctasca/spechatch/blob/main/specs/ROADMAP.md).
