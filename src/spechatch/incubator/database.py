@@ -92,12 +92,23 @@ def get_session() -> Generator[Session, None, None]:
         yield session
 
 
-def get_alembic_config(database_url: str | None = None) -> Config:
-    """Construct an Alembic Config pointing at the repository `migrations/` directory."""
+def get_alembic_config(
+    database_url: str | None = None,
+    *,
+    use_ini: bool = True,
+) -> Config:
+    """Construct an Alembic Config pointing at the bundled `incubator/migrations/` directory.
+
+    Works identically in editable repo checkouts and installed PyPI wheels where `alembic.ini`
+    is not present on disk.
+    """
+    pkg_migrations = Path(__file__).resolve().parent / "migrations"
     repo_root = Path(__file__).resolve().parents[3]
     ini_path = repo_root / "alembic.ini"
-    cfg = Config(str(ini_path) if ini_path.is_file() else None)
-    cfg.set_main_option("script_location", str(repo_root / "migrations"))
+    cfg = Config(str(ini_path) if (use_ini and ini_path.is_file()) else None)
+    cfg.set_main_option("script_location", str(pkg_migrations))
+    cfg.set_main_option("path_separator", "os")
+    cfg.set_main_option("version_path_separator", "os")
     raw_url = database_url or get_settings().effective_database_url
     cfg.set_main_option("sqlalchemy.url", normalize_database_url(raw_url))
     return cfg

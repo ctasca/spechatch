@@ -403,6 +403,41 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
         ),
         see_also=("ping", "serve", "admin"),
     ),
+    "incubator": CommandDoc(
+        description=(
+            "Scaffold self-contained, PyPI-based Docker deployment files (Dockerfile and "
+            ".dockerignore) for running the spechatch Incubator server without cloning the "
+            "spechatch source repository. Refuses to overwrite an existing Dockerfile unless "
+            "--force is passed."
+        ),
+        examples=(
+            (
+                "spechatch incubator init",
+                "Generate Dockerfile and .dockerignore in the current directory.",
+            ),
+            (
+                "spechatch incubator init --path deploy/incubator",
+                "Generate Docker files in deploy/incubator/ (creating the directory if needed).",
+            ),
+            (
+                "spechatch incubator init --filename Dockerfile.spechatch",
+                "Generate Dockerfile.spechatch alongside an existing project Dockerfile.",
+            ),
+            (
+                "spechatch incubator init --version latest --force",
+                "Overwrite existing Docker files using an unpinned latest PyPI package spec.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "Docker deployment files generated successfully."),
+            ("1", "Target Dockerfile already exists (without --force) or invalid --filename."),
+        ),
+        files=(
+            ("Dockerfile", "PyPI-based non-root container image with HEALTHCHECK."),
+            (".dockerignore", "Excludes VCS, virtualenvs, and local .env secrets from builds."),
+        ),
+        see_also=("serve", "admin", "healthcheck"),
+    ),
     "init": CommandDoc(
         description=(
             "Generate spechatch.project.yml in the repository root with paths, spec kinds, "

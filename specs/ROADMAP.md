@@ -55,6 +55,7 @@
 | `000040` | [Changelog Generator (spechatch changelog) and Node 24 CI Actions Upgrade](000040-changelog-generator-spechatch-changelog-and-node-24-ci-actio/specification.md) | `done` | - | `0.39.0` | 3/3 | 2026-12-01 16:05 |
 | `000041` | [PyPI OIDC Trusted Publishing and Automated Changelog Release Notes](000041-pypi-oidc-trusted-publishing-and-automated-changelog-release/specification.md) | `done` | - | `0.40.0` | 2/2 | 2026-12-01 16:43 |
 | `000042` | [Modernize Incubator Dockerfile and Add .dockerignore](000042-modernize-incubator-dockerfile-and-add-dockerignore/specification.md) | `done` | - | `0.41.0` | 2/2 | 2026-12-01 16:58 |
+| `000043` | [Bundle Alembic Migrations in Wheel and Add spechatch incubator init](000043-bundle-alembic-migrations-in-wheel-and-add-spechatch-incubat/specification.md) | `done` | - | `0.42.0` | 3/3 | 2026-12-02 10:40 |
 
 ## Bugfixes
 

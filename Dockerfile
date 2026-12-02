@@ -10,15 +10,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Install uv
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
+# Install uv from PyPI (no external container registry auth required)
+RUN pip install --no-cache-dir uv
 
 # Install third-party dependencies first for better Docker layer caching
 COPY pyproject.toml uv.lock README.md LICENSE alembic.ini ./
 RUN uv sync --frozen --no-install-project --extra incubator --extra mysql
 
-# Copy migrations and package source, then install spechatch into /app/.venv
-COPY migrations ./migrations
+# Copy package source (includes bundled Alembic migrations), then install spechatch into /app/.venv
 COPY src ./src
 RUN uv sync --frozen --extra incubator --extra mysql
 
@@ -30,6 +29,6 @@ USER spechatch
 EXPOSE 8787
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/health', timeout=3)"]
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/api/spechatch/v1/health', timeout=3)"]
 
 CMD ["spechatch", "serve", "--host", "0.0.0.0", "--port", "8787"]

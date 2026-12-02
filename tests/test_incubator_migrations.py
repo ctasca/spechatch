@@ -150,3 +150,34 @@ def test_alembic_upgrade_custom_prefix(tmp_path: Path, monkeypatch: pytest.Monke
 
     clear_engine_cache()
     get_settings.cache_clear()
+
+
+def test_alembic_migrations_are_bundled_inside_package(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from alembic import command
+
+    from spechatch.incubator.database import get_alembic_config
+
+    db_url = f"sqlite:///{tmp_path / 'wheel_sim.db'}"
+    monkeypatch.setenv("SPECHATCH_DATABASE_URL", db_url)
+    monkeypatch.setenv("SPECHATCH_TABLE_PREFIX", "spechatch_")
+    get_settings.cache_clear()
+    clear_engine_cache()
+
+    # Simulate an installed PyPI wheel where repo-level alembic.ini does not exist
+    cfg = get_alembic_config(db_url, use_ini=False)
+    script_loc = Path(cfg.get_main_option("script_location") or "")
+    assert script_loc.is_dir()
+    assert (script_loc / "env.py").is_file()
+    assert script_loc.parts[-3:] == ("spechatch", "incubator", "migrations")
+
+    command.upgrade(cfg, "head")
+    engine = get_db_engine(db_url)
+    tables = set(inspect(engine).get_table_names())
+    assert {"spechatch_users", "spechatch_spec_ledger", "spechatch_webhook_deliveries"}.issubset(
+        tables
+    )
+
+    clear_engine_cache()
+    get_settings.cache_clear()

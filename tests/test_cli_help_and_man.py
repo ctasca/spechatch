@@ -41,10 +41,10 @@ def test_root_help_groups_local_and_incubator_commands_alphabetically() -> None:
     local_section = help_text[local_idx:inc_idx]
     inc_section = help_text[inc_idx:]
 
-    local_positions = [local_section.index(f"  {cmd}") for cmd in sorted(LOCAL_COMMANDS)]
+    local_positions = [local_section.index(f"\n    {cmd} ") for cmd in sorted(LOCAL_COMMANDS)]
     assert local_positions == sorted(local_positions)
 
-    inc_positions = [inc_section.index(f"  {cmd}") for cmd in sorted(INCUBATOR_COMMANDS)]
+    inc_positions = [inc_section.index(f"\n    {cmd} ") for cmd in sorted(INCUBATOR_COMMANDS)]
     assert inc_positions == sorted(inc_positions)
 
 

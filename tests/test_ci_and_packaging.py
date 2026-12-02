@@ -101,12 +101,14 @@ def test_github_workflows_ci_and_release_are_valid() -> None:
 def test_dockerfile_and_dockerignore_are_up_to_date() -> None:
     dockerfile = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
     assert "LICENSE" in dockerfile
+    assert "pip install --no-cache-dir uv" in dockerfile
+    assert "ghcr.io" not in dockerfile
     assert "--no-install-project" in dockerfile
     assert "--extra incubator" in dockerfile
     assert "--extra mysql" in dockerfile
     assert "USER spechatch" in dockerfile
     assert "HEALTHCHECK" in dockerfile
-    assert "/health" in dockerfile
+    assert "/api/spechatch/v1/health" in dockerfile
     assert 'CMD ["spechatch", "serve"' in dockerfile
 
     dockerignore_path = REPO_ROOT / ".dockerignore"

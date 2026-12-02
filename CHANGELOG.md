@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.42.0] - 2026-12-02
+
+### Features
+
+- **000043**: Bundle Alembic Migrations in Wheel and Add spechatch incubator init ([000043](specs/000043-bundle-alembic-migrations-in-wheel-and-add-spechatch-incubat/specification.md))
+
 ## [0.41.0] - 2026-12-01
 
 ### Features

@@ -59,6 +59,7 @@ from spechatch.hooks import (
     uninstall_git_hooks,
 )
 from spechatch.i18n import SUPPORTED_LOCALES, LocaleError, resolve_locale
+from spechatch.incubator_init import IncubatorInitError, init_incubator_docker
 from spechatch.junit import (
     JUnitParseError,
     attribute_cases_to_specs,
@@ -1883,6 +1884,7 @@ INCUBATOR_COMMANDS: frozenset[str] = frozenset(
         "context",
         "epic",
         "healthcheck",
+        "incubator",
         "ping",
         "revise",
         "serve",
@@ -2156,6 +2158,54 @@ def _cmd_webhook(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
+    return 1
+
+
+def _cmd_incubator(args: argparse.Namespace, cwd: Path) -> int:
+    if args.incubator_command == "init":
+        raw_path = Path(args.path) if args.path else cwd
+        target_dir = raw_path if raw_path.is_absolute() else (cwd / raw_path)
+        ver = args.version if args.version is not None else _get_version()
+        try:
+            res = init_incubator_docker(
+                target_dir,
+                filename=args.filename,
+                version=ver,
+                force=bool(args.force),
+            )
+        except IncubatorInitError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+        try:
+            rel_df = res.dockerfile_path.relative_to(cwd.resolve()).as_posix()
+        except ValueError:
+            rel_df = res.dockerfile_path.as_posix()
+        try:
+            rel_di = res.dockerignore_path.relative_to(cwd.resolve()).as_posix()
+        except ValueError:
+            rel_di = res.dockerignore_path.as_posix()
+
+        print(f"Created {rel_df} ({res.package_spec})")
+        if res.dockerignore_written:
+            print(f"Created {rel_di}")
+        else:
+            print(f"Preserved existing {rel_di} (pass --force to overwrite)")
+
+        build_ctx = args.path if args.path else "."
+        file_flag = f"-f {rel_df} " if res.dockerfile_path.name != "Dockerfile" else ""
+        print("\nNext steps:")
+        print(f"  1. docker build {file_flag}-t spechatch-incubator {build_ctx}")
+        print(
+            '  2. docker run -p 8787:8787 -e SPECHATCH_DATABASE_URL="postgresql://..." '
+            "spechatch-incubator"
+        )
+        return 0
+
+    print(
+        "Usage: spechatch incubator init [--path DIR] [--filename NAME] [--version VER] [--force]",
+        file=sys.stderr,
+    )
     return 1
 
 
@@ -2950,6 +3000,42 @@ def build_parser() -> argparse.ArgumentParser:
         help="Emit machine-readable JSON resolution report.",
     )
 
+    incubator_parser = subparsers.add_parser(
+        "incubator",
+        help="Scaffold deployment files (Dockerfile & .dockerignore) for the Incubator server.",
+    )
+    incubator_sub = incubator_parser.add_subparsers(dest="incubator_command")
+    inc_init = incubator_sub.add_parser(
+        "init",
+        help="Generate a PyPI-based Dockerfile and .dockerignore for self-hosting the Incubator.",
+    )
+    inc_init.add_argument(
+        "--path",
+        dest="path",
+        default=None,
+        metavar="DIR",
+        help="Target directory for generated Docker files (defaults to current working directory).",
+    )
+    inc_init.add_argument(
+        "--filename",
+        dest="filename",
+        default="Dockerfile",
+        metavar="NAME",
+        help="Dockerfile name to create (default: Dockerfile; e.g. Dockerfile.spechatch).",
+    )
+    inc_init.add_argument(
+        "--version",
+        dest="version",
+        default=None,
+        metavar="VER",
+        help="Pin spechatch PyPI version in the Dockerfile (default: installed version; or 'latest').",
+    )
+    inc_init.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite existing Dockerfile and .dockerignore if present.",
+    )
+
     webhook_parser = subparsers.add_parser(
         "webhook",
         help="Manage project-scoped actionable webhooks on the Incubator server.",
@@ -3368,6 +3454,8 @@ def run_cli(
         return _cmd_install_hooks(args, work_dir)
     if args.command == "verify":
         return _cmd_verify(args, work_dir, global_env=global_env)
+    if args.command == "incubator":
+        return _cmd_incubator(args, work_dir)
     if args.command == "changelog":
         return _cmd_changelog(args, work_dir)
     if args.command == "resolve":
