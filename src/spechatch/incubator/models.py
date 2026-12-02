@@ -87,6 +87,12 @@ class Project(SQLModel, table=True):
     name: str = Field(max_length=256, nullable=False)
     description: str | None = Field(default=None, nullable=True)
     is_active: bool = Field(default=True, nullable=False)
+    current_version: str | None = Field(default=None, max_length=64, nullable=True)
+    version_updated_at: datetime | None = Field(
+        default=None,
+        sa_type=DateTime(timezone=True),
+        nullable=True,
+    )
     created_at: datetime = Field(
         default_factory=lambda: datetime.now(UTC),
         sa_type=DateTime(timezone=True),
@@ -788,3 +794,24 @@ class ProjectSettingsUpdateRequest(BaseModel):
     default_lease_ttl_seconds: int | None = PydanticField(default=None, ge=60, le=86400)
     max_lease_ttl_seconds: int | None = PydanticField(default=None, ge=60, le=86400)
     active_constitution_hash: str | None = None
+
+
+class ProjectVersionView(BaseModel):
+    project_slug: str
+    current_version: str | None = None
+    updated_at: datetime | None = None
+
+
+class BumpVersionRequest(BaseModel):
+    target: str = "patch"
+    scheme: Literal["semver", "calver"] = "semver"
+    pre: str | None = None
+    local_version: str | None = None
+
+
+class BumpVersionResponse(BaseModel):
+    project_slug: str
+    previous: str | None = None
+    current: str
+    scheme: Literal["semver", "calver"] = "semver"
+    reused: bool = False

@@ -2163,31 +2163,130 @@ def _cmd_webhook(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
     return 1
 
 
-def _cmd_version(args: argparse.Namespace, cwd: Path) -> int:
+def _cmd_version(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
     sub = args.version_command or "show"
+    settings = load_settings(cwd=cwd, global_env=global_env)
+    use_remote, is_auto = _resolve_cli_remote(args, settings)
+
+    def _load_optional_project() -> ProjectConfig | None:
+        config_path = _resolve_config_path(args.config, cwd)
+        if not config_path.is_file():
+            return None
+        return load_project_config(config_path)
+
     if sub == "show":
         try:
             info = detect_project_version(cwd, extra_files=args.files)
         except VersionError as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 1
+
+        remote_version: str | None = None
+        remote_warning: str | None = None
+        if use_remote:
+            try:
+                config = _load_optional_project()
+            except ConfigError as exc:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+            if config is None:
+                if not is_auto:
+                    print(
+                        "Error: --remote requires spechatch.project.yml to identify the project slug.",
+                        file=sys.stderr,
+                    )
+                    return 1
+            else:
+                try:
+                    client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+                    rem = client.get_project_version(config.project)
+                    remote_version = rem.get("current_version")
+                except IncubatorClientError as exc:
+                    if is_auto:
+                        remote_warning = f"Auto-sync skipped: {exc}"
+                    else:
+                        print(f"Error: {exc}", file=sys.stderr)
+                        return 1
+
+        drifted = bool(remote_version and remote_version != info.version)
         if args.as_json:
-            print(json.dumps(info.to_dict(), indent=2))
+            payload = info.to_dict()
+            if use_remote:
+                payload["remote_version"] = remote_version
+                payload["drifted"] = drifted
+                if remote_warning:
+                    payload["warning"] = remote_warning
+            print(json.dumps(payload, indent=2))
             return 0
+
         print(f"{info.version} (from {info.source})")
+        if use_remote and remote_warning is None:
+            if remote_version is None:
+                print("Incubator: (not yet recorded)")
+            elif drifted:
+                print(f"Incubator: {remote_version}  [DRIFT: local={info.version}]")
+            else:
+                print(f"Incubator: {remote_version}  [in sync]")
+        elif remote_warning:
+            print(f"Warning: {remote_warning}", file=sys.stderr)
         return 0
 
     if sub == "bump":
         scheme = "calver" if args.calver else "semver"
         target = args.target if args.target is not None else "patch"
+        dry_run = bool(args.dry_run)
+
+        allocated_remote: str | None = None
+        remote_reused = False
+        remote_warning = None
+
+        if use_remote and not dry_run:
+            try:
+                local_info = detect_project_version(cwd, extra_files=args.files)
+            except VersionError as exc:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+            try:
+                config = _load_optional_project()
+            except ConfigError as exc:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+            if config is None:
+                if not is_auto:
+                    print(
+                        "Error: --remote requires spechatch.project.yml to identify the project slug.",
+                        file=sys.stderr,
+                    )
+                    return 1
+            else:
+                try:
+                    client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+                    rem_bump = client.bump_project_version(
+                        config.project,
+                        target=target,
+                        scheme=scheme,
+                        pre=args.pre,
+                        local_version=local_info.version,
+                    )
+                    allocated_remote = str(rem_bump["current"])
+                    remote_reused = bool(rem_bump.get("reused", False))
+                except IncubatorClientError as exc:
+                    if is_auto:
+                        remote_warning = f"Auto-sync skipped (bumped locally): {exc}"
+                    else:
+                        print(f"Error: {exc}", file=sys.stderr)
+                        return 1
+
+        effective_target = allocated_remote if allocated_remote is not None else target
+        effective_pre = None if allocated_remote is not None else args.pre
         try:
             res = bump_project_version(
                 cwd,
-                target=target,
+                target=effective_target,
                 scheme=scheme,
-                pre=args.pre,
+                pre=effective_pre,
                 extra_files=args.files,
-                dry_run=bool(args.dry_run),
+                dry_run=dry_run,
                 no_lock=bool(args.no_lock),
             )
         except VersionError as exc:
@@ -2195,20 +2294,31 @@ def _cmd_version(args: argparse.Namespace, cwd: Path) -> int:
             return 1
 
         if args.as_json:
-            print(json.dumps(res.to_dict(), indent=2))
+            out_dict = res.to_dict()
+            out_dict["remote_allocated"] = allocated_remote is not None
+            if allocated_remote is not None:
+                out_dict["reused"] = remote_reused
+            if remote_warning:
+                out_dict["warning"] = remote_warning
+            print(json.dumps(out_dict, indent=2))
             return 0
 
         prefix = "[dry-run] " if res.dry_run else ""
-        print(f"{prefix}Bumped version ({res.scheme}): {res.previous} -> {res.current}")
+        remote_note = " [incubator]" if allocated_remote is not None else ""
+        print(
+            f"{prefix}Bumped version ({res.scheme}){remote_note}: {res.previous} -> {res.current}"
+        )
         for path in res.updated_files:
             verb = "Would update" if res.dry_run else "Updated"
             print(f"  - {verb} {path}")
+        if remote_warning:
+            print(f"Warning: {remote_warning}", file=sys.stderr)
         for warn in res.warnings:
             print(f"Warning: {warn}", file=sys.stderr)
         return 0
 
     print(
-        "Usage: spechatch version [show | bump [patch|minor|major|<ver>] [--semver|--calver] [--pre LABEL] [--dry-run]]",
+        "Usage: spechatch version [show | bump [patch|minor|major|<ver>] [--semver|--calver] [--pre LABEL] [--remote|--local] [--dry-run]]",
         file=sys.stderr,
     )
     return 1
@@ -3066,6 +3176,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="Explicit manifest path to inspect/update (repeatable; overrides auto-discovery).",
     )
     version_parser.add_argument(
+        "--remote",
+        action="store_true",
+        help="Query or atomically allocate the project version on the Incubator server.",
+    )
+    version_parser.add_argument(
+        "--local",
+        action="store_true",
+        help="Force local-only operation even when SPECHATCH_INCUBATOR_AUTO_SYNC=true.",
+    )
+    version_parser.add_argument(
         "--json",
         dest="as_json",
         action="store_true",
@@ -3081,6 +3201,16 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         metavar="PATH",
         help="Explicit manifest path to inspect (repeatable).",
+    )
+    ver_show.add_argument(
+        "--remote",
+        action="store_true",
+        help="Also fetch the Incubator's tracked version and flag local drift.",
+    )
+    ver_show.add_argument(
+        "--local",
+        action="store_true",
+        help="Skip Incubator lookup even when SPECHATCH_INCUBATOR_AUTO_SYNC=true.",
     )
     ver_show.add_argument(
         "--json",
@@ -3123,6 +3253,16 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         metavar="PATH",
         help="Explicit manifest path to update (repeatable; overrides auto-discovery).",
+    )
+    ver_bump.add_argument(
+        "--remote",
+        action="store_true",
+        help="Atomically allocate the next monotonic version on the Incubator before updating local manifests.",
+    )
+    ver_bump.add_argument(
+        "--local",
+        action="store_true",
+        help="Bump locally only even when SPECHATCH_INCUBATOR_AUTO_SYNC=true.",
     )
     ver_bump.add_argument(
         "--dry-run",
@@ -3596,7 +3736,7 @@ def run_cli(
     if args.command == "verify":
         return _cmd_verify(args, work_dir, global_env=global_env)
     if args.command == "version":
-        return _cmd_version(args, work_dir)
+        return _cmd_version(args, work_dir, global_env=global_env)
     if args.command == "incubator":
         return _cmd_incubator(args, work_dir)
     if args.command == "changelog":

@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.45.0] - 2026-12-02
+
+### Features
+
+- **000046**: Incubator-Backed Atomic Project Versioning and version.bumped Webhooks ([000046](specs/000046-incubator-backed-atomic-project-versioning-and-version-bumpe/specification.md))
+
 ## [0.44.0] - 2026-12-02
 
 ### Features

@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, status
 from sqlmodel import col, select
 
+from spechatch.changelog import parse_semver_key
 from spechatch.incubator.crypto import new_id
 from spechatch.incubator.dependencies import (
     PrincipalDep,
@@ -21,7 +22,11 @@ from spechatch.incubator.models import (
     AllocateIdResponse,
     BootstrapRequest,
     BootstrapResponse,
+    BumpVersionRequest,
+    BumpVersionResponse,
     IdempotencyRecord,
+    Project,
+    ProjectVersionView,
     RecordTestRequest,
     RoadmapRowView,
     SpecCounter,
@@ -31,6 +36,7 @@ from spechatch.incubator.models import (
     UpsertRoadmapRequest,
 )
 from spechatch.incubator.notifier import schedule_webhook_dispatch
+from spechatch.versioning import VersionError, compute_next_calver, compute_next_semver
 
 router = APIRouter(prefix="/api/spechatch/v1/projects/{slug}", tags=["ledger"])
 
@@ -549,4 +555,133 @@ def bootstrap_project(
         project_slug=project.slug,
         counters_seeded=counters_seeded,
         specs_upserted=len(payload.specs),
+    )
+
+
+@router.get("/version", response_model=ProjectVersionView)
+def get_project_version(
+    slug: str,
+    session: SessionDep,
+    principal: PrincipalDep,
+) -> ProjectVersionView:
+    """Return the project's current centrally tracked version."""
+    project = assert_project_access(session, principal, slug, min_role="viewer")
+    return ProjectVersionView(
+        project_slug=project.slug,
+        current_version=project.current_version,
+        updated_at=project.version_updated_at,
+    )
+
+
+@router.post("/version/bump", response_model=BumpVersionResponse)
+def bump_project_version_endpoint(
+    slug: str,
+    payload: BumpVersionRequest,
+    session: SessionDep,
+    principal: PrincipalDep,
+    background_tasks: BackgroundTasks,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+) -> BumpVersionResponse:
+    """Atomically allocate and record the next monotonic project version."""
+    project = assert_project_access(session, principal, slug, min_role="developer")
+    clean_key = idempotency_key.strip() if idempotency_key and idempotency_key.strip() else None
+
+    with _ALLOCATION_LOCK:
+        if clean_key is not None:
+            existing_idem = session.exec(
+                select(IdempotencyRecord).where(
+                    IdempotencyRecord.project_id == project.id,
+                    IdempotencyRecord.idempotency_key == clean_key,
+                )
+            ).first()
+            if existing_idem is not None:
+                return BumpVersionResponse(
+                    project_slug=project.slug,
+                    previous=project.current_version,
+                    current=existing_idem.allocated_id,
+                    scheme=payload.scheme,
+                    reused=True,
+                )
+
+        stmt = select(Project).where(Project.id == project.id)
+        bind = session.get_bind()
+        if bind is not None and bind.dialect.name == "postgresql":
+            stmt = stmt.with_for_update()
+        locked_project = session.exec(stmt).first() or project
+
+        stored_ver = locked_project.current_version
+        local_ver = payload.local_version.strip() if payload.local_version else None
+
+        if stored_ver and local_ver:
+            if payload.scheme == "semver":
+                base_ver = (
+                    local_ver
+                    if parse_semver_key(local_ver) > parse_semver_key(stored_ver)
+                    else stored_ver
+                )
+            else:
+                base_ver = stored_ver
+        else:
+            base_ver = stored_ver or local_ver or "0.0.0"
+
+        try:
+            if payload.scheme == "calver":
+                if payload.target not in ("", "patch", "calver"):
+                    next_ver = compute_next_semver(base_ver, payload.target)
+                else:
+                    next_ver = compute_next_calver(base_ver)
+            else:
+                next_ver = compute_next_semver(base_ver, payload.target, pre=payload.pre)
+        except VersionError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(exc),
+            ) from exc
+
+        now = datetime.now(UTC)
+        prev_ver = stored_ver or local_ver
+        locked_project.current_version = next_ver
+        locked_project.version_updated_at = now
+        session.add(locked_project)
+
+        if clean_key is not None:
+            session.add(
+                IdempotencyRecord(
+                    id=new_id("idm"),
+                    project_id=locked_project.id,
+                    idempotency_key=clean_key,
+                    counter_name="version",
+                    allocated_id=next_ver,
+                    created_at=now,
+                )
+            )
+
+        session.commit()
+        session.refresh(locked_project)
+
+    ev = get_event_bus().publish(
+        event="version.bumped",
+        project_slug=locked_project.slug,
+        spec_id=None,
+        actor=principal.username,
+        data={
+            "title": f"Version {prev_ver} -> {next_ver}" if prev_ver else f"Version {next_ver}",
+            "kind": payload.scheme,
+            "status": next_ver,
+            "previous_status": prev_ver,
+            "version": next_ver,
+            "previous": prev_ver,
+            "current": next_ver,
+            "scheme": payload.scheme,
+            "target": payload.target,
+        },
+    )
+    schedule_webhook_dispatch(background_tasks, session, locked_project.id, ev)
+
+    return BumpVersionResponse(
+        project_slug=locked_project.slug,
+        previous=prev_ver,
+        current=next_ver,
+        scheme=payload.scheme,
+        reused=False,
     )

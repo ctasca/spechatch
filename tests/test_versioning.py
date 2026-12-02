@@ -158,3 +158,171 @@ def test_version_errors_on_missing_manifests_and_bad_target(
     (tmp_path / "VERSION").write_text("0.1.0\n", encoding="utf-8")
     assert run_cli(["version", "bump", "not-a-version"], cwd=tmp_path) == 1
     assert "Invalid version target" in capsys.readouterr().err
+
+
+def test_incubator_atomic_version_bump_idempotency_webhook_and_cli_remote(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import io
+    import urllib.error
+    import urllib.request
+    from typing import Any
+
+    from fastapi.testclient import TestClient
+
+    from spechatch.incubator.app import create_app
+    from spechatch.incubator.database import clear_engine_cache
+    from spechatch.settings import get_settings
+
+    db_url = f"sqlite:///{tmp_path / 'ver_inc.db'}"
+    monkeypatch.setenv("SPECHATCH_DATABASE_URL", db_url)
+    monkeypatch.setenv("SPECHATCH_AUTH_ENABLED", "false")
+    monkeypatch.setenv("SPECHATCH_URL", "http://127.0.0.1:8787")
+    monkeypatch.setenv("SPECHATCH_INCUBATOR_AUTO_SYNC", "false")
+    clear_engine_cache()
+    get_settings.cache_clear()
+
+    # Capture webhook dispatches cleanly via urllib.request.urlopen
+    dispatched: list[dict[str, Any]] = []
+
+    class _FakeResp:
+        def __init__(self, body: bytes, status: int) -> None:
+            self._body = body
+            self.status = status
+
+        def read(self) -> bytes:
+            return self._body
+
+        def __enter__(self) -> _FakeResp:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+    app = create_app(run_startup=True)
+    with TestClient(app) as client:
+
+        def _fake_urlopen(req: urllib.request.Request, timeout: float = 10.0) -> _FakeResp:
+            if req.full_url.startswith("https://example.com/hook"):
+                dispatched.append(
+                    {
+                        "url": req.full_url,
+                        "body": json.loads((req.data or b"{}").decode("utf-8")),
+                        "headers": dict(req.header_items()),
+                    }
+                )
+                return _FakeResp(b"ok", 200)
+            path = req.full_url.replace("http://127.0.0.1:8787", "")
+            resp = client.request(
+                req.get_method(),
+                path,
+                content=req.data,
+                headers=dict(req.header_items()),
+            )
+            if resp.status_code >= 400:
+                raise urllib.error.HTTPError(
+                    req.full_url,
+                    resp.status_code,
+                    "err",
+                    {},  # type: ignore[arg-type]
+                    io.BytesIO(resp.content),
+                )
+            return _FakeResp(resp.content, resp.status_code)
+
+        monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen)
+
+        # Create project first
+        rp = client.post(
+            "/api/spechatch/v1/projects",
+            json={"slug": "vdemo", "name": "Version Demo"},
+        )
+        assert rp.status_code == 201
+
+        # 1. Initial GET /version is None
+        r0 = client.get("/api/spechatch/v1/projects/vdemo/version")
+        assert r0.status_code == 200
+        assert r0.json()["current_version"] is None
+
+        # Register a webhook subscribed to version.bumped
+        rw = client.post(
+            "/api/spechatch/v1/projects/vdemo/webhooks",
+            json={
+                "url": "https://example.com/hook",
+                "events": ["version.bumped"],
+                "payload_format": "json",
+            },
+        )
+        assert rw.status_code == 201
+
+        # 2. Dev A bumps minor from local_version=0.44.0 -> 0.45.0
+        r1 = client.post(
+            "/api/spechatch/v1/projects/vdemo/version/bump",
+            json={"target": "minor", "scheme": "semver", "local_version": "0.44.0"},
+            headers={"Idempotency-Key": "dev-a-bump-1"},
+        )
+        assert r1.status_code == 200
+        b1 = r1.json()
+        assert b1["previous"] == "0.44.0"
+        assert b1["current"] == "0.45.0"
+        assert b1["reused"] is False
+
+        # Replaying Dev A's Idempotency-Key reuses 0.45.0
+        r1_replay = client.post(
+            "/api/spechatch/v1/projects/vdemo/version/bump",
+            json={"target": "minor", "scheme": "semver", "local_version": "0.44.0"},
+            headers={"Idempotency-Key": "dev-a-bump-1"},
+        )
+        assert r1_replay.status_code == 200
+        assert r1_replay.json()["current"] == "0.45.0"
+        assert r1_replay.json()["reused"] is True
+
+        # 3. Dev B also starts from stale local_version=0.44.0 -> gets 0.46.0 (no collision!)
+        r2 = client.post(
+            "/api/spechatch/v1/projects/vdemo/version/bump",
+            json={"target": "minor", "scheme": "semver", "local_version": "0.44.0"},
+            headers={"Idempotency-Key": "dev-b-bump-1"},
+        )
+        assert r2.status_code == 200
+        assert r2.json()["previous"] == "0.45.0"
+        assert r2.json()["current"] == "0.46.0"
+
+        # Webhook received version.bumped events
+        assert len(dispatched) == 2
+        assert dispatched[0]["body"]["event"] == "version.bumped"
+        assert dispatched[1]["body"]["data"]["current"] == "0.46.0"
+
+        # 4. CLI --remote tests
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        empty_env = tmp_path / "empty.env"
+        assert run_cli(["init", "--project", "vdemo"], cwd=repo, global_env=empty_env) == 0
+        (repo / "VERSION").write_text("0.44.0\n", encoding="utf-8")
+        capsys.readouterr()
+
+        # version show --remote flags drift (local=0.44.0 vs incubator=0.46.0)
+        assert (
+            run_cli(["version", "show", "--remote", "--json"], cwd=repo, global_env=empty_env) == 0
+        )
+        show_data = json.loads(capsys.readouterr().out)
+        assert show_data["version"] == "0.44.0"
+        assert show_data["remote_version"] == "0.46.0"
+        assert show_data["drifted"] is True
+
+        # version bump patch --remote allocates 0.46.1 from Incubator and writes VERSION
+        assert (
+            run_cli(
+                ["version", "bump", "patch", "--remote", "--json"],
+                cwd=repo,
+                global_env=empty_env,
+            )
+            == 0
+        )
+        bump_data = json.loads(capsys.readouterr().out)
+        assert bump_data["current"] == "0.46.1"
+        assert bump_data["remote_allocated"] is True
+        assert (repo / "VERSION").read_text(encoding="utf-8") == "0.46.1\n"
+
+    clear_engine_cache()
+    get_settings.cache_clear()

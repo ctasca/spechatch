@@ -512,3 +512,37 @@ class IncubatorClient:
             payload=updates,
         )
         return result
+
+    def get_project_version(self, project_slug: str) -> dict[str, Any]:
+        result: dict[str, Any] = self._request(
+            "GET",
+            f"/api/spechatch/v1/projects/{project_slug}/version",
+        )
+        return result
+
+    def bump_project_version(
+        self,
+        project_slug: str,
+        *,
+        target: str = "patch",
+        scheme: str = "semver",
+        pre: str | None = None,
+        local_version: str | None = None,
+        idempotency_key: str | None = None,
+    ) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "target": target,
+            "scheme": scheme,
+        }
+        if pre is not None:
+            payload["pre"] = pre
+        if local_version is not None:
+            payload["local_version"] = local_version
+        extra_headers = {"Idempotency-Key": idempotency_key} if idempotency_key else None
+        result: dict[str, Any] = self._request(
+            "POST",
+            f"/api/spechatch/v1/projects/{project_slug}/version/bump",
+            payload=payload,
+            extra_headers=extra_headers,
+        )
+        return result

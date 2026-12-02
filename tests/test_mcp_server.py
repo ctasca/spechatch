@@ -179,6 +179,20 @@ def test_mcp_toolset_remote_incubator_tools(
         assert "remote" in ctx
         assert ctx["remote"]["project_slug"] == "mcpremote"
 
+        # Remote atomic version show & bump via spechatch_version MCP tool
+        (repo / "VERSION").write_text("0.1.0\n", encoding="utf-8")
+        ver_show = toolset.version(action="show", remote=True)
+        assert ver_show["version"] == "0.1.0"
+        assert ver_show["remote_version"] is None
+        ver_bump = toolset.version(action="bump", target="minor", remote=True)
+        assert ver_bump["previous"] == "0.1.0"
+        assert ver_bump["current"] == "0.2.0"
+        assert ver_bump["remote_allocated"] is True
+        assert (repo / "VERSION").read_text(encoding="utf-8") == "0.2.0\n"
+        ver_after = toolset.version(action="show", remote=True)
+        assert ver_after["remote_version"] == "0.2.0"
+        assert ver_after["drifted"] is False
+
     clear_engine_cache()
     get_settings.cache_clear()
 

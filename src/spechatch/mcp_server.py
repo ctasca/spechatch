@@ -30,6 +30,7 @@ from spechatch.specs import (
     slugify,
 )
 from spechatch.verify import VerifyError, verify_repository
+from spechatch.versioning import VersionError, bump_project_version, detect_project_version
 
 
 class MCPServerError(Exception):
@@ -778,6 +779,101 @@ class SpechatchMCPToolset:
         )
         return report.model_dump()
 
+    def version(
+        self,
+        *,
+        action: Literal["show", "bump"] = "show",
+        target: str = "patch",
+        scheme: Literal["semver", "calver"] = "semver",
+        pre: str | None = None,
+        files: list[str] | None = None,
+        dry_run: bool = False,
+        no_lock: bool = False,
+        remote: bool | None = None,
+    ) -> dict[str, Any]:
+        """Inspect or bump the project's version locally or atomically via the Incubator."""
+        use_remote, is_auto = self._resolve_remote(remote)
+
+        if action == "show":
+            try:
+                info = detect_project_version(self.cwd, extra_files=files)
+            except VersionError as exc:
+                return {"error": str(exc)}
+
+            out: dict[str, Any] = info.to_dict()
+            if use_remote:
+                try:
+                    config = self._load_config()
+                    client = self._client(config)
+                    rem = client.get_project_version(config.project)
+                    remote_ver = rem.get("current_version")
+                    out["remote_version"] = remote_ver
+                    out["drifted"] = bool(remote_ver and remote_ver != info.version)
+                    if is_auto:
+                        out["auto_synced"] = True
+                except (ConfigError, IncubatorClientError) as exc:
+                    if is_auto:
+                        out["auto_synced"] = False
+                        out["warning"] = f"Auto-sync skipped: {exc}"
+                    else:
+                        return {"error": str(exc)}
+            return out
+
+        if action == "bump":
+            allocated_remote: str | None = None
+            remote_reused = False
+            warning: str | None = None
+
+            if use_remote and not dry_run:
+                try:
+                    local_info = detect_project_version(self.cwd, extra_files=files)
+                except VersionError as exc:
+                    return {"error": str(exc)}
+                try:
+                    config = self._load_config()
+                    client = self._client(config)
+                    rem_bump = client.bump_project_version(
+                        config.project,
+                        target=target,
+                        scheme=scheme,
+                        pre=pre,
+                        local_version=local_info.version,
+                    )
+                    allocated_remote = str(rem_bump["current"])
+                    remote_reused = bool(rem_bump.get("reused", False))
+                except (ConfigError, IncubatorClientError) as exc:
+                    if is_auto:
+                        warning = f"Auto-sync skipped (bumped locally): {exc}"
+                    else:
+                        return {"error": str(exc)}
+
+            effective_target = allocated_remote if allocated_remote is not None else target
+            effective_pre = None if allocated_remote is not None else pre
+            try:
+                res = bump_project_version(
+                    self.cwd,
+                    target=effective_target,
+                    scheme=scheme,
+                    pre=effective_pre,
+                    extra_files=files,
+                    dry_run=dry_run,
+                    no_lock=no_lock,
+                )
+            except VersionError as exc:
+                return {"error": str(exc)}
+
+            payload = res.to_dict()
+            payload["remote_allocated"] = allocated_remote is not None
+            if allocated_remote is not None:
+                payload["reused"] = remote_reused
+            if is_auto and not dry_run:
+                payload["auto_synced"] = allocated_remote is not None
+            if warning:
+                payload["warning"] = warning
+            return payload
+
+        return {"error": f"Unknown action '{action}'. Expected 'show' or 'bump'."}
+
 
 def _load_mcp_server_class() -> type[Any]:
     """Import MCPServer (mcp>=2) with fallback to FastMCP (mcp 1.x)."""
@@ -983,6 +1079,29 @@ def create_mcp_server(
     ) -> dict[str, Any]:
         """Run a single-command health and configuration audit of this spechatch workspace."""
         return toolset.doctor(skip_remote=skip_remote, timeout=timeout, strict=strict)
+
+    @mcp.tool()
+    def spechatch_version(
+        action: Literal["show", "bump"] = "show",
+        target: str = "patch",
+        scheme: Literal["semver", "calver"] = "semver",
+        pre: str | None = None,
+        files: list[str] | None = None,
+        dry_run: bool = False,
+        no_lock: bool = False,
+        remote: bool | None = None,
+    ) -> dict[str, Any]:
+        """Inspect or bump the project's version across manifests (locally or atomically via Incubator)."""
+        return toolset.version(
+            action=action,
+            target=target,
+            scheme=scheme,
+            pre=pre,
+            files=files,
+            dry_run=dry_run,
+            no_lock=no_lock,
+            remote=remote,
+        )
 
     return mcp
 
