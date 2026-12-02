@@ -451,9 +451,7 @@ def update_project(
     principal: PrincipalDep,
 ) -> ProjectView:
     """Update a project's name, description, or active status (project owner or superuser)."""
-    project = assert_project_access(
-        session, principal, slug, min_role="owner", allow_inactive=True
-    )
+    project = assert_project_access(session, principal, slug, min_role="owner", allow_inactive=True)
     if payload.name is not None:
         project.name = payload.name
     if payload.description is not None:
