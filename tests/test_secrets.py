@@ -93,39 +93,38 @@ def test_secret_prefix_isolation_and_shared_fallback(tmp_path: Path) -> None:
     global_file = tmp_path / "global.env"
     local_file = tmp_path / "local.env"
 
-    assert normalize_secret_key("api_key", secret_prefix="normify") == "SPECHATCH_NORMIFY_API_KEY"
+    assert normalize_secret_key("api_key", secret_prefix="acme") == "SPECHATCH_ACME_API_KEY"
     assert (
-        normalize_secret_key("SPECHATCH_API_KEY", secret_prefix="normify")
-        == "SPECHATCH_NORMIFY_API_KEY"
+        normalize_secret_key("SPECHATCH_API_KEY", secret_prefix="acme") == "SPECHATCH_ACME_API_KEY"
     )
     assert (
-        normalize_secret_key("SPECHATCH_NORMIFY_API_KEY", secret_prefix="normify")
-        == "SPECHATCH_NORMIFY_API_KEY"
+        normalize_secret_key("SPECHATCH_ACME_API_KEY", secret_prefix="acme")
+        == "SPECHATCH_ACME_API_KEY"
     )
 
     # Store shared fallback + project-specific keys in the same global file
     put_secret("api_key", "shk_shared_fallback_1111", path=global_file)
-    put_secret("api_key", "shk_normify_specific_2222", path=global_file, secret_prefix="NORMIFY")
+    put_secret("api_key", "shk_acme_specific_2222", path=global_file, secret_prefix="ACME")
 
-    normify_entry = get_secret(
-        "api_key", global_path=global_file, local_path=local_file, secret_prefix="NORMIFY"
-    )
-    assert normify_entry is not None
-    assert normify_entry.key == "SPECHATCH_NORMIFY_API_KEY"
-    assert normify_entry.value == "shk_normify_specific_2222"
-
-    # Unconfigured project falls back cleanly to shared SPECHATCH_API_KEY
     acme_entry = get_secret(
         "api_key", global_path=global_file, local_path=local_file, secret_prefix="ACME"
     )
     assert acme_entry is not None
-    assert acme_entry.key == "SPECHATCH_API_KEY"
-    assert acme_entry.value == "shk_shared_fallback_1111"
+    assert acme_entry.key == "SPECHATCH_ACME_API_KEY"
+    assert acme_entry.value == "shk_acme_specific_2222"
+
+    # Unconfigured project falls back cleanly to shared SPECHATCH_API_KEY
+    beta_entry = get_secret(
+        "api_key", global_path=global_file, local_path=local_file, secret_prefix="BETA"
+    )
+    assert beta_entry is not None
+    assert beta_entry.key == "SPECHATCH_API_KEY"
+    assert beta_entry.value == "shk_shared_fallback_1111"
 
     # Repo-local unprefixed key overrides global project-prefixed key
     put_secret("api_key", "shk_local_unprefixed_3333", path=local_file)
     local_override = get_secret(
-        "api_key", global_path=global_file, local_path=local_file, secret_prefix="NORMIFY"
+        "api_key", global_path=global_file, local_path=local_file, secret_prefix="ACME"
     )
     assert local_override is not None
     assert local_override.key == "SPECHATCH_API_KEY"

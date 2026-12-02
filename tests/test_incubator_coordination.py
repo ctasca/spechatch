@@ -44,7 +44,7 @@ def _setup_auth_env(
         client.post(
             "/api/spechatch/v1/projects",
             headers=admin_hdr,
-            json={"slug": "normify", "name": "Normify"},
+            json={"slug": "acme", "name": "Acme"},
         ).status_code
         == 201
     )
@@ -67,7 +67,7 @@ def _setup_auth_env(
 
     assert (
         client.post(
-            "/api/spechatch/v1/projects/normify/members",
+            "/api/spechatch/v1/projects/acme/members",
             headers=admin_hdr,
             json={"user_id": alice["id"], "role": "maintainer"},
         ).status_code
@@ -75,7 +75,7 @@ def _setup_auth_env(
     )
     assert (
         client.post(
-            "/api/spechatch/v1/projects/normify/members",
+            "/api/spechatch/v1/projects/acme/members",
             headers=admin_hdr,
             json={"user_id": bob["id"], "role": "developer"},
         ).status_code
@@ -117,7 +117,7 @@ def test_human_checkpoints_revisions_leases_epics_context_and_sse(
     # Seed epic + 2 child specs (000002 depends on 000001)
     assert (
         client.post(
-            "/api/spechatch/v1/projects/normify/roadmap",
+            "/api/spechatch/v1/projects/acme/roadmap",
             headers=alice_h,
             json={
                 "spec_id": "E-0001",
@@ -130,7 +130,7 @@ def test_human_checkpoints_revisions_leases_epics_context_and_sse(
     )
     assert (
         client.post(
-            "/api/spechatch/v1/projects/normify/roadmap",
+            "/api/spechatch/v1/projects/acme/roadmap",
             headers=alice_h,
             json={
                 "spec_id": "000001",
@@ -146,7 +146,7 @@ def test_human_checkpoints_revisions_leases_epics_context_and_sse(
     )
     assert (
         client.post(
-            "/api/spechatch/v1/projects/normify/roadmap",
+            "/api/spechatch/v1/projects/acme/roadmap",
             headers=alice_h,
             json={
                 "spec_id": "000002",
@@ -163,7 +163,7 @@ def test_human_checkpoints_revisions_leases_epics_context_and_sse(
 
     # DAG cycle detection rejects cycle (000001 -> 000002 -> 000001)
     cycle_res = client.post(
-        "/api/spechatch/v1/projects/normify/roadmap",
+        "/api/spechatch/v1/projects/acme/roadmap",
         headers=alice_h,
         json={
             "spec_id": "000001",
@@ -179,14 +179,14 @@ def test_human_checkpoints_revisions_leases_epics_context_and_sse(
 
     # Human checkpoint: agent key is rejected (403); human maintainer succeeds (201)
     agent_apr = client.post(
-        "/api/spechatch/v1/projects/normify/specs/000002/approvals",
+        "/api/spechatch/v1/projects/acme/specs/000002/approvals",
         headers=alice_a,
         json={"phase": "plan"},
     )
     assert agent_apr.status_code == 403
 
     human_apr = client.post(
-        "/api/spechatch/v1/projects/normify/specs/000002/approvals",
+        "/api/spechatch/v1/projects/acme/specs/000002/approvals",
         headers=alice_h,
         json={"phase": "plan", "constitution_hash": "const-abc", "comment": "LGTM"},
     )
@@ -195,18 +195,18 @@ def test_human_checkpoints_revisions_leases_epics_context_and_sse(
     assert human_apr.json()["content_hash"] == "hash-2"
 
     # Epic progress & /next before lease: 000002 is unblocked and ready
-    ep = client.get("/api/spechatch/v1/projects/normify/epics/E-0001", headers=bob_h).json()
+    ep = client.get("/api/spechatch/v1/projects/acme/epics/E-0001", headers=bob_h).json()
     assert ep["total"] == 2
     assert ep["done"] == 1
     assert ep["ready"] == 1
     assert ep["derived_status"] == "in_progress"
 
-    nxt = client.get("/api/spechatch/v1/projects/normify/epics/E-0001/next", headers=bob_h).json()
+    nxt = client.get("/api/spechatch/v1/projects/acme/epics/E-0001/next", headers=bob_h).json()
     assert [r["spec_id"] for r in nxt["ready"]] == ["000002"]
 
     # Soft advisory lease: alice claims 000002 -> bob gets 409; /next excludes leased spec
     c1 = client.post(
-        "/api/spechatch/v1/projects/normify/specs/000002/claim",
+        "/api/spechatch/v1/projects/acme/specs/000002/claim",
         headers=alice_h,
         json={"ttl_seconds": 600},
     )
@@ -214,14 +214,14 @@ def test_human_checkpoints_revisions_leases_epics_context_and_sse(
     assert c1.json()["claimed_by"] == "alice"
 
     c_conflict = client.post(
-        "/api/spechatch/v1/projects/normify/specs/000002/claim",
+        "/api/spechatch/v1/projects/acme/specs/000002/claim",
         headers=bob_h,
         json={"ttl_seconds": 600},
     )
     assert c_conflict.status_code == 409
 
     nxt_after = client.get(
-        "/api/spechatch/v1/projects/normify/epics/E-0001/next", headers=bob_h
+        "/api/spechatch/v1/projects/acme/epics/E-0001/next", headers=bob_h
     ).json()
     assert nxt_after["ready"] == []
 
@@ -234,7 +234,7 @@ def test_human_checkpoints_revisions_leases_epics_context_and_sse(
         session.commit()
 
     c_bob = client.post(
-        "/api/spechatch/v1/projects/normify/specs/000002/claim",
+        "/api/spechatch/v1/projects/acme/specs/000002/claim",
         headers=bob_h,
         json={"ttl_seconds": 600},
     )
@@ -242,13 +242,13 @@ def test_human_checkpoints_revisions_leases_epics_context_and_sse(
     assert c_bob.json()["claimed_by"] == "bob"
 
     # Explicit lease release
-    rel = client.delete("/api/spechatch/v1/projects/normify/specs/000002/claim", headers=bob_h)
+    rel = client.delete("/api/spechatch/v1/projects/acme/specs/000002/claim", headers=bob_h)
     assert rel.status_code == 200
     assert rel.json()["active"] is False
 
     # Living revision: revising done spec 000001 increments rev -> 2 and moves status -> in_progress
     rev = client.post(
-        "/api/spechatch/v1/projects/normify/specs/000001/revise",
+        "/api/spechatch/v1/projects/acme/specs/000001/revise",
         headers=bob_h,
         json={
             "summary": "Add refresh token rotation",
@@ -261,9 +261,7 @@ def test_human_checkpoints_revisions_leases_epics_context_and_sse(
     assert rev.json()["added"] == ["Rotate refresh token on use"]
 
     # Context endpoint returns active specs, upstream deps, parent epic, and constitution hash
-    ctx = client.get(
-        "/api/spechatch/v1/projects/normify/context?spec_id=000002", headers=bob_h
-    ).json()
+    ctx = client.get("/api/spechatch/v1/projects/acme/context?spec_id=000002", headers=bob_h).json()
     assert ctx["focus_spec"]["spec_id"] == "000002"
     assert ctx["parent_epic"]["epic_id"] == "E-0001"
     assert [u["spec_id"] for u in ctx["upstream_dependencies"]] == ["000001"]
@@ -272,7 +270,7 @@ def test_human_checkpoints_revisions_leases_epics_context_and_sse(
 
     # Typed SSE endpoint streams buffered events cleanly with max_events
     sse = client.get(
-        "/api/spechatch/v1/projects/normify/events?replay=5&max_events=2",
+        "/api/spechatch/v1/projects/acme/events?replay=5&max_events=2",
         headers=bob_h,
     )
     assert sse.status_code == 200

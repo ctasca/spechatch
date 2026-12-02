@@ -42,7 +42,7 @@ def test_atomic_idempotent_ids_roadmap_tests_abandon_and_rbac(
             client.post(
                 "/api/spechatch/v1/projects",
                 headers=admin_headers,
-                json={"slug": "normify", "name": "Normify"},
+                json={"slug": "acme", "name": "Acme"},
             ).status_code
             == 201
         )
@@ -58,12 +58,12 @@ def test_atomic_idempotent_ids_roadmap_tests_abandon_and_rbac(
         ).json()["id"]
 
         client.post(
-            "/api/spechatch/v1/projects/normify/members",
+            "/api/spechatch/v1/projects/acme/members",
             headers=admin_headers,
             json={"user_id": dev_id, "role": "developer"},
         )
         client.post(
-            "/api/spechatch/v1/projects/normify/members",
+            "/api/spechatch/v1/projects/acme/members",
             headers=admin_headers,
             json={"user_id": viewer_id, "role": "viewer"},
         )
@@ -85,7 +85,7 @@ def test_atomic_idempotent_ids_roadmap_tests_abandon_and_rbac(
         # Missing Idempotency-Key returns 400
         assert (
             client.post(
-                "/api/spechatch/v1/projects/normify/ids",
+                "/api/spechatch/v1/projects/acme/ids",
                 headers=dev_headers,
                 json={"counter_name": "global"},
             ).status_code
@@ -95,7 +95,7 @@ def test_atomic_idempotent_ids_roadmap_tests_abandon_and_rbac(
         # Viewer gets 403 on POST /ids
         assert (
             client.post(
-                "/api/spechatch/v1/projects/normify/ids",
+                "/api/spechatch/v1/projects/acme/ids",
                 headers={**viewer_headers, "Idempotency-Key": "k-viewer"},
                 json={"counter_name": "global"},
             ).status_code
@@ -104,7 +104,7 @@ def test_atomic_idempotent_ids_roadmap_tests_abandon_and_rbac(
 
         # Allocate ID + idempotent retry returns exact same ID
         r1 = client.post(
-            "/api/spechatch/v1/projects/normify/ids",
+            "/api/spechatch/v1/projects/acme/ids",
             headers={**dev_headers, "Idempotency-Key": "req-001"},
             json={"counter_name": "global", "prefix": "", "start": 1, "pad": 6, "step": 1},
         )
@@ -112,7 +112,7 @@ def test_atomic_idempotent_ids_roadmap_tests_abandon_and_rbac(
         assert r1.json() == {"id": "000001", "counter_name": "global", "reused": False}
 
         r1_retry = client.post(
-            "/api/spechatch/v1/projects/normify/ids",
+            "/api/spechatch/v1/projects/acme/ids",
             headers={**dev_headers, "Idempotency-Key": "req-001"},
             json={"counter_name": "global", "prefix": "", "start": 1, "pad": 6, "step": 1},
         )
@@ -122,7 +122,7 @@ def test_atomic_idempotent_ids_roadmap_tests_abandon_and_rbac(
         # Concurrent allocations produce strictly unique IDs
         def _alloc(idx: int) -> str:
             resp = client.post(
-                "/api/spechatch/v1/projects/normify/ids",
+                "/api/spechatch/v1/projects/acme/ids",
                 headers={**dev_headers, "Idempotency-Key": f"concurrent-{idx}"},
                 json={"counter_name": "global", "prefix": "", "start": 1, "pad": 6, "step": 1},
             )
@@ -136,7 +136,7 @@ def test_atomic_idempotent_ids_roadmap_tests_abandon_and_rbac(
 
         # Upsert roadmap row + viewer can read it
         r_up = client.post(
-            "/api/spechatch/v1/projects/normify/roadmap",
+            "/api/spechatch/v1/projects/acme/roadmap",
             headers=dev_headers,
             json={
                 "spec_id": "000001",
@@ -151,13 +151,13 @@ def test_atomic_idempotent_ids_roadmap_tests_abandon_and_rbac(
         assert r_up.status_code == 200
         assert r_up.json()["spec_id"] == "000001"
 
-        r_rm = client.get("/api/spechatch/v1/projects/normify/roadmap", headers=viewer_headers)
+        r_rm = client.get("/api/spechatch/v1/projects/acme/roadmap", headers=viewer_headers)
         assert r_rm.status_code == 200
         assert len(r_rm.json()) == 1
 
         # Record test run bound to content_hash
         r_test = client.post(
-            "/api/spechatch/v1/projects/normify/specs/000001/tests",
+            "/api/spechatch/v1/projects/acme/specs/000001/tests",
             headers=dev_headers,
             json={
                 "result": "pass",
@@ -172,7 +172,7 @@ def test_atomic_idempotent_ids_roadmap_tests_abandon_and_rbac(
 
         # Abandon spec 000001 -> marked abandoned, ID is never reused
         r_ab = client.post(
-            "/api/spechatch/v1/projects/normify/specs/000001/abandon",
+            "/api/spechatch/v1/projects/acme/specs/000001/abandon",
             headers=dev_headers,
         )
         assert r_ab.status_code == 200
@@ -181,7 +181,7 @@ def test_atomic_idempotent_ids_roadmap_tests_abandon_and_rbac(
 
         # Next ID is 000012 (never reuses 000001)
         r_next = client.post(
-            "/api/spechatch/v1/projects/normify/ids",
+            "/api/spechatch/v1/projects/acme/ids",
             headers={**dev_headers, "Idempotency-Key": "after-abandon"},
             json={"counter_name": "global"},
         )
@@ -189,7 +189,7 @@ def test_atomic_idempotent_ids_roadmap_tests_abandon_and_rbac(
 
         # Bootstrap advances counters past seeded values
         r_boot = client.post(
-            "/api/spechatch/v1/projects/normify/bootstrap",
+            "/api/spechatch/v1/projects/acme/bootstrap",
             headers=admin_headers,
             json={
                 "counters": [
@@ -217,7 +217,7 @@ def test_atomic_idempotent_ids_roadmap_tests_abandon_and_rbac(
         assert r_boot.json()["specs_upserted"] == 1
 
         r_bug = client.post(
-            "/api/spechatch/v1/projects/normify/ids",
+            "/api/spechatch/v1/projects/acme/ids",
             headers={**dev_headers, "Idempotency-Key": "bug-after-boot"},
             json={"counter_name": "bugfix", "prefix": "BUG-", "start": 1, "pad": 4, "step": 1},
         )
@@ -225,7 +225,7 @@ def test_atomic_idempotent_ids_roadmap_tests_abandon_and_rbac(
 
         # Existing 'anonymous' owner is upgraded to authenticated principal on re-upsert
         r_anon = client.post(
-            "/api/spechatch/v1/projects/normify/roadmap",
+            "/api/spechatch/v1/projects/acme/roadmap",
             headers=dev_headers,
             json={
                 "spec_id": "000099",
@@ -239,7 +239,7 @@ def test_atomic_idempotent_ids_roadmap_tests_abandon_and_rbac(
         assert r_anon.json()["owner"] == "anonymous"
 
         r_upgraded = client.post(
-            "/api/spechatch/v1/projects/normify/roadmap",
+            "/api/spechatch/v1/projects/acme/roadmap",
             headers=dev_headers,
             json={
                 "spec_id": "000099",
@@ -253,7 +253,7 @@ def test_atomic_idempotent_ids_roadmap_tests_abandon_and_rbac(
 
         # BUG-0005: upserting 000099 via /roadmap advances the 'global' counter -> next ID is 000100
         r_after_upsert = client.post(
-            "/api/spechatch/v1/projects/normify/ids",
+            "/api/spechatch/v1/projects/acme/ids",
             headers={**dev_headers, "Idempotency-Key": "after-roadmap-upsert"},
             json={"counter_name": "global", "prefix": "", "start": 1, "pad": 6, "step": 1},
         )
@@ -262,7 +262,7 @@ def test_atomic_idempotent_ids_roadmap_tests_abandon_and_rbac(
 
         # BUG-0005: allocate_id floors against existing SpecLedgerRow even before counter exists
         r_bs_up = client.post(
-            "/api/spechatch/v1/projects/normify/roadmap",
+            "/api/spechatch/v1/projects/acme/roadmap",
             headers=dev_headers,
             json={
                 "spec_id": "BS-0007",
@@ -273,7 +273,7 @@ def test_atomic_idempotent_ids_roadmap_tests_abandon_and_rbac(
         )
         assert r_bs_up.status_code == 200
         r_bs_alloc = client.post(
-            "/api/spechatch/v1/projects/normify/ids",
+            "/api/spechatch/v1/projects/acme/ids",
             headers={**dev_headers, "Idempotency-Key": "bs-after-ledger"},
             json={"counter_name": "brainstorm", "prefix": "BS-", "start": 1, "pad": 4, "step": 1},
         )
@@ -282,7 +282,7 @@ def test_atomic_idempotent_ids_roadmap_tests_abandon_and_rbac(
 
         # BUG-0005: stale idempotency record below payload.start is healed instead of colliding
         r_healed = client.post(
-            "/api/spechatch/v1/projects/normify/ids",
+            "/api/spechatch/v1/projects/acme/ids",
             headers={**dev_headers, "Idempotency-Key": "after-abandon"},
             json={"counter_name": "global", "prefix": "", "start": 105, "pad": 6, "step": 1},
         )

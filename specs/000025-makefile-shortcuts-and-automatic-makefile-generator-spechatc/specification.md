@@ -48,7 +48,7 @@ This specification delivers Phase 5b from `spechatch-incubator-blueprint.md`:
   - Registered under `spechatch create <blueprint|makefile>` (sorted alphabetically).
   - Options: `--dir PATH` (target directory, defaults to project root `.`), `--output PATH` (filename or path, default `Makefile`), `--runner CMD`, `--local-only`, `--append`, `--force`.
 - **Dogfood in `spechatch`'s own `Makefile`:**
-  - Append the managed `sh-*` shortcuts block to `/Users/carlo.tasca/spechatch/Makefile` with `SPECHATCH ?= uv run --all-extras spechatch` while preserving all existing targets and `make help`.
+  - Append the managed `sh-*` shortcuts block to `Makefile` with `SPECHATCH ?= uv run --all-extras spechatch` while preserving all existing targets and `make help`.
 - **Docs & Tests:**
   - Document `spechatch create makefile` in `README.md`.
   - Add `tests/test_create_makefile.py` covering standalone generation, `--local-only`, `--runner`, `--append` (create, append to existing, idempotent in-place update), `--force`, overwrite refusal, real TAB indentation, and `make -n sh-help` execution sanity check.

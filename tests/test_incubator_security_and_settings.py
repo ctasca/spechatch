@@ -17,23 +17,23 @@ def test_prefixed_auth_enabled_cannot_override_server_auth(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("SPECHATCH_AUTH_ENABLED", "true")
-    monkeypatch.delenv("SPECHATCH_NORMIFY_AUTH_ENABLED", raising=False)
+    monkeypatch.delenv("SPECHATCH_ACME_AUTH_ENABLED", raising=False)
 
     global_env = tmp_path / "global.env"
-    global_env.write_text("SPECHATCH_NORMIFY_AUTH_ENABLED=false\n", encoding="utf-8")
+    global_env.write_text("SPECHATCH_ACME_AUTH_ENABLED=false\n", encoding="utf-8")
 
-    repo = tmp_path / "normify"
+    repo = tmp_path / "acme"
     (repo / ".spechatch").mkdir(parents=True)
     (repo / ".spechatch" / ".env").write_text(
-        "SPECHATCH_NORMIFY_AUTH_ENABLED=false\n", encoding="utf-8"
+        "SPECHATCH_ACME_AUTH_ENABLED=false\n", encoding="utf-8"
     )
 
-    loaded = load_settings(cwd=repo, global_env=global_env, secret_prefix="NORMIFY")
+    loaded = load_settings(cwd=repo, global_env=global_env, secret_prefix="ACME")
     assert loaded.auth_enabled is True
 
     # Even a prefixed process env var cannot disable server auth
-    monkeypatch.setenv("SPECHATCH_NORMIFY_AUTH_ENABLED", "false")
-    loaded2 = load_settings(cwd=repo, global_env=global_env, secret_prefix="NORMIFY")
+    monkeypatch.setenv("SPECHATCH_ACME_AUTH_ENABLED", "false")
+    loaded2 = load_settings(cwd=repo, global_env=global_env, secret_prefix="ACME")
     assert loaded2.auth_enabled is True
 
 

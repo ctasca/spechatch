@@ -11,7 +11,7 @@ __pycache__/
 !.agents/skills/spechatch-driven-development/
 !.agents/skills/spechatch-context/
 !.agents/skills/spechatch-sync-cursor/
-!.agents/skills/git-workflow/
+spechatch-incubator-blueprint.md
 .cursor/*
 !.cursor/rules/
 .vscode
