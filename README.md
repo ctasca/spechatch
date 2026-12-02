@@ -2,8 +2,8 @@
   <img src="media/spechatch-logo.svg" alt="spechatch — Spec-Driven Incubator" width="340" />
 </p>
 
-![Version](https://img.shields.io/badge/version-0.47.0-6366f1)
-[![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
+![Version](https://img.shields.io/badge/version-0.47.1-6366f1)
+[![CI](https://img.shields.io/badge/CI-passing-brightgreen.svg)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
 ![Tests](https://img.shields.io/badge/tests-234%20passed-22c55e)
@@ -76,7 +76,22 @@ Prefer a step-by-step walkthrough with screenshots over the full reference below
 
 ## Installation
 
-`spechatch` uses [uv](https://docs.astral.sh/uv/) and requires **Python 3.11+**.
+`spechatch` requires **Python 3.11+** and can be installed globally via [uv](https://docs.astral.sh/uv/) (recommended), `pipx`, or `pip`:
+
+```bash
+# With uv (recommended — isolated global CLI)
+uv tool install spechatch                          # Core standalone CLI
+uv tool install "spechatch[incubator,mcp,mysql]"   # Core + Incubator + MCP + MySQL/MariaDB
+
+# With pipx (isolated global CLI)
+pipx install "spechatch[incubator,mcp,mysql]"
+
+# With pip (inside a virtual environment)
+pip install spechatch                              # Core standalone CLI
+pip install "spechatch[incubator,mcp,mysql]"       # All optional extras
+```
+
+For contributors working from a source checkout:
 
 ```bash
 # Core CLI + dev tools
@@ -87,14 +102,6 @@ uv sync --extra incubator          # FastAPI / SQLModel / Alembic / PostgreSQL (
 uv sync --extra mcp                # Native Model Context Protocol (MCP) server
 uv sync --extra mysql              # PyMySQL + cryptography driver for MySQL / MariaDB
 uv sync --all-extras               # Everything (recommended for contributors & full setups)
-```
-
-Or install globally as a CLI tool:
-
-```bash
-uv tool install .
-# With all optional extras (Incubator + MCP + MySQL/MariaDB):
-uv tool install ".[incubator,mcp,mysql]"
 ```
 
 **Windows (PowerShell):**

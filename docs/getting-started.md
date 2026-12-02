@@ -8,13 +8,21 @@ This step-by-step guide walks you through adopting **Spec-Driven Development (SD
 
 ## 1. Install `spechatch`
 
-`spechatch` requires **Python 3.11+** and works best with [uv](https://docs.astral.sh/uv/).
+`spechatch` requires **Python 3.11+** and can be installed with [uv](https://docs.astral.sh/uv/) (recommended), `pipx`, or `pip`:
 
 ```bash
-# Install globally as a CLI tool (core + Incubator + MCP + MySQL extras)
+# With uv (recommended — isolated global CLI with all extras)
 uv tool install "spechatch[incubator,mcp,mysql]"
 
-# Or inside a repository managed by uv
+# With pipx (isolated global CLI)
+pipx install "spechatch[incubator,mcp,mysql]"
+
+# With pip (inside a virtual environment)
+pip install "spechatch[incubator,mcp,mysql]"
+# Or core standalone CLI only (no server/MCP dependencies):
+pip install spechatch
+
+# Or add as a dev dependency inside a uv-managed repository
 uv add --dev spechatch
 ```
 
