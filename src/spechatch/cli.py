@@ -110,6 +110,7 @@ from spechatch.specs import (
     slugify,
 )
 from spechatch.verify import VerifyError, verify_repository
+from spechatch.versioning import VersionError, bump_project_version, detect_project_version
 
 
 def _get_version() -> str:
@@ -1872,6 +1873,7 @@ LOCAL_COMMANDS: frozenset[str] = frozenset(
         "step",
         "test",
         "verify",
+        "version",
     }
 )
 
@@ -2158,6 +2160,57 @@ def _cmd_webhook(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
+    return 1
+
+
+def _cmd_version(args: argparse.Namespace, cwd: Path) -> int:
+    sub = args.version_command or "show"
+    if sub == "show":
+        try:
+            info = detect_project_version(cwd, extra_files=args.files)
+        except VersionError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        if args.as_json:
+            print(json.dumps(info.to_dict(), indent=2))
+            return 0
+        print(f"{info.version} (from {info.source})")
+        return 0
+
+    if sub == "bump":
+        scheme = "calver" if args.calver else "semver"
+        target = args.target if args.target is not None else "patch"
+        try:
+            res = bump_project_version(
+                cwd,
+                target=target,
+                scheme=scheme,
+                pre=args.pre,
+                extra_files=args.files,
+                dry_run=bool(args.dry_run),
+                no_lock=bool(args.no_lock),
+            )
+        except VersionError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+        if args.as_json:
+            print(json.dumps(res.to_dict(), indent=2))
+            return 0
+
+        prefix = "[dry-run] " if res.dry_run else ""
+        print(f"{prefix}Bumped version ({res.scheme}): {res.previous} -> {res.current}")
+        for path in res.updated_files:
+            verb = "Would update" if res.dry_run else "Updated"
+            print(f"  - {verb} {path}")
+        for warn in res.warnings:
+            print(f"Warning: {warn}", file=sys.stderr)
+        return 0
+
+    print(
+        "Usage: spechatch version [show | bump [patch|minor|major|<ver>] [--semver|--calver] [--pre LABEL] [--dry-run]]",
+        file=sys.stderr,
+    )
     return 1
 
 
@@ -3000,6 +3053,94 @@ def build_parser() -> argparse.ArgumentParser:
         help="Emit machine-readable JSON resolution report.",
     )
 
+    version_parser = subparsers.add_parser(
+        "version",
+        help="Inspect or bump the project version across manifests (SemVer & CalVer).",
+    )
+    version_parser.add_argument(
+        "--file",
+        dest="files",
+        action="append",
+        default=None,
+        metavar="PATH",
+        help="Explicit manifest path to inspect/update (repeatable; overrides auto-discovery).",
+    )
+    version_parser.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit machine-readable JSON output.",
+    )
+    version_sub = version_parser.add_subparsers(dest="version_command")
+
+    ver_show = version_sub.add_parser("show", help="Print the current project version.")
+    ver_show.add_argument(
+        "--file",
+        dest="files",
+        action="append",
+        default=None,
+        metavar="PATH",
+        help="Explicit manifest path to inspect (repeatable).",
+    )
+    ver_show.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit machine-readable JSON output.",
+    )
+
+    ver_bump = version_sub.add_parser(
+        "bump",
+        help="Bump and synchronize version across project manifests (pyproject.toml, package.json, Cargo.toml, VERSION, README.md).",
+    )
+    ver_bump.add_argument(
+        "target",
+        nargs="?",
+        default=None,
+        help="SemVer part ('patch', 'minor', 'major') or explicit version (e.g. '1.2.3'). Defaults to 'patch'.",
+    )
+    scheme_group = ver_bump.add_mutually_exclusive_group()
+    scheme_group.add_argument(
+        "--semver",
+        action="store_true",
+        help="Use Semantic Versioning (X.Y.Z; default).",
+    )
+    scheme_group.add_argument(
+        "--calver",
+        action="store_true",
+        help="Use Calendar Versioning (YYYY.MM.MICRO).",
+    )
+    ver_bump.add_argument(
+        "--pre",
+        default=None,
+        metavar="LABEL",
+        help="Create or increment a SemVer pre-release tag (e.g. 'rc', 'alpha', 'beta').",
+    )
+    ver_bump.add_argument(
+        "--file",
+        dest="files",
+        action="append",
+        default=None,
+        metavar="PATH",
+        help="Explicit manifest path to update (repeatable; overrides auto-discovery).",
+    )
+    ver_bump.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Preview version bump and affected files without modifying disk.",
+    )
+    ver_bump.add_argument(
+        "--no-lock",
+        action="store_true",
+        help="Skip refreshing uv.lock after updating pyproject.toml.",
+    )
+    ver_bump.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit machine-readable JSON bump report.",
+    )
+
     incubator_parser = subparsers.add_parser(
         "incubator",
         help="Scaffold deployment files (Dockerfile & .dockerignore) for the Incubator server.",
@@ -3454,6 +3595,8 @@ def run_cli(
         return _cmd_install_hooks(args, work_dir)
     if args.command == "verify":
         return _cmd_verify(args, work_dir, global_env=global_env)
+    if args.command == "version":
+        return _cmd_version(args, work_dir)
     if args.command == "incubator":
         return _cmd_incubator(args, work_dir)
     if args.command == "changelog":

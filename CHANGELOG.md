@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.44.0] - 2026-12-02
+
+### Features
+
+- **000045**: Built-In Multi-Manifest Version Manager (spechatch version) with SemVer and CalVer ([000045](specs/000045-built-in-multi-manifest-version-manager-spechatch-version-wi/specification.md))
+
 ## [0.43.0] - 2026-12-02
 
 ### Features

@@ -2,11 +2,11 @@
   <img src="media/spechatch-logo.svg" alt="spechatch — Spec-Driven Incubator" width="340" />
 </p>
 
-![Version](https://img.shields.io/badge/version-0.43.0-6366f1)
+![Version](https://img.shields.io/badge/version-0.44.0-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
-![Tests](https://img.shields.io/badge/tests-227%20passed-22c55e)
+![Tests](https://img.shields.io/badge/tests-231%20passed-22c55e)
 [![Code style: ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Type checked: mypy](https://img.shields.io/badge/type--checked-mypy-blue?logo=python&logoColor=white)](https://mypy-lang.org/)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
@@ -14,7 +14,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-incubator-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 ![Databases](https://img.shields.io/badge/DB-Postgres%20%7C%20MySQL%20%7C%20SQLite-336791)
 ![Locales](https://img.shields.io/badge/locales-5%20languages-8b5cf6)
-![Specs](https://img.shields.io/badge/specs-62%20verified-10b981)
+![Specs](https://img.shields.io/badge/specs-63%20verified-10b981)
 
 **Spec-Driven Development (SDD) CLI, Native MCP Server & Multi-Project Incubator Server** for human + AI agent teams.
 
@@ -522,6 +522,12 @@ Deterministically generate Keep a Changelog Markdown (or structured JSON) direct
 | `-o, --output PATH` | Write rendered Markdown to `PATH` instead of stdout (e.g. `CHANGELOG.md`). |
 | `--include-unreleased` | Include active non-done specs under an `## [Unreleased]` section. |
 | `--json` | Emit structured JSON (`project`, `versions`, `unreleased`). |
+
+#### `spechatch version`
+Inspect or bump the project's version across all auto-detected manifests (`pyproject.toml` + `uv.lock`, `package.json` + `package-lock.json`, `Cargo.toml`, `VERSION`, and `README.md` Shields.io version badges) using SemVer or CalVer.
+
+- `spechatch version [show] [--file PATH] [--json]` — Print the current project version and detected manifests.
+- `spechatch version bump [patch|minor|major|<explicit>] [--semver | --calver] [--pre LABEL] [--file PATH] [--dry-run] [--no-lock] [--json]` — Bump and synchronize manifests (supports SemVer pre-releases like `--pre rc`, CalVer `YYYY.MM.MICRO`, `--dry-run`, and explicit monorepo `--file` paths).
 
 #### `spechatch install-hooks`
 Install or remove the managed `.git/hooks/pre-commit` shim (`# managed-by: spechatch`, chmod `0755`, supports Git worktrees) that runs `spechatch verify --staged`.

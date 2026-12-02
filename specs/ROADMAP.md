@@ -57,6 +57,7 @@
 | `000042` | [Modernize Incubator Dockerfile and Add .dockerignore](000042-modernize-incubator-dockerfile-and-add-dockerignore/specification.md) | `done` | - | `0.41.0` | 2/2 | 2026-12-01 16:58 |
 | `000043` | [Bundle Alembic Migrations in Wheel and Add spechatch incubator init](000043-bundle-alembic-migrations-in-wheel-and-add-spechatch-incubat/specification.md) | `done` | - | `0.42.0` | 3/3 | 2026-12-02 10:40 |
 | `000044` | [Bundled Clean Code, Design Patterns Rule Packs, and Architecture Design Skill](000044-bundled-clean-code-design-patterns-rule-packs-and-architectu/specification.md) | `done` | - | `0.43.0` | 3/3 | 2026-12-02 11:17 |
+| `000045` | [Built-In Multi-Manifest Version Manager (spechatch version) with SemVer and CalVer](000045-built-in-multi-manifest-version-manager-spechatch-version-wi/specification.md) | `done` | - | `0.44.0` | 3/3 | 2026-12-02 11:55 |
 
 ## Bugfixes
 

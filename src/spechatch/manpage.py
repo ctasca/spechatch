@@ -876,6 +876,44 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
         ),
         see_also=("test", "install-hooks", "revise", "roadmap"),
     ),
+    "version": CommandDoc(
+        description=(
+            "Inspect or bump the project's version across all discovered manifests "
+            "(pyproject.toml + uv.lock, package.json + package-lock.json, Cargo.toml, VERSION, "
+            "and README.md Shields.io version badges). Supports Semantic Versioning (--semver, "
+            "default) with optional pre-release tags (--pre) and Calendar Versioning (--calver, "
+            "YYYY.MM.MICRO)."
+        ),
+        examples=(
+            (
+                "spechatch version show",
+                "Display the current project version detected from manifests.",
+            ),
+            (
+                "spechatch version bump minor",
+                "Bump the minor SemVer version across all detected manifests and refresh uv.lock.",
+            ),
+            (
+                "spechatch version bump patch --pre rc --dry-run",
+                "Preview a SemVer release-candidate bump without writing files.",
+            ),
+            (
+                "spechatch version bump --calver",
+                "Bump using Calendar Versioning (YYYY.MM.MICRO).",
+            ),
+        ),
+        exit_codes=(
+            ("0", "Version inspected or bumped successfully."),
+            ("1", "No supported manifests found, invalid version target, or file error."),
+        ),
+        files=(
+            ("pyproject.toml / uv.lock", "Python package version and lockfile."),
+            ("package.json / package-lock.json", "Node/TypeScript package version."),
+            ("Cargo.toml", "Rust crate version."),
+            ("VERSION / README.md", "Plain version file and Shields.io version badge."),
+        ),
+        see_also=("changelog", "roadmap", "verify"),
+    ),
     "webhook": CommandDoc(
         description=(
             "Manage project-scoped actionable webhooks on the Incubator server: register endpoints "
