@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.43.0] - 2026-12-02
+
+### Features
+
+- **000044**: Bundled Clean Code, Design Patterns Rule Packs, and Architecture Design Skill ([000044](specs/000044-bundled-clean-code-design-patterns-rule-packs-and-architectu/specification.md))
+
 ## [0.42.0] - 2026-12-02
 
 ### Features

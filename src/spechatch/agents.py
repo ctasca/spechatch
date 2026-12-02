@@ -89,6 +89,24 @@ SKILL_CATALOG: tuple[CatalogEntry, ...] = (
         tier="methodology",
         summary="Semantic Versioning (PATCH/MINOR/MAJOR) bump workflow, manifest sync, and pre-commit check.",
     ),
+    CatalogEntry(
+        name="spechatch-architecture-design",
+        kind="skill",
+        tier="methodology",
+        summary="Evaluate trade-offs (ADR-style), module boundaries, and pragmatic design patterns in plan.md.",
+    ),
+    CatalogEntry(
+        name="spechatch-accessibility-audit",
+        kind="skill",
+        tier="methodology",
+        summary="WCAG 2.1 AA accessibility audit checklist (semantics, keyboard, ARIA, contrast, motion).",
+    ),
+    CatalogEntry(
+        name="spechatch-bdd-testing",
+        kind="skill",
+        tier="methodology",
+        summary="Framework-agnostic BDD/Gherkin workflow: translate spec ACs into reusable .feature files and composable step definitions.",
+    ),
 )
 
 RULE_PACK_CATALOG: tuple[CatalogEntry, ...] = (
@@ -157,6 +175,24 @@ RULE_PACK_CATALOG: tuple[CatalogEntry, ...] = (
         kind="rule_pack",
         tier="methodology",
         summary="Write testable Acceptance Criteria in GIVEN / WHEN / THEN (BDD) format across specs.",
+    ),
+    CatalogEntry(
+        name="clean-code",
+        kind="rule_pack",
+        tier="methodology",
+        summary="Small SRP functions, guard clauses, clear naming, no dead code or silent exception swallowing.",
+    ),
+    CatalogEntry(
+        name="design-patterns",
+        kind="rule_pack",
+        tier="methodology",
+        summary="SOLID principles, composition over inheritance, and pragmatic patterns only when justified (KISS/YAGNI).",
+    ),
+    CatalogEntry(
+        name="accessibility",
+        kind="rule_pack",
+        tier="methodology",
+        summary="WCAG 2.1 AA UI guardrails (semantic HTML, keyboard focus, labels/alt text, contrast, valid ARIA).",
     ),
     CatalogEntry(
         name="python-uv",

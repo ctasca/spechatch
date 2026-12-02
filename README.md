@@ -2,11 +2,11 @@
   <img src="media/spechatch-logo.svg" alt="spechatch — Spec-Driven Incubator" width="340" />
 </p>
 
-![Version](https://img.shields.io/badge/version-0.42.0-6366f1)
+![Version](https://img.shields.io/badge/version-0.43.0-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
-![Tests](https://img.shields.io/badge/tests-226%20passed-22c55e)
+![Tests](https://img.shields.io/badge/tests-227%20passed-22c55e)
 [![Code style: ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Type checked: mypy](https://img.shields.io/badge/type--checked-mypy-blue?logo=python&logoColor=white)](https://mypy-lang.org/)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
@@ -14,7 +14,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-incubator-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 ![Databases](https://img.shields.io/badge/DB-Postgres%20%7C%20MySQL%20%7C%20SQLite-336791)
 ![Locales](https://img.shields.io/badge/locales-5%20languages-8b5cf6)
-![Specs](https://img.shields.io/badge/specs-61%20verified-10b981)
+![Specs](https://img.shields.io/badge/specs-62%20verified-10b981)
 
 **Spec-Driven Development (SDD) CLI, Native MCP Server & Multi-Project Incubator Server** for human + AI agent teams.
 
@@ -637,7 +637,7 @@ Fetch project orientation context (active specs, active leases, regressed specs,
 | Tier | Contents | Localization & Behavior |
 | :--- | :--- | :--- |
 | **Core** | **Skills:** `spechatch-driven-development`, `spechatch-context`, `spechatch-sync-cursor`<br>**Rules:** `spechatch-core`, `gitflow`, `quality-gate`, `release` | Parameterized from `spechatch.project.yml` (`paths`, `statuses`, `commands.entrypoints`). |
-| **Tier 1 — Methodology** | **Skills:** `spechatch-code-review`, `spechatch-bug-triage`, `spechatch-safe-refactor`, `spechatch-security-review`, `spechatch-semver`<br>**Rules:** `conventional-commits`, `tdd-first`, `security-hygiene`, `sql-migrations`, `docs-sync`, `always-bump-semver`, `acceptance-criteria` | Stack-agnostic, timeless engineering practices; localized across all 5 BCP 47 locales (`en-US`, `es-ES`, `it-IT`, `fr-FR`, `de-DE`). |
+| **Tier 1 — Methodology** | **Skills:** `spechatch-code-review`, `spechatch-bug-triage`, `spechatch-safe-refactor`, `spechatch-security-review`, `spechatch-semver`, `spechatch-architecture-design`, `spechatch-accessibility-audit`, `spechatch-bdd-testing`<br>**Rules:** `conventional-commits`, `tdd-first`, `security-hygiene`, `sql-migrations`, `docs-sync`, `always-bump-semver`, `acceptance-criteria`, `clean-code`, `design-patterns`, `accessibility` | Stack-agnostic, timeless engineering practices; localized across all 5 BCP 47 locales (`en-US`, `es-ES`, `it-IT`, `fr-FR`, `de-DE`). |
 | **Tier 2 — Tooling** | **Rules:** `python-uv`, `typescript-strict`, `go-standard`, `rust-cargo` | Suggested by `spechatch init --scan` (or auto-enabled with `--auto-packs`); localized across all 5 locales. |
 | **Tier 3 — Custom / Team** | Repo-local `.spechatch/packs/` or shared company/submodule dirs listed in `agents.pack_dirs` | Drop skills at `skills/<name>/SKILL.md` and rule packs at `rules/<name>.md` or `rules/<name>/*.md`. Supports `{{project}}`/`{{specs_dir}}`/`{{locale}}` substitution, auto-injects `<!-- managed-by: spechatch -->`, can override built-in packs, and mirrors to Antigravity, Cursor, Claude Code, and Codex. |
 

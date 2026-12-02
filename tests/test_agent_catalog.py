@@ -29,12 +29,18 @@ from spechatch.i18n import SUPPORTED_LOCALES
 
 
 def test_catalog_contains_all_core_methodology_and_tooling_entries() -> None:
-    assert len(SKILL_CATALOG) == 8
-    assert len(RULE_PACK_CATALOG) == 15
-    assert len(list_catalog(kind_filter="all")) == 23
+    assert len(SKILL_CATALOG) == 11
+    assert len(RULE_PACK_CATALOG) == 18
+    assert len(list_catalog(kind_filter="all")) == 29
     assert "spechatch-semver" in AVAILABLE_SKILLS
+    assert "spechatch-architecture-design" in AVAILABLE_SKILLS
+    assert "spechatch-accessibility-audit" in AVAILABLE_SKILLS
+    assert "spechatch-bdd-testing" in AVAILABLE_SKILLS
     assert "always-bump-semver" in AVAILABLE_RULE_PACKS
     assert "acceptance-criteria" in AVAILABLE_RULE_PACKS
+    assert "clean-code" in AVAILABLE_RULE_PACKS
+    assert "design-patterns" in AVAILABLE_RULE_PACKS
+    assert "accessibility" in AVAILABLE_RULE_PACKS
     assert len(list_catalog(tier_filter="tooling")) == 4
     assert {e.name for e in list_catalog(tier_filter="tooling")} == {
         "python-uv",
@@ -190,3 +196,60 @@ def test_init_scan_suggests_by_default_and_enables_with_auto_packs_and_packs(
     # Verify sync works cleanly with new packs
     assert sync_skills(cfg_explicit, tmp_path).items
     assert sync_rules(cfg_explicit, tmp_path).items
+
+
+def test_clean_code_design_patterns_and_architecture_design_across_locales(
+    tmp_path: Path,
+) -> None:
+    from spechatch.i18n import SUPPORTED_LOCALES
+
+    for locale in SUPPORTED_LOCALES:
+        ws = tmp_path / locale
+        ws.mkdir()
+        assert (
+            run_cli(
+                [
+                    "--lang",
+                    locale,
+                    "init",
+                    "--project",
+                    "craft",
+                    "--packs",
+                    "spechatch-architecture-design,spechatch-accessibility-audit,spechatch-bdd-testing,clean-code,design-patterns,accessibility",
+                ],
+                cwd=ws,
+            )
+            == 0
+        )
+        assert run_cli(["agents", "sync"], cwd=ws) == 0
+
+        skill_md = (
+            ws / ".agents" / "skills" / "spechatch-architecture-design" / "SKILL.md"
+        ).read_text(encoding="utf-8")
+        a11y_skill_md = (
+            ws / ".agents" / "skills" / "spechatch-accessibility-audit" / "SKILL.md"
+        ).read_text(encoding="utf-8")
+        bdd_skill_md = (ws / ".agents" / "skills" / "spechatch-bdd-testing" / "SKILL.md").read_text(
+            encoding="utf-8"
+        )
+        clean_md = (ws / ".agents" / "rules" / "spechatch-clean-code.md").read_text(
+            encoding="utf-8"
+        )
+        patterns_md = (ws / ".agents" / "rules" / "spechatch-design-patterns.md").read_text(
+            encoding="utf-8"
+        )
+        a11y_rule_md = (ws / ".agents" / "rules" / "spechatch-accessibility.md").read_text(
+            encoding="utf-8"
+        )
+        assert "craft" in skill_md and "skill.spechatch-architecture-design.body" not in skill_md
+        assert (
+            "craft" in a11y_skill_md
+            and "skill.spechatch-accessibility-audit.body" not in a11y_skill_md
+        )
+        assert "craft" in bdd_skill_md and "skill.spechatch-bdd-testing.body" not in bdd_skill_md
+        assert "craft" in clean_md and "rule.clean-code.body" not in clean_md
+        assert "craft" in patterns_md and "rule.design-patterns.body" not in patterns_md
+        assert "craft" in a11y_rule_md and "rule.accessibility.body" not in a11y_rule_md
+        assert (ws / ".cursor" / "rules" / "spechatch-clean-code.mdc").is_file()
+        assert (ws / ".cursor" / "rules" / "spechatch-design-patterns.mdc").is_file()
+        assert (ws / ".cursor" / "rules" / "spechatch-accessibility.mdc").is_file()
