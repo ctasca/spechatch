@@ -1,0 +1,639 @@
+"""Spec discovery, frontmatter parsing, content hashing, counter allocation, and creation."""
+
+from __future__ import annotations
+
+import hashlib
+import re
+from datetime import date, datetime
+from pathlib import Path
+from typing import Any
+
+import yaml
+from pydantic import BaseModel, Field
+
+from spechatch.config import CounterConfig, ProjectConfig
+from spechatch.templates import TemplateContext, render_spec_artifacts
+
+_FRONTMATTER_RE = re.compile(r"\A---\s*\n(.*?)\n---\s*(?:\n|\Z)", re.DOTALL)
+_TASK_CHECKBOX_RE = re.compile(r"^\s*-\s*\[([ xX])\]\s+", re.MULTILINE)
+
+
+class SpecError(Exception):
+    """Raised on invalid spec operations (unknown kind, duplicate ID, missing spec)."""
+
+
+class SpecRecord(BaseModel):
+    """Normalized metadata for a spec discovered on disk."""
+
+    id: str
+    kind: str
+    title: str
+    status: str
+    path: Path
+    primary_file: Path
+    epic_id: str | None = None
+    depends_on: list[str] = Field(default_factory=list)
+    version: str | None = None
+    authors: list[str] = Field(default_factory=list)
+    created: str | None = None
+    updated: str | None = None
+    tests_required: bool | None = None
+    linked_tests: dict[str, list[str]] = Field(default_factory=dict)
+    files: list[str] = Field(default_factory=list)
+    contracts: list[str] = Field(default_factory=list)
+    tasks_done: int = 0
+    tasks_total: int = 0
+    content_hash: str = ""
+
+
+def slugify(title: str) -> str:
+    """Convert a spec title into a lowercase kebab-case slug."""
+    cleaned = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
+    if not cleaned:
+        return "untitled"
+    return cleaned[:60].rstrip("-") or "untitled"
+
+
+def parse_frontmatter(text: str) -> tuple[dict[str, Any] | None, str]:
+    """Extract YAML frontmatter dict and body text from a Markdown document."""
+    match = _FRONTMATTER_RE.match(text)
+    if not match:
+        return None, text
+    raw_yaml = match.group(1)
+    body = text[match.end() :]
+    data = yaml.safe_load(raw_yaml)
+    if not isinstance(data, dict):
+        return None, body
+    return data, body
+
+
+def compute_content_hash(spec_path: Path) -> str:
+    """Compute a deterministic 16-char SHA-256 hash across all Markdown files in a spec."""
+    hasher = hashlib.sha256()
+    if spec_path.is_file():
+        hasher.update(spec_path.name.encode("utf-8"))
+        hasher.update(b"\x00")
+        hasher.update(spec_path.read_bytes())
+    elif spec_path.is_dir():
+        for file_path in sorted(p for p in spec_path.rglob("*.md") if p.is_file()):
+            rel = file_path.relative_to(spec_path).as_posix()
+            hasher.update(rel.encode("utf-8"))
+            hasher.update(b"\x00")
+            hasher.update(file_path.read_bytes())
+            hasher.update(b"\x00")
+    return hasher.hexdigest()[:16]
+
+
+def count_tasks(spec_path: Path) -> tuple[int, int]:
+    """Count completed and total checklist items in a spec's `tasks.md`, if present."""
+    tasks_file = spec_path / "tasks.md" if spec_path.is_dir() else None
+    if tasks_file is None or not tasks_file.is_file():
+        return 0, 0
+    text = tasks_file.read_text(encoding="utf-8")
+    matches = _TASK_CHECKBOX_RE.findall(text)
+    total = len(matches)
+    done = sum(1 for m in matches if m.lower() == "x")
+    return done, total
+
+
+def _resolve_effective_counter(config: ProjectConfig, kind: str) -> tuple[str, CounterConfig]:
+    counter_name = kind if kind in config.counters else "global"
+    if counter_name not in config.counters:
+        return "global", CounterConfig(prefix="", start=1, pad=6, step=1)
+
+    cfg = config.counters[counter_name]
+    visited: set[str] = {counter_name}
+    while cfg.counter is not None and cfg.counter != counter_name:
+        target = cfg.counter
+        if target in visited or target not in config.counters:
+            break
+        visited.add(target)
+        counter_name = target
+        cfg = config.counters[counter_name]
+
+    return counter_name, cfg
+
+
+def next_local_counter_value(
+    config: ProjectConfig,
+    kind: str,
+    existing: list[SpecRecord],
+) -> int:
+    """Compute the next numeric counter value from local specs for `kind`."""
+    eff_name, counter_cfg = _resolve_effective_counter(config, kind)
+    prefix = counter_cfg.prefix or ""
+    start = counter_cfg.start if counter_cfg.start is not None else 1
+    step = counter_cfg.step if counter_cfg.step is not None else 1
+
+    highest: int | None = None
+    for spec in existing:
+        spec_eff_name, _ = _resolve_effective_counter(config, spec.kind)
+        if spec_eff_name != eff_name:
+            continue
+        if prefix and not spec.id.startswith(prefix):
+            continue
+        numeric_part = spec.id[len(prefix) :]
+        if numeric_part.isdigit():
+            val = int(numeric_part)
+            if highest is None or val > highest:
+                highest = val
+
+    return start if highest is None else max(start, highest + step)
+
+
+def allocate_next_id(
+    config: ProjectConfig,
+    kind: str,
+    existing: list[SpecRecord],
+    *,
+    offline: bool = False,
+    slug: str = "",
+    today: date | None = None,
+) -> str:
+    """Compute the next sequential ID from configured counters, or an offline DRAFT ID."""
+    current_date = today or date.today()
+    if offline:
+        base = f"DRAFT-{current_date.strftime('%Y%m%d')}-{slug or 'untitled'}"
+        used_ids = {s.id for s in existing}
+        if base not in used_ids:
+            return base
+        suffix = 2
+        while f"{base}-{suffix}" in used_ids:
+            suffix += 1
+        return f"{base}-{suffix}"
+
+    _, counter_cfg = _resolve_effective_counter(config, kind)
+    prefix = counter_cfg.prefix or ""
+    pad = counter_cfg.pad if counter_cfg.pad is not None else 6
+    next_num = next_local_counter_value(config, kind, existing)
+    return f"{prefix}{next_num:0{pad}d}"
+
+
+def _extract_linked_tests(tests_section: Any) -> tuple[bool | None, dict[str, list[str]]]:
+    if not isinstance(tests_section, dict):
+        return None, {}
+    req_raw = tests_section.get("required")
+    req = bool(req_raw) if isinstance(req_raw, bool) else None
+    linked: dict[str, list[str]] = {}
+    for key, val in tests_section.items():
+        if key in ("required", "command"):
+            continue
+        if isinstance(val, list):
+            linked[str(key)] = [str(item) for item in val]
+    return req, linked
+
+
+def _parse_spec_file(
+    primary_file: Path,
+    spec_path: Path,
+) -> tuple[SpecRecord | None, str | None]:
+    try:
+        text = primary_file.read_text(encoding="utf-8")
+    except OSError as exc:
+        return None, f"{primary_file}: failed to read ({exc})"
+
+    try:
+        fm, _ = parse_frontmatter(text)
+    except yaml.YAMLError as exc:
+        return None, f"{primary_file}: invalid YAML frontmatter ({exc})"
+
+    if fm is None:
+        return None, f"{primary_file}: missing YAML frontmatter"
+
+    spec_id = str(fm.get("id", "")).strip()
+    kind = str(fm.get("kind", "")).strip()
+    title = str(fm.get("title", "")).strip()
+    status = str(fm.get("status", "")).strip()
+    if not spec_id or not kind or not title or not status:
+        return (
+            None,
+            f"{primary_file}: frontmatter must define non-empty 'id', 'kind', 'title', and 'status'",
+        )
+
+    tests_required, linked_tests = _extract_linked_tests(fm.get("tests"))
+    tasks_done, tasks_total = count_tasks(spec_path)
+    depends_raw = fm.get("depends_on") or []
+    authors_raw = fm.get("authors") or []
+    files_raw = fm.get("files") or []
+    contracts_raw = fm.get("contracts") or []
+
+    record = SpecRecord(
+        id=spec_id,
+        kind=kind,
+        title=title,
+        status=status,
+        path=spec_path,
+        primary_file=primary_file,
+        epic_id=str(fm["epic_id"]).strip() if fm.get("epic_id") else None,
+        depends_on=[str(d) for d in depends_raw] if isinstance(depends_raw, list) else [],
+        version=str(fm["version"]).strip() if fm.get("version") else None,
+        authors=[str(a) for a in authors_raw] if isinstance(authors_raw, list) else [],
+        created=str(fm["created"]) if fm.get("created") is not None else None,
+        updated=str(fm["updated"]) if fm.get("updated") is not None else None,
+        tests_required=tests_required,
+        linked_tests=linked_tests,
+        files=[str(f).strip() for f in files_raw if str(f).strip()]
+        if isinstance(files_raw, list)
+        else [],
+        contracts=[str(c).strip() for c in contracts_raw if str(c).strip()]
+        if isinstance(contracts_raw, list)
+        else [],
+        tasks_done=tasks_done,
+        tasks_total=tasks_total,
+        content_hash=compute_content_hash(spec_path),
+    )
+    return record, None
+
+
+def _find_primary_file_in_dir(spec_dir: Path, artifacts: list[str]) -> Path | None:
+    if artifacts and artifacts != ["single"]:
+        first = spec_dir / artifacts[0]
+        if first.is_file():
+            return first
+    for candidate_name in ("specification.md", "EPIC.md", "SPEC.md"):
+        candidate = spec_dir / candidate_name
+        if candidate.is_file():
+            return candidate
+    md_files = sorted(p for p in spec_dir.glob("*.md") if p.is_file())
+    return md_files[0] if md_files else None
+
+
+def discover_specs(
+    config: ProjectConfig,
+    cwd: Path,
+) -> tuple[list[SpecRecord], list[str]]:
+    """Discover all specs across configured kind directories under `paths.specs_dir`."""
+    specs_root = (cwd / config.paths.specs_dir).resolve()
+    if not specs_root.is_dir():
+        return [], []
+
+    reserved_files = {
+        (cwd / config.paths.constitution_file).resolve(),
+        (cwd / config.paths.roadmap_file).resolve(),
+    }
+    kind_subdirs = {
+        (specs_root / subdir).resolve()
+        for subdir in config.paths.kinds.values()
+        if subdir not in ("", ".")
+    }
+
+    records: list[SpecRecord] = []
+    errors: list[str] = []
+    seen_primary: set[Path] = set()
+
+    for kind, subdir in config.paths.kinds.items():
+        base_dir = specs_root if subdir in ("", ".") else (specs_root / subdir)
+        if not base_dir.is_dir():
+            continue
+
+        artifacts = config.artifacts.get(kind, ["single"])
+        for entry in sorted(base_dir.iterdir()):
+            resolved_entry = entry.resolve()
+            if resolved_entry in reserved_files:
+                continue
+            if entry.is_dir():
+                if base_dir.resolve() == specs_root and resolved_entry in kind_subdirs:
+                    continue
+                primary = _find_primary_file_in_dir(entry, artifacts)
+                if primary is None:
+                    continue
+                resolved_primary = primary.resolve()
+                if resolved_primary in seen_primary:
+                    continue
+                seen_primary.add(resolved_primary)
+                rec, err = _parse_spec_file(primary, entry)
+            elif entry.is_file() and entry.suffix == ".md":
+                if resolved_entry in seen_primary:
+                    continue
+                seen_primary.add(resolved_entry)
+                rec, err = _parse_spec_file(entry, entry)
+            else:
+                continue
+
+            if err is not None:
+                errors.append(err)
+            elif rec is not None:
+                records.append(rec)
+
+    records.sort(key=lambda r: (r.id, r.kind))
+    return records, errors
+
+
+def create_spec(
+    config: ProjectConfig,
+    cwd: Path,
+    *,
+    kind: str,
+    title: str,
+    epic_id: str | None = None,
+    depends_on: list[str] | None = None,
+    version: str | None = None,
+    authors: list[str] | None = None,
+    offline: bool = False,
+    explicit_id: str | None = None,
+    now: datetime | None = None,
+    locale: str | None = None,
+) -> SpecRecord:
+    """Allocate an ID and scaffold a new spec on disk."""
+    if kind not in config.paths.kinds:
+        valid = ", ".join(config.paths.kinds.keys())
+        raise SpecError(f"Unknown spec kind '{kind}'. Valid kinds: {valid}")
+
+    existing, _ = discover_specs(config, cwd)
+    slug = slugify(title)
+    current_dt = now or datetime.now()
+    timestamp_str = current_dt.strftime("%Y-%m-%d %H:%M")
+
+    spec_id = (
+        explicit_id.strip()
+        if explicit_id
+        else allocate_next_id(
+            config,
+            kind,
+            existing,
+            offline=offline,
+            slug=slug,
+            today=current_dt.date(),
+        )
+    )
+    if any(s.id == spec_id for s in existing):
+        raise SpecError(f"Spec ID '{spec_id}' already exists.")
+
+    ctx = TemplateContext(
+        id=spec_id,
+        kind=kind,
+        title=title.strip(),
+        status=config.statuses.default,
+        created=timestamp_str,
+        updated=timestamp_str,
+        epic_id=epic_id,
+        depends_on=list(depends_on or []),
+        version=version,
+        authors=list(authors or []),
+        tests_required=kind in config.tests.required,
+    )
+
+    rendered = render_spec_artifacts(config, cwd, ctx, locale=locale)
+    subdir = config.paths.kinds[kind]
+    base_dir = (
+        cwd / config.paths.specs_dir
+        if subdir in ("", ".")
+        else cwd / config.paths.specs_dir / subdir
+    )
+    base_dir.mkdir(parents=True, exist_ok=True)
+
+    folder_or_stem = spec_id if spec_id.startswith("DRAFT-") else f"{spec_id}-{slug}"
+    if "" in rendered:
+        target_file = base_dir / f"{folder_or_stem}.md"
+        target_file.write_text(rendered[""], encoding="utf-8", newline="\n")
+        spec_path = target_file
+        primary_file = target_file
+    else:
+        spec_dir = base_dir / folder_or_stem
+        spec_dir.mkdir(parents=True, exist_ok=True)
+        for filename, content in rendered.items():
+            (spec_dir / filename).write_text(content, encoding="utf-8", newline="\n")
+        spec_path = spec_dir
+        primary_file = spec_dir / next(iter(rendered.keys()))
+
+    record, err = _parse_spec_file(primary_file, spec_path)
+    if err is not None or record is None:
+        raise SpecError(f"Created spec failed validation: {err}")
+    return record
+
+
+def compute_constitution_hash(config: ProjectConfig, cwd: Path) -> str | None:
+    """Return SHA-256 hex digest of the configured `constitution.md` if present."""
+    const_path = cwd / config.paths.constitution_file
+    if not const_path.is_file():
+        return None
+    return hashlib.sha256(const_path.read_bytes()).hexdigest()
+
+
+def rewrite_spec_id_on_disk(
+    spec: SpecRecord,
+    new_id: str,
+    *,
+    all_specs: list[SpecRecord],
+) -> tuple[SpecRecord, Path]:
+    """Rename a `DRAFT-*` spec on disk to `new_id`, updating frontmatter, headings, and refs."""
+    old_id = spec.id
+    slug = slugify(spec.title)
+    new_stem = f"{new_id}-{slug}"
+
+    if spec.path.is_dir():
+        new_path = spec.path.parent / new_stem
+        spec.path.rename(new_path)
+        new_primary = new_path / spec.primary_file.name
+        files_to_update = sorted(p for p in new_path.rglob("*.md") if p.is_file())
+    else:
+        new_path = spec.path.parent / f"{new_stem}.md"
+        spec.path.rename(new_path)
+        new_primary = new_path
+        files_to_update = [new_path]
+
+    # Update frontmatter & headings inside the renamed spec
+    for md_file in files_to_update:
+        text = md_file.read_text(encoding="utf-8")
+        fm, body = parse_frontmatter(text)
+        if fm and str(fm.get("id", "")).strip() == old_id:
+            fm["id"] = new_id
+            fm["updated"] = datetime.now().strftime("%Y-%m-%d %H:%M")
+            dumped = yaml.safe_dump(fm, sort_keys=False, allow_unicode=True).strip()
+            updated_body = body.replace(f"# {old_id}", f"# {new_id}")
+            md_file.write_text(
+                f"---\n{dumped}\n---\n{updated_body}", encoding="utf-8", newline="\n"
+            )
+        else:
+            md_file.write_text(
+                text.replace(f"# {old_id}", f"# {new_id}"), encoding="utf-8", newline="\n"
+            )
+
+    # Update cross-references (`depends_on` / `epic_id`) in all other specs
+    for other in all_specs:
+        if other.id == old_id or not other.primary_file.is_file():
+            continue
+        text = other.primary_file.read_text(encoding="utf-8")
+        if old_id not in text:
+            continue
+        fm, body = parse_frontmatter(text)
+        changed = False
+        if fm:
+            if fm.get("epic_id") == old_id:
+                fm["epic_id"] = new_id
+                changed = True
+            deps = fm.get("depends_on")
+            if isinstance(deps, list) and old_id in [str(d) for d in deps]:
+                fm["depends_on"] = [new_id if str(d) == old_id else d for d in deps]
+                changed = True
+            if changed:
+                dumped = yaml.safe_dump(fm, sort_keys=False, allow_unicode=True).strip()
+                other.primary_file.write_text(
+                    f"---\n{dumped}\n---\n{body}", encoding="utf-8", newline="\n"
+                )
+
+    updated_rec, err = _parse_spec_file(new_primary, new_path)
+    if err is not None or updated_rec is None:
+        raise SpecError(f"Rewritten spec '{new_id}' failed validation: {err}")
+    return updated_rec, new_path
+
+
+def append_revision_delta(
+    spec: SpecRecord,
+    *,
+    rev: int,
+    summary: str,
+    added: list[str] | None = None,
+    modified: list[str] | None = None,
+    removed: list[str] | None = None,
+) -> None:
+    """Append a structured Change Delta block for `rev` to the spec's primary markdown file."""
+    text = spec.primary_file.read_text(encoding="utf-8")
+    lines = [
+        "",
+        f"## Revision {rev} — Change Delta ({datetime.now().strftime('%Y-%m-%d %H:%M')})",
+        "",
+        f"**Summary:** {summary}",
+        "",
+    ]
+    if added:
+        lines.append("### Added")
+        lines.extend(f"- {item}" for item in added)
+        lines.append("")
+    if modified:
+        lines.append("### Modified")
+        lines.extend(f"- {item}" for item in modified)
+        lines.append("")
+    if removed:
+        lines.append("### Removed")
+        lines.extend(f"- {item}" for item in removed)
+        lines.append("")
+
+    block = "\n".join(lines).rstrip() + "\n"
+    sep = "" if text.endswith("\n") else "\n"
+    spec.primary_file.write_text(text + sep + block, encoding="utf-8", newline="\n")
+
+
+PROMOTABLE_KINDS: tuple[str, ...] = ("brainstorm", "nice-to-have")
+PROMOTE_TARGET_KINDS: tuple[str, ...] = ("spec", "epic")
+
+
+def promote_spec(
+    config: ProjectConfig,
+    cwd: Path,
+    source_id: str,
+    *,
+    to_kind: str = "spec",
+    title: str | None = None,
+    epic_id: str | None = None,
+    depends_on: list[str] | None = None,
+    version: str | None = None,
+    authors: list[str] | None = None,
+    explicit_id: str | None = None,
+    force: bool = False,
+    locale: str | None = None,
+) -> tuple[SpecRecord, SpecRecord]:
+    """Promote a `brainstorm` or `nice-to-have` spec into a full `spec` or `epic`.
+
+    Preserves the source document (immutable ID & history), adds `promoted_from` /
+    `promoted_to` frontmatter cross-links, seeds the new spec with an `## Origin`
+    reference, and transitions the source spec to its configured complete status (`done`).
+    """
+    if to_kind not in PROMOTE_TARGET_KINDS:
+        allowed = ", ".join(PROMOTE_TARGET_KINDS)
+        raise SpecError(f"Invalid target kind '{to_kind}'. Expected one of: {allowed}.")
+    if to_kind not in config.paths.kinds:
+        raise SpecError(f"Target kind '{to_kind}' is not configured in spechatch.project.yml.")
+
+    specs, _ = discover_specs(config, cwd)
+    source = next((s for s in specs if s.id == source_id), None)
+    if source is None:
+        raise SpecError(f"Spec '{source_id}' not found.")
+    if source.kind not in PROMOTABLE_KINDS:
+        allowed_src = ", ".join(PROMOTABLE_KINDS)
+        raise SpecError(
+            f"Spec '{source.id}' has kind '{source.kind}', which cannot be promoted "
+            f"(only {allowed_src} specs can be promoted)."
+        )
+
+    source_text = source.primary_file.read_text(encoding="utf-8")
+    source_fm, source_body = parse_frontmatter(source_text)
+    if source_fm is None:
+        raise SpecError(f"Source spec '{source.id}' has invalid or missing YAML frontmatter.")
+
+    existing_promoted_to = source_fm.get("promoted_to")
+    if existing_promoted_to and not force:
+        raise SpecError(
+            f"Spec '{source.id}' was already promoted to '{existing_promoted_to}'. "
+            "Pass --force to promote it again."
+        )
+
+    effective_title = (title or source.title).strip() or source.title
+    effective_authors = authors if authors else (list(source.authors) if source.authors else None)
+
+    target = create_spec(
+        config,
+        cwd,
+        kind=to_kind,
+        title=effective_title,
+        epic_id=epic_id,
+        depends_on=depends_on,
+        version=version,
+        authors=effective_authors,
+        explicit_id=explicit_id,
+        locale=locale,
+    )
+
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+
+    # 1. Enrich target primary file with promoted_from + Origin reference
+    target_text = target.primary_file.read_text(encoding="utf-8")
+    target_fm, target_body = parse_frontmatter(target_text)
+    try:
+        rel_source = source.primary_file.relative_to(cwd).as_posix()
+    except ValueError:
+        rel_source = source.primary_file.name
+
+    origin_block = (
+        f"\n## Origin\n\n"
+        f"> Promoted from `{source.id}` ([{rel_source}]({rel_source})) on {now_str}.\n"
+    )
+    if target_fm is not None:
+        target_fm["promoted_from"] = source.id
+        target_fm["updated"] = now_str
+        dumped_target = yaml.safe_dump(target_fm, sort_keys=False, allow_unicode=True).strip()
+        sep = "" if target_body.endswith("\n") else "\n"
+        target.primary_file.write_text(
+            f"---\n{dumped_target}\n---\n{target_body}{sep}{origin_block}",
+            encoding="utf-8",
+        )
+
+    # 2. Update source frontmatter (promoted_to + complete status) and append callout
+    complete_status = next(
+        (name for name, defn in config.statuses.definitions.items() if defn.category == "complete"),
+        "done",
+    )
+    source_fm["status"] = complete_status
+    source_fm["promoted_to"] = target.id
+    source_fm["updated"] = now_str
+    dumped_source = yaml.safe_dump(source_fm, sort_keys=False, allow_unicode=True).strip()
+
+    try:
+        rel_target = target.primary_file.relative_to(cwd).as_posix()
+    except ValueError:
+        rel_target = target.primary_file.name
+
+    callout = f"\n> Promoted to `{target.id}` ([{rel_target}]({rel_target})) on {now_str}.\n"
+    src_sep = "" if source_body.endswith("\n") else "\n"
+    source.primary_file.write_text(
+        f"---\n{dumped_source}\n---\n{source_body}{src_sep}{callout}",
+        encoding="utf-8",
+    )
+
+    updated_source, src_err = _parse_spec_file(source.primary_file, source.path)
+    updated_target, tgt_err = _parse_spec_file(target.primary_file, target.path)
+    if src_err is not None or updated_source is None:
+        raise SpecError(f"Updated source spec '{source.id}' failed validation: {src_err}")
+    if tgt_err is not None or updated_target is None:
+        raise SpecError(f"Promoted target spec '{target.id}' failed validation: {tgt_err}")
+    return updated_source, updated_target

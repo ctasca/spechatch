@@ -1,0 +1,191 @@
+# spechatch.project.yml (repo root; override path via SPECHATCH_CONFIG)
+schema_version: 1
+project: spechatch
+secret_prefix: SPECHATCH
+locale: en-US
+mode: strict
+paths:
+  specs_dir: specs
+  constitution_file: specs/constitution.md
+  roadmap_file: specs/ROADMAP.md
+  templates_dir: .spechatch/templates
+  kinds:
+    epic: epics
+    spec: .
+    bugfix: bugfixes
+    hotfix: hotfixes
+    brainstorm: brainstorms
+    nice-to-have: nice-to-have
+    code-review: reviews
+artifacts:
+  spec:
+  - specification.md
+  - plan.md
+  - tasks.md
+  epic:
+  - EPIC.md
+  bugfix:
+  - single
+  hotfix:
+  - single
+  brainstorm:
+  - single
+  nice-to-have:
+  - single
+  code-review:
+  - single
+counters:
+  global:
+    prefix: ''
+    start: 1
+    pad: 6
+    step: 1
+  epic:
+    counter: epic
+    prefix: E-
+    start: 1
+    pad: 4
+    step: 1
+  spec:
+    counter: global
+  bugfix:
+    counter: bugfix
+    prefix: BUG-
+    start: 1
+    pad: 4
+    step: 1
+  hotfix:
+    counter: hotfix
+    prefix: HF-
+    start: 1
+    pad: 4
+    step: 1
+  brainstorm:
+    counter: brainstorm
+    prefix: BS-
+    start: 1
+    pad: 4
+    step: 1
+  nice-to-have:
+    counter: nice-to-have
+    prefix: NTH-
+    start: 1
+    pad: 4
+    step: 1
+  code-review:
+    counter: code-review
+    prefix: CR-
+    start: 1
+    pad: 4
+    step: 1
+tests:
+  required:
+  - epic
+  - spec
+  - bugfix
+  - hotfix
+  - code-review
+  optional:
+  - brainstorm
+  - nice-to-have
+  runners:
+    pytest:
+      command: uv run --all-extras pytest {targets} --junitxml={report}
+statuses:
+  default: draft
+  definitions:
+    draft:
+      category: open
+      requires_test: false
+      requires_no_ambiguity: false
+      requires_human_approval: false
+    clarified:
+      category: open
+      requires_test: false
+      requires_no_ambiguity: true
+      requires_human_approval: false
+    approved:
+      category: open
+      requires_test: false
+      requires_no_ambiguity: false
+      requires_human_approval: true
+    in_progress:
+      category: active
+      requires_test: false
+      requires_no_ambiguity: false
+      requires_human_approval: false
+    in_review:
+      category: active
+      requires_test: false
+      requires_no_ambiguity: false
+      requires_human_approval: false
+    blocked:
+      category: active
+      requires_test: false
+      requires_no_ambiguity: false
+      requires_human_approval: false
+    done:
+      category: complete
+      requires_test: true
+      requires_no_ambiguity: false
+      requires_human_approval: true
+    deferred:
+      category: closed
+      requires_test: false
+      requires_no_ambiguity: false
+      requires_human_approval: false
+    abandoned:
+      category: closed
+      requires_test: false
+      requires_no_ambiguity: false
+      requires_human_approval: false
+  transitions: {}
+  by_kind: {}
+hooks:
+  before-spec: []
+  after-spec: []
+agents:
+  targets:
+  - antigravity
+  - cursor
+  skills:
+  - spechatch-driven-development
+  - spechatch-context
+  - spechatch-sync-cursor
+  rule_packs:
+  - spechatch-core
+  - acceptance-criteria
+  pack_dirs:
+  - .spechatch/packs
+commands:
+  strict: true
+  entrypoints:
+  - name: make
+    file: Makefile
+    invoke: make {target}
+    forbid_raw:
+    - pytest
+    - ruff
+    - mypy
+    targets:
+      test:
+        description: Run test suite
+        require_confirmation: false
+      lint:
+        description: Run linters and format checks
+        require_confirmation: false
+      format:
+        description: Auto-fix lint issues and format code
+        require_confirmation: false
+      typecheck:
+        description: Run static type checking
+        require_confirmation: false
+      check:
+        description: Run full quality gate (lint, typecheck, test)
+        require_confirmation: true
+      bump-version:
+        description: Bump SemVer across project manifests
+        require_confirmation: false
+      build-wheel:
+        description: Build Python distribution wheel
+        require_confirmation: false

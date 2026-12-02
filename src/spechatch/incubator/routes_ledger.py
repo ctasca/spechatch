@@ -1,0 +1,687 @@
+"""Multi-project incubator ledger REST routes (atomic IDs, roadmap, tests, abandon, bootstrap)."""
+
+from __future__ import annotations
+
+import json
+import threading
+from datetime import UTC, datetime
+
+from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, status
+from sqlmodel import col, select
+
+from spechatch.changelog import parse_semver_key
+from spechatch.incubator.crypto import new_id
+from spechatch.incubator.dependencies import (
+    PrincipalDep,
+    SessionDep,
+    assert_project_access,
+)
+from spechatch.incubator.events import get_event_bus
+from spechatch.incubator.models import (
+    AllocateIdRequest,
+    AllocateIdResponse,
+    BootstrapRequest,
+    BootstrapResponse,
+    BumpVersionRequest,
+    BumpVersionResponse,
+    IdempotencyRecord,
+    Project,
+    ProjectVersionView,
+    RecordTestRequest,
+    RoadmapRowView,
+    SpecCounter,
+    SpecLedgerRow,
+    SpecTestRun,
+    TestRunView,
+    UpsertRoadmapRequest,
+)
+from spechatch.incubator.notifier import schedule_webhook_dispatch
+from spechatch.versioning import VersionError, compute_next_calver, compute_next_semver
+
+router = APIRouter(prefix="/api/spechatch/v1/projects/{slug}", tags=["ledger"])
+
+# Serializes counter reads/writes inside a process (critical for SQLite concurrency;
+# PostgreSQL additionally enforces row-level locking via FOR UPDATE + unique constraints).
+_ALLOCATION_LOCK = threading.Lock()
+
+
+def parse_json_list(raw: str | None) -> list[str]:
+    """Safely parse a JSON string list stored in SQLite/PostgreSQL TEXT columns."""
+    if not raw:
+        return []
+    try:
+        parsed = json.loads(raw)
+        if isinstance(parsed, list):
+            return [str(item) for item in parsed]
+    except json.JSONDecodeError:
+        pass
+    return []
+
+
+def is_lease_active(row: SpecLedgerRow, *, now: datetime | None = None) -> bool:
+    """Return True if the spec row has a non-expired soft advisory lease."""
+    if not row.claimed_by or row.lease_expires_at is None:
+        return False
+    current = now or datetime.now(UTC)
+    exp = row.lease_expires_at
+    if exp.tzinfo is None:
+        exp = exp.replace(tzinfo=UTC)
+    return exp > current
+
+
+def to_roadmap_view(row: SpecLedgerRow, *, now: datetime | None = None) -> RoadmapRowView:
+    active_lease = is_lease_active(row, now=now)
+    return RoadmapRowView(
+        id=row.id,
+        spec_id=row.spec_id,
+        kind=row.kind,
+        title=row.title,
+        status=row.status,
+        epic_id=row.epic_id,
+        depends_on=parse_json_list(row.depends_on_json),
+        version=row.version,
+        owner=row.owner,
+        content_hash=row.content_hash,
+        constitution_hash=row.constitution_hash,
+        rev=row.rev,
+        claimed_by=row.claimed_by if active_lease else None,
+        lease_expires_at=row.lease_expires_at if active_lease else None,
+        tasks_done=row.tasks_done,
+        tasks_total=row.tasks_total,
+        test_status=row.test_status,
+        test_content_hash=row.test_content_hash,
+        health=row.health,
+        last_regression_commit=row.last_regression_commit,
+        last_regression_branch=row.last_regression_branch,
+        last_regression_test=row.last_regression_test,
+        abandoned_at=row.abandoned_at,
+        created_at=row.created_at,
+        updated_at=row.updated_at,
+    )
+
+
+def _assert_acyclic_dependencies(
+    session: SessionDep,
+    project_id: str,
+    spec_id: str,
+    new_deps: list[str],
+) -> None:
+    """Reject self-dependencies or cycles in the project's `depends_on` DAG."""
+    if spec_id in new_deps:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Dependency cycle detected: spec '{spec_id}' cannot depend on itself.",
+        )
+    if not new_deps:
+        return
+
+    rows = session.exec(select(SpecLedgerRow).where(SpecLedgerRow.project_id == project_id)).all()
+    graph: dict[str, list[str]] = {r.spec_id: parse_json_list(r.depends_on_json) for r in rows}
+    graph[spec_id] = list(new_deps)
+
+    visited: set[str] = set()
+    stack: list[str] = list(new_deps)
+    while stack:
+        current = stack.pop()
+        if current == spec_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Dependency cycle detected involving spec '{spec_id}'.",
+            )
+        if current in visited:
+            continue
+        visited.add(current)
+        stack.extend(graph.get(current, ()))
+
+
+def _parse_counter_numeric(spec_id: str, prefix: str) -> int | None:
+    """Extract the numeric counter suffix from `spec_id` if it matches `prefix`."""
+    if prefix:
+        if not spec_id.startswith(prefix):
+            return None
+        suffix = spec_id[len(prefix) :]
+    else:
+        suffix = spec_id
+    if not suffix or not suffix.isdigit():
+        return None
+    return int(suffix)
+
+
+def _max_ledger_counter_value(session: SessionDep, project_id: str, prefix: str) -> int | None:
+    """Return the highest numeric ID currently stored in `SpecLedgerRow` for `(project_id, prefix)`."""
+    rows = session.exec(
+        select(SpecLedgerRow.spec_id).where(SpecLedgerRow.project_id == project_id)
+    ).all()
+    highest: int | None = None
+    for spec_id in rows:
+        num = _parse_counter_numeric(spec_id, prefix)
+        if num is not None and (highest is None or num > highest):
+            highest = num
+    return highest
+
+
+def _advance_matching_counters(
+    session: SessionDep,
+    project_id: str,
+    spec_id: str,
+    now: datetime,
+) -> None:
+    """Advance any `SpecCounter` whose prefix matches `spec_id` past its numeric value."""
+    counters = session.exec(select(SpecCounter).where(SpecCounter.project_id == project_id)).all()
+    for counter in counters:
+        num = _parse_counter_numeric(spec_id, counter.prefix)
+        if num is None:
+            continue
+        min_next = num + counter.step
+        if counter.next_value < min_next:
+            counter.next_value = min_next
+            counter.updated_at = now
+            session.add(counter)
+
+
+def _upsert_roadmap_row(
+    session: SessionDep,
+    project_id: str,
+    payload: UpsertRoadmapRequest,
+    default_owner: str,
+) -> SpecLedgerRow:
+    _assert_acyclic_dependencies(session, project_id, payload.spec_id, payload.depends_on)
+    now = datetime.now(UTC)
+    row = session.exec(
+        select(SpecLedgerRow).where(
+            SpecLedgerRow.project_id == project_id,
+            SpecLedgerRow.spec_id == payload.spec_id,
+        )
+    ).first()
+
+    deps_json = json.dumps(payload.depends_on)
+    if row is None:
+        row = SpecLedgerRow(
+            id=new_id("spc"),
+            project_id=project_id,
+            spec_id=payload.spec_id,
+            kind=payload.kind,
+            title=payload.title,
+            status=payload.status,
+            epic_id=payload.epic_id,
+            depends_on_json=deps_json,
+            version=payload.version,
+            owner=payload.owner or default_owner,
+            content_hash=payload.content_hash,
+            constitution_hash=payload.constitution_hash,
+            tasks_done=payload.tasks_done,
+            tasks_total=payload.tasks_total,
+            created_at=now,
+            updated_at=now,
+        )
+    else:
+        row.kind = payload.kind
+        row.title = payload.title
+        row.status = payload.status
+        row.epic_id = payload.epic_id
+        row.depends_on_json = deps_json
+        row.version = payload.version
+        if payload.owner is not None:
+            row.owner = payload.owner
+        elif row.owner in (None, "", "anonymous") and default_owner != "anonymous":
+            row.owner = default_owner
+        if payload.content_hash is not None:
+            row.content_hash = payload.content_hash
+        if payload.constitution_hash is not None:
+            row.constitution_hash = payload.constitution_hash
+        row.tasks_done = payload.tasks_done
+        row.tasks_total = payload.tasks_total
+        row.updated_at = now
+
+    session.add(row)
+    _advance_matching_counters(session, project_id, row.spec_id, now)
+    return row
+
+
+@router.post("/ids", response_model=AllocateIdResponse, status_code=status.HTTP_201_CREATED)
+def allocate_id(
+    slug: str,
+    payload: AllocateIdRequest,
+    session: SessionDep,
+    principal: PrincipalDep,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+) -> AllocateIdResponse:
+    """Atomically allocate the next monotonic spec ID for `(project, counter_name)`."""
+    if not idempotency_key or not idempotency_key.strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Missing required 'Idempotency-Key' header.",
+        )
+
+    project = assert_project_access(session, principal, slug, min_role="developer")
+    clean_key = idempotency_key.strip()
+
+    with _ALLOCATION_LOCK:
+        existing_idem = session.exec(
+            select(IdempotencyRecord).where(
+                IdempotencyRecord.project_id == project.id,
+                IdempotencyRecord.idempotency_key == clean_key,
+            )
+        ).first()
+        if existing_idem is not None:
+            existing_num = _parse_counter_numeric(existing_idem.allocated_id, payload.prefix)
+            if existing_num is None or existing_num >= payload.start:
+                return AllocateIdResponse(
+                    id=existing_idem.allocated_id,
+                    counter_name=existing_idem.counter_name,
+                    reused=True,
+                )
+
+        stmt = select(SpecCounter).where(
+            SpecCounter.project_id == project.id,
+            SpecCounter.counter_name == payload.counter_name,
+        )
+        bind = session.get_bind()
+        if bind is not None and bind.dialect.name == "postgresql":
+            stmt = stmt.with_for_update()
+
+        counter = session.exec(stmt).first()
+        now = datetime.now(UTC)
+
+        effective_prefix = counter.prefix if counter is not None else payload.prefix
+        effective_step = counter.step if counter is not None else payload.step
+        max_ledger = _max_ledger_counter_value(session, project.id, effective_prefix)
+        ledger_floor = (max_ledger + effective_step) if max_ledger is not None else payload.start
+
+        if counter is None:
+            issued_num = max(payload.start, ledger_floor)
+            counter = SpecCounter(
+                id=new_id("cnt"),
+                project_id=project.id,
+                counter_name=payload.counter_name,
+                prefix=payload.prefix,
+                next_value=issued_num + payload.step,
+                pad=payload.pad,
+                step=payload.step,
+                updated_at=now,
+            )
+        else:
+            issued_num = max(counter.next_value, payload.start, ledger_floor)
+            counter.next_value = issued_num + counter.step
+            counter.updated_at = now
+
+        formatted_id = f"{counter.prefix}{issued_num:0{counter.pad}d}"
+
+        session.add(counter)
+        if existing_idem is not None:
+            existing_idem.allocated_id = formatted_id
+            existing_idem.created_at = now
+            session.add(existing_idem)
+        else:
+            idem = IdempotencyRecord(
+                id=new_id("idm"),
+                project_id=project.id,
+                idempotency_key=clean_key,
+                counter_name=payload.counter_name,
+                allocated_id=formatted_id,
+                created_at=now,
+            )
+            session.add(idem)
+        session.commit()
+
+        return AllocateIdResponse(
+            id=formatted_id,
+            counter_name=payload.counter_name,
+            reused=False,
+        )
+
+
+@router.post("/roadmap", response_model=RoadmapRowView)
+def upsert_roadmap(
+    slug: str,
+    payload: UpsertRoadmapRequest,
+    session: SessionDep,
+    principal: PrincipalDep,
+    background_tasks: BackgroundTasks,
+) -> RoadmapRowView:
+    """Create or update a spec row in the project's live roadmap ledger."""
+    project = assert_project_access(session, principal, slug, min_role="developer")
+    existing = session.exec(
+        select(SpecLedgerRow).where(
+            SpecLedgerRow.project_id == project.id,
+            SpecLedgerRow.spec_id == payload.spec_id,
+        )
+    ).first()
+    is_new = existing is None
+    prev_status = existing.status if existing is not None else None
+    prev_version = existing.version if existing is not None else None
+
+    row = _upsert_roadmap_row(session, project.id, payload, default_owner=principal.username)
+    session.commit()
+    session.refresh(row)
+    ev = get_event_bus().publish(
+        event="roadmap.upserted",
+        project_slug=project.slug,
+        spec_id=row.spec_id,
+        actor=principal.username,
+        data={
+            "title": row.title,
+            "kind": row.kind,
+            "status": row.status,
+            "previous_status": prev_status,
+            "version": row.version,
+            "previous_version": prev_version,
+            "tasks_done": row.tasks_done,
+            "tasks_total": row.tasks_total,
+        },
+    )
+    if is_new or prev_status != row.status or prev_version != row.version:
+        schedule_webhook_dispatch(background_tasks, session, project.id, ev)
+    return to_roadmap_view(row)
+
+
+@router.get("/roadmap", response_model=list[RoadmapRowView])
+def get_roadmap(
+    slug: str,
+    session: SessionDep,
+    principal: PrincipalDep,
+) -> list[RoadmapRowView]:
+    """Return all specs in the project's ledger ordered by `(spec_id, kind)`."""
+    project = assert_project_access(session, principal, slug, min_role="viewer")
+    rows = session.exec(
+        select(SpecLedgerRow)
+        .where(SpecLedgerRow.project_id == project.id)
+        .order_by(col(SpecLedgerRow.spec_id), col(SpecLedgerRow.kind))
+    ).all()
+    now = datetime.now(UTC)
+    return [to_roadmap_view(r, now=now) for r in rows]
+
+
+@router.post(
+    "/specs/{spec_id}/tests",
+    response_model=TestRunView,
+    status_code=status.HTTP_201_CREATED,
+)
+def record_spec_test(
+    slug: str,
+    spec_id: str,
+    payload: RecordTestRequest,
+    session: SessionDep,
+    principal: PrincipalDep,
+) -> TestRunView:
+    """Record a test run result bound to `content_hash` and update the spec ledger row."""
+    project = assert_project_access(session, principal, slug, min_role="developer")
+    row = session.exec(
+        select(SpecLedgerRow).where(
+            SpecLedgerRow.project_id == project.id,
+            SpecLedgerRow.spec_id == spec_id,
+        )
+    ).first()
+    if row is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Spec '{spec_id}' not found in project '{slug}'.",
+        )
+
+    now = datetime.now(UTC)
+    run = SpecTestRun(
+        id=new_id("trn"),
+        project_id=project.id,
+        spec_id=spec_id,
+        result=payload.result,
+        content_hash=payload.content_hash,
+        commit_sha=payload.commit_sha,
+        executed_count=payload.executed_count,
+        failed_count=payload.failed_count,
+        actor_id=principal.id,
+        created_at=now,
+    )
+    row.test_status = payload.result
+    row.test_content_hash = payload.content_hash
+    row.updated_at = now
+
+    session.add(run)
+    session.add(row)
+    session.commit()
+    session.refresh(run)
+
+    get_event_bus().publish(
+        event="spec.tested",
+        project_slug=project.slug,
+        spec_id=spec_id,
+        actor=principal.username,
+        data={"result": run.result, "content_hash": run.content_hash},
+    )
+
+    return TestRunView(
+        id=run.id,
+        spec_id=run.spec_id,
+        result=run.result,
+        content_hash=run.content_hash,
+        commit_sha=run.commit_sha,
+        executed_count=run.executed_count,
+        failed_count=run.failed_count,
+        actor_id=run.actor_id,
+        created_at=run.created_at,
+    )
+
+
+@router.post("/specs/{spec_id}/abandon", response_model=RoadmapRowView)
+def abandon_spec(
+    slug: str,
+    spec_id: str,
+    session: SessionDep,
+    principal: PrincipalDep,
+    background_tasks: BackgroundTasks,
+) -> RoadmapRowView:
+    """Mark a spec as `abandoned` without ever reusing its allocated ID."""
+    project = assert_project_access(session, principal, slug, min_role="developer")
+    row = session.exec(
+        select(SpecLedgerRow).where(
+            SpecLedgerRow.project_id == project.id,
+            SpecLedgerRow.spec_id == spec_id,
+        )
+    ).first()
+    if row is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Spec '{spec_id}' not found in project '{slug}'.",
+        )
+
+    now = datetime.now(UTC)
+    row.status = "abandoned"
+    row.abandoned_at = now
+    row.updated_at = now
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    ev = get_event_bus().publish(
+        event="spec.abandoned",
+        project_slug=project.slug,
+        spec_id=spec_id,
+        actor=principal.username,
+        data={
+            "title": row.title,
+            "kind": row.kind,
+            "status": row.status,
+            "version": row.version,
+        },
+    )
+    schedule_webhook_dispatch(background_tasks, session, project.id, ev)
+    return to_roadmap_view(row)
+
+
+@router.post("/bootstrap", response_model=BootstrapResponse)
+def bootstrap_project(
+    slug: str,
+    payload: BootstrapRequest,
+    session: SessionDep,
+    principal: PrincipalDep,
+) -> BootstrapResponse:
+    """Idempotently seed counters and ledger rows from an existing repository's specs."""
+    project = assert_project_access(session, principal, slug, min_role="maintainer")
+    now = datetime.now(UTC)
+    counters_seeded = 0
+
+    with _ALLOCATION_LOCK:
+        for seed in payload.counters:
+            counter = session.exec(
+                select(SpecCounter).where(
+                    SpecCounter.project_id == project.id,
+                    SpecCounter.counter_name == seed.counter_name,
+                )
+            ).first()
+            if counter is None:
+                counter = SpecCounter(
+                    id=new_id("cnt"),
+                    project_id=project.id,
+                    counter_name=seed.counter_name,
+                    prefix=seed.prefix,
+                    next_value=seed.next_value,
+                    pad=seed.pad,
+                    step=seed.step,
+                    updated_at=now,
+                )
+            else:
+                counter.next_value = max(counter.next_value, seed.next_value)
+                counter.prefix = seed.prefix
+                counter.pad = seed.pad
+                counter.step = seed.step
+                counter.updated_at = now
+            session.add(counter)
+            counters_seeded += 1
+
+        for spec_req in payload.specs:
+            _upsert_roadmap_row(session, project.id, spec_req, default_owner=principal.username)
+
+        session.commit()
+
+    return BootstrapResponse(
+        project_slug=project.slug,
+        counters_seeded=counters_seeded,
+        specs_upserted=len(payload.specs),
+    )
+
+
+@router.get("/version", response_model=ProjectVersionView)
+def get_project_version(
+    slug: str,
+    session: SessionDep,
+    principal: PrincipalDep,
+) -> ProjectVersionView:
+    """Return the project's current centrally tracked version."""
+    project = assert_project_access(session, principal, slug, min_role="viewer")
+    return ProjectVersionView(
+        project_slug=project.slug,
+        current_version=project.current_version,
+        updated_at=project.version_updated_at,
+    )
+
+
+@router.post("/version/bump", response_model=BumpVersionResponse)
+def bump_project_version_endpoint(
+    slug: str,
+    payload: BumpVersionRequest,
+    session: SessionDep,
+    principal: PrincipalDep,
+    background_tasks: BackgroundTasks,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+) -> BumpVersionResponse:
+    """Atomically allocate and record the next monotonic project version."""
+    project = assert_project_access(session, principal, slug, min_role="developer")
+    clean_key = idempotency_key.strip() if idempotency_key and idempotency_key.strip() else None
+
+    with _ALLOCATION_LOCK:
+        if clean_key is not None:
+            existing_idem = session.exec(
+                select(IdempotencyRecord).where(
+                    IdempotencyRecord.project_id == project.id,
+                    IdempotencyRecord.idempotency_key == clean_key,
+                )
+            ).first()
+            if existing_idem is not None:
+                return BumpVersionResponse(
+                    project_slug=project.slug,
+                    previous=project.current_version,
+                    current=existing_idem.allocated_id,
+                    scheme=payload.scheme,
+                    reused=True,
+                )
+
+        stmt = select(Project).where(Project.id == project.id)
+        bind = session.get_bind()
+        if bind is not None and bind.dialect.name == "postgresql":
+            stmt = stmt.with_for_update()
+        locked_project = session.exec(stmt).first() or project
+
+        stored_ver = locked_project.current_version
+        local_ver = payload.local_version.strip() if payload.local_version else None
+
+        if stored_ver and local_ver:
+            if payload.scheme == "semver":
+                base_ver = (
+                    local_ver
+                    if parse_semver_key(local_ver) > parse_semver_key(stored_ver)
+                    else stored_ver
+                )
+            else:
+                base_ver = stored_ver
+        else:
+            base_ver = stored_ver or local_ver or "0.0.0"
+
+        try:
+            if payload.scheme == "calver":
+                if payload.target not in ("", "patch", "calver"):
+                    next_ver = compute_next_semver(base_ver, payload.target)
+                else:
+                    next_ver = compute_next_calver(base_ver)
+            else:
+                next_ver = compute_next_semver(base_ver, payload.target, pre=payload.pre)
+        except VersionError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(exc),
+            ) from exc
+
+        now = datetime.now(UTC)
+        prev_ver = stored_ver or local_ver
+        locked_project.current_version = next_ver
+        locked_project.version_updated_at = now
+        session.add(locked_project)
+
+        if clean_key is not None:
+            session.add(
+                IdempotencyRecord(
+                    id=new_id("idm"),
+                    project_id=locked_project.id,
+                    idempotency_key=clean_key,
+                    counter_name="version",
+                    allocated_id=next_ver,
+                    created_at=now,
+                )
+            )
+
+        session.commit()
+        session.refresh(locked_project)
+
+    ev = get_event_bus().publish(
+        event="version.bumped",
+        project_slug=locked_project.slug,
+        spec_id=None,
+        actor=principal.username,
+        data={
+            "title": f"Version {prev_ver} -> {next_ver}" if prev_ver else f"Version {next_ver}",
+            "kind": payload.scheme,
+            "status": next_ver,
+            "previous_status": prev_ver,
+            "version": next_ver,
+            "previous": prev_ver,
+            "current": next_ver,
+            "scheme": payload.scheme,
+            "target": payload.target,
+        },
+    )
+    schedule_webhook_dispatch(background_tasks, session, locked_project.id, ev)
+
+    return BumpVersionResponse(
+        project_slug=locked_project.slug,
+        previous=prev_ver,
+        current=next_ver,
+        scheme=payload.scheme,
+        reused=False,
+    )

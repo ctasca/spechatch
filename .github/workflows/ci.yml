@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: ${{ matrix.os }} (Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python-version: "3.11"
+          - os: ubuntu-latest
+            python-version: "3.12"
+          - os: macos-latest
+            python-version: "3.11"
+          - os: windows-latest
+            python-version: "3.11"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: true
+          python-version: ${{ matrix.python-version }}
+
+      - name: Sync dependencies (all extras)
+        run: uv sync --all-extras --frozen
+
+      - name: Lint (ruff check)
+        run: uv run --all-extras ruff check
+
+      - name: Format check (ruff format)
+        run: uv run --all-extras ruff format --check
+
+      - name: Typecheck (mypy)
+        run: uv run --all-extras mypy src/spechatch
+
+      - name: Test suite (pytest)
+        run: uv run --all-extras pytest
+
+      - name: Spec verification (spechatch verify)
+        run: uv run --all-extras spechatch verify
+
+      - name: Validate PowerShell completion syntax (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $script = uv run --all-extras spechatch completion powershell | Out-String
+          $tokens = $null
+          $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseInput($script, [ref]$tokens, [ref]$errors)
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_.Message }
+            exit 1
+          }
+          Write-Host "PowerShell completion syntax OK."
+
+      - name: Build distribution wheel & sdist (Linux)
+        if: runner.os == 'Linux' && matrix.python-version == '3.11'
+        run: uv build

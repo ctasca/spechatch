@@ -1,0 +1,4179 @@
+"""Command-line interface for spechatch."""
+
+from __future__ import annotations
+
+import argparse
+import getpass
+import glob
+import json
+import os
+import sys
+from collections.abc import Sequence
+from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
+from typing import Literal
+
+from spechatch.agents import (
+    AVAILABLE_RULE_PACKS,
+    AVAILABLE_SKILLS,
+    AgentAssetStatus,
+    AgentSyncError,
+    SyncReport,
+    add_agent_packs,
+    list_catalog,
+    list_rules,
+    list_skills,
+    remove_agent_packs,
+    sync_rules,
+    sync_skills,
+)
+from spechatch.blueprint import BlueprintError, create_blueprint
+from spechatch.changelog import (
+    ChangelogError,
+    build_changelog,
+    render_changelog_markdown,
+    write_changelog,
+)
+from spechatch.client import IncubatorClient, IncubatorClientError, make_idempotency_key
+from spechatch.completion import (
+    SUPPORTED_SHELLS,
+    CompletionError,
+    completion_install_tip,
+    install_completion,
+    render_completion_script,
+)
+from spechatch.config import (
+    ConfigError,
+    ProjectConfig,
+    default_project_config,
+    load_project_config,
+    render_project_config_yaml,
+)
+from spechatch.constitution import ConstitutionError, render_constitution_markdown
+from spechatch.doctor import run_doctor
+from spechatch.hooks import (
+    HookError,
+    HookPayload,
+    install_git_hooks,
+    run_hooks,
+    uninstall_git_hooks,
+)
+from spechatch.i18n import SUPPORTED_LOCALES, LocaleError, resolve_locale
+from spechatch.incubator_init import IncubatorInitError, init_incubator_docker
+from spechatch.junit import (
+    JUnitParseError,
+    attribute_cases_to_specs,
+    detect_git_commit_and_branch,
+    parse_junit_files,
+    run_configured_runners,
+)
+from spechatch.justfile_gen import JustfileGenError, create_justfile
+from spechatch.makefile_gen import MakefileGenError, create_makefile
+from spechatch.manpage import (
+    COMMAND_DOCS,
+    ManPageError,
+    install_manpages,
+    render_command_manpage,
+    render_root_manpage,
+    view_manpage,
+)
+from spechatch.mcp_server import MCPServerError, run_mcp_server
+from spechatch.resolve import resolve_conflicts
+from spechatch.roadmap import diff_roadmap, sync_roadmap
+from spechatch.runner import validate_specs
+from spechatch.scanner import build_config_from_scan, recommended_rule_packs, scan_repository
+from spechatch.secrets import (
+    SecretError,
+    SecretScope,
+    delete_secret,
+    edit_secret,
+    ensure_local_env_gitignored,
+    get_secret,
+    global_secrets_path,
+    list_secrets,
+    local_secrets_path,
+    mask_secret,
+    put_secret,
+)
+from spechatch.settings import SpechatchSettings, get_settings, load_settings
+from spechatch.specs import (
+    PROMOTE_TARGET_KINDS,
+    SpecError,
+    _resolve_effective_counter,
+    append_revision_delta,
+    compute_constitution_hash,
+    create_spec,
+    discover_specs,
+    next_local_counter_value,
+    promote_spec,
+    rewrite_spec_id_on_disk,
+    slugify,
+)
+from spechatch.verify import VerifyError, verify_repository
+from spechatch.versioning import VersionError, bump_project_version, detect_project_version
+
+
+def _get_version() -> str:
+    try:
+        return version("spechatch")
+    except PackageNotFoundError:
+        return "0.1.0"
+
+
+def _resolve_config_path(cli_config: str | None, cwd: Path) -> Path:
+    raw = Path(cli_config) if cli_config else get_settings().config
+    return raw if raw.is_absolute() else cwd / raw
+
+
+def _resolve_active_locale(
+    args: argparse.Namespace,
+    cwd: Path,
+    *,
+    project_locale: str | None = None,
+    global_env: Path | None = None,
+) -> str:
+    cli_lang = getattr(args, "init_lang", None) or getattr(args, "lang", None)
+    env_locale = load_settings(cwd=cwd, global_env=global_env).locale
+    return resolve_locale(
+        cli_lang=cli_lang,
+        env_locale=env_locale,
+        project_locale=project_locale,
+    )
+
+
+def _resolve_cli_remote(
+    args: argparse.Namespace,
+    settings: SpechatchSettings,
+) -> tuple[bool, bool]:
+    """Resolve `(use_remote, is_auto)` from `--remote`, `--local`, and `SPECHATCH_INCUBATOR_AUTO_SYNC`."""
+    if getattr(args, "local_only", False):
+        return False, False
+    if getattr(args, "remote", False):
+        return True, False
+    if settings.incubator_auto_sync:
+        return True, True
+    return False, False
+
+
+def _print_sync_report(report: SyncReport, cwd: Path, *, dry_run: bool) -> None:
+    prefix = "[dry-run] " if dry_run else ""
+    if not report.items:
+        print(f"{prefix}No files targeted.")
+        return
+    for item in report.items:
+        try:
+            rel = item.path.relative_to(cwd)
+        except ValueError:
+            rel = item.path
+        print(f"{prefix}{item.action:18s} {rel}")
+        if item.diff:
+            print(item.diff, end="" if item.diff.endswith("\n") else "\n")
+
+
+def _print_asset_statuses(statuses: list[AgentAssetStatus], cwd: Path) -> None:
+    if not statuses:
+        print("No configured items.")
+        return
+    for item in statuses:
+        try:
+            rel = item.path.relative_to(cwd)
+        except ValueError:
+            rel = item.path
+        print(f"[{item.kind:5s}] {item.status:10s} {item.name} ({rel})")
+
+
+def _cmd_init(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    if config_path.exists() and not args.force:
+        print(
+            f"Error: {config_path} already exists. Pass --force to overwrite.",
+            file=sys.stderr,
+        )
+        return 1
+
+    try:
+        active_locale = _resolve_active_locale(args, cwd, global_env=global_env)
+    except LocaleError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    suggested_packs: list[str] = []
+    if args.scan:
+        scan = scan_repository(cwd)
+        auto_packs = bool(getattr(args, "auto_packs", False))
+        config = build_config_from_scan(
+            scan,
+            project_override=args.project,
+            auto_packs=auto_packs,
+        )
+        config.locale = active_locale
+        if not auto_packs:
+            suggested_packs = recommended_rule_packs(scan)
+    else:
+        project_name = args.project.strip() if args.project else (cwd.resolve().name or "project")
+        config = default_project_config(project=project_name, locale=active_locale)
+
+    raw_packs = getattr(args, "packs", None)
+    if raw_packs:
+        requested = [p.strip() for p in raw_packs.split(",") if p.strip()]
+        for item in requested:
+            if item in AVAILABLE_SKILLS:
+                if item not in config.agents.skills:
+                    config.agents.skills.append(item)
+            elif item in AVAILABLE_RULE_PACKS:
+                if item not in config.agents.rule_packs:
+                    config.agents.rule_packs.append(item)
+            else:
+                print(
+                    f"Error: Unknown skill or rule pack '{item}'. "
+                    "Run 'spechatch agents catalog' to see available packs.",
+                    file=sys.stderr,
+                )
+                return 1
+        suggested_packs = [p for p in suggested_packs if p not in config.agents.rule_packs]
+
+    config_path.parent.mkdir(parents=True, exist_ok=True)
+    config_path.write_text(render_project_config_yaml(config), encoding="utf-8")
+
+    print(f"Created {config_path}")
+    if suggested_packs:
+        joined = " ".join(suggested_packs)
+        print(
+            f"Suggested stack rule pack(s): {', '.join(suggested_packs)} "
+            f"(enable with 'spechatch agents add {joined} --sync' or re-run with '--auto-packs')"
+        )
+    print("Next steps:")
+    print(f"  1. Review and customize {config_path}")
+    print(
+        "  2. Run 'spechatch constitute' (or 'spechatch constitute --scan') to create your constitution"
+    )
+    return 0
+
+
+def _cmd_constitute(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        active_locale = _resolve_active_locale(
+            args, cwd, project_locale=config.locale, global_env=global_env
+        )
+    except LocaleError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    raw_const_path = Path(config.paths.constitution_file)
+    const_path = raw_const_path if raw_const_path.is_absolute() else cwd / raw_const_path
+
+    if const_path.exists() and not args.force:
+        print(
+            f"Error: {const_path} already exists. Pass --force to overwrite.",
+            file=sys.stderr,
+        )
+        return 1
+
+    scan = scan_repository(cwd) if args.scan else None
+    try:
+        content = render_constitution_markdown(
+            config,
+            scan=scan,
+            cwd=cwd,
+            template_path=getattr(args, "template", None),
+            locale=active_locale,
+        )
+    except ConstitutionError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    const_path.parent.mkdir(parents=True, exist_ok=True)
+    const_path.write_text(content, encoding="utf-8")
+    print(f"Created {const_path}")
+    return 0
+
+
+def _cmd_agent_group(
+    group: str,
+    args: argparse.Namespace,
+    cwd: Path,
+) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    action = args.subcommand
+    kind_filter: Literal["all", "skill", "rule_pack"] = (
+        "skill" if group == "skills" else ("rule_pack" if group == "rules" else "all")
+    )
+
+    if action == "catalog":
+        enabled_skills: set[str] = set()
+        enabled_packs: set[str] = set()
+        cfg_for_cat = None
+        if config_path.is_file():
+            try:
+                cfg_for_cat = load_project_config(config_path)
+                enabled_skills = set(cfg_for_cat.agents.skills)
+                enabled_packs = set(cfg_for_cat.agents.rule_packs)
+            except ConfigError:
+                pass
+        entries = list_catalog(
+            kind_filter=kind_filter,
+            tier_filter=args.tier,
+            config=cfg_for_cat,
+            cwd=cwd,
+        )
+        if not entries:
+            print("No matching catalog entries.")
+            return 0
+        for entry in entries:
+            is_enabled = (
+                entry.name in enabled_skills
+                if entry.kind == "skill"
+                else entry.name in enabled_packs
+            )
+            state_label = "enabled" if is_enabled else "available"
+            kind_label = "skill" if entry.kind == "skill" else "rule "
+            print(
+                f"[{kind_label}] [{entry.tier:11s}] [{state_label:9s}] "
+                f"{entry.name} — {entry.summary}"
+            )
+        return 0
+
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        if action == "add":
+            config, added, already = add_agent_packs(
+                config_path, args.names, kind_filter=kind_filter, cwd=cwd
+            )
+            if added:
+                print(f"Added to {config_path.name}: {', '.join(added)}")
+            if already:
+                print(f"Already enabled: {', '.join(already)}")
+            if args.sync:
+                combined = SyncReport()
+                if group in ("skills", "agents"):
+                    combined.items.extend(sync_skills(config, cwd).items)
+                if group in ("rules", "agents"):
+                    combined.items.extend(sync_rules(config, cwd).items)
+                _print_sync_report(combined, cwd, dry_run=False)
+            return 0
+
+        if action == "remove":
+            config, removed, not_enabled = remove_agent_packs(
+                config_path, args.names, kind_filter=kind_filter, cwd=cwd
+            )
+            if removed:
+                print(f"Removed from {config_path.name}: {', '.join(removed)}")
+            if not_enabled:
+                print(f"Not enabled: {', '.join(not_enabled)}")
+            return 0
+
+        if action == "list":
+            statuses: list[AgentAssetStatus] = []
+            if group in ("skills", "agents"):
+                statuses.extend(list_skills(config, cwd))
+            if group in ("rules", "agents"):
+                statuses.extend(list_rules(config, cwd))
+            _print_asset_statuses(statuses, cwd)
+            return 0
+
+        if action == "sync":
+            combined = SyncReport()
+            if group in ("skills", "agents"):
+                combined.items.extend(
+                    sync_skills(
+                        config,
+                        cwd,
+                        dry_run=args.dry_run,
+                        show_diff=args.diff,
+                        force=args.force,
+                    ).items
+                )
+            if group in ("rules", "agents"):
+                combined.items.extend(
+                    sync_rules(
+                        config,
+                        cwd,
+                        dry_run=args.dry_run,
+                        show_diff=args.diff,
+                        force=args.force,
+                    ).items
+                )
+            _print_sync_report(combined, cwd, dry_run=args.dry_run or args.diff)
+            return 0
+    except AgentSyncError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    print(
+        f"Error: specify 'catalog', 'add', 'remove', 'list', or 'sync' after 'spechatch {group}'.",
+        file=sys.stderr,
+    )
+    return 1
+
+
+def _cmd_new(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    depends_on = (
+        [item.strip() for item in args.depends_on.split(",") if item.strip()]
+        if args.depends_on
+        else []
+    )
+    raw_author = (
+        args.author
+        if args.author is not None
+        else load_settings(cwd=cwd, global_env=global_env).author
+    )
+    authors = [raw_author.strip()] if raw_author and raw_author.strip() else []
+    explicit_id = args.id
+    remote_client: IncubatorClient | None = None
+
+    if not getattr(args, "no_hooks", False):
+        try:
+            run_hooks(
+                config,
+                cwd,
+                "before-spec",
+                HookPayload(
+                    event="before-spec",
+                    project=config.project,
+                    kind=args.kind,
+                    spec_id=explicit_id,
+                    title=args.title,
+                    status=config.statuses.default,
+                    cwd=str(cwd),
+                ),
+            )
+        except HookError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+    settings = load_settings(cwd=cwd, global_env=global_env)
+    use_remote, is_auto = _resolve_cli_remote(args, settings)
+    if use_remote and not args.offline and not explicit_id:
+        if args.kind not in config.paths.kinds:
+            valid = ", ".join(config.paths.kinds.keys())
+            print(f"Error: Unknown spec kind '{args.kind}'. Valid kinds: {valid}", file=sys.stderr)
+            return 1
+        eff_name, counter_cfg = _resolve_effective_counter(config, args.kind)
+        local_specs, _ = discover_specs(config, cwd)
+        local_floor = next_local_counter_value(config, args.kind, local_specs)
+        remote_client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+        idem_key = make_idempotency_key(
+            config.project,
+            args.kind,
+            slugify(args.title),
+            authors[0] if authors else "",
+        )
+        try:
+            alloc = remote_client.allocate_id(
+                config.project,
+                counter_name=eff_name,
+                prefix=counter_cfg.prefix or "",
+                start=local_floor,
+                pad=counter_cfg.pad if counter_cfg.pad is not None else 6,
+                step=counter_cfg.step if counter_cfg.step is not None else 1,
+                idempotency_key=idem_key,
+            )
+            explicit_id = str(alloc["id"])
+        except IncubatorClientError as exc:
+            if is_auto:
+                print(
+                    f"Warning: auto-sync skipped remote ID allocation ({exc}); creating locally.",
+                    file=sys.stderr,
+                )
+                remote_client = None
+            else:
+                print(
+                    f"Error: {exc}\nTip: Pass --offline to create a local DRAFT spec without the incubator.",
+                    file=sys.stderr,
+                )
+                return 1
+
+    try:
+        active_locale = _resolve_active_locale(
+            args, cwd, project_locale=config.locale, global_env=global_env
+        )
+    except LocaleError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        record = create_spec(
+            config,
+            cwd,
+            kind=args.kind,
+            title=args.title,
+            epic_id=args.epic,
+            depends_on=depends_on,
+            version=args.spec_version,
+            authors=authors,
+            offline=args.offline,
+            explicit_id=explicit_id,
+            locale=active_locale,
+        )
+    except SpecError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if remote_client is not None:
+        try:
+            remote_client.upsert_roadmap(config.project, spec=record)
+        except IncubatorClientError as exc:
+            print(
+                f"Warning: created local spec but failed to upsert roadmap: {exc}", file=sys.stderr
+            )
+
+    if not getattr(args, "no_hooks", False):
+        after_results = run_hooks(
+            config,
+            cwd,
+            "after-spec",
+            HookPayload(
+                event="after-spec",
+                project=config.project,
+                kind=record.kind,
+                spec_id=record.id,
+                title=record.title,
+                status=record.status,
+                tasks_done=record.tasks_done,
+                tasks_total=record.tasks_total,
+                cwd=str(cwd),
+            ),
+        )
+        for hr in after_results:
+            if not hr.skipped and hr.returncode != 0:
+                print(
+                    f"Warning: after-spec hook '{hr.command}' exited with code {hr.returncode}",
+                    file=sys.stderr,
+                )
+
+    try:
+        rel = record.path.relative_to(cwd)
+    except ValueError:
+        rel = record.path
+    print(f"Created {record.kind} {record.id} at {rel}")
+    return 0
+
+
+def _cmd_promote(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        active_locale = _resolve_active_locale(
+            args, cwd, project_locale=config.locale, global_env=global_env
+        )
+    except LocaleError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    depends_on = (
+        [item.strip() for item in args.depends_on.split(",") if item.strip()]
+        if args.depends_on
+        else None
+    )
+    settings = load_settings(cwd=cwd, global_env=global_env)
+    effective_author = args.author or settings.author
+    authors = [effective_author] if effective_author else None
+    to_kind: str = args.to_kind
+
+    explicit_id = args.id
+    remote_client: IncubatorClient | None = None
+    use_remote, is_auto = _resolve_cli_remote(args, settings)
+    if use_remote:
+        remote_client = IncubatorClient(
+            base_url=settings.url,
+            api_key=settings.effective_api_key,
+        )
+        if not explicit_id:
+            counter_name, counter_cfg = _resolve_effective_counter(config, to_kind)
+            prefix = counter_cfg.prefix if counter_cfg.prefix is not None else ""
+            pad = counter_cfg.pad if counter_cfg.pad is not None else 6
+            step = counter_cfg.step if counter_cfg.step is not None else 1
+            local_specs, _ = discover_specs(config, cwd)
+            start = next_local_counter_value(config, to_kind, local_specs)
+            idem_key = make_idempotency_key(
+                config.project, f"promote-{to_kind}", args.spec_id, args.title or ""
+            )
+            try:
+                alloc = remote_client.allocate_id(
+                    config.project,
+                    counter_name=counter_name,
+                    prefix=prefix,
+                    pad=pad,
+                    step=step,
+                    start=start,
+                    idempotency_key=idem_key,
+                )
+                explicit_id = str(alloc["id"])
+            except IncubatorClientError as exc:
+                if is_auto:
+                    print(
+                        f"Warning: auto-sync skipped remote ID allocation ({exc}); promoting locally.",
+                        file=sys.stderr,
+                    )
+                    remote_client = None
+                else:
+                    print(f"Error allocating remote ID: {exc}", file=sys.stderr)
+                    return 1
+
+    try:
+        updated_source, target = promote_spec(
+            config,
+            cwd,
+            args.spec_id,
+            to_kind=to_kind,
+            title=args.title,
+            epic_id=args.epic,
+            depends_on=depends_on,
+            version=args.spec_version,
+            authors=authors,
+            explicit_id=explicit_id,
+            force=args.force,
+            locale=active_locale,
+        )
+    except SpecError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    sync_roadmap(config, cwd, dry_run=False, locale=active_locale)
+
+    if remote_client is not None:
+        for rec in (updated_source, target):
+            try:
+                remote_client.upsert_roadmap(config.project, spec=rec)
+            except IncubatorClientError as exc:
+                print(
+                    f"Warning: promoted locally but failed to upsert {rec.id} to roadmap: {exc}",
+                    file=sys.stderr,
+                )
+
+    if not getattr(args, "no_hooks", False):
+        after_results = run_hooks(
+            config,
+            cwd,
+            "after-spec",
+            HookPayload(
+                event="after-spec",
+                project=config.project,
+                kind=target.kind,
+                spec_id=target.id,
+                title=target.title,
+                status=target.status,
+                tasks_done=target.tasks_done,
+                tasks_total=target.tasks_total,
+                cwd=str(cwd),
+            ),
+        )
+        for hr in after_results:
+            if not hr.skipped and hr.returncode != 0:
+                print(
+                    f"Warning: after-spec hook '{hr.command}' exited with code {hr.returncode}",
+                    file=sys.stderr,
+                )
+
+    try:
+        rel = target.path.relative_to(cwd)
+    except ValueError:
+        rel = target.path
+    print(
+        f"Promoted {updated_source.kind} {updated_source.id} -> {target.kind} {target.id} at {rel}"
+    )
+    return 0
+
+
+def _cmd_create(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    if args.subcommand == "makefile":
+        try:
+            out_path, action = create_makefile(
+                cwd,
+                directory=args.dir,
+                output_path=args.output,
+                runner=args.runner,
+                include_incubator=not args.local_only,
+                append=args.append,
+                force=args.force,
+            )
+        except MakefileGenError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+        try:
+            rel = out_path.relative_to(cwd.resolve())
+        except ValueError:
+            rel = out_path
+        print(f"Makefile {action} at {rel} (run 'make sh-help' to list shortcuts).")
+        return 0
+
+    if args.subcommand == "justfile":
+        try:
+            out_path, action, content = create_justfile(
+                cwd,
+                directory=args.dir,
+                output_path=args.output,
+                runner=args.runner,
+                include_incubator=not args.local_only,
+                append=args.append,
+                force=args.force,
+                dry_run=args.dry_run,
+            )
+        except JustfileGenError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+        try:
+            rel = out_path.relative_to(cwd.resolve())
+        except ValueError:
+            rel = out_path
+        if args.dry_run:
+            print(f"[dry-run] justfile would be {action} at {rel}:\n")
+            print(content)
+        else:
+            print(f"justfile {action} at {rel} (run 'just sh-help' to list recipes).")
+        return 0
+
+    if args.subcommand != "blueprint":
+        print(
+            "Error: specify 'blueprint', 'makefile', or 'justfile' after 'spechatch create'.",
+            file=sys.stderr,
+        )
+        return 1
+
+    project_name: str | None = None
+    project_locale: str | None = None
+    templates_dir = ".spechatch/templates"
+    config_path = _resolve_config_path(args.config, cwd)
+    if config_path.is_file():
+        try:
+            cfg = load_project_config(config_path)
+            project_name = cfg.project
+            project_locale = cfg.locale
+            templates_dir = cfg.paths.templates_dir
+        except ConfigError:
+            pass
+
+    try:
+        active_locale = _resolve_active_locale(
+            args, cwd, project_locale=project_locale, global_env=global_env
+        )
+    except LocaleError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        out_path = create_blueprint(
+            cwd,
+            name=args.name,
+            template_path=args.template,
+            output_path=args.output,
+            project_name=project_name,
+            templates_dir=templates_dir,
+            force=args.force,
+            locale=active_locale,
+        )
+    except BlueprintError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        rel = out_path.relative_to(cwd.resolve())
+    except ValueError:
+        rel = out_path
+    print(f"Created blueprint at {rel}")
+    return 0
+
+
+def _cmd_step(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    specs, _ = discover_specs(config, cwd)
+    matched = next((s for s in specs if s.id == args.spec_id), None)
+    if matched is None:
+        print(f"Error: Spec '{args.spec_id}' not found.", file=sys.stderr)
+        return 1
+
+    settings = load_settings(cwd=cwd, global_env=global_env)
+    use_remote, is_auto = _resolve_cli_remote(args, settings)
+    if use_remote:
+        client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+        try:
+            client.upsert_roadmap(
+                config.project,
+                spec=matched,
+                constitution_hash=compute_constitution_hash(config, cwd),
+            )
+        except IncubatorClientError as exc:
+            if is_auto:
+                print(f"Warning: auto-sync skipped ({exc}).", file=sys.stderr)
+            else:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+
+    print(
+        f"{matched.id} ({matched.kind}, status={matched.status}): "
+        f"{matched.tasks_done}/{matched.tasks_total} tasks complete"
+    )
+    return 0
+
+
+def _cmd_install_hooks(args: argparse.Namespace, cwd: Path) -> int:
+    try:
+        if args.uninstall:
+            hook_path, action = uninstall_git_hooks(cwd)
+            if action == "not_found":
+                print(f"No pre-commit hook found at {hook_path}.")
+            else:
+                print(f"Removed managed pre-commit hook at {hook_path}.")
+            return 0
+
+        hook_path, action = install_git_hooks(cwd, force=args.force)
+        if action == "unchanged":
+            print(f"Managed pre-commit hook already up to date at {hook_path}.")
+        else:
+            print(f"Installed managed pre-commit hook at {hook_path}.")
+        return 0
+    except HookError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+
+def _cmd_verify(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        active_locale = _resolve_active_locale(
+            args, cwd, project_locale=config.locale, global_env=global_env
+        )
+    except LocaleError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        report = verify_repository(
+            config,
+            cwd,
+            staged=args.staged,
+            run_linked=args.run_linked,
+            check_roadmap=not args.no_roadmap,
+            locale=active_locale,
+        )
+    except (SpecError, VerifyError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if args.as_json:
+        print(report.model_dump_json(indent=2))
+        return 0 if report.passed else 1
+
+    for finding in report.findings:
+        prefix = "WARN" if finding.severity == "warning" else "FAIL"
+        loc = f" ({finding.spec_id})" if finding.spec_id else ""
+        print(f"[{prefix}] [{finding.code}]{loc} {finding.message}")
+
+    status_word = "PASSED" if report.passed else "FAILED"
+    print(
+        f"Verify {status_word}: {report.specs_checked} spec(s) checked, "
+        f"{len(report.findings)} finding(s) (mode={report.mode})."
+    )
+    return 0 if report.passed else 1
+
+
+def _cmd_bootstrap(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    specs, parse_errors = discover_specs(config, cwd)
+    for err in parse_errors:
+        print(f"Warning: {err}", file=sys.stderr)
+
+    client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+    try:
+        res = client.bootstrap(config, specs)
+    except IncubatorClientError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    print(
+        f"Bootstrapped project '{res['project_slug']}': "
+        f"{res['counters_seeded']} counter(s) seeded, {res['specs_upserted']} spec(s) synced."
+    )
+    return 0
+
+
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
+def _cmd_serve(args: argparse.Namespace) -> int:
+    settings = get_settings()
+    if (
+        not settings.auth_enabled
+        and args.host not in _LOOPBACK_HOSTS
+        and not getattr(args, "allow_insecure_open_mode", False)
+    ):
+        print(
+            f"Error: Refusing to bind '{args.host}' with SPECHATCH_AUTH_ENABLED=false "
+            "(unauthenticated superuser open mode). Set SPECHATCH_AUTH_ENABLED=true or "
+            "pass --allow-insecure-open-mode explicitly.",
+            file=sys.stderr,
+        )
+        return 1
+
+    try:
+        import uvicorn
+    except ImportError:
+        print(
+            "Error: incubator server dependencies are not installed. "
+            "Install them with 'uv sync --extra incubator' or 'pip install spechatch[incubator]'.",
+            file=sys.stderr,
+        )
+        return 1
+
+    uvicorn.run(
+        "spechatch.incubator.app:create_app",
+        factory=True,
+        host=args.host,
+        port=args.port,
+        reload=args.reload,
+    )
+    return 0
+
+
+def _cmd_admin(args: argparse.Namespace) -> int:
+    if args.subcommand not in ("init", "reset-password", "transfer-superuser"):
+        print(
+            "Error: specify 'init', 'reset-password', or 'transfer-superuser' after 'spechatch admin'.",
+            file=sys.stderr,
+        )
+        return 1
+
+    try:
+        from datetime import UTC, datetime
+
+        from sqlmodel import Session, select
+
+        from spechatch.incubator.crypto import generate_api_key, hash_password, new_id
+        from spechatch.incubator.database import get_db_engine, run_migrations
+        from spechatch.incubator.dependencies import record_auth_audit_event
+        from spechatch.incubator.models import ApiKey, User
+        from spechatch.incubator.permissions import ROLE_MEMBER, ROLE_SUPERUSER
+    except ImportError:
+        print(
+            "Error: incubator server dependencies are not installed. "
+            "Install them with 'uv sync --extra incubator' or 'pip install spechatch[incubator]'.",
+            file=sys.stderr,
+        )
+        return 1
+
+    settings = get_settings()
+    run_migrations("head", database_url=settings.effective_database_url)
+    engine = get_db_engine(settings.effective_database_url)
+
+    def _prompt_password() -> str | None:
+        pw = getpass.getpass("Password (min 8 chars): ")
+        if len(pw) < 8:
+            print("Error: Password must be at least 8 characters long.", file=sys.stderr)
+            return None
+        confirm = getpass.getpass("Confirm password: ")
+        if pw != confirm:
+            print("Error: Passwords do not match.", file=sys.stderr)
+            return None
+        return pw
+
+    def _revoke_user_keys(session: Session, target_user_id: str, now: datetime) -> int:
+        keys = session.exec(
+            select(ApiKey).where(ApiKey.user_id == target_user_id, ApiKey.revoked_at == None)  # noqa: E711
+        ).all()
+        for k in keys:
+            k.revoked_at = now
+            session.add(k)
+        return len(keys)
+
+    with Session(engine) as session:
+        now = datetime.now(UTC)
+
+        if args.subcommand == "init":
+            existing_super = session.exec(select(User).where(User.role == ROLE_SUPERUSER)).first()
+            if existing_super is not None:
+                print(
+                    f"Error: A superuser ('{existing_super.username}') already exists in this database. "
+                    "Use 'spechatch admin reset-password' or 'spechatch admin transfer-superuser' for recovery.",
+                    file=sys.stderr,
+                )
+                return 1
+
+            username = (args.username or "").strip()
+            if not username:
+                entered = input("Superuser username [admin]: ").strip()
+                username = entered or "admin"
+
+            if session.exec(select(User).where(User.username == username)).first() is not None:
+                print(f"Error: User '{username}' already exists.", file=sys.stderr)
+                return 1
+
+            full_name = (args.full_name or "").strip()
+            if not full_name:
+                entered_name = input(f"Full name [{username}]: ").strip()
+                full_name = entered_name or username
+
+            password = _prompt_password()
+            if password is None:
+                return 1
+
+            user_id = new_id("usr")
+            user = User(
+                id=user_id,
+                username=username,
+                full_name=full_name,
+                role=ROLE_SUPERUSER,
+                password_hash=hash_password(password),
+                is_active=True,
+                created_at=now,
+            )
+            plaintext, prefix, key_hash = generate_api_key()
+            api_key = ApiKey(
+                id=new_id("key"),
+                user_id=user_id,
+                name=args.key_name,
+                key_prefix=prefix,
+                key_hash=key_hash,
+                actor_type="human",
+                created_at=now,
+            )
+            session.add(user)
+            session.add(api_key)
+            session.commit()
+            record_auth_audit_event(
+                session,
+                actor_id="cli:admin",
+                actor_role=ROLE_SUPERUSER,
+                auth_method="db_cli",
+                action="admin.init",
+                resource=f"user:{username}",
+                ip="127.0.0.1",
+                status_code=201,
+            )
+
+            print(f"Created superuser '{username}' (id={user_id})")
+            print(f"API key (save now — shown ONCE): {plaintext}")
+            print("Tip: store it with 'spechatch secret put API_KEY'")
+            return 0
+
+        if args.subcommand == "reset-password":
+            target = session.exec(select(User).where(User.username == args.username)).first()
+            if target is None:
+                print(f"Error: User '{args.username}' not found.", file=sys.stderr)
+                return 1
+
+            password = _prompt_password()
+            if password is None:
+                return 1
+
+            target.password_hash = hash_password(password)
+            session.add(target)
+
+            new_plaintext: str | None = None
+            revoked_count = 0
+            if args.rotate_key:
+                revoked_count = _revoke_user_keys(session, target.id, now)
+                new_plaintext, prefix, key_hash = generate_api_key()
+                session.add(
+                    ApiKey(
+                        id=new_id("key"),
+                        user_id=target.id,
+                        name=args.key_name,
+                        key_prefix=prefix,
+                        key_hash=key_hash,
+                        actor_type="human",
+                        created_at=now,
+                    )
+                )
+
+            session.commit()
+            record_auth_audit_event(
+                session,
+                actor_id="cli:admin",
+                actor_role=ROLE_SUPERUSER,
+                auth_method="db_cli",
+                action="admin.reset_password",
+                resource=f"user:{target.username}",
+                ip="127.0.0.1",
+                status_code=200,
+            )
+            print(f"Updated password for '{target.username}'.")
+            if new_plaintext is not None:
+                print(f"Revoked {revoked_count} previous API key(s).")
+                print(f"New API key (save now — shown ONCE): {new_plaintext}")
+            return 0
+
+        # transfer-superuser
+        old_user = session.exec(select(User).where(User.username == args.from_user)).first()
+        if old_user is None or old_user.role != ROLE_SUPERUSER:
+            print(f"Error: Active superuser '{args.from_user}' not found.", file=sys.stderr)
+            return 1
+        if args.from_user == args.to_user:
+            print("Error: --from and --to must be different users.", file=sys.stderr)
+            return 1
+
+        revoked_old = _revoke_user_keys(session, old_user.id, now)
+        old_user.role = ROLE_MEMBER
+        old_user.is_active = False
+        session.add(old_user)
+
+        new_user = session.exec(select(User).where(User.username == args.to_user)).first()
+        if new_user is None:
+            password = _prompt_password()
+            if password is None:
+                return 1
+            new_user_id = new_id("usr")
+            new_user = User(
+                id=new_user_id,
+                username=args.to_user,
+                full_name=(args.full_name or args.to_user).strip(),
+                role=ROLE_SUPERUSER,
+                password_hash=hash_password(password),
+                is_active=True,
+                created_at=now,
+            )
+            session.add(new_user)
+        else:
+            new_user_id = new_user.id
+            new_user.role = ROLE_SUPERUSER
+            new_user.is_active = True
+            session.add(new_user)
+
+        plaintext, prefix, key_hash = generate_api_key()
+        session.add(
+            ApiKey(
+                id=new_id("key"),
+                user_id=new_user_id,
+                name=args.key_name,
+                key_prefix=prefix,
+                key_hash=key_hash,
+                actor_type="human",
+                created_at=now,
+            )
+        )
+        session.commit()
+        record_auth_audit_event(
+            session,
+            actor_id="cli:admin",
+            actor_role=ROLE_SUPERUSER,
+            auth_method="db_cli",
+            action="admin.transfer_superuser",
+            resource=f"user:{args.from_user}->{args.to_user}",
+            ip="127.0.0.1",
+            status_code=200,
+        )
+
+    print(
+        f"Transferred superuser from '{args.from_user}' (deactivated, {revoked_old} key(s) revoked) "
+        f"to '{args.to_user}'."
+    )
+    print(f"New API key for '{args.to_user}' (save now — shown ONCE): {plaintext}")
+    return 0
+
+
+def _cmd_approve(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    specs, _ = discover_specs(config, cwd)
+    matched = next((s for s in specs if s.id == args.spec_id), None)
+    content_hash = matched.content_hash if matched else None
+    const_hash = compute_constitution_hash(config, cwd)
+
+    client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+    try:
+        res = client.approve_spec(
+            config.project,
+            args.spec_id,
+            phase=args.phase,
+            content_hash=content_hash,
+            constitution_hash=const_hash,
+            comment=args.comment,
+        )
+    except IncubatorClientError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    print(
+        f"Approved {res['spec_id']} phase '{res['phase']}' "
+        f"by {res['actor_username']} ({res['actor_type']})"
+    )
+    return 0
+
+
+def _cmd_revise(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+    try:
+        res = client.revise_spec(
+            config.project,
+            args.spec_id,
+            summary=args.summary,
+            added=list(args.added or []),
+            modified=list(args.modified or []),
+            removed=list(args.removed or []),
+        )
+    except IncubatorClientError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    specs, _ = discover_specs(config, cwd)
+    matched = next((s for s in specs if s.id == args.spec_id), None)
+    if matched is not None and not args.no_local_delta:
+        append_revision_delta(
+            matched,
+            rev=int(res["rev"]),
+            summary=args.summary,
+            added=list(args.added or []),
+            modified=list(args.modified or []),
+            removed=list(args.removed or []),
+        )
+
+    print(f"Revised {res['spec_id']} -> rev {res['rev']}: {res['summary']}")
+    return 0
+
+
+def _cmd_claim(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+    try:
+        if args.release:
+            res = client.release_claim(config.project, args.spec_id)
+            print(f"Released lease on {res['spec_id']}")
+        else:
+            res = client.claim_spec(
+                config.project,
+                args.spec_id,
+                ttl_seconds=args.ttl,
+                force=args.force,
+            )
+            print(
+                f"Claimed {res['spec_id']} as {res['claimed_by']} "
+                f"(expires {res['lease_expires_at']})"
+            )
+    except IncubatorClientError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def _cmd_epic(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+    try:
+        if args.subcommand == "status":
+            res = client.get_epic_progress(config.project, args.epic_id)
+            print(
+                f"{res['epic_id']} — {res['title']} "
+                f"({res['done']}/{res['total']} done · {res['active']} active · "
+                f"{res['ready']} ready · {res['blocked']} blocked · derived={res['derived_status']})"
+            )
+            return 0
+        if args.subcommand == "next":
+            res = client.get_epic_next(config.project, args.epic_id)
+            ready = res.get("ready", [])
+            if not ready:
+                print(f"No unblocked, unleased child specs ready for {args.epic_id}.")
+                return 0
+            for item in ready:
+                print(
+                    f"{item['spec_id']} ({item['kind']}, status={item['status']}): {item['title']}"
+                )
+            return 0
+    except IncubatorClientError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    print("Error: specify 'status' or 'next' after 'spechatch epic'.", file=sys.stderr)
+    return 1
+
+
+def _cmd_context(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+    try:
+        res = client.get_context(config.project, spec_id=args.spec_id)
+    except IncubatorClientError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    const_path = cwd / config.paths.constitution_file
+    if const_path.is_file():
+        res["local_constitution_file"] = str(config.paths.constitution_file)
+        res["local_constitution_hash"] = compute_constitution_hash(config, cwd)
+
+    if args.as_json:
+        print(json.dumps(res, indent=2))
+        return 0
+
+    print(f"Project: {res['project_slug']} ({res['project_name']})")
+    print(f"Active specs: {len(res['active_specs'])} | Active leases: {len(res['active_leases'])}")
+    for item in res["active_specs"]:
+        lease_note = f" [claimed by {item['claimed_by']}]" if item.get("claimed_by") else ""
+        print(f"  - {item['spec_id']} ({item['status']}): {item['title']}{lease_note}")
+    if res.get("parent_epic"):
+        ep = res["parent_epic"]
+        print(f"Parent Epic: {ep['epic_id']} ({ep['done']}/{ep['total']} done)")
+    return 0
+
+
+def _cmd_sync(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    specs, _ = discover_specs(config, cwd)
+    drafts = [s for s in specs if s.id.startswith("DRAFT-")]
+    if not drafts:
+        print("No offline DRAFT specs found to reconcile.")
+        return 0
+
+    client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+    const_hash = compute_constitution_hash(config, cwd)
+    reconciled = 0
+
+    for draft in drafts:
+        eff_name, ctr_cfg = _resolve_effective_counter(config, draft.kind)
+        current_specs, _ = discover_specs(config, cwd)
+        local_floor = next_local_counter_value(config, draft.kind, current_specs)
+        idem_key = f"sync:{config.project}:{draft.id}"
+        try:
+            alloc = client.allocate_id(
+                config.project,
+                counter_name=eff_name,
+                prefix=ctr_cfg.prefix or "",
+                start=local_floor,
+                pad=ctr_cfg.pad if ctr_cfg.pad is not None else 6,
+                step=ctr_cfg.step if ctr_cfg.step is not None else 1,
+                idempotency_key=idem_key,
+            )
+        except IncubatorClientError as exc:
+            print(f"Error allocating ID for {draft.id}: {exc}", file=sys.stderr)
+            return 1
+
+        new_id = str(alloc["id"])
+        all_current, _ = discover_specs(config, cwd)
+        try:
+            updated_rec, new_path = rewrite_spec_id_on_disk(draft, new_id, all_specs=all_current)
+        except SpecError as exc:
+            print(f"Error rewriting {draft.id}: {exc}", file=sys.stderr)
+            return 1
+
+        try:
+            client.upsert_roadmap(
+                config.project,
+                spec=updated_rec,
+                constitution_hash=const_hash,
+            )
+        except IncubatorClientError as exc:
+            print(
+                f"Warning: reconciled {draft.id} -> {new_id} locally but roadmap upsert failed: {exc}",
+                file=sys.stderr,
+            )
+
+        reconciled += 1
+        print(f"Reconciled {draft.id} -> {new_id} ({new_path.relative_to(cwd)})")
+
+    sync_roadmap(config, cwd)
+    print(f"Reconciled {reconciled} offline draft(s) and synced {config.paths.roadmap_file}.")
+    return 0
+
+
+def _cmd_test_ingest(
+    args: argparse.Namespace,
+    cwd: Path,
+    *,
+    global_env: Path | None = None,
+) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    raw_patterns: list[str] = list(args.junit or [])
+    if not raw_patterns:
+        print("Error: specify at least one --junit <path_or_glob> file to ingest.", file=sys.stderr)
+        return 1
+
+    xml_paths: list[Path] = []
+    for pattern in raw_patterns:
+        p = Path(pattern)
+        if p.is_absolute():
+            matched = [Path(m) for m in sorted(glob.glob(pattern, recursive=True))]
+        else:
+            matched = [Path(m) for m in sorted(glob.glob(str(cwd / pattern), recursive=True))]
+        xml_paths.extend(m for m in matched if m.is_file())
+
+    if not xml_paths:
+        print(f"Error: no JUnit XML files matched: {', '.join(raw_patterns)}", file=sys.stderr)
+        return 1
+
+    try:
+        cases = parse_junit_files(xml_paths)
+    except JUnitParseError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    specs, _ = discover_specs(config, cwd)
+    attributions = attribute_cases_to_specs(cases, specs)
+
+    regressed = [a for a in attributions if a.failed_count > 0]
+    for item in attributions:
+        label = "REGRESSED" if item.failed_count > 0 else "HEALTHY"
+        print(
+            f"[{label}] {item.spec_id}: {item.executed_count} executed, {item.failed_count} failed"
+        )
+        for test_id in item.failed_tests:
+            print(f"  - {test_id}")
+
+    settings = load_settings(cwd=cwd, global_env=global_env)
+    use_remote, is_auto = _resolve_cli_remote(args, settings)
+    if use_remote:
+        client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+        try:
+            res = client.ingest_tests(
+                config.project,
+                commit_sha=args.commit,
+                branch=args.branch,
+                results=[a.model_dump() for a in attributions],
+            )
+            print(
+                f"Ingested {res['specs_updated']} spec(s) to incubator "
+                f"({len(res['regressed_spec_ids'])} regressed, {len(res['healthy_spec_ids'])} healthy)."
+            )
+        except IncubatorClientError as exc:
+            if is_auto:
+                print(f"Warning: auto-sync skipped test ingest ({exc}).", file=sys.stderr)
+            else:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+
+    print(
+        f"Attributed {len(cases)} test case(s) across {len(attributions)} spec(s): "
+        f"{len(regressed)} regressed."
+    )
+    return 1 if regressed else 0
+
+
+def _cmd_test_run(
+    args: argparse.Namespace,
+    cwd: Path,
+    *,
+    global_env: Path | None = None,
+) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        cases, runner_errors, any_failed = run_configured_runners(
+            config, cwd, runner_filter=getattr(args, "runner", None)
+        )
+    except JUnitParseError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    for err in runner_errors:
+        print(f"Error: {err}", file=sys.stderr)
+
+    specs, _ = discover_specs(config, cwd)
+    attributions = attribute_cases_to_specs(cases, specs)
+    regressed = [a for a in attributions if a.failed_count > 0]
+
+    for item in attributions:
+        label = "REGRESSED" if item.failed_count > 0 else "HEALTHY"
+        print(
+            f"[{label}] {item.spec_id}: {item.executed_count} executed, {item.failed_count} failed"
+        )
+        for test_id in item.failed_tests:
+            print(f"  - {test_id}")
+
+    settings = load_settings(cwd=cwd, global_env=global_env)
+    use_remote, is_auto = _resolve_cli_remote(args, settings)
+    if use_remote and attributions:
+        auto_commit, auto_branch = detect_git_commit_and_branch(cwd)
+        commit_sha = args.commit or auto_commit
+        branch = args.branch or auto_branch
+        client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+        try:
+            res = client.ingest_tests(
+                config.project,
+                commit_sha=commit_sha,
+                branch=branch,
+                results=[a.model_dump() for a in attributions],
+            )
+            print(
+                f"Ingested {res['specs_updated']} spec(s) to incubator "
+                f"({len(res['regressed_spec_ids'])} regressed, {len(res['healthy_spec_ids'])} healthy)."
+            )
+        except IncubatorClientError as exc:
+            if is_auto:
+                print(f"Warning: auto-sync skipped test ingest ({exc}).", file=sys.stderr)
+            else:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+
+    print(
+        f"Ran tests: {len(cases)} case(s) across {len(attributions)} spec(s): "
+        f"{len(regressed)} regressed."
+    )
+    return 1 if (any_failed or runner_errors or regressed) else 0
+
+
+def _cmd_test(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    if args.spec_id == "run":
+        return _cmd_test_run(args, cwd, global_env=global_env)
+    if args.spec_id == "ingest" or args.junit:
+        return _cmd_test_ingest(args, cwd, global_env=global_env)
+
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        results = validate_specs(
+            config,
+            cwd,
+            spec_id=args.spec_id,
+            run_linked=args.run_linked,
+        )
+    except SpecError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if not results:
+        print(f"No specs found under '{config.paths.specs_dir}'.")
+        return 0
+
+    failed_count = 0
+    for res in results:
+        label = "PASS" if res.passed else "FAIL"
+        print(f"[{label}] {res.spec_id} ({res.kind}, status={res.status})")
+        for issue in res.issues:
+            print(f"  - [{issue.code}] {issue.message}")
+        if not res.passed:
+            failed_count += 1
+
+    print(
+        f"Checked {len(results)} spec(s): {len(results) - failed_count} passed, {failed_count} failed (mode={config.mode})."
+    )
+    return 1 if failed_count > 0 else 0
+
+
+def _cmd_roadmap(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        active_locale = _resolve_active_locale(
+            args, cwd, project_locale=config.locale, global_env=global_env
+        )
+    except LocaleError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if args.subcommand == "sync":
+        roadmap_path, changed, diff_text = sync_roadmap(
+            config, cwd, dry_run=args.dry_run, locale=active_locale
+        )
+        prefix = "[dry-run] " if args.dry_run else ""
+        try:
+            rel = roadmap_path.relative_to(cwd).as_posix()
+        except ValueError:
+            rel = roadmap_path.as_posix()
+        if changed:
+            print(f"{prefix}Updated {rel}")
+            if args.dry_run and diff_text:
+                print(diff_text, end="" if diff_text.endswith("\n") else "\n")
+        else:
+            print(f"{prefix}Unchanged {rel}")
+
+        settings = load_settings(cwd=cwd, global_env=global_env)
+        use_remote, is_auto = _resolve_cli_remote(args, settings)
+        if use_remote:
+            specs, _ = discover_specs(config, cwd)
+            if args.dry_run:
+                print(
+                    f"[dry-run] Would upsert {len(specs)} spec(s) to incubator project '{config.project}'."
+                )
+                return 0
+            client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+            const_hash = compute_constitution_hash(config, cwd)
+            try:
+                for spec in specs:
+                    client.upsert_roadmap(
+                        config.project,
+                        spec=spec,
+                        constitution_hash=const_hash,
+                    )
+            except IncubatorClientError as exc:
+                if is_auto:
+                    print(
+                        f"Warning: auto-sync skipped roadmap upsert ({exc}).",
+                        file=sys.stderr,
+                    )
+                    return 0
+                print(f"Error syncing roadmap to incubator: {exc}", file=sys.stderr)
+                return 1
+            print(f"Synced {len(specs)} spec(s) to incubator project '{config.project}'.")
+        return 0
+
+    if args.subcommand == "diff":
+        has_drift, diff_text = diff_roadmap(config, cwd, locale=active_locale)
+        if not has_drift:
+            print(f"{config.paths.roadmap_file} is up to date.")
+            return 0
+        print(diff_text, end="" if diff_text.endswith("\n") else "\n")
+        return 1
+
+    print("Error: specify 'sync' or 'diff' after 'spechatch roadmap'.", file=sys.stderr)
+    return 1
+
+
+def _resolve_secret_prefix(args: argparse.Namespace, cwd: Path) -> str | None:
+    if getattr(args, "shared", False) or getattr(args, "local", False):
+        return None
+    config_path = _resolve_config_path(args.config, cwd)
+    if not config_path.is_file():
+        return None
+    try:
+        return load_project_config(config_path).secret_prefix
+    except ConfigError:
+        return None
+
+
+def _cmd_secret(
+    args: argparse.Namespace,
+    cwd: Path,
+    *,
+    global_env: Path | None = None,
+) -> int:
+    global_path = global_env if global_env is not None else global_secrets_path()
+    local_path = local_secrets_path(cwd)
+    action = args.subcommand
+    secret_prefix = _resolve_secret_prefix(args, cwd)
+
+    try:
+        if action in ("put", "edit"):
+            target_path = local_path if args.local else global_path
+            value = args.value
+            if value is None:
+                value = getpass.getpass(f"Enter value for {args.key}: ")
+            if action == "put":
+                norm_key = put_secret(
+                    args.key, value, path=target_path, secret_prefix=secret_prefix
+                )
+            else:
+                norm_key = edit_secret(
+                    args.key, value, path=target_path, secret_prefix=secret_prefix
+                )
+
+            if args.local and ensure_local_env_gitignored(cwd):
+                print("Added .spechatch/.env to .gitignore")
+            scope_label = "local" if args.local else "global"
+            print(f"Saved {norm_key} ({scope_label}: {target_path})")
+            return 0
+
+        if action == "delete":
+            target_path = local_path if args.local else global_path
+            norm_key = delete_secret(args.key, path=target_path, secret_prefix=secret_prefix)
+            scope_label = "local" if args.local else "global"
+            print(f"Deleted {norm_key} ({scope_label}: {target_path})")
+            return 0
+
+        if action == "get":
+            scope: SecretScope = "all"
+            if args.local:
+                scope = "local"
+            elif args.global_only:
+                scope = "global"
+            entry = get_secret(
+                args.key,
+                global_path=global_path,
+                local_path=local_path,
+                scope=scope,
+                secret_prefix=secret_prefix,
+            )
+            if entry is None:
+                print(f"Error: Secret '{args.key}' not found.", file=sys.stderr)
+                return 1
+            shown = entry.value if args.reveal else mask_secret(entry.value)
+            print(f"{entry.key}={shown} [{entry.source}]")
+            return 0
+
+        if action == "list":
+            list_scope: SecretScope = "all"
+            if args.local:
+                list_scope = "local"
+            elif args.global_only:
+                list_scope = "global"
+            entries = list_secrets(
+                global_path=global_path,
+                local_path=local_path,
+                scope=list_scope,
+            )
+            if not entries:
+                print("No secrets stored.")
+                return 0
+            for entry in entries:
+                shown = entry.value if args.reveal else mask_secret(entry.value)
+                print(f"[{entry.source:6s}] {entry.key}={shown}")
+            return 0
+    except SecretError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    print(
+        "Error: specify 'put', 'edit', 'get', 'list', or 'delete' after 'spechatch secret'.",
+        file=sys.stderr,
+    )
+    return 1
+
+
+def _add_list_sync_subparsers(parent: argparse.ArgumentParser, label: str) -> None:
+    sub = parent.add_subparsers(dest="subcommand")
+    cat_p = sub.add_parser("catalog", help=f"Browse available bundled {label} by tier.")
+    cat_p.add_argument(
+        "--tier",
+        choices=("core", "methodology", "tooling", "custom"),
+        default=None,
+        help="Optional tier filter (core, methodology, tooling, or custom).",
+    )
+    add_p = sub.add_parser(
+        "add", help=f"Enable one or more bundled {label} in spechatch.project.yml."
+    )
+    add_p.add_argument(
+        "names", nargs="+", metavar="NAME", help="Skill or rule pack name(s) to enable."
+    )
+    add_p.add_argument(
+        "--sync",
+        action="store_true",
+        help="Immediately render and sync the newly enabled files.",
+    )
+    rem_p = sub.add_parser(
+        "remove", help=f"Disable one or more bundled {label} in spechatch.project.yml."
+    )
+    rem_p.add_argument(
+        "names", nargs="+", metavar="NAME", help="Skill or rule pack name(s) to disable."
+    )
+    sub.add_parser("list", help=f"Show sync status for configured {label}.")
+    sync_p = sub.add_parser("sync", help=f"Render and sync configured {label}.")
+    sync_p.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Show planned actions without modifying any files.",
+    )
+    sync_p.add_argument(
+        "--diff",
+        action="store_true",
+        help="Show unified diffs without modifying any files.",
+    )
+    sync_p.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite existing unmanaged files.",
+    )
+
+
+LOCAL_COMMANDS: frozenset[str] = frozenset(
+    {
+        "agents",
+        "changelog",
+        "completion",
+        "constitute",
+        "create",
+        "doctor",
+        "init",
+        "install-hooks",
+        "man",
+        "mcp",
+        "new",
+        "promote",
+        "resolve",
+        "roadmap",
+        "rules",
+        "secret",
+        "skills",
+        "step",
+        "test",
+        "verify",
+        "version",
+    }
+)
+
+INCUBATOR_COMMANDS: frozenset[str] = frozenset(
+    {
+        "admin",
+        "approve",
+        "bootstrap",
+        "claim",
+        "context",
+        "epic",
+        "healthcheck",
+        "incubator",
+        "ping",
+        "revise",
+        "serve",
+        "sync",
+        "webhook",
+    }
+)
+
+
+class _GroupedCommandHelpFormatter(argparse.HelpFormatter):
+    """Render top-level subcommands grouped into Local SDD vs. Incubator & Team sections."""
+
+    def _format_action(self, action: argparse.Action) -> str:
+        if not isinstance(action, argparse._SubParsersAction):
+            return super()._format_action(action)
+
+        subactions = list(action._get_subactions())
+        local_items = sorted(
+            (sa for sa in subactions if sa.dest in LOCAL_COMMANDS),
+            key=lambda sa: sa.dest,
+        )
+        incubator_items = sorted(
+            (sa for sa in subactions if sa.dest in INCUBATOR_COMMANDS),
+            key=lambda sa: sa.dest,
+        )
+        other_items = sorted(
+            (
+                sa
+                for sa in subactions
+                if sa.dest not in LOCAL_COMMANDS and sa.dest not in INCUBATOR_COMMANDS
+            ),
+            key=lambda sa: sa.dest,
+        )
+
+        groups: list[tuple[str, list[argparse.Action]]] = []
+        if local_items:
+            groups.append(("Local SDD Commands:", local_items))
+        if incubator_items:
+            groups.append(("Incubator & Team Commands (optional):", incubator_items))
+        if other_items:
+            groups.append(("Other Commands:", other_items))
+
+        parts: list[str] = []
+        for idx, (heading, items) in enumerate(groups):
+            if idx > 0:
+                parts.append("\n")
+            parts.append(f"{heading}\n")
+            self._indent()
+            for item in items:
+                parts.append(super()._format_action(item))
+            self._dedent()
+        return "".join(parts)
+
+
+def _cmd_man(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    ver = _get_version()
+    try:
+        if args.install:
+            target_dir = (
+                Path(args.dir).expanduser().resolve()
+                if args.dir
+                else (Path.home() / ".local" / "share" / "man" / "man1")
+            )
+            written = install_manpages(
+                parser,
+                target_dir,
+                version=ver,
+                local_commands=LOCAL_COMMANDS,
+                incubator_commands=INCUBATOR_COMMANDS,
+            )
+            print(f"Installed {len(written)} man page(s) in {target_dir}")
+            man_root = target_dir.parent
+            print(
+                f"Tip: run 'man spechatch' (or add 'export MANPATH=\"{man_root}:$MANPATH\"' "
+                "to your shell profile if man does not search this directory automatically)."
+            )
+            return 0
+
+        if args.target_command:
+            roff = render_command_manpage(parser, args.target_command, version=ver)
+            page_name = f"spechatch-{args.target_command}.1"
+        else:
+            roff = render_root_manpage(
+                parser,
+                version=ver,
+                local_commands=LOCAL_COMMANDS,
+                incubator_commands=INCUBATOR_COMMANDS,
+            )
+            page_name = "spechatch.1"
+    except ManPageError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if args.raw:
+        print(roff, end="")
+        return 0
+
+    return view_manpage(roff, page_name=page_name)
+
+
+def _cmd_completion(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    try:
+        if args.install:
+            target_dir = Path(args.dir).expanduser().resolve() if args.dir else None
+            installed = install_completion(parser, args.shell, target_dir=target_dir)
+            print(f"Installed {args.shell} completion script at {installed}")
+            print(completion_install_tip(args.shell, installed))
+            return 0
+
+        script = render_completion_script(parser, args.shell)
+    except CompletionError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    print(script, end="")
+    return 0
+
+
+def _cmd_webhook(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    sub = getattr(args, "webhook_command", None)
+    if not sub:
+        print(
+            "Error: specify a webhook subcommand (add, list, test, toggle, deliveries, delete).",
+            file=sys.stderr,
+        )
+        return 1
+
+    config_path = _resolve_config_path(args.config, cwd)
+    config: ProjectConfig | None = None
+    if config_path.is_file():
+        try:
+            config = load_project_config(config_path)
+        except ConfigError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+    project_slug = getattr(args, "project", None) or (
+        config.project if config is not None else None
+    )
+    if not project_slug:
+        print(
+            "Error: could not determine project slug (pass --project SLUG or run inside a spechatch repo).",
+            file=sys.stderr,
+        )
+        return 1
+
+    settings = load_settings(cwd=cwd, global_env=global_env)
+    client = (
+        IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+        if config is not None
+        else IncubatorClient(base_url=settings.url, api_key=settings.effective_api_key)
+    )
+
+    try:
+        if sub == "add":
+            events = [e.strip() for e in args.events.split(",") if e.strip()] if args.events else []
+            payload_template: str | None = None
+            if args.template:
+                tpl_path = Path(args.template)
+                resolved_tpl = tpl_path if tpl_path.is_absolute() else (cwd / tpl_path)
+                if not resolved_tpl.is_file():
+                    print(f"Error: Template file not found: {resolved_tpl}", file=sys.stderr)
+                    return 1
+                payload_template = resolved_tpl.read_text(encoding="utf-8")
+
+            created = client.create_webhook(
+                project_slug,
+                url=args.url,
+                events=events,
+                payload_format=args.format,
+                payload_template=payload_template,
+                secret=args.secret,
+            )
+            tpl_note = ", custom-template" if created.get("has_template") else ""
+            print(
+                f"Registered webhook {created['id']} ({created.get('payload_format', 'json')}{tpl_note}) "
+                f"-> {created['url']} [events={','.join(created.get('events') or ['*'])}]"
+            )
+            return 0
+
+        if sub == "list":
+            rows = client.list_webhooks(project_slug)
+            if args.as_json:
+                print(json.dumps(rows, indent=2))
+                return 0
+            if not rows:
+                print(f"No webhooks registered for project '{project_slug}'.")
+                return 0
+            for r in rows:
+                state = "active" if r.get("is_active") else "disabled"
+                sec = "signed" if r.get("has_secret") else "unsigned"
+                tpl = ", custom-template" if r.get("has_template") else ""
+                evs = ",".join(r.get("events") or ["*"])
+                fmt = r.get("payload_format", "json")
+                print(f"{r['id']}  [{state}, {fmt}, {sec}{tpl}]  events={evs}  {r['url']}")
+            return 0
+
+        if sub == "update":
+            events_upd: list[str] | None = (
+                [e.strip() for e in args.events.split(",") if e.strip()]
+                if args.events is not None
+                else None
+            )
+            tpl_upd: str | None = None
+            if args.template:
+                tpl_path = Path(args.template)
+                resolved_tpl = tpl_path if tpl_path.is_absolute() else (cwd / tpl_path)
+                if not resolved_tpl.is_file():
+                    print(f"Error: Template file not found: {resolved_tpl}", file=sys.stderr)
+                    return 1
+                tpl_upd = resolved_tpl.read_text(encoding="utf-8")
+            updated = client.update_webhook(
+                project_slug,
+                args.webhook_id,
+                events=events_upd,
+                payload_format=args.format,
+                payload_template=tpl_upd,
+                clear_template=bool(args.clear_template),
+            )
+            tpl_note = ", custom-template" if updated.get("has_template") else ""
+            print(
+                f"Updated webhook {updated['id']} ({updated.get('payload_format', 'json')}{tpl_note})."
+            )
+            return 0
+
+        if sub == "toggle":
+            is_active = bool(args.enable)
+            updated = client.update_webhook(project_slug, args.webhook_id, is_active=is_active)
+            state = "enabled" if updated.get("is_active") else "disabled"
+            print(f"Webhook {updated['id']} is now {state}.")
+            return 0
+
+        if sub == "test":
+            res = client.test_webhook(project_slug, args.webhook_id)
+            if res.get("success"):
+                print(
+                    f"Webhook {args.webhook_id} ping OK "
+                    f"(HTTP {res.get('status_code')}, {res.get('latency_ms')}ms)."
+                )
+                return 0
+            print(
+                f"Webhook {args.webhook_id} ping FAILED "
+                f"(status={res.get('status_code')}, error={res.get('error')}).",
+                file=sys.stderr,
+            )
+            return 1
+
+        if sub == "deliveries":
+            rows = client.list_webhook_deliveries(project_slug, args.webhook_id, limit=args.limit)
+            if args.as_json:
+                print(json.dumps(rows, indent=2))
+                return 0
+            if not rows:
+                print(f"No deliveries recorded for webhook '{args.webhook_id}'.")
+                return 0
+            for d in rows:
+                tag = "OK  " if d.get("success") else "FAIL"
+                code = d.get("status_code") or "-"
+                err = f" ({d['error']})" if d.get("error") else ""
+                print(
+                    f"[{tag}] {d.get('delivered_at')}  {d.get('event')}  "
+                    f"http={code}  {d.get('latency_ms')}ms  attempts={d.get('attempts')}{err}"
+                )
+            return 0
+
+        if sub == "delete":
+            client.delete_webhook(project_slug, args.webhook_id)
+            print(f"Deleted webhook {args.webhook_id} from project '{project_slug}'.")
+            return 0
+    except IncubatorClientError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    return 1
+
+
+def _cmd_version(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    sub = args.version_command or "show"
+    settings = load_settings(cwd=cwd, global_env=global_env)
+    use_remote, is_auto = _resolve_cli_remote(args, settings)
+
+    def _load_optional_project() -> ProjectConfig | None:
+        config_path = _resolve_config_path(args.config, cwd)
+        if not config_path.is_file():
+            return None
+        return load_project_config(config_path)
+
+    if sub == "show":
+        try:
+            info = detect_project_version(cwd, extra_files=args.files)
+        except VersionError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+        remote_version: str | None = None
+        remote_warning: str | None = None
+        if use_remote:
+            try:
+                config = _load_optional_project()
+            except ConfigError as exc:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+            if config is None:
+                if not is_auto:
+                    print(
+                        "Error: --remote requires spechatch.project.yml to identify the project slug.",
+                        file=sys.stderr,
+                    )
+                    return 1
+            else:
+                try:
+                    client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+                    rem = client.get_project_version(config.project)
+                    remote_version = rem.get("current_version")
+                except IncubatorClientError as exc:
+                    if is_auto:
+                        remote_warning = f"Auto-sync skipped: {exc}"
+                    else:
+                        print(f"Error: {exc}", file=sys.stderr)
+                        return 1
+
+        drifted = bool(remote_version and remote_version != info.version)
+        if args.as_json:
+            payload = info.to_dict()
+            if use_remote:
+                payload["remote_version"] = remote_version
+                payload["drifted"] = drifted
+                if remote_warning:
+                    payload["warning"] = remote_warning
+            print(json.dumps(payload, indent=2))
+            return 0
+
+        print(f"{info.version} (from {info.source})")
+        if use_remote and remote_warning is None:
+            if remote_version is None:
+                print("Incubator: (not yet recorded)")
+            elif drifted:
+                print(f"Incubator: {remote_version}  [DRIFT: local={info.version}]")
+            else:
+                print(f"Incubator: {remote_version}  [in sync]")
+        elif remote_warning:
+            print(f"Warning: {remote_warning}", file=sys.stderr)
+        return 0
+
+    if sub == "bump":
+        scheme = "calver" if args.calver else "semver"
+        target = args.target if args.target is not None else "patch"
+        dry_run = bool(args.dry_run)
+
+        allocated_remote: str | None = None
+        remote_reused = False
+        remote_warning = None
+
+        if use_remote and not dry_run:
+            try:
+                local_info = detect_project_version(cwd, extra_files=args.files)
+            except VersionError as exc:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+            try:
+                config = _load_optional_project()
+            except ConfigError as exc:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+            if config is None:
+                if not is_auto:
+                    print(
+                        "Error: --remote requires spechatch.project.yml to identify the project slug.",
+                        file=sys.stderr,
+                    )
+                    return 1
+            else:
+                try:
+                    client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+                    rem_bump = client.bump_project_version(
+                        config.project,
+                        target=target,
+                        scheme=scheme,
+                        pre=args.pre,
+                        local_version=local_info.version,
+                    )
+                    allocated_remote = str(rem_bump["current"])
+                    remote_reused = bool(rem_bump.get("reused", False))
+                except IncubatorClientError as exc:
+                    if is_auto:
+                        remote_warning = f"Auto-sync skipped (bumped locally): {exc}"
+                    else:
+                        print(f"Error: {exc}", file=sys.stderr)
+                        return 1
+
+        effective_target = allocated_remote if allocated_remote is not None else target
+        effective_pre = None if allocated_remote is not None else args.pre
+        try:
+            res = bump_project_version(
+                cwd,
+                target=effective_target,
+                scheme=scheme,
+                pre=effective_pre,
+                extra_files=args.files,
+                dry_run=dry_run,
+                no_lock=bool(args.no_lock),
+            )
+        except VersionError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+        if args.as_json:
+            out_dict = res.to_dict()
+            out_dict["remote_allocated"] = allocated_remote is not None
+            if allocated_remote is not None:
+                out_dict["reused"] = remote_reused
+            if remote_warning:
+                out_dict["warning"] = remote_warning
+            print(json.dumps(out_dict, indent=2))
+            return 0
+
+        prefix = "[dry-run] " if res.dry_run else ""
+        remote_note = " [incubator]" if allocated_remote is not None else ""
+        print(
+            f"{prefix}Bumped version ({res.scheme}){remote_note}: {res.previous} -> {res.current}"
+        )
+        for path in res.updated_files:
+            verb = "Would update" if res.dry_run else "Updated"
+            print(f"  - {verb} {path}")
+        if remote_warning:
+            print(f"Warning: {remote_warning}", file=sys.stderr)
+        for warn in res.warnings:
+            print(f"Warning: {warn}", file=sys.stderr)
+        return 0
+
+    print(
+        "Usage: spechatch version [show | bump [patch|minor|major|<ver>] [--semver|--calver] [--pre LABEL] [--remote|--local] [--dry-run]]",
+        file=sys.stderr,
+    )
+    return 1
+
+
+def _cmd_incubator(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    if args.incubator_command == "init":
+        raw_path = Path(args.path) if args.path else cwd
+        target_dir = raw_path if raw_path.is_absolute() else (cwd / raw_path)
+        ver = args.version if args.version is not None else _get_version()
+        try:
+            res = init_incubator_docker(
+                target_dir,
+                filename=args.filename,
+                version=ver,
+                force=bool(args.force),
+            )
+        except IncubatorInitError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+        try:
+            rel_df = res.dockerfile_path.relative_to(cwd.resolve()).as_posix()
+        except ValueError:
+            rel_df = res.dockerfile_path.as_posix()
+        try:
+            rel_di = res.dockerignore_path.relative_to(cwd.resolve()).as_posix()
+        except ValueError:
+            rel_di = res.dockerignore_path.as_posix()
+
+        print(f"Created {rel_df} ({res.package_spec})")
+        if res.dockerignore_written:
+            print(f"Created {rel_di}")
+        else:
+            print(f"Preserved existing {rel_di} (pass --force to overwrite)")
+
+        build_ctx = args.path if args.path else "."
+        file_flag = f"-f {rel_df} " if res.dockerfile_path.name != "Dockerfile" else ""
+        print("\nNext steps:")
+        print(f"  1. docker build {file_flag}-t spechatch-incubator {build_ctx}")
+        print(
+            '  2. docker run -p 8787:8787 -e SPECHATCH_DATABASE_URL="postgresql://..." '
+            "spechatch-incubator"
+        )
+        return 0
+
+    def _make_client() -> IncubatorClient:
+        config_path = _resolve_config_path(args.config, cwd)
+        if config_path.is_file():
+            try:
+                cfg = load_project_config(config_path)
+                return IncubatorClient.from_project(cfg, cwd=cwd, global_env=global_env)
+            except ConfigError:
+                pass
+        settings = load_settings(cwd=cwd, global_env=global_env)
+        return IncubatorClient(base_url=settings.url, api_key=settings.effective_api_key)
+
+    as_json = bool(getattr(args, "as_json", False))
+
+    try:
+        if args.incubator_command == "user":
+            sub = getattr(args, "user_command", None)
+            client = _make_client()
+            if sub == "list":
+                users = client.list_users()
+                if as_json:
+                    print(json.dumps(users, indent=2))
+                    return 0
+                if not users:
+                    print("No users found.")
+                    return 0
+                for u in users:
+                    state = "active" if u.get("is_active") else "inactive"
+                    name_part = f" ({u['full_name']})" if u.get("full_name") else ""
+                    print(f"{u['id']}  [{u['role']}, {state}]  {u['username']}{name_part}")
+                return 0
+            if sub == "create":
+                password = args.password
+                if not password:
+                    pw1 = getpass.getpass(f"Password for '{args.username}': ")
+                    pw2 = getpass.getpass("Confirm password: ")
+                    if pw1 != pw2:
+                        print("Error: Passwords do not match.", file=sys.stderr)
+                        return 1
+                    password = pw1
+                created = client.create_user(
+                    username=args.username,
+                    password=password,
+                    full_name=args.full_name,
+                    role=args.role,
+                )
+                if as_json:
+                    print(json.dumps(created, indent=2))
+                else:
+                    print(
+                        f"Created user {created['id']} ({created['username']}, role={created['role']})."
+                    )
+                return 0
+            if sub in ("update", "activate", "deactivate"):
+                uid = client.resolve_user_id(args.user)
+                is_active: bool | None = None
+                full_name: str | None = None
+                role: str | None = None
+                if sub == "activate":
+                    is_active = True
+                elif sub == "deactivate":
+                    is_active = False
+                else:
+                    full_name = args.full_name
+                    role = args.role
+                    if args.active:
+                        is_active = True
+                    elif args.inactive:
+                        is_active = False
+                updated = client.update_user(
+                    uid, full_name=full_name, role=role, is_active=is_active
+                )
+                if as_json:
+                    print(json.dumps(updated, indent=2))
+                else:
+                    state = "active" if updated.get("is_active") else "inactive"
+                    print(
+                        f"Updated user {updated['id']} ({updated['username']}, role={updated['role']}, {state})."
+                    )
+                return 0
+            print(
+                "Usage: spechatch incubator user <create|list|update|activate|deactivate> ...",
+                file=sys.stderr,
+            )
+            return 1
+
+        if args.incubator_command == "key":
+            sub = getattr(args, "key_command", None)
+            client = _make_client()
+            if sub == "list":
+                uid = client.resolve_user_id(args.user)
+                keys = client.list_api_keys(uid)
+                if as_json:
+                    print(json.dumps(keys, indent=2))
+                    return 0
+                if not keys:
+                    print("No API keys found.")
+                    return 0
+                for k in keys:
+                    state = "revoked" if k.get("revoked_at") else "active"
+                    print(
+                        f"{k['id']}  [{k['actor_type']}, {state}]  {k['key_prefix']}...  {k['name']}"
+                    )
+                return 0
+            if sub == "create":
+                uid = client.resolve_user_id(args.user)
+                scopes = (
+                    [s.strip() for s in args.scopes.split(",") if s.strip()]
+                    if args.scopes
+                    else None
+                )
+                created = client.create_api_key(
+                    uid,
+                    name=args.name,
+                    actor_type=args.actor_type,
+                    scopes=scopes,
+                    expires_in_days=args.expires_days,
+                )
+                if as_json:
+                    print(json.dumps(created, indent=2))
+                else:
+                    print(
+                        f"Created API key {created['id']} ({created['name']}, {created['actor_type']})."
+                    )
+                    print(f"API Key (shown once — save now): {created['api_key']}")
+                return 0
+            if sub == "revoke":
+                client.revoke_api_key(args.key_id)
+                print(f"Revoked API key {args.key_id}.")
+                return 0
+            print("Usage: spechatch incubator key <create|list|revoke> ...", file=sys.stderr)
+            return 1
+
+        if args.incubator_command == "project":
+            sub = getattr(args, "project_command", None)
+            client = _make_client()
+            if sub == "list":
+                projects = client.list_projects()
+                if as_json:
+                    print(json.dumps(projects, indent=2))
+                    return 0
+                if not projects:
+                    print("No projects found.")
+                    return 0
+                for p in projects:
+                    state = "active" if p.get("is_active") else "inactive"
+                    print(f"{p['slug']}  [{state}]  {p['name']}")
+                return 0
+            if sub == "show":
+                proj = client.get_project(args.slug)
+                if as_json:
+                    print(json.dumps(proj, indent=2))
+                else:
+                    state = "active" if proj.get("is_active") else "inactive"
+                    print(f"{proj['slug']} ({proj['name']}) [{state}]")
+                    if proj.get("description"):
+                        print(f"  {proj['description']}")
+                return 0
+            if sub == "create":
+                created = client.create_project(
+                    slug=args.slug,
+                    name=args.name or args.slug,
+                    description=args.description,
+                )
+                if as_json:
+                    print(json.dumps(created, indent=2))
+                else:
+                    print(f"Created project '{created['slug']}' ({created['name']}).")
+                return 0
+            if sub in ("update", "activate", "deactivate"):
+                is_active = True if sub == "activate" else (False if sub == "deactivate" else None)
+                name = args.name if sub == "update" else None
+                desc = args.description if sub == "update" else None
+                if sub == "update":
+                    if args.active:
+                        is_active = True
+                    elif args.inactive:
+                        is_active = False
+                updated = client.update_project(
+                    args.slug, name=name, description=desc, is_active=is_active
+                )
+                if as_json:
+                    print(json.dumps(updated, indent=2))
+                else:
+                    state = "active" if updated.get("is_active") else "inactive"
+                    print(f"Updated project '{updated['slug']}' ({updated['name']}, {state}).")
+                return 0
+            print(
+                "Usage: spechatch incubator project <create|list|show|update|activate|deactivate> ...",
+                file=sys.stderr,
+            )
+            return 1
+
+        if args.incubator_command == "member":
+            sub = getattr(args, "member_command", None)
+            client = _make_client()
+            if sub == "list":
+                members = client.list_project_members(args.project)
+                if as_json:
+                    print(json.dumps(members, indent=2))
+                    return 0
+                if not members:
+                    print(f"No members found for project '{args.project}'.")
+                    return 0
+                for m in members:
+                    print(f"{m['user_id']}  [{m['role']}]  {m['username']}")
+                return 0
+            if sub == "add":
+                uid = client.resolve_user_id(args.user)
+                added = client.add_project_member(args.project, user_id=uid, role=args.role)
+                if as_json:
+                    print(json.dumps(added, indent=2))
+                else:
+                    print(
+                        f"Assigned {added['username']} ({added['user_id']}) as '{added['role']}' on '{args.project}'."
+                    )
+                return 0
+            if sub == "remove":
+                uid = client.resolve_user_id(args.user)
+                client.remove_project_member(args.project, user_id=uid)
+                print(f"Removed {args.user} ({uid}) from project '{args.project}'.")
+                return 0
+            print("Usage: spechatch incubator member <add|list|remove> ...", file=sys.stderr)
+            return 1
+
+        if args.incubator_command == "audit":
+            client = _make_client()
+            events = client.list_audit_events(limit=args.limit)
+            if as_json:
+                print(json.dumps(events, indent=2))
+                return 0
+            if not events:
+                print("No audit events found.")
+                return 0
+            for e in events:
+                print(
+                    f"{e['timestamp']}  [{e['status_code']}]  {e['action']}  {e['resource']}  by {e.get('actor_id') or 'anonymous'}"
+                )
+            return 0
+    except IncubatorClientError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    print(
+        "Usage: spechatch incubator <init|user|key|project|member|audit> ...",
+        file=sys.stderr,
+    )
+    return 1
+
+
+def _cmd_changelog(args: argparse.Namespace, cwd: Path) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    output_path: Path | None = None
+    if args.output:
+        raw_out = Path(args.output)
+        output_path = raw_out if raw_out.is_absolute() else (cwd / raw_out)
+
+    base_dir = output_path.parent if output_path is not None else cwd
+
+    try:
+        report = build_changelog(
+            config,
+            cwd,
+            version=args.version,
+            include_unreleased=bool(args.include_unreleased),
+            base_dir=base_dir,
+        )
+    except ChangelogError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if args.as_json:
+        print(json.dumps(report.to_dict(), indent=2))
+        return 0
+
+    rendered = render_changelog_markdown(report, single_version=bool(args.version))
+    if output_path is not None:
+        write_changelog(output_path, rendered)
+        try:
+            rel = output_path.resolve().relative_to(cwd.resolve()).as_posix()
+        except ValueError:
+            rel = output_path.as_posix()
+        print(f"Wrote {rel} ({len(report.versions)} release(s)).")
+        return 0
+
+    print(rendered, end="")
+    return 0
+
+
+def _cmd_resolve(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+        active_locale = _resolve_active_locale(
+            args, cwd, project_locale=config.locale, global_env=global_env
+        )
+    except (ConfigError, LocaleError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        report = resolve_conflicts(
+            config,
+            cwd,
+            keep_paths=list(args.keep or []),
+            dry_run=bool(args.dry_run),
+            locale=active_locale,
+        )
+    except SpecError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if args.as_json:
+        print(json.dumps(report.model_dump(), indent=2))
+        return 0 if report.passed else 1
+
+    prefix = "[dry-run] " if report.dry_run else ""
+    if report.clean:
+        print(f"{prefix}No duplicate spec IDs or roadmap conflicts found.")
+        return 0
+
+    for action in report.renumbered:
+        verb = "Would renumber" if report.dry_run else "Renumbered"
+        print(
+            f"{prefix}{verb} duplicate {action.old_id} -> {action.new_id} "
+            f"({action.old_path} -> {action.new_path}; kept {action.kept_path})"
+        )
+
+    if report.roadmap_resolved:
+        reason = "conflict markers cleared" if report.roadmap_had_conflicts else "synced"
+        verb = "Would regenerate" if report.dry_run else "Regenerated"
+        print(f"{prefix}{verb} {config.paths.roadmap_file} ({reason}).")
+
+    if report.prose_conflicts:
+        print(
+            f"{prefix}Unresolved Git prose conflict markers found (left untouched — resolve manually):",
+            file=sys.stderr,
+        )
+        for path in report.prose_conflicts:
+            print(f"  - {path}", file=sys.stderr)
+        return 1
+
+    return 0
+
+
+def _cmd_doctor(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    cfg_path = _resolve_config_path(args.config, cwd) if args.config else None
+    report = run_doctor(
+        cwd,
+        config_path=cfg_path,
+        global_env=global_env,
+        skip_remote=bool(args.skip_remote),
+        timeout=float(args.timeout),
+        strict=bool(args.strict),
+        stdout_encoding=_ORIGINAL_STDOUT_ENCODING,
+    )
+    if args.as_json:
+        print(json.dumps(report.model_dump(), indent=2))
+        return 0 if report.passed else 1
+
+    for check in report.checks:
+        tag = {"ok": "OK  ", "warn": "WARN", "error": "FAIL"}[check.status]
+        print(f"[{tag}] {check.name:13s} {check.summary}")
+        if check.hint:
+            print(f"       -> {check.hint}")
+
+    verdict = "PASSED" if report.passed else "FAILED"
+    print(
+        f"Doctor {verdict}: {len(report.checks)} check(s), "
+        f"{report.error_count} error(s), {report.warn_count} warning(s)."
+    )
+    return 0 if report.passed else 1
+
+
+def _cmd_mcp(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    cfg_path = Path(args.config) if args.config else None
+    try:
+        run_mcp_server(
+            cwd,
+            config_path=cfg_path,
+            global_env=global_env,
+            transport=args.transport,
+            host=args.host,
+            port=args.port,
+        )
+    except MCPServerError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def _cmd_healthcheck(
+    args: argparse.Namespace,
+    cwd: Path,
+    *,
+    global_env: Path | None = None,
+) -> int:
+    settings = load_settings(cwd=cwd, global_env=global_env)
+    as_json = bool(getattr(args, "as_json", False))
+
+    if getattr(args, "db_only", False):
+        try:
+            from spechatch.incubator.database import ping_database
+        except ImportError:
+            msg = (
+                "Incubator dependencies are not installed. "
+                "Install them with 'uv sync --extra incubator' or 'pip install spechatch[incubator]'."
+            )
+            if as_json:
+                print(json.dumps({"ok": False, "mode": "db", "error": msg}, indent=2))
+            else:
+                print(f"Error: {msg}", file=sys.stderr)
+            return 1
+
+        ok, latency_ms, err = ping_database(settings.effective_database_url)
+        payload = {
+            "ok": ok,
+            "mode": "db",
+            "db_status": "ok" if ok else "error",
+            "db_latency_ms": latency_ms,
+            "db_error": err,
+        }
+        if as_json:
+            print(json.dumps(payload, indent=2))
+        elif ok:
+            print(f"[OK] Database ping succeeded ({latency_ms:.2f} ms)")
+        else:
+            print(f"[ERROR] Database ping failed ({latency_ms:.2f} ms): {err}", file=sys.stderr)
+        return 0 if ok else 1
+
+    client = IncubatorClient(
+        base_url=settings.url,
+        api_key=settings.effective_api_key,
+        timeout=float(getattr(args, "timeout", 15.0)),
+    )
+    try:
+        data = client.health()
+    except IncubatorClientError as exc:
+        payload = {
+            "ok": False,
+            "mode": "http",
+            "status": "unreachable",
+            "url": settings.url,
+            "error": str(exc),
+        }
+        if as_json:
+            print(json.dumps(payload, indent=2))
+        else:
+            print(f"[UNREACHABLE] Incubator at {settings.url}: {exc}", file=sys.stderr)
+        return 1
+
+    is_ok = data.get("status") == "ok" and data.get("db_status", "ok") == "ok"
+    result = {"ok": is_ok, "mode": "http", **data}
+    if as_json:
+        print(json.dumps(result, indent=2))
+    elif is_ok:
+        print(
+            f"[OK] Incubator {data.get('url', settings.url)} "
+            f"(v{data.get('version', '?')}, auth_enabled={data.get('auth_enabled')}, "
+            f"http={data.get('http_latency_ms', 0):.2f} ms, "
+            f"db={data.get('db_status', 'ok')} {data.get('db_latency_ms', 0):.2f} ms)"
+        )
+    else:
+        print(
+            f"[DEGRADED] Incubator {data.get('url', settings.url)} "
+            f"(db={data.get('db_status', 'error')} {data.get('db_latency_ms', 0):.2f} ms): "
+            f"{data.get('db_error') or 'database probe failed'}",
+            file=sys.stderr,
+        )
+    return 0 if is_ok else 1
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="spechatch",
+        description="Spec-Driven Development incubator CLI.",
+        formatter_class=_GroupedCommandHelpFormatter,
+    )
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=f"%(prog)s {_get_version()}",
+    )
+    parser.add_argument(
+        "--config",
+        default=None,
+        help="Path to spechatch.project.yml (overrides SPECHATCH_CONFIG).",
+    )
+    parser.add_argument(
+        "--lang",
+        default=None,
+        help=(
+            f"Locale for generated templates and roadmap ({', '.join(SUPPORTED_LOCALES)}; "
+            "overrides SPECHATCH_LOCALE and spechatch.project.yml)."
+        ),
+    )
+
+    subparsers = parser.add_subparsers(
+        dest="command",
+        title=argparse.SUPPRESS,
+        metavar="<command>",
+    )
+
+    init_parser = subparsers.add_parser(
+        "init",
+        help="Generate spechatch.project.yml for this repository.",
+    )
+    init_parser.add_argument(
+        "--scan",
+        action="store_true",
+        help="Scan the repository to pre-populate project metadata, runners, and entrypoints.",
+    )
+    init_parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite an existing spechatch.project.yml.",
+    )
+    init_parser.add_argument(
+        "--project",
+        default=None,
+        help="Explicit project slug (defaults to scanned name or directory name).",
+    )
+    init_parser.add_argument(
+        "--lang",
+        dest="init_lang",
+        default=None,
+        help=f"Default project locale written to spechatch.project.yml ({', '.join(SUPPORTED_LOCALES)}).",
+    )
+    init_parser.add_argument(
+        "--auto-packs",
+        action="store_true",
+        help="Automatically enable stack-detected Tier 2 rule packs (use with --scan).",
+    )
+    init_parser.add_argument(
+        "--packs",
+        default=None,
+        metavar="NAMES",
+        help="Comma-separated bundled skills or rule packs to enable in spechatch.project.yml.",
+    )
+
+    man_parser = subparsers.add_parser(
+        "man",
+        help="View, print, or install Unix man pages for spechatch commands.",
+    )
+    man_parser.add_argument(
+        "target_command",
+        nargs="?",
+        default=None,
+        metavar="COMMAND",
+        help="Optional subcommand name (e.g. new, roadmap, secret). Omit for spechatch(1).",
+    )
+    man_mode = man_parser.add_mutually_exclusive_group()
+    man_mode.add_argument(
+        "--raw",
+        action="store_true",
+        help="Print raw roff/troff man page source to stdout instead of opening the pager.",
+    )
+    man_mode.add_argument(
+        "--install",
+        action="store_true",
+        help="Install spechatch.1 and all spechatch-<command>.1 man pages locally.",
+    )
+    man_parser.add_argument(
+        "--dir",
+        default=None,
+        metavar="PATH",
+        help="Target directory for --install (defaults to ~/.local/share/man/man1).",
+    )
+
+    completion_parser = subparsers.add_parser(
+        "completion",
+        help="Generate or install shell autocompletion scripts (zsh, bash, fish).",
+    )
+    completion_parser.add_argument(
+        "shell",
+        choices=SUPPORTED_SHELLS,
+        help="Target shell (zsh, bash, or fish).",
+    )
+    completion_parser.add_argument(
+        "--install",
+        action="store_true",
+        help="Install the completion script into the shell's user completion directory.",
+    )
+    completion_parser.add_argument(
+        "--dir",
+        default=None,
+        metavar="PATH",
+        help="Custom target directory for --install.",
+    )
+
+    doctor_parser = subparsers.add_parser(
+        "doctor",
+        help="Run a single-command health and configuration audit of this spechatch workspace.",
+    )
+    doctor_parser.add_argument(
+        "--skip-remote",
+        action="store_true",
+        help="Skip the Incubator HTTP/DB health probe (for offline workspaces).",
+    )
+    doctor_parser.add_argument(
+        "--timeout",
+        type=float,
+        default=5.0,
+        help="HTTP timeout in seconds for the Incubator probe (default: 5.0).",
+    )
+    doctor_parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="Treat warnings as failures (exit code 1).",
+    )
+    doctor_parser.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Print diagnostic report as machine-readable JSON.",
+    )
+
+    mcp_parser = subparsers.add_parser(
+        "mcp",
+        help="Start the native Model Context Protocol (MCP) server for AI coding agents.",
+    )
+    mcp_parser.add_argument(
+        "--transport",
+        choices=("stdio", "streamable-http"),
+        default="stdio",
+        help="MCP transport mode (default: stdio).",
+    )
+    mcp_parser.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="Bind host when using --transport streamable-http (default: 127.0.0.1).",
+    )
+    mcp_parser.add_argument(
+        "--port",
+        type=int,
+        default=8788,
+        help="Bind port when using --transport streamable-http (default: 8788).",
+    )
+
+    for hc_name, hc_help in (
+        (
+            "healthcheck",
+            "Check Incubator server health and live database latency (or ping DB directly with --db).",
+        ),
+        (
+            "ping",
+            "Alias for 'healthcheck': ping the Incubator server and backing database.",
+        ),
+    ):
+        hc_parser = subparsers.add_parser(hc_name, help=hc_help)
+        hc_parser.add_argument(
+            "--db",
+            dest="db_only",
+            action="store_true",
+            help="Ping SPECHATCH_DATABASE_URL directly (SELECT 1) without requiring a running server.",
+        )
+        hc_parser.add_argument(
+            "--timeout",
+            type=float,
+            default=15.0,
+            help="HTTP request timeout in seconds (default: 15.0 for scale-to-zero DB wakeups).",
+        )
+        hc_parser.add_argument(
+            "--json",
+            dest="as_json",
+            action="store_true",
+            help="Print healthcheck results as machine-readable JSON.",
+        )
+
+    const_parser = subparsers.add_parser(
+        "constitute",
+        help="Generate starter constitution.md at paths.constitution_file from spechatch.project.yml.",
+    )
+    const_parser.add_argument(
+        "--scan",
+        action="store_true",
+        help="Scan the repository to pre-populate tech stack details in constitution.md.",
+    )
+    const_parser.add_argument(
+        "--template",
+        default=None,
+        help="Optional path to a custom constitution Markdown template file.",
+    )
+    const_parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite an existing constitution file.",
+    )
+
+    create_parser = subparsers.add_parser(
+        "create",
+        help="Scaffold high-level project documents (e.g. architecture blueprints).",
+    )
+    create_sub = create_parser.add_subparsers(dest="subcommand")
+    bp_parser = create_sub.add_parser(
+        "blueprint",
+        help="Create a blueprint Markdown file from a built-in or custom template.",
+    )
+    bp_parser.add_argument("--name", required=True, help="Blueprint title/name.")
+    bp_parser.add_argument(
+        "--template",
+        default=None,
+        help="Optional path to a custom Markdown template file.",
+    )
+    bp_parser.add_argument(
+        "--output",
+        default=None,
+        help="Optional output file path (defaults to <slug>-blueprint.md).",
+    )
+    bp_parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite an existing blueprint file.",
+    )
+
+    mk_parser = create_sub.add_parser(
+        "makefile",
+        help="Generate or append a Makefile with low-typing sh-* spechatch shortcuts.",
+    )
+    mk_parser.add_argument(
+        "--dir",
+        default=None,
+        metavar="PATH",
+        help="Target directory where the Makefile will be created (defaults to project root).",
+    )
+    mk_parser.add_argument(
+        "--output",
+        default=None,
+        metavar="PATH",
+        help="Output filename or path (defaults to Makefile inside --dir).",
+    )
+    mk_parser.add_argument(
+        "--runner",
+        default=None,
+        metavar="CMD",
+        help="Override spechatch command prefix (auto-detects 'uv run spechatch' or 'spechatch').",
+    )
+    mk_parser.add_argument(
+        "--local-only",
+        action="store_true",
+        help="Include only standalone Local SDD shortcuts (omit Incubator targets).",
+    )
+    mk_parser.add_argument(
+        "--append",
+        action="store_true",
+        help="Non-destructively append or update the managed spechatch block in an existing Makefile.",
+    )
+    mk_parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite an existing Makefile completely.",
+    )
+
+    jf_parser = create_sub.add_parser(
+        "justfile",
+        help="Generate or append a cross-platform justfile with sh-* spechatch recipes.",
+    )
+    jf_parser.add_argument(
+        "--dir",
+        default=None,
+        metavar="PATH",
+        help="Target directory where the justfile will be created (defaults to project root).",
+    )
+    jf_parser.add_argument(
+        "--output",
+        default=None,
+        metavar="PATH",
+        help="Output filename or path (defaults to justfile inside --dir).",
+    )
+    jf_parser.add_argument(
+        "--runner",
+        default=None,
+        metavar="CMD",
+        help="Override spechatch command prefix (auto-detects 'uv run spechatch' or 'spechatch').",
+    )
+    jf_parser.add_argument(
+        "--local-only",
+        action="store_true",
+        help="Include only standalone Local SDD recipes (omit Incubator recipes).",
+    )
+    jf_parser.add_argument(
+        "--append",
+        action="store_true",
+        help="Non-destructively append or update the managed spechatch block in an existing justfile.",
+    )
+    jf_parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite an existing justfile completely.",
+    )
+    jf_parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Preview the rendered justfile without writing to disk.",
+    )
+
+    skills_parser = subparsers.add_parser(
+        "skills",
+        help="List or sync bundled SDD agent skills.",
+    )
+    _add_list_sync_subparsers(skills_parser, "skills")
+
+    rules_parser = subparsers.add_parser(
+        "rules",
+        help="List or sync bundled rule packs, command entrypoints, and Cursor mirrors.",
+    )
+    _add_list_sync_subparsers(rules_parser, "rules")
+
+    agents_parser = subparsers.add_parser(
+        "agents",
+        help="List or sync both skills and rules together.",
+    )
+    _add_list_sync_subparsers(agents_parser, "skills and rules")
+
+    new_parser = subparsers.add_parser(
+        "new",
+        help="Scaffold a new spec using configured counters and templates.",
+    )
+    new_parser.add_argument("kind", help="Spec kind (e.g. spec, epic, bugfix, hotfix, brainstorm).")
+    new_parser.add_argument("title", help="Human-readable spec title.")
+    new_parser.add_argument("--epic", default=None, help="Owning epic ID (e.g. E-0001).")
+    new_parser.add_argument(
+        "--depends-on",
+        default=None,
+        help="Comma-separated upstream spec IDs.",
+    )
+    new_parser.add_argument(
+        "--version",
+        dest="spec_version",
+        default=None,
+        help="Target or shipped SemVer version (e.g. 0.4.1).",
+    )
+    new_parser.add_argument(
+        "--author",
+        default=None,
+        help="Author handle (defaults to SPECHATCH_AUTHOR if set).",
+    )
+    new_parser.add_argument(
+        "--offline",
+        action="store_true",
+        help="Allocate a non-colliding DRAFT-YYYYMMDD-<slug> ID without advancing counters.",
+    )
+    new_sync_group = new_parser.add_mutually_exclusive_group()
+    new_sync_group.add_argument(
+        "--remote",
+        action="store_true",
+        help="Allocate the spec ID atomically from the configured incubator server.",
+    )
+    new_sync_group.add_argument(
+        "--local",
+        dest="local_only",
+        action="store_true",
+        help="Force local-only creation even when SPECHATCH_INCUBATOR_AUTO_SYNC=true.",
+    )
+    new_parser.add_argument("--id", default=None, help="Explicit spec ID override.")
+    new_parser.add_argument(
+        "--no-hooks",
+        action="store_true",
+        help="Skip configured before-spec and after-spec hooks.",
+    )
+
+    promote_parser = subparsers.add_parser(
+        "promote",
+        help="Promote a brainstorm (BS-*) or nice-to-have (NTH-*) spec to a full spec or epic.",
+    )
+    promote_parser.add_argument(
+        "spec_id",
+        help="Source brainstorm or nice-to-have spec ID (e.g. BS-0001, NTH-0001).",
+    )
+    promote_parser.add_argument(
+        "--to",
+        dest="to_kind",
+        choices=PROMOTE_TARGET_KINDS,
+        default="spec",
+        help="Target spec kind: spec (default) or epic.",
+    )
+    promote_parser.add_argument(
+        "--title",
+        default=None,
+        help="Optional title override for the promoted spec (defaults to source title).",
+    )
+    promote_parser.add_argument("--epic", default=None, help="Owning epic ID (e.g. E-0001).")
+    promote_parser.add_argument(
+        "--depends-on",
+        default=None,
+        help="Comma-separated upstream spec IDs.",
+    )
+    promote_parser.add_argument(
+        "--version",
+        dest="spec_version",
+        default=None,
+        help="Target SemVer version (e.g. 0.27.0).",
+    )
+    promote_parser.add_argument(
+        "--author",
+        default=None,
+        help="Author handle (defaults to SPECHATCH_AUTHOR or source authors).",
+    )
+    promote_sync_group = promote_parser.add_mutually_exclusive_group()
+    promote_sync_group.add_argument(
+        "--remote",
+        action="store_true",
+        help="Atomically allocate target ID from the incubator and upsert both specs.",
+    )
+    promote_sync_group.add_argument(
+        "--local",
+        dest="local_only",
+        action="store_true",
+        help="Force local-only promotion even when SPECHATCH_INCUBATOR_AUTO_SYNC=true.",
+    )
+    promote_parser.add_argument("--id", default=None, help="Explicit target spec ID override.")
+    promote_parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Allow re-promoting a spec that already has promoted_to set.",
+    )
+    promote_parser.add_argument(
+        "--no-hooks",
+        action="store_true",
+        help="Skip configured after-spec hooks.",
+    )
+
+    step_parser = subparsers.add_parser(
+        "step",
+        help="Report tasks.md progress for a spec and optionally sync to the incubator.",
+    )
+    step_parser.add_argument("spec_id", help="Spec ID to inspect/sync.")
+    step_sync_group = step_parser.add_mutually_exclusive_group()
+    step_sync_group.add_argument(
+        "--remote",
+        action="store_true",
+        help="Upsert updated task counts to the incubator ledger.",
+    )
+    step_sync_group.add_argument(
+        "--local",
+        dest="local_only",
+        action="store_true",
+        help="Skip remote upsert even when SPECHATCH_INCUBATOR_AUTO_SYNC=true.",
+    )
+
+    install_hooks_parser = subparsers.add_parser(
+        "install-hooks",
+        help="Install or uninstall the managed .git/hooks/pre-commit shim.",
+    )
+    install_hooks_parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite an existing unmanaged pre-commit hook.",
+    )
+    install_hooks_parser.add_argument(
+        "--uninstall",
+        action="store_true",
+        help="Remove the managed pre-commit hook.",
+    )
+
+    verify_parser = subparsers.add_parser(
+        "verify",
+        help="Run pre-commit/CI spec validation, roadmap drift, and staged spec-drift checks.",
+    )
+    verify_parser.add_argument(
+        "--staged",
+        action="store_true",
+        help="Inspect staged Git files for spec-to-implementation drift.",
+    )
+    verify_parser.add_argument(
+        "--run-linked",
+        action="store_true",
+        help="Execute linked test commands declared in spec frontmatter.",
+    )
+    verify_parser.add_argument(
+        "--no-roadmap",
+        action="store_true",
+        help="Skip roadmap drift verification.",
+    )
+    verify_parser.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit machine-readable JSON verification report.",
+    )
+
+    changelog_parser = subparsers.add_parser(
+        "changelog",
+        help="Generate Keep a Changelog Markdown or JSON from completed specs.",
+    )
+    changelog_parser.add_argument(
+        "--version",
+        dest="version",
+        default=None,
+        metavar="VER",
+        help="Render release notes for a single SemVer version (e.g. 0.39.0).",
+    )
+    changelog_parser.add_argument(
+        "-o",
+        "--output",
+        dest="output",
+        default=None,
+        metavar="PATH",
+        help="Write rendered Markdown to PATH instead of stdout (e.g. CHANGELOG.md).",
+    )
+    changelog_parser.add_argument(
+        "--include-unreleased",
+        action="store_true",
+        help="Include active non-done specs under an [Unreleased] section.",
+    )
+    changelog_parser.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit structured JSON instead of Markdown.",
+    )
+
+    resolve_parser = subparsers.add_parser(
+        "resolve",
+        help="Deterministically resolve duplicate spec IDs and conflicted ROADMAP.md after merges.",
+    )
+    resolve_parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Preview planned renumbering and roadmap regeneration without writing files.",
+    )
+    resolve_parser.add_argument(
+        "--keep",
+        action="append",
+        default=None,
+        metavar="PATH",
+        help="Spec path that should retain its original ID when resolving a duplicate (repeatable).",
+    )
+    resolve_parser.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit machine-readable JSON resolution report.",
+    )
+
+    version_parser = subparsers.add_parser(
+        "version",
+        help="Inspect or bump the project version across manifests (SemVer & CalVer).",
+    )
+    version_parser.add_argument(
+        "--file",
+        dest="files",
+        action="append",
+        default=None,
+        metavar="PATH",
+        help="Explicit manifest path to inspect/update (repeatable; overrides auto-discovery).",
+    )
+    version_parser.add_argument(
+        "--remote",
+        action="store_true",
+        help="Query or atomically allocate the project version on the Incubator server.",
+    )
+    version_parser.add_argument(
+        "--local",
+        action="store_true",
+        help="Force local-only operation even when SPECHATCH_INCUBATOR_AUTO_SYNC=true.",
+    )
+    version_parser.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit machine-readable JSON output.",
+    )
+    version_sub = version_parser.add_subparsers(dest="version_command")
+
+    ver_show = version_sub.add_parser("show", help="Print the current project version.")
+    ver_show.add_argument(
+        "--file",
+        dest="files",
+        action="append",
+        default=None,
+        metavar="PATH",
+        help="Explicit manifest path to inspect (repeatable).",
+    )
+    ver_show.add_argument(
+        "--remote",
+        action="store_true",
+        help="Also fetch the Incubator's tracked version and flag local drift.",
+    )
+    ver_show.add_argument(
+        "--local",
+        action="store_true",
+        help="Skip Incubator lookup even when SPECHATCH_INCUBATOR_AUTO_SYNC=true.",
+    )
+    ver_show.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit machine-readable JSON output.",
+    )
+
+    ver_bump = version_sub.add_parser(
+        "bump",
+        help="Bump and synchronize version across project manifests (pyproject.toml, package.json, Cargo.toml, VERSION, README.md).",
+    )
+    ver_bump.add_argument(
+        "target",
+        nargs="?",
+        default=None,
+        help="SemVer part ('patch', 'minor', 'major') or explicit version (e.g. '1.2.3'). Defaults to 'patch'.",
+    )
+    scheme_group = ver_bump.add_mutually_exclusive_group()
+    scheme_group.add_argument(
+        "--semver",
+        action="store_true",
+        help="Use Semantic Versioning (X.Y.Z; default).",
+    )
+    scheme_group.add_argument(
+        "--calver",
+        action="store_true",
+        help="Use Calendar Versioning (YYYY.MM.MICRO).",
+    )
+    ver_bump.add_argument(
+        "--pre",
+        default=None,
+        metavar="LABEL",
+        help="Create or increment a SemVer pre-release tag (e.g. 'rc', 'alpha', 'beta').",
+    )
+    ver_bump.add_argument(
+        "--file",
+        dest="files",
+        action="append",
+        default=None,
+        metavar="PATH",
+        help="Explicit manifest path to update (repeatable; overrides auto-discovery).",
+    )
+    ver_bump.add_argument(
+        "--remote",
+        action="store_true",
+        help="Atomically allocate the next monotonic version on the Incubator before updating local manifests.",
+    )
+    ver_bump.add_argument(
+        "--local",
+        action="store_true",
+        help="Bump locally only even when SPECHATCH_INCUBATOR_AUTO_SYNC=true.",
+    )
+    ver_bump.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Preview version bump and affected files without modifying disk.",
+    )
+    ver_bump.add_argument(
+        "--no-lock",
+        action="store_true",
+        help="Skip refreshing uv.lock after updating pyproject.toml.",
+    )
+    ver_bump.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit machine-readable JSON bump report.",
+    )
+
+    incubator_parser = subparsers.add_parser(
+        "incubator",
+        help="Scaffold Docker files and manage Incubator users, API keys, projects, members, and audit logs.",
+    )
+    incubator_sub = incubator_parser.add_subparsers(dest="incubator_command")
+    inc_init = incubator_sub.add_parser(
+        "init",
+        help="Generate a PyPI-based Dockerfile and .dockerignore for self-hosting the Incubator.",
+    )
+    inc_init.add_argument(
+        "--path",
+        dest="path",
+        default=None,
+        metavar="DIR",
+        help="Target directory for generated Docker files (defaults to current working directory).",
+    )
+    inc_init.add_argument(
+        "--filename",
+        dest="filename",
+        default="Dockerfile",
+        metavar="NAME",
+        help="Dockerfile name to create (default: Dockerfile; e.g. Dockerfile.spechatch).",
+    )
+    inc_init.add_argument(
+        "--version",
+        dest="version",
+        default=None,
+        metavar="VER",
+        help="Pin spechatch PyPI version in the Dockerfile (default: installed version; or 'latest').",
+    )
+    inc_init.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite existing Dockerfile and .dockerignore if present.",
+    )
+
+    inc_user = incubator_sub.add_parser("user", help="Manage Incubator user accounts (superuser).")
+    inc_user_sub = inc_user.add_subparsers(dest="user_command")
+    iu_list = inc_user_sub.add_parser("list", help="List all user accounts.")
+    iu_list.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    iu_create = inc_user_sub.add_parser("create", help="Create a new user account.")
+    iu_create.add_argument("username", help="Unique username.")
+    iu_create.add_argument("--full-name", default=None, help="Optional display name.")
+    iu_create.add_argument(
+        "--role",
+        choices=("member", "superuser"),
+        default="member",
+        help="Global user role (default: member).",
+    )
+    iu_create.add_argument(
+        "--password",
+        default=None,
+        help="Initial password (prompted securely via getpass if omitted).",
+    )
+    iu_create.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    iu_update = inc_user_sub.add_parser("update", help="Update a user's profile, role, or status.")
+    iu_update.add_argument("user", help="User ID (usr_*) or username.")
+    iu_update.add_argument("--full-name", default=None, help="Updated display name.")
+    iu_update.add_argument(
+        "--role", choices=("member", "superuser"), default=None, help="Updated global role."
+    )
+    iu_act = iu_update.add_mutually_exclusive_group()
+    iu_act.add_argument("--active", action="store_true", help="Mark user active.")
+    iu_act.add_argument("--inactive", action="store_true", help="Mark user inactive.")
+    iu_update.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    for action_name, action_help in (
+        ("activate", "Activate a deactivated user account."),
+        ("deactivate", "Deactivate a user account (blocks last active superuser)."),
+    ):
+        p_act = inc_user_sub.add_parser(action_name, help=action_help)
+        p_act.add_argument("user", help="User ID (usr_*) or username.")
+        p_act.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    inc_key = incubator_sub.add_parser("key", help="Manage Incubator API keys (shk_*).")
+    inc_key_sub = inc_key.add_subparsers(dest="key_command")
+    ik_list = inc_key_sub.add_parser("list", help="List API keys for a user.")
+    ik_list.add_argument("user", help="User ID (usr_*) or username.")
+    ik_list.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    ik_create = inc_key_sub.add_parser("create", help="Mint a new API key (shown once).")
+    ik_create.add_argument("user", help="User ID (usr_*) or username.")
+    ik_create.add_argument("--name", required=True, help="Descriptive label for the API key.")
+    ik_create.add_argument(
+        "--actor-type",
+        choices=("human", "agent", "ci"),
+        default="human",
+        help="Actor type (default: human; approvals require human).",
+    )
+    ik_create.add_argument(
+        "--scopes",
+        default=None,
+        help="Optional comma-separated scope subset (e.g. projects:create).",
+    )
+    ik_create.add_argument(
+        "--expires-days",
+        type=int,
+        default=None,
+        help="Optional key expiration in days (1-365).",
+    )
+    ik_create.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    ik_revoke = inc_key_sub.add_parser("revoke", help="Revoke an API key immediately.")
+    ik_revoke.add_argument("key_id", help="API key ID (key_*).")
+
+    inc_proj = incubator_sub.add_parser("project", help="Manage Incubator projects.")
+    inc_proj_sub = inc_proj.add_subparsers(dest="project_command")
+    ip_list = inc_proj_sub.add_parser("list", help="List accessible projects.")
+    ip_list.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    ip_show = inc_proj_sub.add_parser("show", help="Show details for a project.")
+    ip_show.add_argument("slug", help="Project slug.")
+    ip_show.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    ip_create = inc_proj_sub.add_parser("create", help="Create a new project (superuser).")
+    ip_create.add_argument("slug", help="Unique lowercase project slug (e.g. my-app).")
+    ip_create.add_argument("--name", default=None, help="Display name (defaults to slug).")
+    ip_create.add_argument("--description", default=None, help="Optional project description.")
+    ip_create.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    ip_update = inc_proj_sub.add_parser(
+        "update", help="Update a project's name, description, or status (owner/superuser)."
+    )
+    ip_update.add_argument("slug", help="Project slug.")
+    ip_update.add_argument("--name", default=None, help="Updated display name.")
+    ip_update.add_argument("--description", default=None, help="Updated description.")
+    ip_act = ip_update.add_mutually_exclusive_group()
+    ip_act.add_argument("--active", action="store_true", help="Mark project active.")
+    ip_act.add_argument("--inactive", action="store_true", help="Mark project inactive.")
+    ip_update.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    for action_name, action_help in (
+        ("activate", "Reactivate an archived project (owner/superuser)."),
+        ("deactivate", "Deactivate/archive a project (owner/superuser)."),
+    ):
+        p_act = inc_proj_sub.add_parser(action_name, help=action_help)
+        p_act.add_argument("slug", help="Project slug.")
+        p_act.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    inc_mem = incubator_sub.add_parser(
+        "member", help="Manage per-project RBAC memberships (maintainer+/owner/superuser)."
+    )
+    inc_mem_sub = inc_mem.add_subparsers(dest="member_command")
+    im_list = inc_mem_sub.add_parser("list", help="List members of a project.")
+    im_list.add_argument("project", help="Project slug.")
+    im_list.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    im_add = inc_mem_sub.add_parser("add", help="Assign or update a user's role on a project.")
+    im_add.add_argument("project", help="Project slug.")
+    im_add.add_argument("user", help="User ID (usr_*) or username.")
+    im_add.add_argument(
+        "--role",
+        choices=("owner", "maintainer", "developer", "viewer"),
+        required=True,
+        help="Project-scoped role to grant.",
+    )
+    im_add.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    im_rm = inc_mem_sub.add_parser("remove", help="Remove a user from a project.")
+    im_rm.add_argument("project", help="Project slug.")
+    im_rm.add_argument("user", help="User ID (usr_*) or username.")
+
+    inc_audit = incubator_sub.add_parser(
+        "audit", help="View recent Incubator auth & admin audit events (superuser)."
+    )
+    inc_audit.add_argument(
+        "--limit", type=int, default=50, help="Maximum audit events to fetch (default: 50)."
+    )
+    inc_audit.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    webhook_parser = subparsers.add_parser(
+        "webhook",
+        help="Manage project-scoped actionable webhooks on the Incubator server.",
+    )
+    webhook_sub = webhook_parser.add_subparsers(dest="webhook_command")
+
+    wh_add = webhook_sub.add_parser("add", help="Register a new project webhook.")
+    wh_add.add_argument("url", help="Target HTTP(S) webhook URL.")
+    wh_add.add_argument(
+        "--events",
+        default=None,
+        help="Comma-separated event filter (e.g. spec.regressed,spec.approved; empty = all).",
+    )
+    wh_add.add_argument(
+        "--format",
+        choices=("json", "slack", "discord", "teams"),
+        default="json",
+        help="Payload format preset (default: json).",
+    )
+    wh_add.add_argument(
+        "--template",
+        default=None,
+        metavar="PATH",
+        help="Optional local JSON or text/Markdown payload template file ({{token}} placeholders).",
+    )
+    wh_add.add_argument("--secret", default=None, help="Optional HMAC-SHA256 signing secret.")
+    wh_add.add_argument("--project", default=None, help="Override project slug.")
+
+    wh_del = webhook_sub.add_parser("delete", help="Delete a registered webhook.")
+    wh_del.add_argument("webhook_id", help="Webhook ID (e.g. whk_...).")
+    wh_del.add_argument("--project", default=None, help="Override project slug.")
+
+    wh_dlv = webhook_sub.add_parser("deliveries", help="List recent webhook delivery logs.")
+    wh_dlv.add_argument("webhook_id", help="Webhook ID (e.g. whk_...).")
+    wh_dlv.add_argument("--limit", type=int, default=20, help="Max deliveries to show (1-50).")
+    wh_dlv.add_argument("--project", default=None, help="Override project slug.")
+    wh_dlv.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    wh_list = webhook_sub.add_parser("list", help="List webhooks registered for the project.")
+    wh_list.add_argument("--project", default=None, help="Override project slug.")
+    wh_list.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    wh_test = webhook_sub.add_parser("test", help="Send a signed webhook.ping test delivery.")
+    wh_test.add_argument("webhook_id", help="Webhook ID (e.g. whk_...).")
+    wh_test.add_argument("--project", default=None, help="Override project slug.")
+
+    wh_toggle = webhook_sub.add_parser("toggle", help="Enable or disable a webhook.")
+    wh_toggle.add_argument("webhook_id", help="Webhook ID (e.g. whk_...).")
+    wh_toggle_grp = wh_toggle.add_mutually_exclusive_group(required=True)
+    wh_toggle_grp.add_argument("--enable", action="store_true", help="Enable the webhook.")
+    wh_toggle_grp.add_argument("--disable", action="store_true", help="Disable the webhook.")
+    wh_toggle.add_argument("--project", default=None, help="Override project slug.")
+
+    wh_upd = webhook_sub.add_parser(
+        "update",
+        help="Update a webhook's events, format, or custom payload template.",
+    )
+    wh_upd.add_argument("webhook_id", help="Webhook ID (e.g. whk_...).")
+    wh_upd.add_argument(
+        "--events",
+        default=None,
+        help="Comma-separated event filter (empty string clears filter to all events).",
+    )
+    wh_upd.add_argument(
+        "--format",
+        choices=("json", "slack", "discord", "teams"),
+        default=None,
+        help="Change payload format preset.",
+    )
+    wh_upd.add_argument(
+        "--template",
+        default=None,
+        metavar="PATH",
+        help="Upload a local JSON or text/Markdown payload template file.",
+    )
+    wh_upd.add_argument(
+        "--clear-template",
+        action="store_true",
+        help="Remove the custom template and revert to the built-in format preset.",
+    )
+    wh_upd.add_argument("--project", default=None, help="Override project slug.")
+
+    subparsers.add_parser(
+        "bootstrap",
+        help="Seed incubator counters and ledger rows from existing specs on disk.",
+    )
+
+    serve_parser = subparsers.add_parser(
+        "serve",
+        help="Start the FastAPI spechatch incubator server.",
+    )
+    serve_parser.add_argument("--host", default="127.0.0.1", help="Bind host (default 127.0.0.1).")
+    serve_parser.add_argument("--port", type=int, default=8787, help="Bind port (default 8787).")
+    serve_parser.add_argument("--reload", action="store_true", help="Enable auto-reload for dev.")
+    serve_parser.add_argument(
+        "--allow-insecure-open-mode",
+        action="store_true",
+        help="Explicitly allow binding a non-loopback host with SPECHATCH_AUTH_ENABLED=false.",
+    )
+
+    admin_parser = subparsers.add_parser(
+        "admin",
+        help="Incubator database administration commands (initial superuser setup).",
+    )
+    admin_sub = admin_parser.add_subparsers(dest="subcommand")
+    admin_init = admin_sub.add_parser(
+        "init",
+        help="One-time interactive creation of the initial superuser and human API key.",
+    )
+    admin_init.add_argument("--username", default=None, help="Superuser username (default prompt).")
+    admin_init.add_argument("--full-name", default=None, help="Superuser full name.")
+    admin_init.add_argument(
+        "--key-name",
+        default="initial-admin-key",
+        help="Label for the initial human API key.",
+    )
+    admin_reset = admin_sub.add_parser(
+        "reset-password",
+        help="Reset a user's password directly in the DB and optionally rotate their API keys.",
+    )
+    admin_reset.add_argument("username", help="Username to reset.")
+    admin_reset.add_argument(
+        "--rotate-key",
+        action="store_true",
+        help="Revoke all existing API keys for this user and mint a fresh one-time key.",
+    )
+    admin_reset.add_argument(
+        "--key-name",
+        default="rotated-admin-key",
+        help="Label for the newly rotated API key.",
+    )
+    admin_transfer = admin_sub.add_parser(
+        "transfer-superuser",
+        help="Deactivate a departing superuser (revoking all keys) and promote/create a replacement.",
+    )
+    admin_transfer.add_argument(
+        "--from", dest="from_user", required=True, help="Departing superuser username."
+    )
+    admin_transfer.add_argument(
+        "--to", dest="to_user", required=True, help="Replacement superuser username."
+    )
+    admin_transfer.add_argument(
+        "--full-name", default=None, help="Full name if creating a brand-new replacement user."
+    )
+    admin_transfer.add_argument(
+        "--key-name",
+        default="transferred-admin-key",
+        help="Label for the replacement superuser's new API key.",
+    )
+
+    approve_parser = subparsers.add_parser(
+        "approve",
+        help="Record a human checkpoint approval for a spec phase on the incubator.",
+    )
+    approve_parser.add_argument("spec_id", help="Spec ID to approve.")
+    approve_parser.add_argument(
+        "--phase",
+        required=True,
+        choices=["specify", "clarify", "plan", "tasks", "implement"],
+        help="SDD lifecycle phase being approved.",
+    )
+    approve_parser.add_argument("--comment", default=None, help="Optional reviewer note.")
+
+    revise_parser = subparsers.add_parser(
+        "revise",
+        help="Open a new living revision with a Change Delta for an existing spec.",
+    )
+    revise_parser.add_argument("spec_id", help="Spec ID to revise.")
+    revise_parser.add_argument("--summary", required=True, help="Revision summary.")
+    revise_parser.add_argument("--added", action="append", default=None, help="Added requirement.")
+    revise_parser.add_argument(
+        "--modified", action="append", default=None, help="Modified requirement."
+    )
+    revise_parser.add_argument(
+        "--removed", action="append", default=None, help="Removed requirement."
+    )
+    revise_parser.add_argument(
+        "--no-local-delta",
+        action="store_true",
+        help="Do not append the Change Delta section to the local markdown file.",
+    )
+
+    claim_parser = subparsers.add_parser(
+        "claim",
+        help="Acquire, renew, or release a soft advisory TTL lease on a spec.",
+    )
+    claim_parser.add_argument("spec_id", help="Spec ID to claim or release.")
+    claim_parser.add_argument(
+        "--ttl", type=int, default=1800, help="Lease TTL in seconds (default 1800)."
+    )
+    claim_parser.add_argument(
+        "--force", action="store_true", help="Override an existing active lease."
+    )
+    claim_parser.add_argument(
+        "--release", action="store_true", help="Release the active lease on this spec."
+    )
+
+    epic_parser = subparsers.add_parser(
+        "epic",
+        help="Inspect epic roll-up progress and unblocked child specs.",
+    )
+    epic_sub = epic_parser.add_subparsers(dest="subcommand")
+    epic_st = epic_sub.add_parser("status", help="Show dynamic progress roll-up for an epic.")
+    epic_st.add_argument("epic_id", help="Epic ID (e.g. E-0001).")
+    epic_nx = epic_sub.add_parser("next", help="List unblocked, unleased child specs ready next.")
+    epic_nx.add_argument("epic_id", help="Epic ID (e.g. E-0001).")
+
+    ctx_parser = subparsers.add_parser(
+        "context",
+        help="Fetch project orientation context (active specs, leases, epic/upstream deps).",
+    )
+    ctx_parser.add_argument("--spec", dest="spec_id", default=None, help="Optional focus spec ID.")
+    ctx_parser.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    subparsers.add_parser(
+        "sync",
+        help="Reconcile offline DRAFT-* specs with the incubator and allocate sequential IDs.",
+    )
+
+    test_parser = subparsers.add_parser(
+        "test",
+        help="Validate spec frontmatter, artifacts, Clarify markers, and linked tests.",
+    )
+    test_parser.add_argument(
+        "spec_id",
+        nargs="?",
+        default=None,
+        help="Optional spec ID to validate (defaults to all specs).",
+    )
+    test_parser.add_argument(
+        "--run-linked",
+        action="store_true",
+        help="Also execute linked test commands declared in spec frontmatter.",
+    )
+    test_parser.add_argument(
+        "--junit",
+        action="append",
+        default=None,
+        help="JUnit XML file path or glob to ingest (use with 'spechatch test ingest').",
+    )
+    test_parser.add_argument("--commit", default=None, help="Git commit SHA for JUnit ingest.")
+    test_parser.add_argument("--branch", default=None, help="Git branch name for JUnit ingest.")
+    test_parser.add_argument(
+        "--runner",
+        default=None,
+        help="Optional configured test runner name to execute (use with 'spechatch test run').",
+    )
+    test_sync_group = test_parser.add_mutually_exclusive_group()
+    test_sync_group.add_argument(
+        "--remote",
+        action="store_true",
+        help="Push JUnit attribution results to the incubator server.",
+    )
+    test_sync_group.add_argument(
+        "--local",
+        dest="local_only",
+        action="store_true",
+        help="Skip remote test ingest even when SPECHATCH_INCUBATOR_AUTO_SYNC=true.",
+    )
+
+    roadmap_parser = subparsers.add_parser(
+        "roadmap",
+        help="Render or diff the deterministic roadmap file from specs on disk.",
+    )
+    roadmap_sub = roadmap_parser.add_subparsers(dest="subcommand")
+    rm_sync = roadmap_sub.add_parser("sync", help="Write deterministic roadmap file.")
+    rm_sync.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Preview roadmap diff without writing to disk.",
+    )
+    rm_sync_group = rm_sync.add_mutually_exclusive_group()
+    rm_sync_group.add_argument(
+        "--remote",
+        action="store_true",
+        help="Also upsert all local specs to the incubator database ledger.",
+    )
+    rm_sync_group.add_argument(
+        "--local",
+        dest="local_only",
+        action="store_true",
+        help="Update local ROADMAP.md only, even when SPECHATCH_INCUBATOR_AUTO_SYNC=true.",
+    )
+    roadmap_sub.add_parser("diff", help="Check for drift between disk specs and roadmap file.")
+
+    secret_parser = subparsers.add_parser(
+        "secret",
+        help="Manage local (.spechatch/.env) and global (~/.config/spechatch/.env) secrets.",
+    )
+    secret_sub = secret_parser.add_subparsers(dest="subcommand")
+
+    for sub_name, sub_help in (
+        ("put", "Create or update a secret key (prompts securely if value omitted)."),
+        ("edit", "Update an existing secret key (fails if missing)."),
+    ):
+        p = secret_sub.add_parser(sub_name, help=sub_help)
+        p.add_argument("key", help="Secret key name (e.g. API_KEY or SPECHATCH_API_KEY).")
+        p.add_argument("value", nargs="?", default=None, help="Secret value (omit to prompt).")
+        p.add_argument(
+            "--local",
+            action="store_true",
+            help="Store in repo-local .spechatch/.env instead of ~/.config/spechatch/.env.",
+        )
+        p.add_argument(
+            "--shared",
+            action="store_true",
+            help="Store as unprefixed shared SPECHATCH_<KEY> instead of using secret_prefix.",
+        )
+
+    sec_del = secret_sub.add_parser("delete", help="Remove a secret key from the store.")
+    sec_del.add_argument("key", help="Secret key name to delete.")
+    sec_del.add_argument(
+        "--local",
+        action="store_true",
+        help="Delete from repo-local .spechatch/.env instead of ~/.config/spechatch/.env.",
+    )
+    sec_del.add_argument(
+        "--shared",
+        action="store_true",
+        help="Delete unprefixed shared SPECHATCH_<KEY> instead of using secret_prefix.",
+    )
+
+    sec_get = secret_sub.add_parser("get", help="Display a stored secret (masked by default).")
+    sec_get.add_argument("key", help="Secret key name.")
+    sec_get_scope = sec_get.add_mutually_exclusive_group()
+    sec_get_scope.add_argument("--local", action="store_true", help="Read repo-local store only.")
+    sec_get_scope.add_argument(
+        "--global",
+        dest="global_only",
+        action="store_true",
+        help="Read user-global store only.",
+    )
+    sec_get.add_argument(
+        "--shared",
+        action="store_true",
+        help="Read unprefixed shared SPECHATCH_<KEY> instead of using secret_prefix.",
+    )
+    sec_get.add_argument("--reveal", action="store_true", help="Print plaintext value.")
+
+    sec_list = secret_sub.add_parser("list", help="List stored secrets (masked by default).")
+    sec_list_scope = sec_list.add_mutually_exclusive_group()
+    sec_list_scope.add_argument("--local", action="store_true", help="List repo-local store only.")
+    sec_list_scope.add_argument(
+        "--global",
+        dest="global_only",
+        action="store_true",
+        help="List user-global store only.",
+    )
+    sec_list.add_argument("--reveal", action="store_true", help="Print plaintext values.")
+
+    _attach_command_descriptions(parser)
+    _sort_subparsers_alphabetically(parser)
+    return parser
+
+
+def _attach_command_descriptions(parser: argparse.ArgumentParser) -> None:
+    """Attach rich descriptions from COMMAND_DOCS to every top-level subparser for `--help`."""
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction) and isinstance(action.choices, dict):
+            for cmd_name, sub_parser in action.choices.items():
+                if isinstance(sub_parser, argparse.ArgumentParser) and cmd_name in COMMAND_DOCS:
+                    if not sub_parser.description:
+                        sub_parser.description = COMMAND_DOCS[cmd_name].description
+
+
+def _sort_subparsers_alphabetically(parser: argparse.ArgumentParser) -> None:
+    """Sort argparse subcommands alphabetically in both usage choices and help listings."""
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            if isinstance(action.choices, dict):
+                sorted_choices = dict(sorted(action.choices.items(), key=lambda kv: kv[0]))
+                action.choices = sorted_choices
+                action._name_parser_map = sorted_choices
+            action._choices_actions.sort(key=lambda item: item.dest)
+            for sub in action.choices.values():
+                if isinstance(sub, argparse.ArgumentParser):
+                    _sort_subparsers_alphabetically(sub)
+
+
+def run_cli(
+    argv: Sequence[str] | None = None,
+    *,
+    cwd: Path | None = None,
+    global_env: Path | None = None,
+) -> int:
+    """Execute the spechatch CLI and return an exit status code."""
+    parser = build_parser()
+    args = parser.parse_args(list(argv) if argv is not None else None)
+    work_dir = (cwd or Path.cwd()).resolve()
+
+    if args.command == "init":
+        return _cmd_init(args, work_dir, global_env=global_env)
+    if args.command == "man":
+        return _cmd_man(args, parser)
+    if args.command == "completion":
+        return _cmd_completion(args, parser)
+    if args.command == "doctor":
+        return _cmd_doctor(args, work_dir, global_env=global_env)
+    if args.command == "mcp":
+        return _cmd_mcp(args, work_dir, global_env=global_env)
+    if args.command in ("healthcheck", "ping"):
+        return _cmd_healthcheck(args, work_dir, global_env=global_env)
+    if args.command == "constitute":
+        return _cmd_constitute(args, work_dir, global_env=global_env)
+    if args.command == "create":
+        return _cmd_create(args, work_dir, global_env=global_env)
+    if args.command in ("skills", "rules", "agents"):
+        return _cmd_agent_group(args.command, args, work_dir)
+    if args.command == "new":
+        return _cmd_new(args, work_dir, global_env=global_env)
+    if args.command == "promote":
+        return _cmd_promote(args, work_dir, global_env=global_env)
+    if args.command == "step":
+        return _cmd_step(args, work_dir, global_env=global_env)
+    if args.command == "install-hooks":
+        return _cmd_install_hooks(args, work_dir)
+    if args.command == "verify":
+        return _cmd_verify(args, work_dir, global_env=global_env)
+    if args.command == "version":
+        return _cmd_version(args, work_dir, global_env=global_env)
+    if args.command == "incubator":
+        return _cmd_incubator(args, work_dir, global_env=global_env)
+    if args.command == "changelog":
+        return _cmd_changelog(args, work_dir)
+    if args.command == "resolve":
+        return _cmd_resolve(args, work_dir, global_env=global_env)
+    if args.command == "bootstrap":
+        return _cmd_bootstrap(args, work_dir, global_env=global_env)
+    if args.command == "serve":
+        return _cmd_serve(args)
+    if args.command == "admin":
+        return _cmd_admin(args)
+    if args.command == "approve":
+        return _cmd_approve(args, work_dir, global_env=global_env)
+    if args.command == "revise":
+        return _cmd_revise(args, work_dir, global_env=global_env)
+    if args.command == "claim":
+        return _cmd_claim(args, work_dir, global_env=global_env)
+    if args.command == "epic":
+        return _cmd_epic(args, work_dir, global_env=global_env)
+    if args.command == "context":
+        return _cmd_context(args, work_dir, global_env=global_env)
+    if args.command == "sync":
+        return _cmd_sync(args, work_dir, global_env=global_env)
+    if args.command == "test":
+        return _cmd_test(args, work_dir, global_env=global_env)
+    if args.command == "roadmap":
+        return _cmd_roadmap(args, work_dir, global_env=global_env)
+    if args.command == "secret":
+        return _cmd_secret(args, work_dir, global_env=global_env)
+    if args.command == "webhook":
+        return _cmd_webhook(args, work_dir, global_env=global_env)
+
+    parser.print_help()
+    return 0
+
+
+_ORIGINAL_STDOUT_ENCODING: str | None = None
+
+
+def configure_windows_stdio(*, is_windows: bool | None = None) -> str | None:
+    """Safely reconfigure stdout/stderr to UTF-8 on Windows while preserving original encoding."""
+    global _ORIGINAL_STDOUT_ENCODING
+    if _ORIGINAL_STDOUT_ENCODING is None:
+        _ORIGINAL_STDOUT_ENCODING = getattr(sys.stdout, "encoding", None)
+    windows = (os.name == "nt") if is_windows is None else is_windows
+    if not windows:
+        return _ORIGINAL_STDOUT_ENCODING
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            try:
+                reconfigure(encoding="utf-8", errors="replace")
+            except (AttributeError, ValueError, OSError):
+                pass
+    return _ORIGINAL_STDOUT_ENCODING
+
+
+def main() -> None:
+    """Console script entrypoint."""
+    configure_windows_stdio()
+    raise SystemExit(run_cli())

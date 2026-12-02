@@ -1,0 +1,94 @@
+# SPECS-ROADMAP
+
+<!-- managed-by: spechatch -->
+
+## Epics
+
+| ID | Title | Progress | Status | Version | Updated |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `E-0001` | [Multi-Project Incubator Server, Auth, and Local Secrets](epics/E-0001-multi-project-incubator-server-auth-and-local-secrets/EPIC.md) | 4/4 done | `done` | `0.8.0` | 2026-11-27 16:51 |
+| `E-0002` | [Executable Hooks, Staged Verification, Drift Guard, CI Regression Attribution, and Webhooks](epics/E-0002-executable-hooks-staged-verification-drift-guard-ci-regressi/EPIC.md) | 3/3 done | `done` | `0.11.0` | 2026-11-28 10:53 |
+
+## Specs
+
+| ID | Title | Status | Epic | Version | Tasks | Updated |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `000001` | [Core Settings, Project Config Schema, Repo Scanner, and Init/Constitute CLI](000001-core-config-and-init/specification.md) | `done` | - | `0.2.0` | 6/6 | 2026-11-27 14:09 |
+| `000002` | [Bundled Agent Skills, Rule Packs, and Cursor Sync CLI (`spechatch skills` & `spechatch rules`)](000002-skills-and-rules-sync/specification.md) | `done` | - | `0.3.0` | 5/5 | 2026-11-27 14:26 |
+| `000003` | [Built-In Spec Templates, `spechatch new`, Validator (`spechatch test`), and Roadmap (`sync` / `diff`)](000003-templates-new-test-roadmap/specification.md) | `done` | - | `0.4.0` | 6/6 | 2026-11-27 14:49 |
+| `000004` | [Local Secret Management CLI and Multi-Env Settings](000004-local-secret-management-cli-and-multi-env-settings/specification.md) | `done` | `E-0001` | `0.5.0` | 5/5 | 2026-11-27 15:22 |
+| `000005` | [Incubator Database, Auth, Projects, Memberships, and API Keys](000005-incubator-database-auth-projects-memberships-and-api-keys/specification.md) | `done` | `E-0001` | `0.6.0` | 5/5 | 2026-11-27 15:41 |
+| `000006` | [Incubator Core Ledger API, Atomic IDs, Client, Serve, and Neon Dockerfile](000006-incubator-core-ledger-api-atomic-ids-client-serve-and-neon-d/specification.md) | `done` | `E-0001` | `0.7.0` | 5/5 | 2026-11-27 16:22 |
+| `000007` | [Human Checkpoints, Living Revisions, Soft Leases, Epics DAG, Context, SSE, and Offline Sync](000007-human-checkpoints-living-revisions-soft-leases-epics-dag-con/specification.md) | `done` | `E-0001` | `0.8.0` | 4/4 | 2026-11-27 16:51 |
+| `000008` | [Executable Hook Runner, Task Step Sync, and Git Hook Installer](000008-executable-hook-runner-task-step-sync-and-git-hook-installer/specification.md) | `done` | `E-0002` | `0.9.0` | 4/4 | 2026-11-28 10:15 |
+| `000009` | [Staged Verification and Spec-Implementation Drift Guard](000009-staged-verification-and-spec-implementation-drift-guard/specification.md) | `done` | `E-0002` | `0.10.0` | 4/4 | 2026-11-28 10:33 |
+| `000010` | [JUnit CI Regression Attribution and Filtered Actionable Webhooks](000010-junit-ci-regression-attribution-and-filtered-actionable-webh/specification.md) | `done` | `E-0002` | `0.11.0` | 4/4 | 2026-11-28 10:53 |
+| `000011` | [Comprehensive README Documentation and Environment Reference](000011-comprehensive-readme-documentation-and-environment-reference/specification.md) | `done` | - | `0.11.1` | 3/3 | 2026-11-28 11:02 |
+| `000012` | [Incubator Security Hardening, Interactive Superuser Setup, and DB-Backed Project Settings](000012-incubator-security-hardening-interactive-superuser-setup-and/specification.md) | `done` | - | `0.12.0` | 4/4 | 2026-11-28 12:37 |
+| `000013` | [Create Blueprint Scaffolding Command](000013-create-blueprint-scaffolding-command/specification.md) | `done` | - | `0.13.0` | 3/3 | 2026-11-28 13:36 |
+| `000014` | [Unified Safe Markdown Template Overrides for Specs and Constitution](000014-unified-safe-markdown-template-overrides-for-specs-and-const/specification.md) | `done` | - | `0.14.0` | 3/3 | 2026-11-28 13:51 |
+| `000015` | [Unified Test Runner and Remote Health Ingest Command](000015-unified-test-runner-and-remote-health-ingest-command/specification.md) | `done` | - | `0.15.0` | 3/3 | 2026-11-28 14:12 |
+| `000016` | [Multi-Lingual Support for Generated Templates and Roadmap](000016-multi-lingual-support-for-generated-templates-and-roadmap/specification.md) | `done` | - | `0.16.0` | 4/4 | 2026-11-29 08:19 |
+| `000017` | [Grouped CLI Help and Unix Man Page Generator](000017-grouped-cli-help-and-unix-man-page-generator/specification.md) | `done` | - | `0.17.0` | 4/4 | 2026-11-30 10:16 |
+| `000018` | [Native MCP Server and Claude Code and Codex Agent Targets](000018-native-mcp-server-and-claude-code-and-codex-agent-targets/specification.md) | `done` | - | `0.18.0` | 4/4 | 2026-11-30 10:48 |
+| `000019` | [Configurable Default Author Handle (SPECHATCH_AUTHOR)](000019-configurable-default-author-handle-spechatch-author/specification.md) | `done` | - | `0.19.0` | 3/3 | 2026-11-30 11:11 |
+| `000020` | [Incubator Healthcheck and Database Ping Command](000020-incubator-healthcheck-and-database-ping-command/specification.md) | `done` | - | `0.20.0` | 3/3 | 2026-11-30 11:54 |
+| `000021` | [MCP Incubator Auto-Sync Setting (SPECHATCH_INCUBATOR_AUTO_SYNC)](000021-mcp-incubator-auto-sync-setting-spechatch-incubator-auto-syn/specification.md) | `done` | - | `0.21.0` | 3/3 | 2026-11-30 12:07 |
+| `000022` | [Trim Secret Values on Write](000022-trim-secret-values-on-write/specification.md) | `done` | - | `0.21.1` | 2/2 | 2026-11-30 12:28 |
+| `000023` | [MySQL and MariaDB Database Support for Incubator](000023-mysql-and-mariadb-database-support-for-incubator/specification.md) | `done` | - | `0.22.0` | 3/3 | 2026-11-30 13:26 |
+| `000024` | [Add spechatch_test_run Tool to Native MCP Server](000024-add-spechatch-test-run-tool-to-native-mcp-server/specification.md) | `done` | - | `0.23.0` | 2/2 | 2026-11-30 13:32 |
+| `000025` | [Makefile Shortcuts and Automatic Makefile Generator (spechatch create makefile)](000025-makefile-shortcuts-and-automatic-makefile-generator-spechatc/specification.md) | `done` | - | `0.24.0` | 3/3 | 2026-11-30 13:50 |
+| `000026` | [Rich CLI Descriptions and Comprehensive Unix Man Page Documentation](000026-rich-cli-descriptions-and-comprehensive-unix-man-page-docume/specification.md) | `done` | - | `0.25.0` | 3/3 | 2026-11-30 14:09 |
+| `000027` | [Shell Autocompletion for Zsh, Bash, and Fish](000027-shell-autocompletion-for-zsh-bash-and-fish/specification.md) | `done` | - | `0.26.0` | 5/5 | 2026-11-30 14:44 |
+| `000028` | [Promote Brainstorm and Nice-to-Have Specs](000028-promote-brainstorm-and-nice-to-have-specs/specification.md) | `done` | - | `0.27.0` | 5/5 | 2026-11-30 15:16 |
+| `000029` | [Out-of-the-Box Optional Skills and Rules Catalog](000029-out-of-the-box-optional-skills-and-rules-strategy/specification.md) | `done` | - | `0.28.0` | 6/6 | 2026-11-30 15:48 |
+| `000030` | [Doctor Diagnostics and CLI Incubator Auto-Sync](000030-doctor-diagnostics-and-cli-incubator-auto-sync/specification.md) | `done` | - | `0.29.0` | 5/5 | 2026-12-01 08:49 |
+| `000031` | [Tier 3 Custom and Team-Owned Agent Packs](000031-tier-3-custom-and-team-owned-agent-packs/specification.md) | `done` | - | `0.30.0` | 6/6 | 2026-12-01 09:09 |
+| `000032` | [Native VS Code and GitHub Copilot Agent Sync Target](000032-native-vs-code-and-github-copilot-agent-sync-target/specification.md) | `done` | - | `0.31.0` | 3/3 | 2026-12-01 09:47 |
+| `000033` | [Bundled SemVer Versioning Skill and Script Rename](000033-bundled-semver-versioning-skill-and-script-rename/specification.md) | `done` | - | `0.32.0` | 4/4 | 2026-12-01 10:06 |
+| `000034` | [Bundled Acceptance Criteria Rule Pack](000034-bundled-acceptance-criteria-rule-pack/specification.md) | `done` | - | `0.33.0` | 4/4 | 2026-12-01 11:13 |
+| `000035` | [First-Class Windows and PowerShell Support](000035-first-class-windows-and-powershell-support/specification.md) | `done` | - | `0.34.0` | 6/6 | 2026-12-01 11:44 |
+| `000036` | [Completing Actionable Webhooks and CLI Management](000036-completing-actionable-webhooks-and-cli-management/specification.md) | `done` | - | `0.35.0` | 5/5 | 2026-12-01 14:02 |
+| `000037` | [Deterministic Spec and Roadmap Conflict Resolution (resolve)](000037-deterministic-spec-and-roadmap-conflict-resolution-resolve/specification.md) | `done` | - | `0.36.0` | 3/3 | 2026-12-01 14:47 |
+| `000038` | [Rich Webhook Notifications and Local Payload Templates](000038-rich-webhook-notifications-and-local-payload-templates/specification.md) | `done` | - | `0.37.0` | 4/4 | 2026-12-01 15:13 |
+| `000039` | [Multi-OS GitHub Actions CI, Release Workflow, and OSS Metadata](000039-multi-os-github-actions-ci-release-workflow-and-oss-metadata/specification.md) | `done` | - | `0.38.0` | 3/3 | 2026-12-01 15:38 |
+| `000040` | [Changelog Generator (spechatch changelog) and Node 24 CI Actions Upgrade](000040-changelog-generator-spechatch-changelog-and-node-24-ci-actio/specification.md) | `done` | - | `0.39.0` | 3/3 | 2026-12-01 16:05 |
+| `000041` | [PyPI OIDC Trusted Publishing and Automated Changelog Release Notes](000041-pypi-oidc-trusted-publishing-and-automated-changelog-release/specification.md) | `done` | - | `0.40.0` | 2/2 | 2026-12-01 16:43 |
+| `000042` | [Modernize Incubator Dockerfile and Add .dockerignore](000042-modernize-incubator-dockerfile-and-add-dockerignore/specification.md) | `done` | - | `0.41.0` | 2/2 | 2026-12-01 16:58 |
+| `000043` | [Bundle Alembic Migrations in Wheel and Add spechatch incubator init](000043-bundle-alembic-migrations-in-wheel-and-add-spechatch-incubat/specification.md) | `done` | - | `0.42.0` | 3/3 | 2026-12-02 10:40 |
+| `000044` | [Bundled Clean Code, Design Patterns Rule Packs, and Architecture Design Skill](000044-bundled-clean-code-design-patterns-rule-packs-and-architectu/specification.md) | `done` | - | `0.43.0` | 3/3 | 2026-12-02 11:17 |
+| `000045` | [Built-In Multi-Manifest Version Manager (spechatch version) with SemVer and CalVer](000045-built-in-multi-manifest-version-manager-spechatch-version-wi/specification.md) | `done` | - | `0.44.0` | 3/3 | 2026-12-02 11:55 |
+| `000046` | [Incubator-Backed Atomic Project Versioning and version.bumped Webhooks](000046-incubator-backed-atomic-project-versioning-and-version-bumpe/specification.md) | `done` | - | `0.45.0` | 3/3 | 2026-12-02 12:44 |
+| `000047` | [Incubator Management CLI (user, key, project, member, audit) and PATCH Endpoints](000047-incubator-management-cli-user-key-project-member-audit-and-p/specification.md) | `done` | - | `0.46.0` | 3/3 | 2026-12-02 13:17 |
+| `000048` | [Step-by-Step Documentation Guides Suite with Annotated Screenshots](000048-step-by-step-documentation-guides-suite-with-annotated-scree/specification.md) | `done` | - | `0.47.0` | 3/3 | 2026-12-02 14:55 |
+
+## Bugfixes
+
+| ID | Title | Status | Version | Updated |
+| :--- | :--- | :--- | :--- | :--- |
+| `BUG-0001` | [Replace roadmap milestone with version and include time in timestamps](bugfixes/BUG-0001-replace-roadmap-milestone-with-version-and-include-time-in-t.md) | `done` | `0.4.1` | 2026-11-27 14:58 |
+| `BUG-0002` | [Group roadmap by kind and remove duplicate epic rows](bugfixes/BUG-0002-group-roadmap-by-kind-and-remove-duplicate-epic-rows.md) | `done` | `0.5.1` | 2026-11-27 15:31 |
+| `BUG-0003` | [Expose HTTPBearer security scheme in OpenAPI for Swagger UI Authorize button](bugfixes/BUG-0003-expose-httpbearer-security-scheme-in-openapi-for-swagger-ui.md) | `done` | `0.12.2` | 2026-11-28 13:18 |
+| `BUG-0004` | [Default BS- and NTH- prefixes for brainstorm and nice-to-have counters](bugfixes/BUG-0004-default-bs-and-nth-prefixes-for-brainstorm-and-nice-to-have.md) | `done` | `0.26.1` | 2026-11-30 15:04 |
+| `BUG-0005` | [Prevent Incubator counter lag and duplicate ID allocation](bugfixes/BUG-0005-prevent-incubator-counter-lag-and-duplicate-id-allocation.md) | `done` | `0.32.3` | 2026-12-01 11:04 |
+| `BUG-0006` | [Fix Windows CI path normalization in roadmap sync and MCP test_run test](bugfixes/BUG-0006-fix-windows-ci-path-normalization-in-roadmap-sync-and-mcp-te.md) | `done` | `0.38.1` | 2026-12-01 15:48 |
+| `BUG-0007` | [Pin astral-sh/setup-uv to v10.4.0 in GitHub Actions workflows](bugfixes/BUG-0007-pin-astral-sh-setup-uv-to-v10-4-0-in-github-actions-workflow.md) | `done` | `0.39.1` | 2026-12-01 16:24 |
+
+## Hotfixes
+
+| ID | Title | Status | Version | Updated |
+| :--- | :--- | :--- | :--- | :--- |
+| `HF-0001` | [Add project secret_prefix for multi-project global secrets](hotfixes/HF-0001-add-project-secret-prefix-for-multi-project-global-secrets.md) | `done` | `0.6.1` | 2026-11-27 15:56 |
+| `HF-0002` | [Add automatic .gitignore inside global and local spechatch secret directories](hotfixes/HF-0002-add-automatic-gitignore-inside-global-and-local-spechatch-se.md) | `done` | `0.12.1` | 2026-11-28 12:59 |
+| `HF-0003` | [Add --remote flag to spechatch roadmap sync to upsert specs to incubator DB](hotfixes/HF-0003-add-remote-flag-to-spechatch-roadmap-sync-to-upsert-specs-to.md) | `done` | `0.14.1` | 2026-11-28 13:59 |
+| `HF-0004` | [Sort CLI commands and subcommands alphabetically in help output](hotfixes/HF-0004-sort-cli-commands-and-subcommands-alphabetically-in-help-out.md) | `done` | `0.15.1` | 2026-11-28 14:23 |
+| `HF-0005` | [Refresh README sections, sync TOC, and remove redundant Roadmap section](hotfixes/HF-0005-refresh-readme-sections-sync-toc-and-remove-redundant-roadma.md) | `done` | `0.30.1` | 2026-12-01 09:24 |
+
+## Brainstorms
+
+| ID | Title | Status | Updated |
+| :--- | :--- | :--- | :--- |
+| `BS-0001` | [Out-of-the-Box Optional Skills and Rules Strategy](brainstorms/BS-0001-out-of-the-box-optional-skills-and-rules-strategy.md) | `done` | 2026-11-30 15:22 |
+| `BS-0002` | [First-Class Windows and PowerShell Support](brainstorms/BS-0002-first-class-windows-and-powershell-support.md) | `done` | 2026-12-01 11:22 |
+| `BS-0003` | [Completing Actionable Webhooks and CLI Management](brainstorms/BS-0003-completing-actionable-webhooks-and-cli-management.md) | `done` | 2026-12-01 13:22 |
+| `BS-0004` | [User Emails and Per-Project Notification Preferences](brainstorms/BS-0004-user-emails-and-per-project-notification-preferences.md) | `deferred` | 2026-12-01 14:15 |
