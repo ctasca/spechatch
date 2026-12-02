@@ -40,6 +40,8 @@ from spechatch.incubator.models import (
     ProjectMemberView,
     ProjectSettings,
     ProjectView,
+    UpdateProjectRequest,
+    UpdateUserRequest,
     User,
     UserView,
 )
@@ -193,6 +195,64 @@ def list_users(
     """List all user accounts (superuser only)."""
     users = session.exec(select(User).order_by(col(User.created_at))).all()
     return [_to_user_view(u) for u in users]
+
+
+@router.patch("/users/{user_id}", response_model=UserView)
+def update_user(
+    user_id: str,
+    payload: UpdateUserRequest,
+    request: Request,
+    session: SessionDep,
+    principal: Annotated[Principal, Depends(require_scopes(USERS_MANAGE))],
+) -> UserView:
+    """Update a user's full_name, role, or active status (superuser only)."""
+    user = session.get(User, user_id)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"User '{user_id}' not found.",
+        )
+
+    removing_superuser = (
+        user.role == ROLE_SUPERUSER
+        and user.is_active
+        and (
+            (payload.is_active is False)
+            or (payload.role is not None and payload.role != ROLE_SUPERUSER)
+        )
+    )
+    if removing_superuser:
+        active_superusers = session.exec(
+            select(User).where(User.role == ROLE_SUPERUSER, User.is_active == True)  # noqa: E712
+        ).all()
+        if len(active_superusers) <= 1:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Cannot demote or deactivate the last remaining active superuser.",
+            )
+
+    if payload.full_name is not None:
+        user.full_name = payload.full_name
+    if payload.role is not None:
+        user.role = payload.role
+    if payload.is_active is not None:
+        user.is_active = payload.is_active
+
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+
+    record_auth_audit_event(
+        session,
+        actor_id=principal.id,
+        actor_role=principal.role,
+        auth_method=principal.auth_method,
+        action="user.update",
+        resource=f"user:{user.id}",
+        ip=client_ip(request),
+        status_code=status.HTTP_200_OK,
+    )
+    return _to_user_view(user)
 
 
 @router.post(
@@ -379,6 +439,42 @@ def get_project(
 ) -> ProjectView:
     """Get a single project (requires at least `viewer` role or superuser)."""
     project = assert_project_access(session, principal, slug, min_role="viewer")
+    return _to_project_view(project)
+
+
+@router.patch("/projects/{slug}", response_model=ProjectView)
+def update_project(
+    slug: str,
+    payload: UpdateProjectRequest,
+    request: Request,
+    session: SessionDep,
+    principal: PrincipalDep,
+) -> ProjectView:
+    """Update a project's name, description, or active status (project owner or superuser)."""
+    project = assert_project_access(
+        session, principal, slug, min_role="owner", allow_inactive=True
+    )
+    if payload.name is not None:
+        project.name = payload.name
+    if payload.description is not None:
+        project.description = payload.description
+    if payload.is_active is not None:
+        project.is_active = payload.is_active
+
+    session.add(project)
+    session.commit()
+    session.refresh(project)
+
+    record_auth_audit_event(
+        session,
+        actor_id=principal.id,
+        actor_role=principal.role,
+        auth_method=principal.auth_method,
+        action="project.update",
+        resource=f"project:{project.slug}",
+        ip=client_ip(request),
+        status_code=status.HTTP_200_OK,
+    )
     return _to_project_view(project)
 
 

@@ -2,11 +2,11 @@
   <img src="media/spechatch-logo.svg" alt="spechatch — Spec-Driven Incubator" width="340" />
 </p>
 
-![Version](https://img.shields.io/badge/version-0.45.0-6366f1)
+![Version](https://img.shields.io/badge/version-0.46.0-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
-![Tests](https://img.shields.io/badge/tests-232%20passed-22c55e)
+![Tests](https://img.shields.io/badge/tests-233%20passed-22c55e)
 [![Code style: ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Type checked: mypy](https://img.shields.io/badge/type--checked-mypy-blue?logo=python&logoColor=white)](https://mypy-lang.org/)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
@@ -14,7 +14,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-incubator-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 ![Databases](https://img.shields.io/badge/DB-Postgres%20%7C%20MySQL%20%7C%20SQLite-336791)
 ![Locales](https://img.shields.io/badge/locales-5%20languages-8b5cf6)
-![Specs](https://img.shields.io/badge/specs-64%20verified-10b981)
+![Specs](https://img.shields.io/badge/specs-65%20verified-10b981)
 
 **Spec-Driven Development (SDD) CLI, Native MCP Server & Multi-Project Incubator Server** for human + AI agent teams.
 
@@ -565,15 +565,15 @@ Manage `0600`-permissioned secrets without editing `.env` files by hand or leaki
 
 ### Incubator Server & Coordination
 
-#### `spechatch incubator init`
-Generate a self-contained, PyPI-based `Dockerfile` (with non-root `USER spechatch`, `[incubator,mysql]` drivers, and `/health` `HEALTHCHECK`) and `.dockerignore` so you can deploy the Incubator container without cloning the `spechatch` repository.
+#### `spechatch incubator <init | user | key | project | member | audit>`
+Scaffold Docker deployment files and manage multi-project Incubator users, API keys, projects, per-project RBAC memberships, and audit logs from the CLI (no raw `curl` needed):
 
-| Option | Description |
-| :--- | :--- |
-| `--path DIR` | Target directory for generated files (default: current directory `.`). |
-| `--filename NAME` | Dockerfile filename (default: `Dockerfile`, e.g. `Dockerfile.spechatch`). Exits `1` with a detailed error if the target file already exists without `--force`. |
-| `--version VER` | Pin `spechatch` PyPI version in the Dockerfile (default: installed version; pass `latest` for unpinned). |
-| `--force` | Overwrite existing Dockerfile and `.dockerignore` if present. |
+- `spechatch incubator init [--path DIR] [--filename NAME] [--version VER] [--force]` — Generate a PyPI-based `Dockerfile` (with non-root `USER spechatch`, `[incubator,mysql]` drivers, and `/api/spechatch/v1/health` `HEALTHCHECK`) and `.dockerignore`.
+- `spechatch incubator user <create|list|update|activate|deactivate>` — Manage user accounts (`superuser` only; blocks deactivating/demoting the last active superuser).
+- `spechatch incubator key <create|list|revoke>` — Mint (`human`/`agent`/`ci`), list, or revoke `shk_*` API keys.
+- `spechatch incubator project <create|list|show|update|activate|deactivate>` — Create (`superuser`), inspect, update, or archive projects (`owner`/`superuser`).
+- `spechatch incubator member <add|list|remove>` — Assign (`owner`/`maintainer`/`developer`/`viewer`), list, or remove project memberships (accepts user ID or username).
+- `spechatch incubator audit [--limit N] [--json]` — View recent auth and admin audit log events (`superuser` only).
 
 #### `spechatch serve`
 Start the FastAPI incubator server (requires `[incubator]` extra). Automatically runs Alembic `upgrade head` on startup.

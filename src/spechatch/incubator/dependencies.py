@@ -175,10 +175,11 @@ def assert_project_access(
     project_slug: str,
     *,
     min_role: str = "viewer",
+    allow_inactive: bool = False,
 ) -> Project:
     """Resolve a project by slug and enforce project-level membership role."""
     project = session.exec(select(Project).where(Project.slug == project_slug)).first()
-    if project is None or not project.is_active:
+    if project is None or (not allow_inactive and not project.is_active):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Project '{project_slug}' not found.",

@@ -815,3 +815,15 @@ class BumpVersionResponse(BaseModel):
     current: str
     scheme: Literal["semver", "calver"] = "semver"
     reused: bool = False
+
+
+class UpdateUserRequest(BaseModel):
+    full_name: str | None = PydanticField(default=None, max_length=256)
+    role: GlobalRole | None = None
+    is_active: bool | None = None
+
+
+class UpdateProjectRequest(BaseModel):
+    name: str | None = PydanticField(default=None, min_length=1, max_length=256)
+    description: str | None = None
+    is_active: bool | None = None

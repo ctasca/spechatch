@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.46.0] - 2026-12-02
+
+### Features
+
+- **000047**: Incubator Management CLI (user, key, project, member, audit) and PATCH Endpoints ([000047](specs/000047-incubator-management-cli-user-key-project-member-audit-and-p/specification.md))
+
 ## [0.45.0] - 2026-12-02
 
 ### Features

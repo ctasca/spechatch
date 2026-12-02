@@ -546,3 +546,155 @@ class IncubatorClient:
             extra_headers=extra_headers,
         )
         return result
+
+    # --- User, API Key, Project, Member & Audit Management ---
+
+    def list_users(self) -> list[dict[str, Any]]:
+        result: list[dict[str, Any]] = self._request("GET", "/api/spechatch/v1/users")
+        return result
+
+    def create_user(
+        self,
+        *,
+        username: str,
+        password: str,
+        full_name: str | None = None,
+        role: str = "member",
+    ) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "username": username,
+            "password": password,
+            "role": role,
+        }
+        if full_name is not None:
+            payload["full_name"] = full_name
+        result: dict[str, Any] = self._request("POST", "/api/spechatch/v1/users", payload=payload)
+        return result
+
+    def update_user(
+        self,
+        user_id: str,
+        *,
+        full_name: str | None = None,
+        role: str | None = None,
+        is_active: bool | None = None,
+    ) -> dict[str, Any]:
+        payload: dict[str, Any] = {}
+        if full_name is not None:
+            payload["full_name"] = full_name
+        if role is not None:
+            payload["role"] = role
+        if is_active is not None:
+            payload["is_active"] = is_active
+        result: dict[str, Any] = self._request(
+            "PATCH", f"/api/spechatch/v1/users/{user_id}", payload=payload
+        )
+        return result
+
+    def resolve_user_id(self, identifier: str) -> str:
+        """Resolve a username or `usr_*` ID to a canonical user ID via `GET /users`."""
+        cleaned = identifier.strip()
+        if cleaned.startswith("usr_"):
+            return cleaned
+        users = self.list_users()
+        for u in users:
+            if u.get("username") == cleaned or u.get("id") == cleaned:
+                return str(u["id"])
+        raise IncubatorClientError(f"User '{identifier}' not found.")
+
+    def list_api_keys(self, user_id: str) -> list[dict[str, Any]]:
+        result: list[dict[str, Any]] = self._request(
+            "GET", f"/api/spechatch/v1/users/{user_id}/api-keys"
+        )
+        return result
+
+    def create_api_key(
+        self,
+        user_id: str,
+        *,
+        name: str,
+        actor_type: str = "human",
+        scopes: list[str] | None = None,
+        expires_in_days: int | None = None,
+    ) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "name": name,
+            "actor_type": actor_type,
+        }
+        if scopes is not None:
+            payload["scopes"] = scopes
+        if expires_in_days is not None:
+            payload["expires_in_days"] = expires_in_days
+        result: dict[str, Any] = self._request(
+            "POST", f"/api/spechatch/v1/users/{user_id}/api-keys", payload=payload
+        )
+        return result
+
+    def revoke_api_key(self, key_id: str) -> None:
+        self._request("DELETE", f"/api/spechatch/v1/api-keys/{key_id}")
+
+    def list_projects(self) -> list[dict[str, Any]]:
+        result: list[dict[str, Any]] = self._request("GET", "/api/spechatch/v1/projects")
+        return result
+
+    def get_project(self, slug: str) -> dict[str, Any]:
+        result: dict[str, Any] = self._request("GET", f"/api/spechatch/v1/projects/{slug}")
+        return result
+
+    def create_project(
+        self,
+        *,
+        slug: str,
+        name: str,
+        description: str | None = None,
+    ) -> dict[str, Any]:
+        payload: dict[str, Any] = {"slug": slug, "name": name}
+        if description is not None:
+            payload["description"] = description
+        result: dict[str, Any] = self._request(
+            "POST", "/api/spechatch/v1/projects", payload=payload
+        )
+        return result
+
+    def update_project(
+        self,
+        slug: str,
+        *,
+        name: str | None = None,
+        description: str | None = None,
+        is_active: bool | None = None,
+    ) -> dict[str, Any]:
+        payload: dict[str, Any] = {}
+        if name is not None:
+            payload["name"] = name
+        if description is not None:
+            payload["description"] = description
+        if is_active is not None:
+            payload["is_active"] = is_active
+        result: dict[str, Any] = self._request(
+            "PATCH", f"/api/spechatch/v1/projects/{slug}", payload=payload
+        )
+        return result
+
+    def list_project_members(self, slug: str) -> list[dict[str, Any]]:
+        result: list[dict[str, Any]] = self._request(
+            "GET", f"/api/spechatch/v1/projects/{slug}/members"
+        )
+        return result
+
+    def add_project_member(self, slug: str, *, user_id: str, role: str) -> dict[str, Any]:
+        result: dict[str, Any] = self._request(
+            "POST",
+            f"/api/spechatch/v1/projects/{slug}/members",
+            payload={"user_id": user_id, "role": role},
+        )
+        return result
+
+    def remove_project_member(self, slug: str, *, user_id: str) -> None:
+        self._request("DELETE", f"/api/spechatch/v1/projects/{slug}/members/{user_id}")
+
+    def list_audit_events(self, *, limit: int = 50) -> list[dict[str, Any]]:
+        result: list[dict[str, Any]] = self._request(
+            "GET", f"/api/spechatch/v1/audit?limit={limit}"
+        )
+        return result

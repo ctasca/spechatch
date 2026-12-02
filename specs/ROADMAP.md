@@ -59,6 +59,7 @@
 | `000044` | [Bundled Clean Code, Design Patterns Rule Packs, and Architecture Design Skill](000044-bundled-clean-code-design-patterns-rule-packs-and-architectu/specification.md) | `done` | - | `0.43.0` | 3/3 | 2026-12-02 11:17 |
 | `000045` | [Built-In Multi-Manifest Version Manager (spechatch version) with SemVer and CalVer](000045-built-in-multi-manifest-version-manager-spechatch-version-wi/specification.md) | `done` | - | `0.44.0` | 3/3 | 2026-12-02 11:55 |
 | `000046` | [Incubator-Backed Atomic Project Versioning and version.bumped Webhooks](000046-incubator-backed-atomic-project-versioning-and-version-bumpe/specification.md) | `done` | - | `0.45.0` | 3/3 | 2026-12-02 12:44 |
+| `000047` | [Incubator Management CLI (user, key, project, member, audit) and PATCH Endpoints](000047-incubator-management-cli-user-key-project-member-audit-and-p/specification.md) | `done` | - | `0.46.0` | 3/3 | 2026-12-02 13:17 |
 
 ## Bugfixes
 

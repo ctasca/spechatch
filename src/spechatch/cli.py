@@ -2324,7 +2324,7 @@ def _cmd_version(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
     return 1
 
 
-def _cmd_incubator(args: argparse.Namespace, cwd: Path) -> int:
+def _cmd_incubator(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
     if args.incubator_command == "init":
         raw_path = Path(args.path) if args.path else cwd
         target_dir = raw_path if raw_path.is_absolute() else (cwd / raw_path)
@@ -2365,8 +2365,250 @@ def _cmd_incubator(args: argparse.Namespace, cwd: Path) -> int:
         )
         return 0
 
+    def _make_client() -> IncubatorClient:
+        config_path = _resolve_config_path(args.config, cwd)
+        if config_path.is_file():
+            try:
+                cfg = load_project_config(config_path)
+                return IncubatorClient.from_project(cfg, cwd=cwd, global_env=global_env)
+            except ConfigError:
+                pass
+        settings = load_settings(cwd=cwd, global_env=global_env)
+        return IncubatorClient(base_url=settings.url, api_key=settings.effective_api_key)
+
+    as_json = bool(getattr(args, "as_json", False))
+
+    try:
+        if args.incubator_command == "user":
+            sub = getattr(args, "user_command", None)
+            client = _make_client()
+            if sub == "list":
+                users = client.list_users()
+                if as_json:
+                    print(json.dumps(users, indent=2))
+                    return 0
+                if not users:
+                    print("No users found.")
+                    return 0
+                for u in users:
+                    state = "active" if u.get("is_active") else "inactive"
+                    name_part = f" ({u['full_name']})" if u.get("full_name") else ""
+                    print(f"{u['id']}  [{u['role']}, {state}]  {u['username']}{name_part}")
+                return 0
+            if sub == "create":
+                password = args.password
+                if not password:
+                    pw1 = getpass.getpass(f"Password for '{args.username}': ")
+                    pw2 = getpass.getpass("Confirm password: ")
+                    if pw1 != pw2:
+                        print("Error: Passwords do not match.", file=sys.stderr)
+                        return 1
+                    password = pw1
+                created = client.create_user(
+                    username=args.username,
+                    password=password,
+                    full_name=args.full_name,
+                    role=args.role,
+                )
+                if as_json:
+                    print(json.dumps(created, indent=2))
+                else:
+                    print(
+                        f"Created user {created['id']} ({created['username']}, role={created['role']})."
+                    )
+                return 0
+            if sub in ("update", "activate", "deactivate"):
+                uid = client.resolve_user_id(args.user)
+                is_active: bool | None = None
+                full_name: str | None = None
+                role: str | None = None
+                if sub == "activate":
+                    is_active = True
+                elif sub == "deactivate":
+                    is_active = False
+                else:
+                    full_name = args.full_name
+                    role = args.role
+                    if args.active:
+                        is_active = True
+                    elif args.inactive:
+                        is_active = False
+                updated = client.update_user(
+                    uid, full_name=full_name, role=role, is_active=is_active
+                )
+                if as_json:
+                    print(json.dumps(updated, indent=2))
+                else:
+                    state = "active" if updated.get("is_active") else "inactive"
+                    print(
+                        f"Updated user {updated['id']} ({updated['username']}, role={updated['role']}, {state})."
+                    )
+                return 0
+            print(
+                "Usage: spechatch incubator user <create|list|update|activate|deactivate> ...",
+                file=sys.stderr,
+            )
+            return 1
+
+        if args.incubator_command == "key":
+            sub = getattr(args, "key_command", None)
+            client = _make_client()
+            if sub == "list":
+                uid = client.resolve_user_id(args.user)
+                keys = client.list_api_keys(uid)
+                if as_json:
+                    print(json.dumps(keys, indent=2))
+                    return 0
+                if not keys:
+                    print("No API keys found.")
+                    return 0
+                for k in keys:
+                    state = "revoked" if k.get("revoked_at") else "active"
+                    print(
+                        f"{k['id']}  [{k['actor_type']}, {state}]  {k['key_prefix']}...  {k['name']}"
+                    )
+                return 0
+            if sub == "create":
+                uid = client.resolve_user_id(args.user)
+                scopes = (
+                    [s.strip() for s in args.scopes.split(",") if s.strip()]
+                    if args.scopes
+                    else None
+                )
+                created = client.create_api_key(
+                    uid,
+                    name=args.name,
+                    actor_type=args.actor_type,
+                    scopes=scopes,
+                    expires_in_days=args.expires_days,
+                )
+                if as_json:
+                    print(json.dumps(created, indent=2))
+                else:
+                    print(
+                        f"Created API key {created['id']} ({created['name']}, {created['actor_type']})."
+                    )
+                    print(f"API Key (shown once — save now): {created['api_key']}")
+                return 0
+            if sub == "revoke":
+                client.revoke_api_key(args.key_id)
+                print(f"Revoked API key {args.key_id}.")
+                return 0
+            print("Usage: spechatch incubator key <create|list|revoke> ...", file=sys.stderr)
+            return 1
+
+        if args.incubator_command == "project":
+            sub = getattr(args, "project_command", None)
+            client = _make_client()
+            if sub == "list":
+                projects = client.list_projects()
+                if as_json:
+                    print(json.dumps(projects, indent=2))
+                    return 0
+                if not projects:
+                    print("No projects found.")
+                    return 0
+                for p in projects:
+                    state = "active" if p.get("is_active") else "inactive"
+                    print(f"{p['slug']}  [{state}]  {p['name']}")
+                return 0
+            if sub == "show":
+                proj = client.get_project(args.slug)
+                if as_json:
+                    print(json.dumps(proj, indent=2))
+                else:
+                    state = "active" if proj.get("is_active") else "inactive"
+                    print(f"{proj['slug']} ({proj['name']}) [{state}]")
+                    if proj.get("description"):
+                        print(f"  {proj['description']}")
+                return 0
+            if sub == "create":
+                created = client.create_project(
+                    slug=args.slug,
+                    name=args.name or args.slug,
+                    description=args.description,
+                )
+                if as_json:
+                    print(json.dumps(created, indent=2))
+                else:
+                    print(f"Created project '{created['slug']}' ({created['name']}).")
+                return 0
+            if sub in ("update", "activate", "deactivate"):
+                is_active = True if sub == "activate" else (False if sub == "deactivate" else None)
+                name = args.name if sub == "update" else None
+                desc = args.description if sub == "update" else None
+                if sub == "update":
+                    if args.active:
+                        is_active = True
+                    elif args.inactive:
+                        is_active = False
+                updated = client.update_project(
+                    args.slug, name=name, description=desc, is_active=is_active
+                )
+                if as_json:
+                    print(json.dumps(updated, indent=2))
+                else:
+                    state = "active" if updated.get("is_active") else "inactive"
+                    print(f"Updated project '{updated['slug']}' ({updated['name']}, {state}).")
+                return 0
+            print(
+                "Usage: spechatch incubator project <create|list|show|update|activate|deactivate> ...",
+                file=sys.stderr,
+            )
+            return 1
+
+        if args.incubator_command == "member":
+            sub = getattr(args, "member_command", None)
+            client = _make_client()
+            if sub == "list":
+                members = client.list_project_members(args.project)
+                if as_json:
+                    print(json.dumps(members, indent=2))
+                    return 0
+                if not members:
+                    print(f"No members found for project '{args.project}'.")
+                    return 0
+                for m in members:
+                    print(f"{m['user_id']}  [{m['role']}]  {m['username']}")
+                return 0
+            if sub == "add":
+                uid = client.resolve_user_id(args.user)
+                added = client.add_project_member(args.project, user_id=uid, role=args.role)
+                if as_json:
+                    print(json.dumps(added, indent=2))
+                else:
+                    print(
+                        f"Assigned {added['username']} ({added['user_id']}) as '{added['role']}' on '{args.project}'."
+                    )
+                return 0
+            if sub == "remove":
+                uid = client.resolve_user_id(args.user)
+                client.remove_project_member(args.project, user_id=uid)
+                print(f"Removed {args.user} ({uid}) from project '{args.project}'.")
+                return 0
+            print("Usage: spechatch incubator member <add|list|remove> ...", file=sys.stderr)
+            return 1
+
+        if args.incubator_command == "audit":
+            client = _make_client()
+            events = client.list_audit_events(limit=args.limit)
+            if as_json:
+                print(json.dumps(events, indent=2))
+                return 0
+            if not events:
+                print("No audit events found.")
+                return 0
+            for e in events:
+                print(
+                    f"{e['timestamp']}  [{e['status_code']}]  {e['action']}  {e['resource']}  by {e.get('actor_id') or 'anonymous'}"
+                )
+            return 0
+    except IncubatorClientError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
     print(
-        "Usage: spechatch incubator init [--path DIR] [--filename NAME] [--version VER] [--force]",
+        "Usage: spechatch incubator <init|user|key|project|member|audit> ...",
         file=sys.stderr,
     )
     return 1
@@ -3283,7 +3525,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     incubator_parser = subparsers.add_parser(
         "incubator",
-        help="Scaffold deployment files (Dockerfile & .dockerignore) for the Incubator server.",
+        help="Scaffold Docker files and manage Incubator users, API keys, projects, members, and audit logs.",
     )
     incubator_sub = incubator_parser.add_subparsers(dest="incubator_command")
     inc_init = incubator_sub.add_parser(
@@ -3316,6 +3558,142 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Overwrite existing Dockerfile and .dockerignore if present.",
     )
+
+    inc_user = incubator_sub.add_parser("user", help="Manage Incubator user accounts (superuser).")
+    inc_user_sub = inc_user.add_subparsers(dest="user_command")
+    iu_list = inc_user_sub.add_parser("list", help="List all user accounts.")
+    iu_list.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    iu_create = inc_user_sub.add_parser("create", help="Create a new user account.")
+    iu_create.add_argument("username", help="Unique username.")
+    iu_create.add_argument("--full-name", default=None, help="Optional display name.")
+    iu_create.add_argument(
+        "--role",
+        choices=("member", "superuser"),
+        default="member",
+        help="Global user role (default: member).",
+    )
+    iu_create.add_argument(
+        "--password",
+        default=None,
+        help="Initial password (prompted securely via getpass if omitted).",
+    )
+    iu_create.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    iu_update = inc_user_sub.add_parser("update", help="Update a user's profile, role, or status.")
+    iu_update.add_argument("user", help="User ID (usr_*) or username.")
+    iu_update.add_argument("--full-name", default=None, help="Updated display name.")
+    iu_update.add_argument(
+        "--role", choices=("member", "superuser"), default=None, help="Updated global role."
+    )
+    iu_act = iu_update.add_mutually_exclusive_group()
+    iu_act.add_argument("--active", action="store_true", help="Mark user active.")
+    iu_act.add_argument("--inactive", action="store_true", help="Mark user inactive.")
+    iu_update.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    for action_name, action_help in (
+        ("activate", "Activate a deactivated user account."),
+        ("deactivate", "Deactivate a user account (blocks last active superuser)."),
+    ):
+        p_act = inc_user_sub.add_parser(action_name, help=action_help)
+        p_act.add_argument("user", help="User ID (usr_*) or username.")
+        p_act.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    inc_key = incubator_sub.add_parser("key", help="Manage Incubator API keys (shk_*).")
+    inc_key_sub = inc_key.add_subparsers(dest="key_command")
+    ik_list = inc_key_sub.add_parser("list", help="List API keys for a user.")
+    ik_list.add_argument("user", help="User ID (usr_*) or username.")
+    ik_list.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    ik_create = inc_key_sub.add_parser("create", help="Mint a new API key (shown once).")
+    ik_create.add_argument("user", help="User ID (usr_*) or username.")
+    ik_create.add_argument("--name", required=True, help="Descriptive label for the API key.")
+    ik_create.add_argument(
+        "--actor-type",
+        choices=("human", "agent", "ci"),
+        default="human",
+        help="Actor type (default: human; approvals require human).",
+    )
+    ik_create.add_argument(
+        "--scopes",
+        default=None,
+        help="Optional comma-separated scope subset (e.g. projects:create).",
+    )
+    ik_create.add_argument(
+        "--expires-days",
+        type=int,
+        default=None,
+        help="Optional key expiration in days (1-365).",
+    )
+    ik_create.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    ik_revoke = inc_key_sub.add_parser("revoke", help="Revoke an API key immediately.")
+    ik_revoke.add_argument("key_id", help="API key ID (key_*).")
+
+    inc_proj = incubator_sub.add_parser("project", help="Manage Incubator projects.")
+    inc_proj_sub = inc_proj.add_subparsers(dest="project_command")
+    ip_list = inc_proj_sub.add_parser("list", help="List accessible projects.")
+    ip_list.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    ip_show = inc_proj_sub.add_parser("show", help="Show details for a project.")
+    ip_show.add_argument("slug", help="Project slug.")
+    ip_show.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    ip_create = inc_proj_sub.add_parser("create", help="Create a new project (superuser).")
+    ip_create.add_argument("slug", help="Unique lowercase project slug (e.g. my-app).")
+    ip_create.add_argument("--name", default=None, help="Display name (defaults to slug).")
+    ip_create.add_argument("--description", default=None, help="Optional project description.")
+    ip_create.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    ip_update = inc_proj_sub.add_parser(
+        "update", help="Update a project's name, description, or status (owner/superuser)."
+    )
+    ip_update.add_argument("slug", help="Project slug.")
+    ip_update.add_argument("--name", default=None, help="Updated display name.")
+    ip_update.add_argument("--description", default=None, help="Updated description.")
+    ip_act = ip_update.add_mutually_exclusive_group()
+    ip_act.add_argument("--active", action="store_true", help="Mark project active.")
+    ip_act.add_argument("--inactive", action="store_true", help="Mark project inactive.")
+    ip_update.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    for action_name, action_help in (
+        ("activate", "Reactivate an archived project (owner/superuser)."),
+        ("deactivate", "Deactivate/archive a project (owner/superuser)."),
+    ):
+        p_act = inc_proj_sub.add_parser(action_name, help=action_help)
+        p_act.add_argument("slug", help="Project slug.")
+        p_act.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    inc_mem = incubator_sub.add_parser(
+        "member", help="Manage per-project RBAC memberships (maintainer+/owner/superuser)."
+    )
+    inc_mem_sub = inc_mem.add_subparsers(dest="member_command")
+    im_list = inc_mem_sub.add_parser("list", help="List members of a project.")
+    im_list.add_argument("project", help="Project slug.")
+    im_list.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    im_add = inc_mem_sub.add_parser("add", help="Assign or update a user's role on a project.")
+    im_add.add_argument("project", help="Project slug.")
+    im_add.add_argument("user", help="User ID (usr_*) or username.")
+    im_add.add_argument(
+        "--role",
+        choices=("owner", "maintainer", "developer", "viewer"),
+        required=True,
+        help="Project-scoped role to grant.",
+    )
+    im_add.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    im_rm = inc_mem_sub.add_parser("remove", help="Remove a user from a project.")
+    im_rm.add_argument("project", help="Project slug.")
+    im_rm.add_argument("user", help="User ID (usr_*) or username.")
+
+    inc_audit = incubator_sub.add_parser(
+        "audit", help="View recent Incubator auth & admin audit events (superuser)."
+    )
+    inc_audit.add_argument(
+        "--limit", type=int, default=50, help="Maximum audit events to fetch (default: 50)."
+    )
+    inc_audit.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
 
     webhook_parser = subparsers.add_parser(
         "webhook",
@@ -3738,7 +4116,7 @@ def run_cli(
     if args.command == "version":
         return _cmd_version(args, work_dir, global_env=global_env)
     if args.command == "incubator":
-        return _cmd_incubator(args, work_dir)
+        return _cmd_incubator(args, work_dir, global_env=global_env)
     if args.command == "changelog":
         return _cmd_changelog(args, work_dir)
     if args.command == "resolve":
