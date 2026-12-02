@@ -69,3 +69,41 @@ def test_cli_help_commands_are_sorted_alphabetically() -> None:
                         if isinstance(sub_action, argparse._SubParsersAction):
                             sub_keys = list(sub_action.choices.keys())
                             assert sub_keys == sorted(sub_keys)
+
+
+def test_docs_guides_and_images_integrity() -> None:
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    gitignore = (REPO_ROOT / ".gitignore").read_text(encoding="utf-8")
+    assert "spechatch-screenshots/" in gitignore
+
+    expected_guides = (
+        "docs/methodology-and-philosophy.md",
+        "docs/getting-started.md",
+        "docs/ai-agents-and-mcp.md",
+        "docs/incubator-setup.md",
+        "docs/webhooks-and-notifications.md",
+        "docs/cli-reference.md",
+    )
+    docs_dir = REPO_ROOT / "docs"
+    image_links_checked = 0
+
+    for rel_guide in expected_guides:
+        guide_path = REPO_ROOT / rel_guide
+        assert guide_path.is_file(), f"Missing documentation guide: {rel_guide}"
+        assert f"./{rel_guide}" in readme, f"README.md missing link to ./{rel_guide}"
+
+        content = guide_path.read_text(encoding="utf-8")
+        for img_rel in re.findall(r"!\[[^\]]*\]\((images/[^)]+)\)", content):
+            img_path = docs_dir / img_rel
+            assert img_path.is_file(), f"Broken image link '{img_rel}' in {rel_guide}"
+            assert img_path.stat().st_size > 0, f"Empty image file: {img_path}"
+            image_links_checked += 1
+
+    assert image_links_checked >= 11, f"Expected >=11 screenshot links, found {image_links_checked}"
+
+    cli_ref = (REPO_ROOT / "docs/cli-reference.md").read_text(encoding="utf-8")
+    commands = _extract_top_level_commands(build_parser())
+    missing_cli_ref = [cmd for cmd in sorted(commands) if f"## `spechatch {cmd}`" not in cli_ref]
+    assert missing_cli_ref == [], (
+        f"CLI commands missing from docs/cli-reference.md: {missing_cli_ref}"
+    )

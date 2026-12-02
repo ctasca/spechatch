@@ -60,6 +60,7 @@
 | `000045` | [Built-In Multi-Manifest Version Manager (spechatch version) with SemVer and CalVer](000045-built-in-multi-manifest-version-manager-spechatch-version-wi/specification.md) | `done` | - | `0.44.0` | 3/3 | 2026-12-02 11:55 |
 | `000046` | [Incubator-Backed Atomic Project Versioning and version.bumped Webhooks](000046-incubator-backed-atomic-project-versioning-and-version-bumpe/specification.md) | `done` | - | `0.45.0` | 3/3 | 2026-12-02 12:44 |
 | `000047` | [Incubator Management CLI (user, key, project, member, audit) and PATCH Endpoints](000047-incubator-management-cli-user-key-project-member-audit-and-p/specification.md) | `done` | - | `0.46.0` | 3/3 | 2026-12-02 13:17 |
+| `000048` | [Step-by-Step Documentation Guides Suite with Annotated Screenshots](000048-step-by-step-documentation-guides-suite-with-annotated-scree/specification.md) | `done` | - | `0.47.0` | 3/3 | 2026-12-02 14:55 |
 
 ## Bugfixes
 

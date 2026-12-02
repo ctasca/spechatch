@@ -34,14 +34,7 @@ hf_cache/
 *.pyc
 *.db
 *.db-*
-web/node_modules/
-web/dist/
-web/.vite/
-web/test-results/
-web/playwright-report/
-cloudflare/node_modules/
-cloudflare/.wrangler/
-cloudflare/worker-configuration.d.ts
 *.tsbuildinfo
-
 .spechatch/.env
+spechatch-screenshots/
+spechatch-screenshots/

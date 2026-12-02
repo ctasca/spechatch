@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.47.0] - 2026-12-02
+
+### Features
+
+- **000048**: Step-by-Step Documentation Guides Suite with Annotated Screenshots ([000048](specs/000048-step-by-step-documentation-guides-suite-with-annotated-scree/specification.md))
+
 ## [0.46.0] - 2026-12-02
 
 ### Features

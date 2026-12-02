@@ -2,11 +2,11 @@
   <img src="media/spechatch-logo.svg" alt="spechatch — Spec-Driven Incubator" width="340" />
 </p>
 
-![Version](https://img.shields.io/badge/version-0.46.3-6366f1)
+![Version](https://img.shields.io/badge/version-0.47.0-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
-![Tests](https://img.shields.io/badge/tests-233%20passed-22c55e)
+![Tests](https://img.shields.io/badge/tests-234%20passed-22c55e)
 [![Code style: ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Type checked: mypy](https://img.shields.io/badge/type--checked-mypy-blue?logo=python&logoColor=white)](https://mypy-lang.org/)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
@@ -14,7 +14,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-incubator-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 ![Databases](https://img.shields.io/badge/DB-Postgres%20%7C%20MySQL%20%7C%20SQLite-336791)
 ![Locales](https://img.shields.io/badge/locales-5%20languages-8b5cf6)
-![Specs](https://img.shields.io/badge/specs-65%20verified-10b981)
+![Specs](https://img.shields.io/badge/specs-66%20verified-10b981)
 
 **Spec-Driven Development (SDD) CLI, Native MCP Server & Multi-Project Incubator Server** for human + AI agent teams.
 
@@ -24,6 +24,7 @@
 
 ## Table of Contents
 
+- [Documentation Guides](#documentation-guides)
 - [Core Features](#core-features)
 - [Installation](#installation)
 - [Quickstart](#quickstart)
@@ -43,6 +44,21 @@
   - [Endpoints Reference](#endpoints-reference)
 - [Docker Deployment](#docker-deployment)
 - [Contributing & Roadmap](#contributing--roadmap)
+
+---
+
+## Documentation Guides
+
+Prefer a step-by-step walkthrough with screenshots over the full reference below? Start here:
+
+| Guide | What You'll Learn |
+| :--- | :--- |
+| **[Methodology & Philosophy](./docs/methodology-and-philosophy.md)** | Why SDD solves team/agent sync (`specdriven.ai` + TDD + BDD), human-in-the-loop checkpoints, architecture blueprinting, `GIVEN / WHEN / THEN` living docs, and canonical `Makefile`/`justfile` command entrypoints. |
+| **[Getting Started (Local SDD)](./docs/getting-started.md)** | Install `spechatch`, scan your repo, author & promote specs, sync `ROADMAP.md`, bump versions, and generate `CHANGELOG.md`. |
+| **[AI Agents & Native MCP](./docs/ai-agents-and-mcp.md)** | Browse & sync the 29-pack catalog across Antigravity, Cursor, Claude Code, Codex & Copilot, build custom packs, and wire up the 15-tool MCP server. |
+| **[Incubator Server Setup](./docs/incubator-setup.md)** | Deploy the multi-project FastAPI Incubator (Neon PostgreSQL, MySQL/MariaDB, SQLite, or Docker), bootstrap RBAC, manage users/keys/projects via CLI, and ingest test health. |
+| **[Webhooks & Notifications](./docs/webhooks-and-notifications.md)** | Stream HMAC-SHA256 signed lifecycle, regression, and version-bump alerts to Slack, Discord, Microsoft Teams, or custom JSON/Markdown templates. |
+| **[Complete CLI Reference](./docs/cli-reference.md)** | Exhaustive reference of all 34 CLI commands, every nested subcommand, flag, option, example, file, and exit code (generated from `spechatch man`). |
 
 ---
 
