@@ -178,6 +178,44 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
         ),
         see_also=("roadmap", "verify", "new"),
     ),
+    "ci": CommandDoc(
+        description=(
+            "Scaffold a ready-to-run GitHub Actions verification workflow "
+            "(.github/workflows/spechatch-verify.yml) and generate idempotent Markdown or JSON "
+            "PR summary reports showing touched specs, Acceptance Criteria (AC) progress, and "
+            "verification/drift findings."
+        ),
+        examples=(
+            (
+                "spechatch ci init",
+                "Scaffold .github/workflows/spechatch-verify.yml with PR commenting and optional Incubator sync.",
+            ),
+            (
+                "spechatch ci init --branches main --no-remote --dry-run",
+                "Preview a standalone GitHub Actions workflow without writing to disk.",
+            ),
+            (
+                "spechatch ci summary --base origin/main --markdown -o spechatch-pr-summary.md",
+                "Verify specs against origin/main and write an idempotent PR summary comment.",
+            ),
+            (
+                "spechatch ci summary --json",
+                "Emit structured JSON with touched specs, AC counts, and verification findings.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "Workflow scaffolded or CI verification summary passed."),
+            ("1", "Workflow already exists (without --force) or strict verification failed."),
+        ),
+        files=(
+            (
+                ".github/workflows/spechatch-verify.yml",
+                "Default generated GitHub Actions workflow.",
+            ),
+            ("spechatch.project.yml", "Project paths, test runners, and verification mode."),
+        ),
+        see_also=("verify", "test", "install-hooks", "doctor"),
+    ),
     "claim": CommandDoc(
         description=(
             "Acquire, renew, or release a soft advisory TTL lease on a specification in the Incubator "

@@ -22,7 +22,7 @@ spechatch [--version] [--config PATH] [--lang LOCALE] <command> [options]
 
 ## Commands Index
 
-- **Local SDD Commands:** [`agents`](#spechatch-agents) · [`changelog`](#spechatch-changelog) · [`completion`](#spechatch-completion) · [`constitute`](#spechatch-constitute) · [`create`](#spechatch-create) · [`doctor`](#spechatch-doctor) · [`init`](#spechatch-init) · [`install-hooks`](#spechatch-install-hooks) · [`man`](#spechatch-man) · [`mcp`](#spechatch-mcp) · [`new`](#spechatch-new) · [`promote`](#spechatch-promote) · [`resolve`](#spechatch-resolve) · [`roadmap`](#spechatch-roadmap) · [`rules`](#spechatch-rules) · [`secret`](#spechatch-secret) · [`skills`](#spechatch-skills) · [`step`](#spechatch-step) · [`test`](#spechatch-test) · [`verify`](#spechatch-verify) · [`version`](#spechatch-version)
+- **Local SDD Commands:** [`agents`](#spechatch-agents) · [`changelog`](#spechatch-changelog) · [`ci`](#spechatch-ci) · [`completion`](#spechatch-completion) · [`constitute`](#spechatch-constitute) · [`create`](#spechatch-create) · [`doctor`](#spechatch-doctor) · [`init`](#spechatch-init) · [`install-hooks`](#spechatch-install-hooks) · [`man`](#spechatch-man) · [`mcp`](#spechatch-mcp) · [`new`](#spechatch-new) · [`promote`](#spechatch-promote) · [`resolve`](#spechatch-resolve) · [`roadmap`](#spechatch-roadmap) · [`rules`](#spechatch-rules) · [`secret`](#spechatch-secret) · [`skills`](#spechatch-skills) · [`step`](#spechatch-step) · [`test`](#spechatch-test) · [`verify`](#spechatch-verify) · [`version`](#spechatch-version)
 - **Incubator & Team Commands (optional):** [`admin`](#spechatch-admin) · [`approve`](#spechatch-approve) · [`bootstrap`](#spechatch-bootstrap) · [`claim`](#spechatch-claim) · [`context`](#spechatch-context) · [`epic`](#spechatch-epic) · [`healthcheck`](#spechatch-healthcheck) · [`incubator`](#spechatch-incubator) · [`ping`](#spechatch-ping) · [`revise`](#spechatch-revise) · [`serve`](#spechatch-serve) · [`sync`](#spechatch-sync) · [`webhook`](#spechatch-webhook)
 
 ---
@@ -291,6 +291,76 @@ spechatch changelog --include-unreleased --json
 **Exit Codes:** `0` Changelog generated successfully. · `1` Configuration error or requested --version has no completed specs.
 
 **See also:** [`spechatch roadmap`](#spechatch-roadmap), [`spechatch verify`](#spechatch-verify), [`spechatch new`](#spechatch-new)
+
+---
+
+## `spechatch ci`
+
+Scaffold a ready-to-run GitHub Actions verification workflow (.github/workflows/spechatch-verify.yml) and generate idempotent Markdown or JSON PR summary reports showing touched specs, Acceptance Criteria (AC) progress, and verification/drift findings.
+
+```bash
+spechatch ci <init|summary>
+```
+
+### `spechatch ci init`
+
+Scaffold .github/workflows/spechatch-verify.yml for PR verification and commenting.
+
+```bash
+spechatch ci init [--provider {github}] [--path PATH] [--branches CSV] [--python-version VER] [--no-remote] [--no-pr-comment] [--force] [--dry-run]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `--provider` `github` | CI provider template (default: github). |
+| `--path` `PATH` | Output workflow path (default: .github/workflows/spechatch-verify.yml). |
+| `--branches` `CSV` | Comma-separated trigger branches (default: main,develop). |
+| `--python-version` `VER` | Python version for setup-uv (default: 3.11). |
+| `--no-remote` | Omit optional Incubator --remote test-health upload wiring. |
+| `--no-pr-comment` | Omit the idempotent PR summary comment step and pull-requests: write permission. |
+| `--force` | Overwrite an existing workflow file. |
+| `--dry-run` | Print the rendered workflow to stdout without writing to disk. |
+
+### `spechatch ci summary`
+
+Verify specs and emit a Markdown or JSON PR summary (touched specs, AC progress, findings).
+
+```bash
+spechatch ci summary [--base REF] [--no-roadmap] [--markdown] [--json] [--output PATH]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `--base` `REF` | Git base ref to diff changed files against (e.g. origin/main). |
+| `--no-roadmap` | Skip specs/ROADMAP.md drift verification. |
+| `--markdown` | Emit GitHub-Flavored Markdown with idempotent PR comment marker (default). |
+| `--json` | Emit structured JSON instead of Markdown. |
+| `-o`, `--output` `PATH` | Write rendered summary to PATH in addition to/instead of stdout. |
+
+**Examples:**
+
+```bash
+# Scaffold .github/workflows/spechatch-verify.yml with PR commenting and optional Incubator sync.
+spechatch ci init
+
+# Preview a standalone GitHub Actions workflow without writing to disk.
+spechatch ci init --branches main --no-remote --dry-run
+
+# Verify specs against origin/main and write an idempotent PR summary comment.
+spechatch ci summary --base origin/main --markdown -o spechatch-pr-summary.md
+
+# Emit structured JSON with touched specs, AC counts, and verification findings.
+spechatch ci summary --json
+```
+
+**Relevant Files:**
+
+- `.github/workflows/spechatch-verify.yml` — Default generated GitHub Actions workflow.
+- `spechatch.project.yml` — Project paths, test runners, and verification mode.
+
+**Exit Codes:** `0` Workflow scaffolded or CI verification summary passed. · `1` Workflow already exists (without --force) or strict verification failed.
+
+**See also:** [`spechatch verify`](#spechatch-verify), [`spechatch test`](#spechatch-test), [`spechatch install-hooks`](#spechatch-install-hooks), [`spechatch doctor`](#spechatch-doctor)
 
 ---
 

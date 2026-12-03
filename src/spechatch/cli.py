@@ -1855,6 +1855,7 @@ LOCAL_COMMANDS: frozenset[str] = frozenset(
     {
         "agents",
         "changelog",
+        "ci",
         "completion",
         "constitute",
         "create",
@@ -2611,6 +2612,103 @@ def _cmd_incubator(args: argparse.Namespace, cwd: Path, *, global_env: Path | No
         "Usage: spechatch incubator <init|user|key|project|member|audit> ...",
         file=sys.stderr,
     )
+    return 1
+
+
+def _cmd_ci(
+    args: argparse.Namespace,
+    cwd: Path,
+    *,
+    global_env: Path | None = None,
+) -> int:
+    from spechatch.ci_init import (
+        CIInitError,
+        build_ci_summary,
+        render_ci_summary_markdown,
+        write_ci_workflow,
+    )
+
+    action = getattr(args, "ci_action", None)
+    if action == "init":
+        config_path = _resolve_config_path(args.config, cwd)
+        config = None
+        if config_path.is_file():
+            try:
+                config = load_project_config(config_path)
+            except ConfigError as exc:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+
+        branches = tuple(b.strip() for b in (args.branches or "").split(",") if b.strip()) or (
+            "main",
+            "develop",
+        )
+        out_path = Path(args.path) if args.path else None
+        try:
+            written, content = write_ci_workflow(
+                cwd,
+                config,
+                provider=args.provider,
+                path=out_path,
+                branches=branches,
+                python_version=args.python_version,
+                with_remote=not bool(args.no_remote),
+                with_pr_comment=not bool(args.no_pr_comment),
+                force=bool(args.force),
+                dry_run=bool(args.dry_run),
+            )
+        except CIInitError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+        if args.dry_run:
+            print(content, end="")
+            return 0
+
+        try:
+            rel = written.resolve().relative_to(cwd.resolve()).as_posix()
+        except ValueError:
+            rel = written.as_posix()
+        print(f"Wrote GitHub Actions workflow to {rel}.")
+        return 0
+
+    if action == "summary":
+        config_path = _resolve_config_path(args.config, cwd)
+        try:
+            config = load_project_config(config_path)
+        except ConfigError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+        effective_locale = _resolve_active_locale(
+            args,
+            cwd,
+            project_locale=config.locale,
+            global_env=global_env,
+        )
+        summary = build_ci_summary(
+            config,
+            cwd,
+            base_ref=args.base_ref,
+            check_roadmap=not bool(args.no_roadmap),
+            locale=effective_locale,
+        )
+        if args.as_json:
+            output_text = json.dumps(summary.model_dump(mode="json"), indent=2) + "\n"
+        else:
+            output_text = render_ci_summary_markdown(summary)
+
+        if args.output:
+            raw_out = Path(args.output)
+            target = raw_out if raw_out.is_absolute() else (cwd / raw_out)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(output_text, encoding="utf-8", newline="\n")
+        else:
+            print(output_text, end="")
+
+        return 0 if summary.passed else 1
+
+    print("Error: specify 'init' or 'summary' after 'spechatch ci'.", file=sys.stderr)
     return 1
 
 
@@ -3382,6 +3480,98 @@ def build_parser() -> argparse.ArgumentParser:
         help="Emit structured JSON instead of Markdown.",
     )
 
+    ci_parser = subparsers.add_parser(
+        "ci",
+        help="Scaffold GitHub Actions verification workflows and generate PR spec summaries.",
+    )
+    ci_sub = ci_parser.add_subparsers(dest="ci_action")
+
+    ci_init_p = ci_sub.add_parser(
+        "init",
+        help="Scaffold .github/workflows/spechatch-verify.yml for PR verification and commenting.",
+    )
+    ci_init_p.add_argument(
+        "--provider",
+        choices=["github"],
+        default="github",
+        help="CI provider template (default: github).",
+    )
+    ci_init_p.add_argument(
+        "--path",
+        default=None,
+        metavar="PATH",
+        help="Output workflow path (default: .github/workflows/spechatch-verify.yml).",
+    )
+    ci_init_p.add_argument(
+        "--branches",
+        default="main,develop",
+        metavar="CSV",
+        help="Comma-separated trigger branches (default: main,develop).",
+    )
+    ci_init_p.add_argument(
+        "--python-version",
+        default="3.11",
+        metavar="VER",
+        help="Python version for setup-uv (default: 3.11).",
+    )
+    ci_init_p.add_argument(
+        "--no-remote",
+        action="store_true",
+        help="Omit optional Incubator --remote test-health upload wiring.",
+    )
+    ci_init_p.add_argument(
+        "--no-pr-comment",
+        action="store_true",
+        help="Omit the idempotent PR summary comment step and pull-requests: write permission.",
+    )
+    ci_init_p.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite an existing workflow file.",
+    )
+    ci_init_p.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Print the rendered workflow to stdout without writing to disk.",
+    )
+
+    ci_summary_p = ci_sub.add_parser(
+        "summary",
+        help="Verify specs and emit a Markdown or JSON PR summary (touched specs, AC progress, findings).",
+    )
+    ci_summary_p.add_argument(
+        "--base",
+        dest="base_ref",
+        default=None,
+        metavar="REF",
+        help="Git base ref to diff changed files against (e.g. origin/main).",
+    )
+    ci_summary_p.add_argument(
+        "--no-roadmap",
+        action="store_true",
+        help="Skip specs/ROADMAP.md drift verification.",
+    )
+    ci_fmt_group = ci_summary_p.add_mutually_exclusive_group()
+    ci_fmt_group.add_argument(
+        "--markdown",
+        action="store_true",
+        help="Emit GitHub-Flavored Markdown with idempotent PR comment marker (default).",
+    )
+    ci_fmt_group.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit structured JSON instead of Markdown.",
+    )
+    ci_summary_p.add_argument(
+        "-o",
+        "--output",
+        dest="output",
+        default=None,
+        metavar="PATH",
+        help="Write rendered summary to PATH in addition to/instead of stdout.",
+    )
+
     resolve_parser = subparsers.add_parser(
         "resolve",
         help="Deterministically resolve duplicate spec IDs and conflicted ROADMAP.md after merges.",
@@ -4119,6 +4309,8 @@ def run_cli(
         return _cmd_incubator(args, work_dir, global_env=global_env)
     if args.command == "changelog":
         return _cmd_changelog(args, work_dir)
+    if args.command == "ci":
+        return _cmd_ci(args, work_dir, global_env=global_env)
     if args.command == "resolve":
         return _cmd_resolve(args, work_dir, global_env=global_env)
     if args.command == "bootstrap":

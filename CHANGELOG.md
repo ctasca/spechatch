@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.49.0] - 2026-12-03
+
+### Features
+
+- **000050**: GitHub Actions CI Workflow Scaffolder and PR Summary Reporter (spechatch ci init & summary) ([000050](specs/000050-github-actions-ci-workflow-scaffolder-and-pr-summary-reporte/specification.md))
+
 ## [0.48.0] - 2026-12-03
 
 ### Features
