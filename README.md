@@ -3,7 +3,7 @@
 </p>
 
 ![Version](https://img.shields.io/badge/version-0.51.1-6366f1)
-[![CI](https://img.shields.io/badge/CI-passing-brightgreen.svg)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
+[![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
 ![Tests](https://img.shields.io/badge/tests-245%20passed-22c55e)
