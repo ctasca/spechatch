@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.51.1] - 2026-12-03
+
+### Bug Fixes
+
+- **HF-0006**: Decouple macOS CI job from push and PR matrix ([HF-0006](specs/hotfixes/HF-0006-decouple-macos-ci-job-from-push-and-pr-matrix.md))
+
 ## [0.51.0] - 2026-12-03
 
 ### Features
