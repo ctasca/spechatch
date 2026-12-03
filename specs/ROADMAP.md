@@ -62,6 +62,9 @@
 | `000047` | [Incubator Management CLI (user, key, project, member, audit) and PATCH Endpoints](000047-incubator-management-cli-user-key-project-member-audit-and-p/specification.md) | `done` | - | `0.46.0` | 3/3 | 2026-12-02 13:17 |
 | `000048` | [Step-by-Step Documentation Guides Suite with Annotated Screenshots](000048-step-by-step-documentation-guides-suite-with-annotated-scree/specification.md) | `done` | - | `0.47.0` | 3/3 | 2026-12-02 14:55 |
 | `000049` | [Bundled Domain-Driven Design (DDD) Methodology Skill and Rule Pack](000049-bundled-domain-driven-design-ddd-methodology-skill-and-rule/specification.md) | `done` | - | `0.48.0` | 3/3 | 2026-12-03 10:59 |
+| `000050` | [GitHub Actions CI Workflow Scaffolder and PR Summary Reporter (spechatch ci init & summary)](000050-github-actions-ci-workflow-scaffolder-and-pr-summary-reporte/specification.md) | `done` | - | `0.49.0` | 3/3 | 2026-12-03 13:28 |
+| `000051` | [Markdown CLI Reference Exporter (spechatch man --markdown)](000051-markdown-cli-reference-exporter-spechatch-man-markdown/specification.md) | `done` | - | `0.50.0` | 3/3 | 2026-12-03 13:47 |
+| `000052` | [Ambiguity Audit and Interactive Clarify Command and MCP Tool (spechatch clarify)](000052-ambiguity-audit-and-interactive-clarify-command-and-mcp-tool/specification.md) | `done` | - | `0.51.0` | 3/3 | 2026-12-03 14:13 |
 
 ## Bugfixes
 
@@ -84,6 +87,7 @@
 | `HF-0003` | [Add --remote flag to spechatch roadmap sync to upsert specs to incubator DB](hotfixes/HF-0003-add-remote-flag-to-spechatch-roadmap-sync-to-upsert-specs-to.md) | `done` | `0.14.1` | 2026-11-28 13:59 |
 | `HF-0004` | [Sort CLI commands and subcommands alphabetically in help output](hotfixes/HF-0004-sort-cli-commands-and-subcommands-alphabetically-in-help-out.md) | `done` | `0.15.1` | 2026-11-28 14:23 |
 | `HF-0005` | [Refresh README sections, sync TOC, and remove redundant Roadmap section](hotfixes/HF-0005-refresh-readme-sections-sync-toc-and-remove-redundant-roadma.md) | `done` | `0.30.1` | 2026-12-01 09:24 |
+| `HF-0006` | [Decouple macOS CI job from push and PR matrix](hotfixes/HF-0006-decouple-macos-ci-job-from-push-and-pr-matrix.md) | `done` | `0.51.1` | 2026-12-03 14:23 |
 
 ## Brainstorms
 

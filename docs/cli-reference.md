@@ -1,8 +1,6 @@
 # Complete CLI Reference
 
-Complete reference of every `spechatch` command, nested subcommand, flag, option, example, file, and exit code — generated directly from the live CLI parser and Unix `man` page definitions (`spechatch man <command>`).
-
-> **Other guides:** [Methodology & Philosophy](./methodology-and-philosophy.md) · [Getting Started](./getting-started.md) · [AI Agents & Native MCP](./ai-agents-and-mcp.md) · [Incubator Server Setup](./incubator-setup.md) · [Webhooks & Notifications](./webhooks-and-notifications.md)
+Complete reference of every `spechatch` command, nested subcommand, flag, option, example, file, and exit code — generated directly from the live CLI parser (`spechatch man --markdown`).
 
 ---
 
@@ -22,7 +20,7 @@ spechatch [--version] [--config PATH] [--lang LOCALE] <command> [options]
 
 ## Commands Index
 
-- **Local SDD Commands:** [`agents`](#spechatch-agents) · [`changelog`](#spechatch-changelog) · [`completion`](#spechatch-completion) · [`constitute`](#spechatch-constitute) · [`create`](#spechatch-create) · [`doctor`](#spechatch-doctor) · [`init`](#spechatch-init) · [`install-hooks`](#spechatch-install-hooks) · [`man`](#spechatch-man) · [`mcp`](#spechatch-mcp) · [`new`](#spechatch-new) · [`promote`](#spechatch-promote) · [`resolve`](#spechatch-resolve) · [`roadmap`](#spechatch-roadmap) · [`rules`](#spechatch-rules) · [`secret`](#spechatch-secret) · [`skills`](#spechatch-skills) · [`step`](#spechatch-step) · [`test`](#spechatch-test) · [`verify`](#spechatch-verify) · [`version`](#spechatch-version)
+- **Local SDD Commands:** [`agents`](#spechatch-agents) · [`changelog`](#spechatch-changelog) · [`ci`](#spechatch-ci) · [`clarify`](#spechatch-clarify) · [`completion`](#spechatch-completion) · [`constitute`](#spechatch-constitute) · [`create`](#spechatch-create) · [`doctor`](#spechatch-doctor) · [`init`](#spechatch-init) · [`install-hooks`](#spechatch-install-hooks) · [`man`](#spechatch-man) · [`mcp`](#spechatch-mcp) · [`new`](#spechatch-new) · [`promote`](#spechatch-promote) · [`resolve`](#spechatch-resolve) · [`roadmap`](#spechatch-roadmap) · [`rules`](#spechatch-rules) · [`secret`](#spechatch-secret) · [`skills`](#spechatch-skills) · [`step`](#spechatch-step) · [`test`](#spechatch-test) · [`verify`](#spechatch-verify) · [`version`](#spechatch-version)
 - **Incubator & Team Commands (optional):** [`admin`](#spechatch-admin) · [`approve`](#spechatch-approve) · [`bootstrap`](#spechatch-bootstrap) · [`claim`](#spechatch-claim) · [`context`](#spechatch-context) · [`epic`](#spechatch-epic) · [`healthcheck`](#spechatch-healthcheck) · [`incubator`](#spechatch-incubator) · [`ping`](#spechatch-ping) · [`revise`](#spechatch-revise) · [`serve`](#spechatch-serve) · [`sync`](#spechatch-sync) · [`webhook`](#spechatch-webhook)
 
 ---
@@ -294,6 +292,76 @@ spechatch changelog --include-unreleased --json
 
 ---
 
+## `spechatch ci`
+
+Scaffold a ready-to-run GitHub Actions verification workflow (.github/workflows/spechatch-verify.yml) and generate idempotent Markdown or JSON PR summary reports showing touched specs, Acceptance Criteria (AC) progress, and verification/drift findings.
+
+```bash
+spechatch ci <init|summary>
+```
+
+### `spechatch ci init`
+
+Scaffold .github/workflows/spechatch-verify.yml for PR verification and commenting.
+
+```bash
+spechatch ci init [--provider {github}] [--path PATH] [--branches CSV] [--python-version VER] [--no-remote] [--no-pr-comment] [--force] [--dry-run]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `--provider` `github` | CI provider template (default: github). |
+| `--path` `PATH` | Output workflow path (default: .github/workflows/spechatch-verify.yml). |
+| `--branches` `CSV` | Comma-separated trigger branches (default: main,develop). |
+| `--python-version` `VER` | Python version for setup-uv (default: 3.11). |
+| `--no-remote` | Omit optional Incubator --remote test-health upload wiring. |
+| `--no-pr-comment` | Omit the idempotent PR summary comment step and pull-requests: write permission. |
+| `--force` | Overwrite an existing workflow file. |
+| `--dry-run` | Print the rendered workflow to stdout without writing to disk. |
+
+### `spechatch ci summary`
+
+Verify specs and emit a Markdown or JSON PR summary (touched specs, AC progress, findings).
+
+```bash
+spechatch ci summary [--base REF] [--no-roadmap] [--markdown] [--json] [--output PATH]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `--base` `REF` | Git base ref to diff changed files against (e.g. origin/main). |
+| `--no-roadmap` | Skip specs/ROADMAP.md drift verification. |
+| `--markdown` | Emit GitHub-Flavored Markdown with idempotent PR comment marker (default). |
+| `--json` | Emit structured JSON instead of Markdown. |
+| `-o`, `--output` `PATH` | Write rendered summary to PATH in addition to/instead of stdout. |
+
+**Examples:**
+
+```bash
+# Scaffold .github/workflows/spechatch-verify.yml with PR commenting and optional Incubator sync.
+spechatch ci init
+
+# Preview a standalone GitHub Actions workflow without writing to disk.
+spechatch ci init --branches main --no-remote --dry-run
+
+# Verify specs against origin/main and write an idempotent PR summary comment.
+spechatch ci summary --base origin/main --markdown -o spechatch-pr-summary.md
+
+# Emit structured JSON with touched specs, AC counts, and verification findings.
+spechatch ci summary --json
+```
+
+**Relevant Files:**
+
+- `.github/workflows/spechatch-verify.yml` — Default generated GitHub Actions workflow.
+- `spechatch.project.yml` — Project paths, test runners, and verification mode.
+
+**Exit Codes:** `0` Workflow scaffolded or CI verification summary passed. · `1` Workflow already exists (without --force) or strict verification failed.
+
+**See also:** [`spechatch verify`](#spechatch-verify), [`spechatch test`](#spechatch-test), [`spechatch install-hooks`](#spechatch-install-hooks), [`spechatch doctor`](#spechatch-doctor)
+
+---
+
 ## `spechatch claim`
 
 Acquire, renew, or release a soft advisory TTL lease on a specification in the Incubator so parallel developers or AI agents do not pick up the same spec simultaneously. Expired leases release automatically.
@@ -322,6 +390,51 @@ spechatch claim 000015 --release
 **Exit Codes:** `0` Lease acquired, renewed, or released. · `1` Spec already leased by another actor (use --force to steal) or Incubator unreachable.
 
 **See also:** [`spechatch context`](#spechatch-context), [`spechatch epic`](#spechatch-epic), [`spechatch step`](#spechatch-step)
+
+---
+
+## `spechatch clarify`
+
+Audit a specification for ambiguities (SDD Clarify phase — eliminate the Ambiguity Tax): finds numbered [NEEDS CLARIFICATION] markers, TBD/TODO placeholders, missing or vague GIVEN/WHEN/THEN Acceptance Criteria, and missing Out of Scope sections. Supports interactive (--interactive) or scripted (--answer N=TEXT) resolution with a dated ## Clarifications Q&A log and gated transition to status: clarified (--mark-clarified).
+
+```bash
+spechatch clarify <SPEC_ID> [--interactive] [--answer N=TEXT] [--mark-clarified] [--remote] [--local] [--json]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `SPEC_ID` | Target specification ID (e.g. 000052, BUG-0001). |
+| `--interactive` | Prompt interactively to resolve each [NEEDS CLARIFICATION] marker. |
+| `--answer` `N=TEXT` | Resolve marker #N non-interactively (repeatable, e.g. --answer 1='30m TTL'). |
+| `--mark-clarified` | Transition frontmatter status to 'clarified' and sync ROADMAP.md once 0 blocking ambiguities remain. |
+| `--remote` | Upsert the clarified spec to the Incubator ledger. |
+| `--local` | Keep status transition local even when SPECHATCH_INCUBATOR_AUTO_SYNC=true. |
+| `--json` | Emit machine-readable JSON clarify report. |
+
+**Examples:**
+
+```bash
+# Audit spec 000052 for unresolved ambiguities, vague ACs, and missing sections.
+spechatch clarify 000052
+
+# Interactively resolve every [NEEDS CLARIFICATION] marker and promote to clarified.
+spechatch clarify 000052 --interactive --mark-clarified
+
+# Resolve marker #1 non-interactively, log Q&A, transition to clarified, and sync roadmap.
+spechatch clarify 000052 --answer 1='Use 30m TTL' --mark-clarified
+
+# Emit structured JSON clarify audit output for CI or AI agents.
+spechatch clarify 000052 --json
+```
+
+**Relevant Files:**
+
+- `specs/<id>-<slug>/specification.md` — Primary specification scanned and updated.
+- `specs/ROADMAP.md` — Synchronized when --mark-clarified transitions status.
+
+**Exit Codes:** `0` Specification has 0 blocking ambiguities and is ready for clarified. · `1` Blocking ambiguities remain, invalid spec/marker ID, or configuration error.
+
+**See also:** [`spechatch new`](#spechatch-new), [`spechatch test`](#spechatch-test), [`spechatch verify`](#spechatch-verify), [`spechatch approve`](#spechatch-approve)
 
 ---
 
@@ -1041,10 +1154,10 @@ spechatch install-hooks --uninstall
 
 ## `spechatch man`
 
-Dynamically render, view, or install Unix roff/troff manual pages (spechatch(1) and spechatch-<command>(1)) derived directly from the live CLI parser and SpechatchSettings so documentation never drifts out of sync with the installed version.
+Dynamically render, view, install, or export Unix roff/troff manual pages (spechatch(1) and spechatch-<command>(1)) or GitHub-Flavored Markdown (--markdown) derived directly from the live CLI parser and SpechatchSettings so documentation never drifts out of sync with the installed version.
 
 ```bash
-spechatch man [COMMAND] [--raw] [--install] [--dir PATH]
+spechatch man [COMMAND] [--raw] [--install] [--markdown] [--dir PATH] [--output PATH]
 ```
 
 | Argument / Option | Description |
@@ -1052,7 +1165,9 @@ spechatch man [COMMAND] [--raw] [--install] [--dir PATH]
 | `COMMAND` | Optional subcommand name (e.g. new, roadmap, secret). Omit for spechatch(1). |
 | `--raw` | Print raw roff/troff man page source to stdout instead of opening the pager. |
 | `--install` | Install spechatch.1 and all spechatch-<command>.1 man pages locally. |
+| `--markdown` | Export GitHub-Flavored Markdown reference (full CLI or single COMMAND) to stdout or -o PATH. |
 | `--dir` `PATH` | Target directory for --install (defaults to ~/.local/share/man/man1). |
+| `-o`, `--output` `PATH` | Write --markdown output to PATH instead of stdout (e.g. docs/cli-reference.md). |
 
 **Examples:**
 
@@ -1066,17 +1181,21 @@ spechatch man new
 # Install spechatch.1 and all spechatch-<cmd>.1 pages into ~/.local/share/man/man1.
 spechatch man --install
 
-# Print raw roff source for spechatch-roadmap(1) to stdout.
-spechatch man --raw roadmap
+# Export the complete CLI reference as deterministic GitHub-Flavored Markdown.
+spechatch man --markdown -o docs/cli-reference.md
+
+# Print the Markdown reference for a single command ('spechatch ci') to stdout.
+spechatch man ci --markdown
 ```
 
 **Relevant Files:**
 
 - `~/.local/share/man/man1/` — Default local man page installation directory.
+- `docs/cli-reference.md` — Common target when passing --markdown -o.
 
 **Exit Codes:** `0` Command succeeded. · `1` Configuration error, validation failure, or runtime error.
 
-**See also:** [`spechatch init`](#spechatch-init), [`spechatch mcp`](#spechatch-mcp)
+**See also:** [`spechatch init`](#spechatch-init), [`spechatch mcp`](#spechatch-mcp), [`spechatch ci`](#spechatch-ci)
 
 ---
 
@@ -1995,4 +2114,3 @@ spechatch webhook deliveries whk_0123456789abcdef
 **Exit Codes:** `0` Webhook operation succeeded. · `1` Incubator unreachable, authentication failed, or webhook not found.
 
 **See also:** [`spechatch serve`](#spechatch-serve), [`spechatch test`](#spechatch-test), [`spechatch approve`](#spechatch-approve), [`spechatch claim`](#spechatch-claim)
-

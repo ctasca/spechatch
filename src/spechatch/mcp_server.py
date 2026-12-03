@@ -874,6 +874,65 @@ class SpechatchMCPToolset:
 
         return {"error": f"Unknown action '{action}'. Expected 'show' or 'bump'."}
 
+    def clarify(
+        self,
+        spec_id: str,
+        *,
+        answers: dict[str, str] | None = None,
+        mark_clarified: bool = False,
+        remote: bool | None = None,
+    ) -> dict[str, Any]:
+        """Audit a spec for ambiguities, optionally resolve markers, and promote to clarified."""
+        from spechatch.clarify import ClarifyError, apply_clarifications, audit_spec_clarity
+
+        try:
+            config = self._load_config()
+        except ConfigError as exc:
+            return {"error": str(exc)}
+
+        parsed_answers: dict[int, str] = {}
+        if answers:
+            for k, v in answers.items():
+                try:
+                    parsed_answers[int(k)] = str(v)
+                except ValueError:
+                    return {"error": f"Invalid marker key '{k}'; expected 1-based integer string."}
+
+        try:
+            if parsed_answers or mark_clarified:
+                report = apply_clarifications(
+                    config,
+                    self.cwd,
+                    spec_id,
+                    answers=parsed_answers,
+                    mark_clarified=mark_clarified,
+                )
+            else:
+                report = audit_spec_clarity(config, self.cwd, spec_id)
+        except ClarifyError as exc:
+            return {"error": str(exc)}
+
+        payload = report.model_dump(mode="json")
+        if report.transitioned_to_clarified:
+            sync_roadmap(config, self.cwd, locale=self._resolve_locale(config))
+            use_remote, is_auto = self._resolve_remote(remote)
+            if use_remote:
+                try:
+                    client = self._client(config)
+                    specs, _ = discover_specs(config, self.cwd)
+                    target = next((s for s in specs if s.id == report.spec_id), None)
+                    if target is not None:
+                        client.upsert_roadmap(config.project, spec=target)
+                    if is_auto:
+                        payload["auto_synced"] = True
+                except IncubatorClientError as exc:
+                    if is_auto:
+                        payload["auto_synced"] = False
+                        payload["warning"] = f"Auto-sync skipped: {exc}"
+                    else:
+                        return {"error": str(exc)}
+        return payload
+
 
 def _load_mcp_server_class() -> type[Any]:
     """Import MCPServer (mcp>=2) with fallback to FastMCP (mcp 1.x)."""
@@ -1100,6 +1159,21 @@ def create_mcp_server(
             files=files,
             dry_run=dry_run,
             no_lock=no_lock,
+            remote=remote,
+        )
+
+    @mcp.tool()
+    def spechatch_clarify(
+        spec_id: str,
+        answers: dict[str, str] | None = None,
+        mark_clarified: bool = False,
+        remote: bool | None = None,
+    ) -> dict[str, Any]:
+        """Audit a spec for ambiguities, optionally resolve numbered [NEEDS CLARIFICATION] markers, and promote to clarified."""
+        return toolset.clarify(
+            spec_id=spec_id,
+            answers=answers,
+            mark_clarified=mark_clarified,
             remote=remote,
         )
 

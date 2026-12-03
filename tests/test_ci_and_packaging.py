@@ -42,11 +42,26 @@ def test_github_workflows_ci_and_release_are_valid() -> None:
 
     # PyYAML parses top-level 'on:' as boolean True in YAML 1.1
     ci_on = ci.get("on") or ci.get(True)
-    assert "push" in ci_on and "pull_request" in ci_on
+    assert {"push", "pull_request", "workflow_dispatch", "schedule"}.issubset(ci_on.keys())
 
     matrix_entries = ci["jobs"]["check"]["strategy"]["matrix"]["include"]
     oses = {entry["os"] for entry in matrix_entries}
-    assert {"ubuntu-latest", "macos-latest", "windows-latest"}.issubset(oses)
+    assert {"ubuntu-latest", "windows-latest"}.issubset(oses)
+    assert "macos-latest" not in oses
+
+    macos_job = ci["jobs"]["macos-check"]
+    assert macos_job["runs-on"] == "macos-latest"
+    assert "workflow_dispatch" in macos_job["if"]
+    assert "schedule" in macos_job["if"]
+    macos_steps_run = "\n".join(str(s.get("run", "")) for s in macos_job["steps"])
+    for expected in (
+        "ruff check",
+        "ruff format --check",
+        "mypy src/spechatch",
+        "pytest",
+        "spechatch verify",
+    ):
+        assert expected in macos_steps_run
 
     ci_steps_run = "\n".join(str(s.get("run", "")) for s in ci["jobs"]["check"]["steps"])
     for expected in (

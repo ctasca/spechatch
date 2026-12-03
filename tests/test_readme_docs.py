@@ -4,7 +4,8 @@ import argparse
 import re
 from pathlib import Path
 
-from spechatch.cli import build_parser
+from spechatch.cli import INCUBATOR_COMMANDS, LOCAL_COMMANDS, build_parser
+from spechatch.manpage import render_markdown_reference
 from spechatch.settings import SpechatchSettings
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -104,8 +105,11 @@ def test_docs_guides_and_images_integrity() -> None:
     assert image_links_checked >= 11, f"Expected >=11 screenshot links, found {image_links_checked}"
 
     cli_ref = (REPO_ROOT / "docs/cli-reference.md").read_text(encoding="utf-8")
-    commands = _extract_top_level_commands(build_parser())
-    missing_cli_ref = [cmd for cmd in sorted(commands) if f"## `spechatch {cmd}`" not in cli_ref]
-    assert missing_cli_ref == [], (
-        f"CLI commands missing from docs/cli-reference.md: {missing_cli_ref}"
+    expected_cli_ref = render_markdown_reference(
+        build_parser(),
+        local_commands=LOCAL_COMMANDS,
+        incubator_commands=INCUBATOR_COMMANDS,
+    )
+    assert cli_ref == expected_cli_ref, (
+        "docs/cli-reference.md is out of sync; run 'spechatch man --markdown -o docs/cli-reference.md'"
     )

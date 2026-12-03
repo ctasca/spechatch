@@ -135,10 +135,11 @@ spechatch verify --staged
 
 ![Deterministic SPECS-ROADMAP grouped by Epics, Specs, Bugfixes, and Hotfixes](images/roadmap-preview.png)
 
-Install the managed Git `pre-commit` hook so `spechatch verify --staged` runs automatically before every commit:
+Install the managed Git `pre-commit` hook so `spechatch verify --staged` runs automatically before every commit — and scaffold a GitHub Actions PR verification & commenting workflow in one command:
 
 ```bash
 spechatch install-hooks
+spechatch ci init
 ```
 
 ---
