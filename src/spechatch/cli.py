@@ -2754,6 +2754,24 @@ def _cmd_clarify(
     return 0 if report.ready_for_clarified else 1
 
 
+def _emit_security_output(
+    serialized: str,
+    output_path: str | None,
+    cwd: Path,
+    *,
+    label: str,
+) -> None:
+    if output_path:
+        dest = Path(output_path)
+        if not dest.is_absolute():
+            dest = cwd / dest
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(serialized + "\n", encoding="utf-8", newline="\n")
+        print(f"Wrote {label} to {output_path}.")
+    else:
+        print(serialized)
+
+
 def _cmd_security(
     args: argparse.Namespace,
     cwd: Path,
@@ -2766,10 +2784,12 @@ def _cmd_security(
         Severity,
         run_security_audit,
     )
+    from spechatch.security_scan import SecurityScanError, render_sarif, run_security_scan
 
-    if getattr(args, "security_command", None) != "audit":
+    sub = getattr(args, "security_command", None)
+    if sub not in ("audit", "scan"):
         print(
-            "Usage: spechatch security audit [--category ...] [--fail-on ...] [--json]",
+            "Usage: spechatch security {audit|scan} [options]",
             file=sys.stderr,
         )
         return 1
@@ -2781,44 +2801,128 @@ def _cmd_security(
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
-    raw_cat = str(getattr(args, "category", "all"))
-    categories: list[Category] = (
-        list(ALL_CATEGORIES) if raw_cat == "all" else [raw_cat]  # type: ignore[list-item]
-    )
-    fail_on: Severity = getattr(args, "fail_on", "high")
+    output_path: str | None = getattr(args, "output", None)
+    as_sarif = bool(getattr(args, "as_sarif", False))
+    as_json = bool(getattr(args, "as_json", False))
 
-    report = run_security_audit(
-        config,
-        cwd,
-        categories=categories,
-        fail_on=fail_on,
-        global_env=global_env,
-    )
+    if sub == "audit":
+        raw_cat = str(getattr(args, "category", "all"))
+        categories: list[Category] = (
+            list(ALL_CATEGORIES) if raw_cat == "all" else [raw_cat]  # type: ignore[list-item]
+        )
+        fail_on: Severity = getattr(args, "fail_on", "high")
 
-    if args.as_json:
-        print(json.dumps(report.model_dump(mode="json"), indent=2))
+        report = run_security_audit(
+            config,
+            cwd,
+            categories=categories,
+            fail_on=fail_on,
+            global_env=global_env,
+        )
+
+        if as_sarif:
+            _emit_security_output(
+                json.dumps(render_sarif(report), indent=2),
+                output_path,
+                cwd,
+                label="SARIF report",
+            )
+            return 0 if report.passed else 1
+
+        if as_json:
+            _emit_security_output(
+                json.dumps(report.model_dump(mode="json"), indent=2),
+                output_path,
+                cwd,
+                label="JSON audit report",
+            )
+            return 0 if report.passed else 1
+
+        badge = "PASS" if report.passed else "FAIL"
+        print(
+            f"[{badge}] Security audit for {report.project} "
+            f"(scanned {report.scanned_files} file(s), fail-on: {report.fail_on})"
+        )
+        counts = report.summary_by_severity
+        print(
+            f"Summary: critical={counts.get('critical', 0)} high={counts.get('high', 0)} "
+            f"medium={counts.get('medium', 0)} low={counts.get('low', 0)}"
+        )
+        if report.findings:
+            print("\nFindings:")
+            for f in report.findings:
+                loc = f"{f.file}:{f.line}" if f.line is not None else f.file
+                print(f"  [{f.severity.upper()}] ({f.category}) {f.code} at {loc}")
+                print(f"    {f.message}")
+                print(f"    Remediation: {f.remediation}")
+        else:
+            print("No security findings detected.")
         return 0 if report.passed else 1
 
-    badge = "PASS" if report.passed else "FAIL"
+    # sub == "scan"
+    scanner_names: list[str] | None = getattr(args, "scanners", None) or None
+    include_audit = bool(getattr(args, "include_audit", False))
+    scan_fail_on: Severity | None = getattr(args, "fail_on", None)
+    allow_missing = bool(getattr(args, "allow_missing", False))
+
+    try:
+        scan_report = run_security_scan(
+            config,
+            cwd,
+            scanner_names=scanner_names,
+            include_audit=include_audit,
+            fail_on=scan_fail_on,
+            allow_missing=allow_missing,
+            global_env=global_env,
+        )
+    except SecurityScanError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if as_sarif:
+        _emit_security_output(
+            json.dumps(render_sarif(scan_report), indent=2),
+            output_path,
+            cwd,
+            label="SARIF report",
+        )
+        return 0 if scan_report.passed else 1
+
+    if as_json:
+        _emit_security_output(
+            json.dumps(scan_report.model_dump(mode="json"), indent=2),
+            output_path,
+            cwd,
+            label="JSON scan report",
+        )
+        return 0 if scan_report.passed else 1
+
+    badge = "PASS" if scan_report.passed else "FAIL"
     print(
-        f"[{badge}] Security audit for {report.project} "
-        f"(scanned {report.scanned_files} file(s), fail-on: {report.fail_on})"
+        f"[{badge}] Security scan for {scan_report.project} "
+        f"(scanners: {len(scan_report.scanners_run)}, fail-on: {scan_report.fail_on})"
     )
-    counts = report.summary_by_severity
+    if scan_report.scanners_run:
+        for sr in scan_report.scanners_run:
+            extra = f" — {sr.error}" if sr.error else f" ({sr.findings_count} finding(s))"
+            print(f"  [{sr.status.upper()}] {sr.name} ({sr.format}){extra}")
+    elif not scan_report.include_audit:
+        print("No scanners configured under `security.scanners` in spechatch.project.yml.")
+    counts = scan_report.summary_by_severity
     print(
         f"Summary: critical={counts.get('critical', 0)} high={counts.get('high', 0)} "
         f"medium={counts.get('medium', 0)} low={counts.get('low', 0)}"
     )
-    if report.findings:
+    if scan_report.findings:
         print("\nFindings:")
-        for f in report.findings:
+        for f in scan_report.findings:
             loc = f"{f.file}:{f.line}" if f.line is not None else f.file
             print(f"  [{f.severity.upper()}] ({f.category}) {f.code} at {loc}")
             print(f"    {f.message}")
             print(f"    Remediation: {f.remediation}")
     else:
         print("No security findings detected.")
-    return 0 if report.passed else 1
+    return 0 if scan_report.passed else 1
 
 
 def _cmd_ci(
@@ -4521,11 +4625,79 @@ def build_parser() -> argparse.ArgumentParser:
         default="high",
         help="Minimum severity that causes a non-zero exit code (default: high).",
     )
-    sec_audit.add_argument(
+    sec_audit_fmt = sec_audit.add_mutually_exclusive_group()
+    sec_audit_fmt.add_argument(
         "--json",
         dest="as_json",
         action="store_true",
         help="Emit machine-readable JSON security audit report.",
+    )
+    sec_audit_fmt.add_argument(
+        "--sarif",
+        dest="as_sarif",
+        action="store_true",
+        help="Emit SARIF 2.1.0 report for GitHub Code Scanning.",
+    )
+    sec_audit.add_argument(
+        "-o",
+        "--output",
+        dest="output",
+        default=None,
+        metavar="PATH",
+        help="Write JSON or SARIF output to PATH instead of stdout.",
+    )
+
+    sec_scan = security_sub.add_parser(
+        "scan",
+        help="Run configured external security scanners from spechatch.project.yml.",
+    )
+    sec_scan.add_argument(
+        "--scanner",
+        dest="scanners",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="Run only the named configured scanner(s) (repeatable).",
+    )
+    sec_scan.add_argument(
+        "--include-audit",
+        dest="include_audit",
+        action="store_true",
+        help="Merge built-in Layer 1 `security audit` findings into the scan report.",
+    )
+    sec_scan.add_argument(
+        "--fail-on",
+        dest="fail_on",
+        choices=["critical", "high", "medium", "low"],
+        default=None,
+        help="Override `security.fail_on` severity threshold (default: config value or high).",
+    )
+    sec_scan.add_argument(
+        "--allow-missing",
+        dest="allow_missing",
+        action="store_true",
+        help="Do not fail the run when a configured scanner binary is not installed.",
+    )
+    sec_scan_fmt = sec_scan.add_mutually_exclusive_group()
+    sec_scan_fmt.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit machine-readable JSON security scan report.",
+    )
+    sec_scan_fmt.add_argument(
+        "--sarif",
+        dest="as_sarif",
+        action="store_true",
+        help="Emit SARIF 2.1.0 report for GitHub Code Scanning.",
+    )
+    sec_scan.add_argument(
+        "-o",
+        "--output",
+        dest="output",
+        default=None,
+        metavar="PATH",
+        help="Write JSON or SARIF output to PATH instead of stdout.",
     )
 
     _attach_command_descriptions(parser)

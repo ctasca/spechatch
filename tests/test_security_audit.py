@@ -156,6 +156,15 @@ def test_security_audit_clean_workspace_and_mcp_tool(
     assert res["passed"] is True
     assert res["findings"] == []
 
+    # SARIF 2.1.0 output via CLI
+    sarif_path = tmp_path / "audit.sarif"
+    rc_sarif = run_cli(["security", "audit", "--sarif", "-o", str(sarif_path)], cwd=tmp_path)
+    assert rc_sarif == 0
+    sarif = json.loads(sarif_path.read_text(encoding="utf-8"))
+    assert sarif["version"] == "2.1.0"
+    assert sarif["runs"][0]["tool"]["driver"]["name"] == "spechatch"
+    assert sarif["runs"][0]["results"] == []
+
 
 def test_security_audit_dogfood_passes_on_spechatch_repo() -> None:
     toolset = SpechatchMCPToolset(REPO_ROOT)

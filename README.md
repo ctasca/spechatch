@@ -2,11 +2,11 @@
   <img src="https://raw.githubusercontent.com/ctasca/spechatch/main/media/spechatch-logo.svg" alt="spechatch — Spec-Driven Incubator" width="340" />
 </p>
 
-![Version](https://img.shields.io/badge/version-0.52.0-6366f1)
+![Version](https://img.shields.io/badge/version-0.53.0-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
-![Tests](https://img.shields.io/badge/tests-250%20passed-22c55e)
+![Tests](https://img.shields.io/badge/tests-253%20passed-22c55e)
 [![Code style: ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Type checked: mypy](https://img.shields.io/badge/type--checked-mypy-blue?logo=python&logoColor=white)](https://mypy-lang.org/)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
@@ -14,7 +14,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-incubator-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 ![Databases](https://img.shields.io/badge/DB-Postgres%20%7C%20MySQL%20%7C%20SQLite-336791)
 ![Locales](https://img.shields.io/badge/locales-5%20languages-8b5cf6)
-![Specs](https://img.shields.io/badge/specs-72%20verified-10b981)
+![Specs](https://img.shields.io/badge/specs-73%20verified-10b981)
 
 **Spec-Driven Development (SDD) CLI, Native MCP Server & Multi-Project Incubator Server** for human + AI agent teams.
 
@@ -66,7 +66,7 @@ Prefer a step-by-step walkthrough with screenshots over the full reference below
 
 - **Zero-Ambiguity Spec Lifecycle & Ideation Promotion:** Multi-artifact specs (`specification.md`, `plan.md`, `tasks.md`) for full features, single-file stubs for `bugfix` (`BUG-*`), `hotfix` (`HF-*`), `brainstorm` (`BS-*`), `nice-to-have` (`NTH-*`), and `code-review` (`CR-*`), first-class `epic` (`E-*`) initiatives with acyclic `depends_on` DAGs, and `spechatch promote` to graduate `BS-*`/`NTH-*` ideas into full specs or epics with full `promoted_from`/`promoted_to` audit trails. Built-in BCP 47 localization (`en-US`, `es-ES`, `it-IT`, `fr-FR`, `de-DE`) keeps prose and roadmaps localized while preserving canonical English frontmatter keys and statuses.
 - **Project Constitution & 3-Tier Multi-Agent Packs:** `spechatch init --scan` and `spechatch constitute --scan` ground AI agents in your repository's real stack, test runners, and canonical command entrypoints across **Antigravity** (`.agents/`), **Cursor** (`.cursor/rules/*.mdc`), **Claude Code** (`.claude/skills/` + managed `CLAUDE.md`), **Codex** (managed `AGENTS.md`), and **VS Code / GitHub Copilot** (`.github/skills/`, `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md`). Browse and toggle 31 bundled packs (12 skills + 19 rule packs across Core, Tier 1 Methodology, and Tier 2 Stack-Detected Tooling) plus **Tier 3 Custom/Team packs** from `.spechatch/packs/` or shared directories (`agents.pack_dirs`).
-- **Native MCP Server (`[mcp]` extra) & Auto-Sync:** `spechatch mcp` exposes **17 SDD tools** and **3 live resources** (`spechatch://constitution`, `spechatch://roadmap`, `spechatch://config`) over `stdio` or `streamable-http`. Setting `SPECHATCH_INCUBATOR_AUTO_SYNC=true` enables automatic Incubator sync across both CLI commands (with `--local` opt-out) and MCP tools, falling back gracefully with a warning when offline.
+- **Native MCP Server (`[mcp]` extra) & Auto-Sync:** `spechatch mcp` exposes **18 SDD tools** and **3 live resources** (`spechatch://constitution`, `spechatch://roadmap`, `spechatch://config`) over `stdio` or `streamable-http`. Setting `SPECHATCH_INCUBATOR_AUTO_SYNC=true` enables automatic Incubator sync across both CLI commands (with `--local` opt-out) and MCP tools, falling back gracefully with a warning when offline.
 - **Developer Ergonomics (`doctor`, Autocompletion, `man` Pages & `sh-*` Shortcuts):** Single-command workspace audit (`spechatch doctor`), zero-dependency native shell autocompletion (`spechatch completion <zsh|bash|fish|powershell> --install` with live spec-ID completion), grouped `--help`, dynamically generated Unix `man` pages (`spechatch man [COMMAND] --install`), and `spechatch create makefile` / `spechatch create justfile` for low-typing `sh-*` wrappers across macOS, Linux, and Windows.
 - **Deterministic Validation & Pre-Commit Drift Guard:** `spechatch test`, `spechatch test run`, and `spechatch verify --staged` enforce frontmatter schemas, Clarify ambiguity gates (`[NEEDS CLARIFICATION]`), dead test-link detection, non-empty JUnit execution (`executed_count > 0`), roadmap sync, and `files:`/`contracts:` spec-to-implementation drift checks (`mode: advisory | strict`).
 - **Multi-Project Incubator Server (`[incubator]` & `[mysql]` extras):** FastAPI + SQLModel + Alembic supporting Neon/PostgreSQL, MySQL 8+/MariaDB 10.6+ (`[mysql]`), and local SQLite with `SPECHATCH_TABLE_PREFIX`, live DB healthchecks (`SELECT 1`), Argon2id users, SHA-256 `shk_*` API keys (`actor_type: human | agent | ci`), project RBAC, atomic monotonic IDs (`Idempotency-Key`), human-only checkpoint approvals, living revisions with Change Deltas, soft advisory TTL leases, Epics DAG roll-up, live SSE streams, JUnit CI regression attribution (`health: healthy | regressed`), and HMAC-SHA256 signed filtered webhooks.
@@ -247,7 +247,7 @@ spechatch completion powershell | Out-String | Invoke-Expression
 Start the native Model Context Protocol (MCP) server for AI coding agents (Antigravity, Cursor, Claude Code, Codex). Requires the optional `[mcp]` extra (`uv sync --extra mcp` or `pip install spechatch[mcp]`). Works standalone locally and automatically syncs with the Incubator when `SPECHATCH_INCUBATOR_AUTO_SYNC=true` (falling back gracefully with a warning if the server is unreachable).
 
 - **Resources (3):** `spechatch://constitution`, `spechatch://roadmap`, `spechatch://config`.
-- **Tools (17):** `spechatch_context`, `spechatch_list_specs`, `spechatch_new_spec`, `spechatch_clarify`, `spechatch_security_audit`, `spechatch_promote`, `spechatch_step`, `spechatch_verify`, `spechatch_doctor`, `spechatch_version`, `spechatch_roadmap_sync`, `spechatch_claim`, `spechatch_revise`, `spechatch_epic_status`, `spechatch_epic_next`, `spechatch_healthcheck`, `spechatch_test_run`.
+- **Tools (18):** `spechatch_context`, `spechatch_list_specs`, `spechatch_new_spec`, `spechatch_clarify`, `spechatch_security_audit`, `spechatch_security_scan`, `spechatch_promote`, `spechatch_step`, `spechatch_verify`, `spechatch_doctor`, `spechatch_version`, `spechatch_roadmap_sync`, `spechatch_claim`, `spechatch_revise`, `spechatch_epic_status`, `spechatch_epic_next`, `spechatch_healthcheck`, `spechatch_test_run`.
 
 | Option | Description |
 | :--- | :--- |
@@ -475,6 +475,18 @@ Run a deterministic, offline Layer 1 security audit across SDD and AI-agent work
 | `--category CAT` | Audit category: `all` (default), `secrets`, `ai-rules`, `workspace`, or `ci`. |
 | `--fail-on LEVEL` | Minimum severity that causes exit code `1`: `critical`, `high` (default), `medium`, or `low`. |
 | `--json` | Emit structured JSON security audit report. |
+| `--sarif` | Emit SARIF 2.1.0 report for GitHub Code Scanning (pair with `-o PATH`). |
+
+#### `spechatch security scan`
+Run external security scanners declared under `security.scanners:` in `spechatch.project.yml` (`ruff-json`, `pip-audit-json`, `npm-audit-json`, `bandit-json`, `sarif`, or universal `exit-code`), normalize findings into the shared `SecurityFinding` schema, optionally merge Layer 1 `security audit` findings, and export JSON or SARIF 2.1.0.
+
+| Option | Description |
+| :--- | :--- |
+| `--scanner NAME` | Run only the named configured scanner(s) (repeatable). |
+| `--include-audit` | Merge built-in Layer 1 `security audit` findings into the scan report. |
+| `--fail-on LEVEL` | Override `security.fail_on` severity threshold (`critical`, `high`, `medium`, `low`). |
+| `--allow-missing` | Do not fail if a configured scanner binary is not installed locally. |
+| `--json` / `--sarif` | Emit normalized JSON or SARIF 2.1.0 (use `-o PATH` to write to a file). |
 
 #### `spechatch promote <spec_id>`
 Promote a `brainstorm` (`BS-*`) or `nice-to-have` (`NTH-*`) spec into a full `spec` (default) or `epic`, preserving the source file and full audit trail (`promoted_from` / `promoted_to` cross-links, `status: done` on source, and automatic `ROADMAP.md` sync).

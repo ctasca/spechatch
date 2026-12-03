@@ -99,10 +99,13 @@ def test_mcp_toolset_resources_and_local_tools_standalone(tmp_path: Path) -> Non
     assert clarify_res["spec_id"] == "000001"
     assert "ready_for_clarified" in clarify_res
 
-    # security_audit
+    # security_audit & security_scan
     sec_res = toolset.security_audit()
     assert sec_res["project"] == "mcpdemo"
     assert sec_res["passed"] is True
+    scan_res = toolset.security_scan()
+    assert scan_res["project"] == "mcpdemo"
+    assert scan_res["passed"] is True
 
     # roadmap_sync
     rm_res = toolset.roadmap_sync()

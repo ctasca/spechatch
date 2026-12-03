@@ -202,6 +202,33 @@ class CommandsConfig(BaseModel):
     entrypoints: list[CommandEntrypointConfig] = Field(default_factory=list)
 
 
+SecurityScannerFormat = Literal[
+    "ruff-json",
+    "pip-audit-json",
+    "npm-audit-json",
+    "bandit-json",
+    "sarif",
+    "exit-code",
+]
+SecuritySeverity = Literal["critical", "high", "medium", "low"]
+
+
+class SecurityScannerConfig(BaseModel):
+    """Single external security scanner entry declared under `security.scanners`."""
+
+    command: str = Field(min_length=1)
+    format: SecurityScannerFormat = "exit-code"
+    severity: SecuritySeverity = "high"
+    timeout_seconds: int = Field(default=300, ge=1)
+
+
+class SecurityConfig(BaseModel):
+    """Optional `security:` configuration block in `spechatch.project.yml`."""
+
+    fail_on: SecuritySeverity = "high"
+    scanners: dict[str, SecurityScannerConfig] = Field(default_factory=dict)
+
+
 class ProjectConfig(BaseModel):
     """Top-level spechatch.project.yml configuration model."""
 
@@ -220,6 +247,7 @@ class ProjectConfig(BaseModel):
     hooks: HooksConfig = Field(default_factory=HooksConfig)
     agents: AgentsConfig = Field(default_factory=AgentsConfig)
     commands: CommandsConfig = Field(default_factory=CommandsConfig)
+    security: SecurityConfig = Field(default_factory=SecurityConfig)
 
     @model_validator(mode="after")
     def _validate_counters(self) -> ProjectConfig:

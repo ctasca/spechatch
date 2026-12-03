@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from spechatch.config import ProjectConfig
 
 Severity = Literal["critical", "high", "medium", "low"]
-Category = Literal["secrets", "ai-rules", "workspace", "ci"]
+Category = Literal["secrets", "ai-rules", "workspace", "ci", "scanner"]
 
 ALL_CATEGORIES: tuple[Category, ...] = ("secrets", "ai-rules", "workspace", "ci")
 SEVERITY_RANK: dict[Severity, int] = {

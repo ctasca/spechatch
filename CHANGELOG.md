@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.53.0] - 2026-12-03
+
+### Features
+
+- **000054**: Configurable Security Scanner Orchestrator and SARIF Export (spechatch security scan) ([000054](specs/000054-configurable-security-scanner-orchestrator-and-sarif-export/specification.md))
+
 ## [0.52.0] - 2026-12-03
 
 ### Features

@@ -1035,31 +1035,41 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
     ),
     "security": CommandDoc(
         description=(
-            "Run deterministic, offline Layer 1 security audits tailored to Spec-Driven Development "
-            "and AI-agent workspaces. Scans for leaked secrets/credentials, AI-agent 'Rules File "
-            "Backdoor' hidden Unicode characters and unsafe shell pipes, workspace/Incubator "
-            "misconfigurations, and unpinned or over-privileged GitHub Actions workflows."
+            "Run Layer 1 built-in SDD & AI-agent security audits (`security audit`) and Layer 2 "
+            "project-configured external security scanners (`security scan`) declared under "
+            "`security.scanners` in spechatch.project.yml. Supports unified JSON and SARIF 2.1.0 "
+            "export for GitHub Code Scanning."
         ),
         examples=(
             (
                 "spechatch security audit",
-                "Run all four security audit categories and fail on high or critical findings.",
+                "Run all four built-in security audit categories and fail on high or critical findings.",
             ),
             (
                 "spechatch security audit --category ai-rules --fail-on medium",
                 "Audit .agents/, .cursor/, CLAUDE.md, AGENTS.md, and specs/ for hidden Unicode or curl|sh.",
             ),
             (
-                "spechatch security audit --json",
-                "Emit a machine-readable JSON security audit report for CI or AI agents.",
+                "spechatch security scan --include-audit --sarif -o security.sarif",
+                "Run configured external scanners + Layer 1 audit and export a SARIF 2.1.0 report.",
+            ),
+            (
+                "spechatch security scan --scanner pip-audit --json",
+                "Run a single configured scanner and emit normalized JSON findings.",
             ),
         ),
         exit_codes=(
             ("0", "No findings at or above the configured --fail-on severity threshold."),
-            ("1", "One or more findings met or exceeded --fail-on, or configuration error."),
+            (
+                "1",
+                "Findings met or exceeded --fail-on, missing scanner binary, or configuration error.",
+            ),
         ),
         files=(
-            ("spechatch.project.yml", "Checked for plaintext secrets and non-TLS remote URLs."),
+            (
+                "spechatch.project.yml",
+                "Checked for plaintext secrets and holds `security.scanners` config.",
+            ),
             (".github/workflows/*.yml", "Checked for unpinned actions and write-all permissions."),
             (".agents/, .cursor/, specs/", "Checked for hidden Unicode and unsafe shell pipes."),
         ),

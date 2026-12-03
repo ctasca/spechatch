@@ -957,6 +957,36 @@ class SpechatchMCPToolset:
         )
         return report.model_dump(mode="json")
 
+    def security_scan(
+        self,
+        *,
+        scanners: list[str] | None = None,
+        include_audit: bool = False,
+        fail_on: Literal["critical", "high", "medium", "low"] | None = None,
+        allow_missing: bool = False,
+    ) -> dict[str, Any]:
+        """Run configured external security scanners from spechatch.project.yml."""
+        from spechatch.security_scan import SecurityScanError, run_security_scan
+
+        try:
+            config = self._load_config()
+        except ConfigError as exc:
+            return {"error": str(exc)}
+
+        try:
+            report = run_security_scan(
+                config,
+                self.cwd,
+                scanner_names=scanners,
+                include_audit=include_audit,
+                fail_on=fail_on,
+                allow_missing=allow_missing,
+                global_env=self.global_env,
+            )
+        except SecurityScanError as exc:
+            return {"error": str(exc)}
+        return report.model_dump(mode="json")
+
 
 def _load_mcp_server_class() -> type[Any]:
     """Import MCPServer (mcp>=2) with fallback to FastMCP (mcp 1.x)."""
@@ -1208,6 +1238,21 @@ def create_mcp_server(
     ) -> dict[str, Any]:
         """Run deterministic Layer 1 SDD & AI-agent security audit (secrets, ai-rules, workspace, ci)."""
         return toolset.security_audit(category=category, fail_on=fail_on)
+
+    @mcp.tool()
+    def spechatch_security_scan(
+        scanners: list[str] | None = None,
+        include_audit: bool = False,
+        fail_on: Literal["critical", "high", "medium", "low"] | None = None,
+        allow_missing: bool = False,
+    ) -> dict[str, Any]:
+        """Run Layer 2 configured external security scanners from spechatch.project.yml."""
+        return toolset.security_scan(
+            scanners=scanners,
+            include_audit=include_audit,
+            fail_on=fail_on,
+            allow_missing=allow_missing,
+        )
 
     return mcp
 
