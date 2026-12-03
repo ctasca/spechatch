@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.51.0] - 2026-12-03
+
+### Features
+
+- **000052**: Ambiguity Audit and Interactive Clarify Command and MCP Tool (spechatch clarify) ([000052](specs/000052-ambiguity-audit-and-interactive-clarify-command-and-mcp-tool/specification.md))
+
 ## [0.50.0] - 2026-12-03
 
 ### Features

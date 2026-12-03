@@ -94,6 +94,11 @@ def test_mcp_toolset_resources_and_local_tools_standalone(tmp_path: Path) -> Non
     assert step_res["tasks_done"] == 0
     assert step_res["synced_remote"] is False
 
+    # clarify
+    clarify_res = toolset.clarify(spec_id="000001")
+    assert clarify_res["spec_id"] == "000001"
+    assert "ready_for_clarified" in clarify_res
+
     # roadmap_sync
     rm_res = toolset.roadmap_sync()
     assert rm_res["changed"] is True

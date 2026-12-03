@@ -1857,6 +1857,7 @@ LOCAL_COMMANDS: frozenset[str] = frozenset(
         "agents",
         "changelog",
         "ci",
+        "clarify",
         "completion",
         "constitute",
         "create",
@@ -2635,6 +2636,121 @@ def _cmd_incubator(args: argparse.Namespace, cwd: Path, *, global_env: Path | No
         file=sys.stderr,
     )
     return 1
+
+
+def _parse_clarify_answers(raw_items: list[str]) -> dict[int, str]:
+    parsed: dict[int, str] = {}
+    for item in raw_items:
+        if "=" not in item:
+            raise ValueError(f"Invalid --answer '{item}'. Expected format N=TEXT (e.g. 1=30m TTL).")
+        idx_str, text = item.split("=", 1)
+        try:
+            idx = int(idx_str.strip())
+        except ValueError as exc:
+            raise ValueError(f"Invalid marker number '{idx_str}' in --answer '{item}'.") from exc
+        parsed[idx] = text.strip()
+    return parsed
+
+
+def _cmd_clarify(
+    args: argparse.Namespace,
+    cwd: Path,
+    *,
+    global_env: Path | None = None,
+) -> int:
+    from spechatch.clarify import ClarifyError, apply_clarifications, audit_spec_clarity
+
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    answers: dict[int, str] = {}
+    if args.answers:
+        try:
+            answers = _parse_clarify_answers(args.answers)
+        except ValueError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+    try:
+        if args.interactive:
+            initial = audit_spec_clarity(config, cwd, args.spec_id)
+            if initial.markers:
+                print(
+                    f"Resolving {len(initial.markers)} clarification marker(s) in {initial.spec_id}:"
+                )
+                for marker in initial.markers:
+                    if marker.index in answers:
+                        continue
+                    ans = input(
+                        f"  [{marker.index}] {marker.question} ({marker.file}:{marker.line}): "
+                    ).strip()
+                    if ans:
+                        answers[marker.index] = ans
+
+        if answers or args.mark_clarified:
+            report = apply_clarifications(
+                config,
+                cwd,
+                args.spec_id,
+                answers=answers,
+                mark_clarified=bool(args.mark_clarified),
+            )
+        else:
+            report = audit_spec_clarity(config, cwd, args.spec_id)
+    except ClarifyError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if report.transitioned_to_clarified:
+        effective_locale = _resolve_active_locale(
+            args, cwd, project_locale=config.locale, global_env=global_env
+        )
+        sync_roadmap(config, cwd, locale=effective_locale)
+        settings = load_settings(cwd=cwd, global_env=global_env)
+        use_remote, is_auto = _resolve_cli_remote(args, settings)
+        if use_remote:
+            try:
+                client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+                specs, _ = discover_specs(config, cwd)
+                target_spec = next((s for s in specs if s.id == report.spec_id), None)
+                if target_spec is not None:
+                    client.upsert_roadmap(config.project, spec=target_spec)
+            except IncubatorClientError as exc:
+                if is_auto:
+                    print(f"Warning: Auto-sync skipped: {exc}", file=sys.stderr)
+                else:
+                    print(f"Error: {exc}", file=sys.stderr)
+                    return 1
+
+    if args.as_json:
+        print(json.dumps(report.model_dump(mode="json"), indent=2))
+        return 0 if report.ready_for_clarified else 1
+
+    status_badge = "READY" if report.ready_for_clarified else "NEEDS CLARIFICATION"
+    print(f"[{status_badge}] {report.spec_id} ({report.status}) — {report.title}")
+    if report.resolved_count:
+        print(f"Resolved {report.resolved_count} clarification marker(s).")
+    if report.transitioned_to_clarified:
+        print(f"Transitioned {report.spec_id} to status: clarified and synced roadmap.")
+    if report.markers:
+        print("\nOpen Clarification Markers:")
+        for m in report.markers:
+            print(f"  [{m.index}] {m.file}:{m.line} — {m.question}")
+    if report.findings:
+        non_marker = [f for f in report.findings if f.code != "needs_clarification"]
+        if non_marker:
+            print("\nFindings:")
+            for f in non_marker:
+                loc = f"{f.file}:{f.line}" if f.line else f.file
+                print(f"  [{f.severity.upper()}] {f.code} ({loc}): {f.message}")
+    elif not report.markers:
+        print("No ambiguities or missing clarify dimensions found.")
+
+    return 0 if report.ready_for_clarified else 1
 
 
 def _cmd_ci(
@@ -3607,6 +3723,51 @@ def build_parser() -> argparse.ArgumentParser:
         help="Write rendered summary to PATH in addition to/instead of stdout.",
     )
 
+    clarify_parser = subparsers.add_parser(
+        "clarify",
+        help="Audit spec ambiguities, resolve [NEEDS CLARIFICATION] markers, and promote to clarified.",
+    )
+    clarify_parser.add_argument(
+        "spec_id",
+        metavar="SPEC_ID",
+        help="Target specification ID (e.g. 000052, BUG-0001).",
+    )
+    clarify_parser.add_argument(
+        "--interactive",
+        action="store_true",
+        help="Prompt interactively to resolve each [NEEDS CLARIFICATION] marker.",
+    )
+    clarify_parser.add_argument(
+        "--answer",
+        dest="answers",
+        action="append",
+        default=[],
+        metavar="N=TEXT",
+        help="Resolve marker #N non-interactively (repeatable, e.g. --answer 1='30m TTL').",
+    )
+    clarify_parser.add_argument(
+        "--mark-clarified",
+        action="store_true",
+        help="Transition frontmatter status to 'clarified' and sync ROADMAP.md once 0 blocking ambiguities remain.",
+    )
+    clarify_sync = clarify_parser.add_mutually_exclusive_group()
+    clarify_sync.add_argument(
+        "--remote",
+        action="store_true",
+        help="Upsert the clarified spec to the Incubator ledger.",
+    )
+    clarify_sync.add_argument(
+        "--local",
+        action="store_true",
+        help="Keep status transition local even when SPECHATCH_INCUBATOR_AUTO_SYNC=true.",
+    )
+    clarify_parser.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit machine-readable JSON clarify report.",
+    )
+
     resolve_parser = subparsers.add_parser(
         "resolve",
         help="Deterministically resolve duplicate spec IDs and conflicted ROADMAP.md after merges.",
@@ -4346,6 +4507,8 @@ def run_cli(
         return _cmd_changelog(args, work_dir)
     if args.command == "ci":
         return _cmd_ci(args, work_dir, global_env=global_env)
+    if args.command == "clarify":
+        return _cmd_clarify(args, work_dir, global_env=global_env)
     if args.command == "resolve":
         return _cmd_resolve(args, work_dir, global_env=global_env)
     if args.command == "bootstrap":

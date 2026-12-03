@@ -20,7 +20,7 @@ spechatch [--version] [--config PATH] [--lang LOCALE] <command> [options]
 
 ## Commands Index
 
-- **Local SDD Commands:** [`agents`](#spechatch-agents) · [`changelog`](#spechatch-changelog) · [`ci`](#spechatch-ci) · [`completion`](#spechatch-completion) · [`constitute`](#spechatch-constitute) · [`create`](#spechatch-create) · [`doctor`](#spechatch-doctor) · [`init`](#spechatch-init) · [`install-hooks`](#spechatch-install-hooks) · [`man`](#spechatch-man) · [`mcp`](#spechatch-mcp) · [`new`](#spechatch-new) · [`promote`](#spechatch-promote) · [`resolve`](#spechatch-resolve) · [`roadmap`](#spechatch-roadmap) · [`rules`](#spechatch-rules) · [`secret`](#spechatch-secret) · [`skills`](#spechatch-skills) · [`step`](#spechatch-step) · [`test`](#spechatch-test) · [`verify`](#spechatch-verify) · [`version`](#spechatch-version)
+- **Local SDD Commands:** [`agents`](#spechatch-agents) · [`changelog`](#spechatch-changelog) · [`ci`](#spechatch-ci) · [`clarify`](#spechatch-clarify) · [`completion`](#spechatch-completion) · [`constitute`](#spechatch-constitute) · [`create`](#spechatch-create) · [`doctor`](#spechatch-doctor) · [`init`](#spechatch-init) · [`install-hooks`](#spechatch-install-hooks) · [`man`](#spechatch-man) · [`mcp`](#spechatch-mcp) · [`new`](#spechatch-new) · [`promote`](#spechatch-promote) · [`resolve`](#spechatch-resolve) · [`roadmap`](#spechatch-roadmap) · [`rules`](#spechatch-rules) · [`secret`](#spechatch-secret) · [`skills`](#spechatch-skills) · [`step`](#spechatch-step) · [`test`](#spechatch-test) · [`verify`](#spechatch-verify) · [`version`](#spechatch-version)
 - **Incubator & Team Commands (optional):** [`admin`](#spechatch-admin) · [`approve`](#spechatch-approve) · [`bootstrap`](#spechatch-bootstrap) · [`claim`](#spechatch-claim) · [`context`](#spechatch-context) · [`epic`](#spechatch-epic) · [`healthcheck`](#spechatch-healthcheck) · [`incubator`](#spechatch-incubator) · [`ping`](#spechatch-ping) · [`revise`](#spechatch-revise) · [`serve`](#spechatch-serve) · [`sync`](#spechatch-sync) · [`webhook`](#spechatch-webhook)
 
 ---
@@ -390,6 +390,51 @@ spechatch claim 000015 --release
 **Exit Codes:** `0` Lease acquired, renewed, or released. · `1` Spec already leased by another actor (use --force to steal) or Incubator unreachable.
 
 **See also:** [`spechatch context`](#spechatch-context), [`spechatch epic`](#spechatch-epic), [`spechatch step`](#spechatch-step)
+
+---
+
+## `spechatch clarify`
+
+Audit a specification for ambiguities (SDD Clarify phase — eliminate the Ambiguity Tax): finds numbered [NEEDS CLARIFICATION] markers, TBD/TODO placeholders, missing or vague GIVEN/WHEN/THEN Acceptance Criteria, and missing Out of Scope sections. Supports interactive (--interactive) or scripted (--answer N=TEXT) resolution with a dated ## Clarifications Q&A log and gated transition to status: clarified (--mark-clarified).
+
+```bash
+spechatch clarify <SPEC_ID> [--interactive] [--answer N=TEXT] [--mark-clarified] [--remote] [--local] [--json]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `SPEC_ID` | Target specification ID (e.g. 000052, BUG-0001). |
+| `--interactive` | Prompt interactively to resolve each [NEEDS CLARIFICATION] marker. |
+| `--answer` `N=TEXT` | Resolve marker #N non-interactively (repeatable, e.g. --answer 1='30m TTL'). |
+| `--mark-clarified` | Transition frontmatter status to 'clarified' and sync ROADMAP.md once 0 blocking ambiguities remain. |
+| `--remote` | Upsert the clarified spec to the Incubator ledger. |
+| `--local` | Keep status transition local even when SPECHATCH_INCUBATOR_AUTO_SYNC=true. |
+| `--json` | Emit machine-readable JSON clarify report. |
+
+**Examples:**
+
+```bash
+# Audit spec 000052 for unresolved ambiguities, vague ACs, and missing sections.
+spechatch clarify 000052
+
+# Interactively resolve every [NEEDS CLARIFICATION] marker and promote to clarified.
+spechatch clarify 000052 --interactive --mark-clarified
+
+# Resolve marker #1 non-interactively, log Q&A, transition to clarified, and sync roadmap.
+spechatch clarify 000052 --answer 1='Use 30m TTL' --mark-clarified
+
+# Emit structured JSON clarify audit output for CI or AI agents.
+spechatch clarify 000052 --json
+```
+
+**Relevant Files:**
+
+- `specs/<id>-<slug>/specification.md` — Primary specification scanned and updated.
+- `specs/ROADMAP.md` — Synchronized when --mark-clarified transitions status.
+
+**Exit Codes:** `0` Specification has 0 blocking ambiguities and is ready for clarified. · `1` Blocking ambiguities remain, invalid spec/marker ID, or configuration error.
+
+**See also:** [`spechatch new`](#spechatch-new), [`spechatch test`](#spechatch-test), [`spechatch verify`](#spechatch-verify), [`spechatch approve`](#spechatch-approve)
 
 ---
 

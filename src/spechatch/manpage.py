@@ -241,6 +241,42 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
         ),
         see_also=("context", "epic", "step"),
     ),
+    "clarify": CommandDoc(
+        description=(
+            "Audit a specification for ambiguities (SDD Clarify phase — eliminate the Ambiguity Tax): "
+            "finds numbered [NEEDS CLARIFICATION] markers, TBD/TODO placeholders, missing or vague "
+            "GIVEN/WHEN/THEN Acceptance Criteria, and missing Out of Scope sections. Supports "
+            "interactive (--interactive) or scripted (--answer N=TEXT) resolution with a dated "
+            "## Clarifications Q&A log and gated transition to status: clarified (--mark-clarified)."
+        ),
+        examples=(
+            (
+                "spechatch clarify 000052",
+                "Audit spec 000052 for unresolved ambiguities, vague ACs, and missing sections.",
+            ),
+            (
+                "spechatch clarify 000052 --interactive --mark-clarified",
+                "Interactively resolve every [NEEDS CLARIFICATION] marker and promote to clarified.",
+            ),
+            (
+                "spechatch clarify 000052 --answer 1='Use 30m TTL' --mark-clarified",
+                "Resolve marker #1 non-interactively, log Q&A, transition to clarified, and sync roadmap.",
+            ),
+            (
+                "spechatch clarify 000052 --json",
+                "Emit structured JSON clarify audit output for CI or AI agents.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "Specification has 0 blocking ambiguities and is ready for clarified."),
+            ("1", "Blocking ambiguities remain, invalid spec/marker ID, or configuration error."),
+        ),
+        files=(
+            ("specs/<id>-<slug>/specification.md", "Primary specification scanned and updated."),
+            ("specs/ROADMAP.md", "Synchronized when --mark-clarified transitions status."),
+        ),
+        see_also=("new", "test", "verify", "approve"),
+    ),
     "completion": CommandDoc(
         description=(
             "Generate or install zero-dependency native shell autocompletion scripts for zsh, "

@@ -64,6 +64,7 @@
 | `000049` | [Bundled Domain-Driven Design (DDD) Methodology Skill and Rule Pack](000049-bundled-domain-driven-design-ddd-methodology-skill-and-rule/specification.md) | `done` | - | `0.48.0` | 3/3 | 2026-12-03 10:59 |
 | `000050` | [GitHub Actions CI Workflow Scaffolder and PR Summary Reporter (spechatch ci init & summary)](000050-github-actions-ci-workflow-scaffolder-and-pr-summary-reporte/specification.md) | `done` | - | `0.49.0` | 3/3 | 2026-12-03 13:28 |
 | `000051` | [Markdown CLI Reference Exporter (spechatch man --markdown)](000051-markdown-cli-reference-exporter-spechatch-man-markdown/specification.md) | `done` | - | `0.50.0` | 3/3 | 2026-12-03 13:47 |
+| `000052` | [Ambiguity Audit and Interactive Clarify Command and MCP Tool (spechatch clarify)](000052-ambiguity-audit-and-interactive-clarify-command-and-mcp-tool/specification.md) | `done` | - | `0.51.0` | 3/3 | 2026-12-03 14:13 |
 
 ## Bugfixes
 

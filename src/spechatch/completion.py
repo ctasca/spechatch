@@ -24,7 +24,9 @@ _FILE_OPTIONS: frozenset[str] = frozenset({"--config", "--template", "--output",
 _DIR_OPTIONS: frozenset[str] = frozenset({"--dir"})
 _SPEC_ID_OPTIONS: frozenset[str] = frozenset({"--spec"})
 _EPIC_ID_OPTIONS: frozenset[str] = frozenset({"--epic"})
-_SPEC_ID_COMMANDS: frozenset[str] = frozenset({"approve", "claim", "promote", "revise", "step"})
+_SPEC_ID_COMMANDS: frozenset[str] = frozenset(
+    {"approve", "claim", "clarify", "promote", "revise", "step"}
+)
 
 
 class CompletionError(Exception):
