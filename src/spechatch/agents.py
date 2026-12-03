@@ -107,6 +107,12 @@ SKILL_CATALOG: tuple[CatalogEntry, ...] = (
         tier="methodology",
         summary="Framework-agnostic BDD/Gherkin workflow: translate spec ACs into reusable .feature files and composable step definitions.",
     ),
+    CatalogEntry(
+        name="spechatch-domain-driven-design",
+        kind="skill",
+        tier="methodology",
+        summary="Strategic & Tactical DDD workflow: Event Storming, Ubiquitous Language, Bounded Contexts, Context Maps, Aggregates, Value Objects, Domain Events, and Hexagonal/CQRS boundaries.",
+    ),
 )
 
 RULE_PACK_CATALOG: tuple[CatalogEntry, ...] = (
@@ -193,6 +199,12 @@ RULE_PACK_CATALOG: tuple[CatalogEntry, ...] = (
         kind="rule_pack",
         tier="methodology",
         summary="WCAG 2.1 AA UI guardrails (semantic HTML, keyboard focus, labels/alt text, contrast, valid ARIA).",
+    ),
+    CatalogEntry(
+        name="domain-driven-design",
+        kind="rule_pack",
+        tier="methodology",
+        summary="DDD guardrails (Ubiquitous Language, Bounded Contexts/ACLs, small Aggregates by ID, immutable Value Objects, framework-free domain core).",
     ),
     CatalogEntry(
         name="python-uv",

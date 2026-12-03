@@ -61,6 +61,7 @@
 | `000046` | [Incubator-Backed Atomic Project Versioning and version.bumped Webhooks](000046-incubator-backed-atomic-project-versioning-and-version-bumpe/specification.md) | `done` | - | `0.45.0` | 3/3 | 2026-12-02 12:44 |
 | `000047` | [Incubator Management CLI (user, key, project, member, audit) and PATCH Endpoints](000047-incubator-management-cli-user-key-project-member-audit-and-p/specification.md) | `done` | - | `0.46.0` | 3/3 | 2026-12-02 13:17 |
 | `000048` | [Step-by-Step Documentation Guides Suite with Annotated Screenshots](000048-step-by-step-documentation-guides-suite-with-annotated-scree/specification.md) | `done` | - | `0.47.0` | 3/3 | 2026-12-02 14:55 |
+| `000049` | [Bundled Domain-Driven Design (DDD) Methodology Skill and Rule Pack](000049-bundled-domain-driven-design-ddd-methodology-skill-and-rule/specification.md) | `done` | - | `0.48.0` | 3/3 | 2026-12-03 10:59 |
 
 ## Bugfixes
 

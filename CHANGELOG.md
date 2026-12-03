@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.48.0] - 2026-12-03
+
+### Features
+
+- **000049**: Bundled Domain-Driven Design (DDD) Methodology Skill and Rule Pack ([000049](specs/000049-bundled-domain-driven-design-ddd-methodology-skill-and-rule/specification.md))
+
 ## [0.47.0] - 2026-12-02
 
 ### Features
