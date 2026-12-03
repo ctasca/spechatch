@@ -1033,6 +1033,38 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
         ),
         see_also=("serve", "test", "approve", "claim"),
     ),
+    "security": CommandDoc(
+        description=(
+            "Run deterministic, offline Layer 1 security audits tailored to Spec-Driven Development "
+            "and AI-agent workspaces. Scans for leaked secrets/credentials, AI-agent 'Rules File "
+            "Backdoor' hidden Unicode characters and unsafe shell pipes, workspace/Incubator "
+            "misconfigurations, and unpinned or over-privileged GitHub Actions workflows."
+        ),
+        examples=(
+            (
+                "spechatch security audit",
+                "Run all four security audit categories and fail on high or critical findings.",
+            ),
+            (
+                "spechatch security audit --category ai-rules --fail-on medium",
+                "Audit .agents/, .cursor/, CLAUDE.md, AGENTS.md, and specs/ for hidden Unicode or curl|sh.",
+            ),
+            (
+                "spechatch security audit --json",
+                "Emit a machine-readable JSON security audit report for CI or AI agents.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "No findings at or above the configured --fail-on severity threshold."),
+            ("1", "One or more findings met or exceeded --fail-on, or configuration error."),
+        ),
+        files=(
+            ("spechatch.project.yml", "Checked for plaintext secrets and non-TLS remote URLs."),
+            (".github/workflows/*.yml", "Checked for unpinned actions and write-all permissions."),
+            (".agents/, .cursor/, specs/", "Checked for hidden Unicode and unsafe shell pipes."),
+        ),
+        see_also=("secret", "verify", "doctor", "ci"),
+    ),
 }
 
 

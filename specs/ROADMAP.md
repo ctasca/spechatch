@@ -65,6 +65,7 @@
 | `000050` | [GitHub Actions CI Workflow Scaffolder and PR Summary Reporter (spechatch ci init & summary)](000050-github-actions-ci-workflow-scaffolder-and-pr-summary-reporte/specification.md) | `done` | - | `0.49.0` | 3/3 | 2026-12-03 13:28 |
 | `000051` | [Markdown CLI Reference Exporter (spechatch man --markdown)](000051-markdown-cli-reference-exporter-spechatch-man-markdown/specification.md) | `done` | - | `0.50.0` | 3/3 | 2026-12-03 13:47 |
 | `000052` | [Ambiguity Audit and Interactive Clarify Command and MCP Tool (spechatch clarify)](000052-ambiguity-audit-and-interactive-clarify-command-and-mcp-tool/specification.md) | `done` | - | `0.51.0` | 3/3 | 2026-12-03 14:13 |
+| `000053` | [SDD and AI-Agent Security Audit Command and MCP Tool (spechatch security audit)](000053-sdd-and-ai-agent-security-audit-command-and-mcp-tool-spechat/specification.md) | `done` | - | `0.52.0` | 3/3 | 2026-12-03 15:08 |
 
 ## Bugfixes
 

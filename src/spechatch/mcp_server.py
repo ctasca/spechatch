@@ -933,6 +933,30 @@ class SpechatchMCPToolset:
                         return {"error": str(exc)}
         return payload
 
+    def security_audit(
+        self,
+        *,
+        category: Literal["all", "secrets", "ai-rules", "workspace", "ci"] = "all",
+        fail_on: Literal["critical", "high", "medium", "low"] = "high",
+    ) -> dict[str, Any]:
+        """Run deterministic Layer 1 SDD & AI-agent security audit across the workspace."""
+        from spechatch.security_audit import ALL_CATEGORIES, Category, run_security_audit
+
+        try:
+            config = self._load_config()
+        except ConfigError as exc:
+            return {"error": str(exc)}
+
+        categories: list[Category] = list(ALL_CATEGORIES) if category == "all" else [category]
+        report = run_security_audit(
+            config,
+            self.cwd,
+            categories=categories,
+            fail_on=fail_on,
+            global_env=self.global_env,
+        )
+        return report.model_dump(mode="json")
+
 
 def _load_mcp_server_class() -> type[Any]:
     """Import MCPServer (mcp>=2) with fallback to FastMCP (mcp 1.x)."""
@@ -1176,6 +1200,14 @@ def create_mcp_server(
             mark_clarified=mark_clarified,
             remote=remote,
         )
+
+    @mcp.tool()
+    def spechatch_security_audit(
+        category: Literal["all", "secrets", "ai-rules", "workspace", "ci"] = "all",
+        fail_on: Literal["critical", "high", "medium", "low"] = "high",
+    ) -> dict[str, Any]:
+        """Run deterministic Layer 1 SDD & AI-agent security audit (secrets, ai-rules, workspace, ci)."""
+        return toolset.security_audit(category=category, fail_on=fail_on)
 
     return mcp
 

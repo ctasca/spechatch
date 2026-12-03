@@ -1872,6 +1872,7 @@ LOCAL_COMMANDS: frozenset[str] = frozenset(
         "roadmap",
         "rules",
         "secret",
+        "security",
         "skills",
         "step",
         "test",
@@ -2751,6 +2752,73 @@ def _cmd_clarify(
         print("No ambiguities or missing clarify dimensions found.")
 
     return 0 if report.ready_for_clarified else 1
+
+
+def _cmd_security(
+    args: argparse.Namespace,
+    cwd: Path,
+    *,
+    global_env: Path | None = None,
+) -> int:
+    from spechatch.security_audit import (
+        ALL_CATEGORIES,
+        Category,
+        Severity,
+        run_security_audit,
+    )
+
+    if getattr(args, "security_command", None) != "audit":
+        print(
+            "Usage: spechatch security audit [--category ...] [--fail-on ...] [--json]",
+            file=sys.stderr,
+        )
+        return 1
+
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    raw_cat = str(getattr(args, "category", "all"))
+    categories: list[Category] = (
+        list(ALL_CATEGORIES) if raw_cat == "all" else [raw_cat]  # type: ignore[list-item]
+    )
+    fail_on: Severity = getattr(args, "fail_on", "high")
+
+    report = run_security_audit(
+        config,
+        cwd,
+        categories=categories,
+        fail_on=fail_on,
+        global_env=global_env,
+    )
+
+    if args.as_json:
+        print(json.dumps(report.model_dump(mode="json"), indent=2))
+        return 0 if report.passed else 1
+
+    badge = "PASS" if report.passed else "FAIL"
+    print(
+        f"[{badge}] Security audit for {report.project} "
+        f"(scanned {report.scanned_files} file(s), fail-on: {report.fail_on})"
+    )
+    counts = report.summary_by_severity
+    print(
+        f"Summary: critical={counts.get('critical', 0)} high={counts.get('high', 0)} "
+        f"medium={counts.get('medium', 0)} low={counts.get('low', 0)}"
+    )
+    if report.findings:
+        print("\nFindings:")
+        for f in report.findings:
+            loc = f"{f.file}:{f.line}" if f.line is not None else f.file
+            print(f"  [{f.severity.upper()}] ({f.category}) {f.code} at {loc}")
+            print(f"    {f.message}")
+            print(f"    Remediation: {f.remediation}")
+    else:
+        print("No security findings detected.")
+    return 0 if report.passed else 1
 
 
 def _cmd_ci(
@@ -4431,6 +4499,35 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sec_list.add_argument("--reveal", action="store_true", help="Print plaintext values.")
 
+    security_parser = subparsers.add_parser(
+        "security",
+        help="Run deterministic SDD and AI-agent security audits on the workspace.",
+    )
+    security_sub = security_parser.add_subparsers(dest="security_command")
+    sec_audit = security_sub.add_parser(
+        "audit",
+        help="Scan specs, AI rules, workspace config, and CI workflows for security risks.",
+    )
+    sec_audit.add_argument(
+        "--category",
+        choices=["all", "secrets", "ai-rules", "workspace", "ci"],
+        default="all",
+        help="Audit category to run (default: all).",
+    )
+    sec_audit.add_argument(
+        "--fail-on",
+        dest="fail_on",
+        choices=["critical", "high", "medium", "low"],
+        default="high",
+        help="Minimum severity that causes a non-zero exit code (default: high).",
+    )
+    sec_audit.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit machine-readable JSON security audit report.",
+    )
+
     _attach_command_descriptions(parser)
     _sort_subparsers_alphabetically(parser)
     return parser
@@ -4535,6 +4632,8 @@ def run_cli(
         return _cmd_roadmap(args, work_dir, global_env=global_env)
     if args.command == "secret":
         return _cmd_secret(args, work_dir, global_env=global_env)
+    if args.command == "security":
+        return _cmd_security(args, work_dir, global_env=global_env)
     if args.command == "webhook":
         return _cmd_webhook(args, work_dir, global_env=global_env)
 

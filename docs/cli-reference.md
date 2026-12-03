@@ -20,7 +20,7 @@ spechatch [--version] [--config PATH] [--lang LOCALE] <command> [options]
 
 ## Commands Index
 
-- **Local SDD Commands:** [`agents`](#spechatch-agents) · [`changelog`](#spechatch-changelog) · [`ci`](#spechatch-ci) · [`clarify`](#spechatch-clarify) · [`completion`](#spechatch-completion) · [`constitute`](#spechatch-constitute) · [`create`](#spechatch-create) · [`doctor`](#spechatch-doctor) · [`init`](#spechatch-init) · [`install-hooks`](#spechatch-install-hooks) · [`man`](#spechatch-man) · [`mcp`](#spechatch-mcp) · [`new`](#spechatch-new) · [`promote`](#spechatch-promote) · [`resolve`](#spechatch-resolve) · [`roadmap`](#spechatch-roadmap) · [`rules`](#spechatch-rules) · [`secret`](#spechatch-secret) · [`skills`](#spechatch-skills) · [`step`](#spechatch-step) · [`test`](#spechatch-test) · [`verify`](#spechatch-verify) · [`version`](#spechatch-version)
+- **Local SDD Commands:** [`agents`](#spechatch-agents) · [`changelog`](#spechatch-changelog) · [`ci`](#spechatch-ci) · [`clarify`](#spechatch-clarify) · [`completion`](#spechatch-completion) · [`constitute`](#spechatch-constitute) · [`create`](#spechatch-create) · [`doctor`](#spechatch-doctor) · [`init`](#spechatch-init) · [`install-hooks`](#spechatch-install-hooks) · [`man`](#spechatch-man) · [`mcp`](#spechatch-mcp) · [`new`](#spechatch-new) · [`promote`](#spechatch-promote) · [`resolve`](#spechatch-resolve) · [`roadmap`](#spechatch-roadmap) · [`rules`](#spechatch-rules) · [`secret`](#spechatch-secret) · [`security`](#spechatch-security) · [`skills`](#spechatch-skills) · [`step`](#spechatch-step) · [`test`](#spechatch-test) · [`verify`](#spechatch-verify) · [`version`](#spechatch-version)
 - **Incubator & Team Commands (optional):** [`admin`](#spechatch-admin) · [`approve`](#spechatch-approve) · [`bootstrap`](#spechatch-bootstrap) · [`claim`](#spechatch-claim) · [`context`](#spechatch-context) · [`epic`](#spechatch-epic) · [`healthcheck`](#spechatch-healthcheck) · [`incubator`](#spechatch-incubator) · [`ping`](#spechatch-ping) · [`revise`](#spechatch-revise) · [`serve`](#spechatch-serve) · [`sync`](#spechatch-sync) · [`webhook`](#spechatch-webhook)
 
 ---
@@ -1662,6 +1662,53 @@ spechatch secret list
 **Exit Codes:** `0` Command succeeded. · `1` Configuration error, validation failure, or runtime error.
 
 **See also:** [`spechatch admin`](#spechatch-admin), [`spechatch serve`](#spechatch-serve), [`spechatch healthcheck`](#spechatch-healthcheck)
+
+---
+
+## `spechatch security`
+
+Run deterministic, offline Layer 1 security audits tailored to Spec-Driven Development and AI-agent workspaces. Scans for leaked secrets/credentials, AI-agent 'Rules File Backdoor' hidden Unicode characters and unsafe shell pipes, workspace/Incubator misconfigurations, and unpinned or over-privileged GitHub Actions workflows.
+
+```bash
+spechatch security <audit>
+```
+
+### `spechatch security audit`
+
+Scan specs, AI rules, workspace config, and CI workflows for security risks.
+
+```bash
+spechatch security audit [--category {all|secrets|ai-rules|workspace|ci}] [--fail-on {critical|high|medium|low}] [--json]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `--category` `all`/`secrets`/`ai-rules`/`workspace`/`ci` | Audit category to run (default: all). |
+| `--fail-on` `critical`/`high`/`medium`/`low` | Minimum severity that causes a non-zero exit code (default: high). |
+| `--json` | Emit machine-readable JSON security audit report. |
+
+**Examples:**
+
+```bash
+# Run all four security audit categories and fail on high or critical findings.
+spechatch security audit
+
+# Audit .agents/, .cursor/, CLAUDE.md, AGENTS.md, and specs/ for hidden Unicode or curl|sh.
+spechatch security audit --category ai-rules --fail-on medium
+
+# Emit a machine-readable JSON security audit report for CI or AI agents.
+spechatch security audit --json
+```
+
+**Relevant Files:**
+
+- `spechatch.project.yml` — Checked for plaintext secrets and non-TLS remote URLs.
+- `.github/workflows/*.yml` — Checked for unpinned actions and write-all permissions.
+- `.agents/, .cursor/, specs/` — Checked for hidden Unicode and unsafe shell pipes.
+
+**Exit Codes:** `0` No findings at or above the configured --fail-on severity threshold. · `1` One or more findings met or exceeded --fail-on, or configuration error.
+
+**See also:** [`spechatch secret`](#spechatch-secret), [`spechatch verify`](#spechatch-verify), [`spechatch doctor`](#spechatch-doctor), [`spechatch ci`](#spechatch-ci)
 
 ---
 

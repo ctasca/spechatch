@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.52.0] - 2026-12-03
+
+### Features
+
+- **000053**: SDD and AI-Agent Security Audit Command and MCP Tool (spechatch security audit) ([000053](specs/000053-sdd-and-ai-agent-security-audit-command-and-mcp-tool-spechat/specification.md))
+
 ## [0.51.1] - 2026-12-03
 
 ### Bug Fixes
