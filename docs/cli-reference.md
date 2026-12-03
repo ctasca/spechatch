@@ -1,8 +1,6 @@
 # Complete CLI Reference
 
-Complete reference of every `spechatch` command, nested subcommand, flag, option, example, file, and exit code — generated directly from the live CLI parser and Unix `man` page definitions (`spechatch man <command>`).
-
-> **Other guides:** [Methodology & Philosophy](./methodology-and-philosophy.md) · [Getting Started](./getting-started.md) · [AI Agents & Native MCP](./ai-agents-and-mcp.md) · [Incubator Server Setup](./incubator-setup.md) · [Webhooks & Notifications](./webhooks-and-notifications.md)
+Complete reference of every `spechatch` command, nested subcommand, flag, option, example, file, and exit code — generated directly from the live CLI parser (`spechatch man --markdown`).
 
 ---
 
@@ -1111,10 +1109,10 @@ spechatch install-hooks --uninstall
 
 ## `spechatch man`
 
-Dynamically render, view, or install Unix roff/troff manual pages (spechatch(1) and spechatch-<command>(1)) derived directly from the live CLI parser and SpechatchSettings so documentation never drifts out of sync with the installed version.
+Dynamically render, view, install, or export Unix roff/troff manual pages (spechatch(1) and spechatch-<command>(1)) or GitHub-Flavored Markdown (--markdown) derived directly from the live CLI parser and SpechatchSettings so documentation never drifts out of sync with the installed version.
 
 ```bash
-spechatch man [COMMAND] [--raw] [--install] [--dir PATH]
+spechatch man [COMMAND] [--raw] [--install] [--markdown] [--dir PATH] [--output PATH]
 ```
 
 | Argument / Option | Description |
@@ -1122,7 +1120,9 @@ spechatch man [COMMAND] [--raw] [--install] [--dir PATH]
 | `COMMAND` | Optional subcommand name (e.g. new, roadmap, secret). Omit for spechatch(1). |
 | `--raw` | Print raw roff/troff man page source to stdout instead of opening the pager. |
 | `--install` | Install spechatch.1 and all spechatch-<command>.1 man pages locally. |
+| `--markdown` | Export GitHub-Flavored Markdown reference (full CLI or single COMMAND) to stdout or -o PATH. |
 | `--dir` `PATH` | Target directory for --install (defaults to ~/.local/share/man/man1). |
+| `-o`, `--output` `PATH` | Write --markdown output to PATH instead of stdout (e.g. docs/cli-reference.md). |
 
 **Examples:**
 
@@ -1136,17 +1136,21 @@ spechatch man new
 # Install spechatch.1 and all spechatch-<cmd>.1 pages into ~/.local/share/man/man1.
 spechatch man --install
 
-# Print raw roff source for spechatch-roadmap(1) to stdout.
-spechatch man --raw roadmap
+# Export the complete CLI reference as deterministic GitHub-Flavored Markdown.
+spechatch man --markdown -o docs/cli-reference.md
+
+# Print the Markdown reference for a single command ('spechatch ci') to stdout.
+spechatch man ci --markdown
 ```
 
 **Relevant Files:**
 
 - `~/.local/share/man/man1/` — Default local man page installation directory.
+- `docs/cli-reference.md` — Common target when passing --markdown -o.
 
 **Exit Codes:** `0` Command succeeded. · `1` Configuration error, validation failure, or runtime error.
 
-**See also:** [`spechatch init`](#spechatch-init), [`spechatch mcp`](#spechatch-mcp)
+**See also:** [`spechatch init`](#spechatch-init), [`spechatch mcp`](#spechatch-mcp), [`spechatch ci`](#spechatch-ci)
 
 ---
 
@@ -2065,4 +2069,3 @@ spechatch webhook deliveries whk_0123456789abcdef
 **Exit Codes:** `0` Webhook operation succeeded. · `1` Incubator unreachable, authentication failed, or webhook not found.
 
 **See also:** [`spechatch serve`](#spechatch-serve), [`spechatch test`](#spechatch-test), [`spechatch approve`](#spechatch-approve), [`spechatch claim`](#spechatch-claim)
-

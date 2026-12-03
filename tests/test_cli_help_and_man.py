@@ -188,3 +188,34 @@ def test_command_docs_cover_every_cli_command_with_examples_and_exit_status(
             for cmd, sub_parser in action.choices.items():
                 assert isinstance(sub_parser, argparse.ArgumentParser)
                 assert sub_parser.description == COMMAND_DOCS[cmd].description
+
+
+def test_man_markdown_full_single_output_and_unknown_command(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Full reference to stdout (works even in empty dir without spechatch.project.yml)
+    assert run_cli(["man", "--markdown"], cwd=tmp_path) == 0
+    full_out = capsys.readouterr().out
+    assert "# Complete CLI Reference" in full_out
+    assert "## Global Options" in full_out
+    assert "## `spechatch ci`" in full_out
+    assert "### `spechatch ci init`" in full_out
+
+    # Single command to stdout
+    assert run_cli(["man", "ci", "--markdown"], cwd=tmp_path) == 0
+    single_out = capsys.readouterr().out
+    assert single_out.startswith("# `spechatch ci`")
+    assert "## `spechatch ci init`" in single_out
+    assert "## `spechatch ci summary`" in single_out
+    assert "# Complete CLI Reference" not in single_out
+
+    # Full reference written to -o PATH
+    out_file = tmp_path / "nested" / "cli-ref.md"
+    assert run_cli(["man", "--markdown", "-o", str(out_file)], cwd=tmp_path) == 0
+    msg = capsys.readouterr().out
+    assert "Wrote Markdown CLI reference" in msg
+    assert out_file.read_text(encoding="utf-8") == full_out
+
+    # Unknown command fails cleanly
+    assert run_cli(["man", "nonexistent-cmd", "--markdown"], cwd=tmp_path) == 1
+    assert "Unknown command" in capsys.readouterr().err

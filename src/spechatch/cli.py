@@ -74,6 +74,7 @@ from spechatch.manpage import (
     ManPageError,
     install_manpages,
     render_command_manpage,
+    render_markdown_reference,
     render_root_manpage,
     view_manpage,
 )
@@ -1942,9 +1943,30 @@ class _GroupedCommandHelpFormatter(argparse.HelpFormatter):
         return "".join(parts)
 
 
-def _cmd_man(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+def _cmd_man(args: argparse.Namespace, parser: argparse.ArgumentParser, cwd: Path) -> int:
     ver = _get_version()
     try:
+        if args.markdown:
+            md = render_markdown_reference(
+                parser,
+                args.target_command,
+                local_commands=LOCAL_COMMANDS,
+                incubator_commands=INCUBATOR_COMMANDS,
+            )
+            if args.output:
+                raw_out = Path(args.output)
+                target = raw_out if raw_out.is_absolute() else (cwd / raw_out)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(md, encoding="utf-8", newline="\n")
+                try:
+                    rel = target.resolve().relative_to(cwd.resolve()).as_posix()
+                except ValueError:
+                    rel = target.as_posix()
+                print(f"Wrote Markdown CLI reference to {rel}.")
+            else:
+                print(md, end="")
+            return 0
+
         if args.install:
             target_dir = (
                 Path(args.dir).expanduser().resolve()
@@ -3030,11 +3052,24 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Install spechatch.1 and all spechatch-<command>.1 man pages locally.",
     )
+    man_mode.add_argument(
+        "--markdown",
+        action="store_true",
+        help="Export GitHub-Flavored Markdown reference (full CLI or single COMMAND) to stdout or -o PATH.",
+    )
     man_parser.add_argument(
         "--dir",
         default=None,
         metavar="PATH",
         help="Target directory for --install (defaults to ~/.local/share/man/man1).",
+    )
+    man_parser.add_argument(
+        "-o",
+        "--output",
+        dest="output",
+        default=None,
+        metavar="PATH",
+        help="Write --markdown output to PATH instead of stdout (e.g. docs/cli-reference.md).",
     )
 
     completion_parser = subparsers.add_parser(
@@ -4278,7 +4313,7 @@ def run_cli(
     if args.command == "init":
         return _cmd_init(args, work_dir, global_env=global_env)
     if args.command == "man":
-        return _cmd_man(args, parser)
+        return _cmd_man(args, parser, work_dir)
     if args.command == "completion":
         return _cmd_completion(args, parser)
     if args.command == "doctor":

@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.50.0] - 2026-12-03
+
+### Features
+
+- **000051**: Markdown CLI Reference Exporter (spechatch man --markdown) ([000051](specs/000051-markdown-cli-reference-exporter-spechatch-man-markdown/specification.md))
+
 ## [0.49.0] - 2026-12-03
 
 ### Features

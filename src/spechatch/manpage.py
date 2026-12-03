@@ -527,9 +527,10 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
     ),
     "man": CommandDoc(
         description=(
-            "Dynamically render, view, or install Unix roff/troff manual pages (spechatch(1) and "
-            "spechatch-<command>(1)) derived directly from the live CLI parser and SpechatchSettings "
-            "so documentation never drifts out of sync with the installed version."
+            "Dynamically render, view, install, or export Unix roff/troff manual pages "
+            "(spechatch(1) and spechatch-<command>(1)) or GitHub-Flavored Markdown (--markdown) "
+            "derived directly from the live CLI parser and SpechatchSettings so documentation "
+            "never drifts out of sync with the installed version."
         ),
         examples=(
             (
@@ -545,13 +546,20 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
                 "Install spechatch.1 and all spechatch-<cmd>.1 pages into ~/.local/share/man/man1.",
             ),
             (
-                "spechatch man --raw roadmap",
-                "Print raw roff source for spechatch-roadmap(1) to stdout.",
+                "spechatch man --markdown -o docs/cli-reference.md",
+                "Export the complete CLI reference as deterministic GitHub-Flavored Markdown.",
+            ),
+            (
+                "spechatch man ci --markdown",
+                "Print the Markdown reference for a single command ('spechatch ci') to stdout.",
             ),
         ),
         exit_codes=_STD_EXIT_CODES,
-        files=(("~/.local/share/man/man1/", "Default local man page installation directory."),),
-        see_also=("init", "mcp"),
+        files=(
+            ("~/.local/share/man/man1/", "Default local man page installation directory."),
+            ("docs/cli-reference.md", "Common target when passing --markdown -o."),
+        ),
+        see_also=("init", "mcp", "ci"),
     ),
     "mcp": CommandDoc(
         description=(
@@ -1373,3 +1381,199 @@ def view_manpage(roff_content: str, *, page_name: str = "spechatch.1") -> int:
         page_path.write_text(roff_content, encoding="utf-8")
         proc = subprocess.run([man_bin, str(page_path)], check=False)
         return proc.returncode
+
+
+def _md_clean(text: str | None) -> str:
+    if not text or text == argparse.SUPPRESS:
+        return ""
+    return " ".join(text.split()).replace("|", "\\|")
+
+
+def _md_usage(parser: argparse.ArgumentParser, cmd_path: str) -> str:
+    parts = [cmd_path]
+    for action in parser._actions:
+        if action.option_strings:
+            if "-h" in action.option_strings:
+                continue
+            opt = action.option_strings[-1]
+            if action.nargs == 0:
+                parts.append(f"[{opt}]")
+            elif action.choices:
+                ch = "|".join(str(c) for c in action.choices)
+                parts.append(f"[{opt} {{{ch}}}]")
+            else:
+                mv = str(action.metavar or action.dest.upper())
+                parts.append(f"[{opt} {mv}]")
+        elif isinstance(action, argparse._SubParsersAction):
+            ch = "|".join(sorted(action.choices.keys()))
+            parts.append(f"<{ch}>")
+        else:
+            mv = str(action.metavar or action.dest)
+            if action.nargs in ("?", "*"):
+                parts.append(f"[{mv}]")
+            elif action.nargs == "+":
+                parts.append(f"<{mv}...>")
+            else:
+                parts.append(f"<{mv}>")
+    return " ".join(parts)
+
+
+def _md_options_table(parser: argparse.ArgumentParser) -> list[str]:
+    rows: list[str] = []
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            continue
+        if action.option_strings and "-h" in action.option_strings:
+            continue
+        if action.option_strings:
+            flag_str = ", ".join(f"`{o}`" for o in action.option_strings)
+            if action.nargs != 0:
+                if action.choices:
+                    flag_str += " " + "/".join(f"`{c}`" for c in action.choices)
+                else:
+                    mv = str(action.metavar or action.dest.upper())
+                    flag_str += f" `{mv}`"
+        else:
+            mv = str(action.metavar or action.dest)
+            flag_str = f"`{mv}`"
+            if action.choices:
+                flag_str += " (" + ", ".join(f"`{c}`" for c in action.choices) + ")"
+        desc = _md_clean(action.help) or "—"
+        if action.required and action.option_strings:
+            desc = f"*(required)* {desc}"
+        rows.append(f"| {flag_str} | {desc} |")
+    if not rows:
+        return []
+    return ["| Argument / Option | Description |", "| :--- | :--- |", *rows, ""]
+
+
+def _md_subcommands(parser: argparse.ArgumentParser, prefix: str, level: int) -> list[str]:
+    out: list[str] = []
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction) and isinstance(action.choices, dict):
+            help_map = {item.dest: _md_clean(item.help) for item in action._choices_actions}
+            for name in sorted(action.choices.keys()):
+                sub = action.choices[name]
+                if not isinstance(sub, argparse.ArgumentParser):
+                    continue
+                full = f"{prefix} {name}"
+                hashes = "#" * min(level, 6)
+                out.extend([f"{hashes} `{full}`", ""])
+                if help_map.get(name):
+                    out.extend([help_map[name], ""])
+                out.extend(["```bash", _md_usage(sub, full), "```", ""])
+                out.extend(_md_options_table(sub))
+                out.extend(_md_subcommands(sub, full, level + 1))
+    return out
+
+
+def _render_md_command_block(
+    cmd: str,
+    sub: argparse.ArgumentParser,
+    all_cmds: set[str],
+    *,
+    heading_level: int = 2,
+) -> list[str]:
+    doc = COMMAND_DOCS.get(cmd)
+    hashes = "#" * heading_level
+    lines: list[str] = [f"{hashes} `spechatch {cmd}`", ""]
+    if doc:
+        lines.extend([doc.description, ""])
+    lines.extend(["```bash", _md_usage(sub, f"spechatch {cmd}"), "```", ""])
+    lines.extend(_md_options_table(sub))
+    lines.extend(_md_subcommands(sub, f"spechatch {cmd}", heading_level + 1))
+    if doc and doc.examples:
+        lines.extend(["**Examples:**", "", "```bash"])
+        for ex_cmd, ex_desc in doc.examples:
+            lines.extend([f"# {ex_desc}", ex_cmd, ""])
+        if lines[-1] == "":
+            lines.pop()
+        lines.extend(["```", ""])
+    if doc and doc.files:
+        lines.extend(["**Relevant Files:**", ""])
+        for fpath, fdesc in doc.files:
+            lines.append(f"- `{fpath}` — {fdesc}")
+        lines.append("")
+    if doc and doc.exit_codes:
+        codes = " · ".join(f"`{code}` {desc}" for code, desc in doc.exit_codes)
+        lines.extend([f"**Exit Codes:** {codes}", ""])
+    if doc and doc.see_also:
+        see = ", ".join(f"[`spechatch {s}`](#spechatch-{s})" for s in doc.see_also if s in all_cmds)
+        if see:
+            lines.extend([f"**See also:** {see}", ""])
+    return lines
+
+
+def render_markdown_reference(
+    parser: argparse.ArgumentParser,
+    command: str | None = None,
+    *,
+    local_commands: frozenset[str] = frozenset(),
+    incubator_commands: frozenset[str] = frozenset(),
+) -> str:
+    """Render deterministic GitHub-Flavored Markdown CLI reference from the live parser."""
+    sub_action = _get_subparsers_action(parser)
+    subparsers: dict[str, argparse.ArgumentParser] = {}
+    if sub_action is not None and isinstance(sub_action.choices, dict):
+        for name, sub in sub_action.choices.items():
+            if isinstance(sub, argparse.ArgumentParser):
+                subparsers[str(name)] = sub
+
+    all_cmds = set(subparsers.keys())
+
+    if command is not None:
+        if command not in subparsers:
+            available = ", ".join(sorted(all_cmds))
+            raise ManPageError(f"Unknown command '{command}'. Available commands: {available}")
+        block = _render_md_command_block(command, subparsers[command], all_cmds, heading_level=1)
+        return "\n".join(block).rstrip() + "\n"
+
+    local_cmds = sorted(c for c in subparsers if c in local_commands)
+    incubator_cmds = sorted(c for c in subparsers if c in incubator_commands)
+    other_cmds = sorted(
+        c for c in subparsers if c not in local_commands and c not in incubator_commands
+    )
+
+    lines: list[str] = [
+        "# Complete CLI Reference",
+        "",
+        "Complete reference of every `spechatch` command, nested subcommand, flag, option, example, file, and exit code — generated directly from the live CLI parser (`spechatch man --markdown`).",
+        "",
+        "---",
+        "",
+        "## Global Options",
+        "",
+        "```bash",
+        "spechatch [--version] [--config PATH] [--lang LOCALE] <command> [options]",
+        "```",
+        "",
+        *_md_options_table(parser),
+        "---",
+        "",
+        "## Commands Index",
+        "",
+    ]
+    if local_cmds:
+        lines.append(
+            "- **Local SDD Commands:** "
+            + " · ".join(f"[`{c}`](#spechatch-{c})" for c in local_cmds)
+        )
+    if incubator_cmds:
+        lines.append(
+            "- **Incubator & Team Commands (optional):** "
+            + " · ".join(f"[`{c}`](#spechatch-{c})" for c in incubator_cmds)
+        )
+    if other_cmds:
+        lines.append(
+            "- **Other Commands:** " + " · ".join(f"[`{c}`](#spechatch-{c})" for c in other_cmds)
+        )
+    lines.extend(["", "---", ""])
+
+    for cmd in sorted(subparsers.keys()):
+        lines.extend(_render_md_command_block(cmd, subparsers[cmd], all_cmds, heading_level=2))
+        lines.extend(["---", ""])
+
+    if lines[-2:] == ["---", ""]:
+        lines = lines[:-2]
+
+    return "\n".join(lines).rstrip() + "\n"

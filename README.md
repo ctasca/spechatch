@@ -2,11 +2,11 @@
   <img src="https://raw.githubusercontent.com/ctasca/spechatch/main/media/spechatch-logo.svg" alt="spechatch — Spec-Driven Incubator" width="340" />
 </p>
 
-![Version](https://img.shields.io/badge/version-0.49.0-6366f1)
+![Version](https://img.shields.io/badge/version-0.50.0-6366f1)
 [![CI](https://img.shields.io/badge/CI-passing-brightgreen.svg)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
-![Tests](https://img.shields.io/badge/tests-237%20passed-22c55e)
+![Tests](https://img.shields.io/badge/tests-238%20passed-22c55e)
 [![Code style: ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Type checked: mypy](https://img.shields.io/badge/type--checked-mypy-blue?logo=python&logoColor=white)](https://mypy-lang.org/)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
@@ -14,7 +14,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-incubator-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 ![Databases](https://img.shields.io/badge/DB-Postgres%20%7C%20MySQL%20%7C%20SQLite-336791)
 ![Locales](https://img.shields.io/badge/locales-5%20languages-8b5cf6)
-![Specs](https://img.shields.io/badge/specs-68%20verified-10b981)
+![Specs](https://img.shields.io/badge/specs-69%20verified-10b981)
 
 **Spec-Driven Development (SDD) CLI, Native MCP Server & Multi-Project Incubator Server** for human + AI agent teams.
 
@@ -214,6 +214,8 @@ View, print, or install dynamically generated Unix man pages (`spechatch(1)` and
 | `COMMAND` | Optional subcommand name (e.g. `new`, `roadmap`, `secret`); omit for `spechatch(1)`. |
 | `--raw` | Print raw roff/troff source to stdout instead of opening the `man` pager. |
 | `--install` | Install `spechatch.1` and all `spechatch-<command>.1` pages into `~/.local/share/man/man1` (or `--dir`) for native `man spechatch`. |
+| `--markdown` | Export GitHub-Flavored Markdown reference (complete CLI or single `COMMAND`) — works cross-platform including Windows. |
+| `-o, --output PATH` | Write `--markdown` output to `PATH` instead of stdout (e.g. `docs/cli-reference.md`). |
 | `--dir PATH` | Custom target directory for `--install`. |
 
 #### `spechatch completion <zsh|bash|fish|powershell>`
