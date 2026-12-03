@@ -8,10 +8,10 @@
 
 ## 1. Browse & Enable the 3-Tier Agent Catalog
 
-`spechatch` ships **29 bundled packs** (11 skills + 18 rule packs) localized across 5 languages (`en-US`, `es-ES`, `it-IT`, `fr-FR`, `de-DE`):
+`spechatch` ships **31 bundled packs** (12 skills + 19 rule packs) localized across 5 languages (`en-US`, `es-ES`, `it-IT`, `fr-FR`, `de-DE`):
 
 - **Core:** SDD workflow skills (`spechatch-driven-development`, `spechatch-context`, `spechatch-sync-cursor`) and guardrails (`spechatch-core`, `gitflow`, `quality-gate`, `release`).
-- **Tier 1 — Methodology:** `spechatch-code-review`, `spechatch-bug-triage`, `spechatch-safe-refactor`, `spechatch-security-review`, `spechatch-semver`, `spechatch-architecture-design`, `spechatch-accessibility-audit`, `spechatch-bdd-testing`, plus rule packs (`conventional-commits`, `tdd-first`, `security-hygiene`, `sql-migrations`, `docs-sync`, `always-bump-semver`, `acceptance-criteria`, `clean-code`, `design-patterns`, `accessibility`).
+- **Tier 1 — Methodology:** `spechatch-code-review`, `spechatch-bug-triage`, `spechatch-safe-refactor`, `spechatch-security-review`, `spechatch-semver`, `spechatch-architecture-design`, `spechatch-accessibility-audit`, `spechatch-bdd-testing`, `spechatch-domain-driven-design`, plus rule packs (`conventional-commits`, `tdd-first`, `security-hygiene`, `sql-migrations`, `docs-sync`, `always-bump-semver`, `acceptance-criteria`, `clean-code`, `design-patterns`, `accessibility`, `domain-driven-design`).
 - **Tier 2 — Tooling:** Stack-detected packs (`python-uv`, `typescript-strict`, `go-standard`, `rust-cargo`).
 - **Tier 3 — Custom / Team:** Repo-local `.spechatch/packs/` or shared team directories configured in `agents.pack_dirs`.
 
