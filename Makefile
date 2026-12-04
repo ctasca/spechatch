@@ -18,7 +18,7 @@ help:
 	@printf "  $(CYAN)%-24s$(RESET) %s\n" "make check" "Run linting, type checking, and tests"
 	@printf "  $(CYAN)%-24s$(RESET) %s\n" "make bump-version" "Bump SemVer version across manifests (PART=patch|minor|major or VERSION=x.y.z)"
 	@printf "  $(CYAN)%-24s$(RESET) %s\n" "make build-wheel" "Build spechatch Python wheel in dist/wheels/"
-	@printf "  $(CYAN)%-24s$(RESET) %s\n" "make refresh-completion" "Install and reload zsh autocompletion"
+	@printf "  $(CYAN)%-24s$(RESET) %s\n" "make refresh-zsh-completion" "Install and reload zsh autocompletion"
 	@printf "  $(CYAN)%-24s$(RESET) %s\n" "make sh-help" "List all spechatch sh-* CLI shortcuts"
 
 test:
@@ -52,8 +52,8 @@ build-wheel:
 	mkdir -p $(WHEELS_DIR)
 	uv build --wheel --out-dir $(WHEELS_DIR)
 
-refresh-completion:
-	zsh -c 'uv run --all-extras spechatch completion zsh --install && unfunction _spechatch 2>/dev/null; autoload -Uz _spechatch'
+refresh-zsh-completion:
+	zsh -c 'uv run --all-extras spechatch completion zsh --install && unfunction _spechatch 2>/dev/null; autoload -Uz _spechatch && exec zsh'
 
 # --- spechatch:begin ---
 # Managed by `spechatch create makefile` — edit outside these markers freely.

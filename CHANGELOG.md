@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.54.1] - 2026-12-04
+
+### Features
+
+- **000056**: Dedicated spechatch.project.yml Configuration Reference Guide and Drift Check ([000056](specs/000056-dedicated-spechatch-project-yml-configuration-reference-guid/specification.md))
+
 ## [0.54.0] - 2026-12-04
 
 ### Features

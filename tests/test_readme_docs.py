@@ -4,6 +4,7 @@ import argparse
 import re
 from pathlib import Path
 
+from spechatch import config as cfg_mod
 from spechatch.cli import INCUBATOR_COMMANDS, LOCAL_COMMANDS, build_parser
 from spechatch.manpage import render_markdown_reference
 from spechatch.settings import SpechatchSettings
@@ -80,6 +81,7 @@ def test_docs_guides_and_images_integrity() -> None:
     expected_guides = (
         "docs/methodology-and-philosophy.md",
         "docs/getting-started.md",
+        "docs/project-config-reference.md",
         "docs/ai-agents-and-mcp.md",
         "docs/incubator-setup.md",
         "docs/webhooks-and-notifications.md",
@@ -113,3 +115,34 @@ def test_docs_guides_and_images_integrity() -> None:
     assert cli_ref == expected_cli_ref, (
         "docs/cli-reference.md is out of sync; run 'spechatch man --markdown -o docs/cli-reference.md'"
     )
+
+
+def test_project_config_reference_covers_all_schema_fields() -> None:
+    doc = (REPO_ROOT / "docs/project-config-reference.md").read_text(encoding="utf-8")
+    models = (
+        cfg_mod.ProjectConfig,
+        cfg_mod.PathsConfig,
+        cfg_mod.CounterConfig,
+        cfg_mod.TestsConfig,
+        cfg_mod.TestRunnerConfig,
+        cfg_mod.StatusesConfig,
+        cfg_mod.StatusDefinition,
+        cfg_mod.HooksConfig,
+        cfg_mod.HookCommand,
+        cfg_mod.AgentsConfig,
+        cfg_mod.CommandsConfig,
+        cfg_mod.CommandEntrypointConfig,
+        cfg_mod.CommandTargetConfig,
+        cfg_mod.SecurityConfig,
+        cfg_mod.SecurityScannerConfig,
+    )
+    missing: list[str] = []
+    for model in models:
+        for name, field_info in model.model_fields.items():
+            yaml_key = field_info.alias or name
+            if yaml_key not in doc:
+                missing.append(f"{model.__name__}.{yaml_key}")
+    assert missing == [], f"Config fields missing from docs/project-config-reference.md: {missing}"
+
+    for lang_keyword in ("pytest", "vitest", "React", "phpunit", "cargo nextest", "--runner"):
+        assert lang_keyword in doc, f"Missing multi-language runner example '{lang_keyword}'"
