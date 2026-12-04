@@ -221,12 +221,11 @@ class IncubatorClient:
         )
         return result
 
-    def bootstrap(
-        self,
+    @staticmethod
+    def _build_counters_payload(
         config: ProjectConfig,
         specs: list[SpecRecord],
-    ) -> dict[str, Any]:
-        """Compute highest existing counter values from `specs` and seed the incubator."""
+    ) -> list[dict[str, Any]]:
         counter_max: dict[str, int] = {}
         counter_meta: dict[str, tuple[str, int, int, int]] = {}
 
@@ -262,6 +261,15 @@ class IncubatorClient:
                     "step": step,
                 }
             )
+        return counters_payload
+
+    def bootstrap(
+        self,
+        config: ProjectConfig,
+        specs: list[SpecRecord],
+    ) -> dict[str, Any]:
+        """Compute highest existing counter values from `specs` and seed the incubator."""
+        counters_payload = self._build_counters_payload(config, specs)
 
         specs_payload = [
             {
@@ -284,6 +292,27 @@ class IncubatorClient:
             "POST",
             f"/api/spechatch/v1/projects/{config.project}/bootstrap",
             payload={"counters": counters_payload, "specs": specs_payload},
+        )
+        return result
+
+    def reconcile(
+        self,
+        config: ProjectConfig,
+        specs: list[SpecRecord],
+        *,
+        dry_run: bool = False,
+    ) -> dict[str, Any]:
+        """Prune orphaned ledger rows and reconcile Incubator SpecCounters against Git."""
+        counters_payload = self._build_counters_payload(config, specs)
+        valid_ids = [s.id for s in specs]
+        result: dict[str, Any] = self._request(
+            "POST",
+            f"/api/spechatch/v1/projects/{config.project}/reconcile",
+            payload={
+                "valid_spec_ids": valid_ids,
+                "counters": counters_payload,
+                "dry_run": dry_run,
+            },
         )
         return result
 

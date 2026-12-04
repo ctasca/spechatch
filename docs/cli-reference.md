@@ -1533,7 +1533,7 @@ spechatch revise 000012 --summary "Clarify retry policy" --modified "Exponential
 
 ## `spechatch roadmap`
 
-Deterministically render or diff paths.roadmap_file (default specs/ROADMAP.md) grouped by spec kind (Epics, Specs, Bugfixes, Hotfixes, etc.) in the active BCP 47 locale. Pass --remote on 'roadmap sync' to also upsert all local specs into the Incubator database.
+Deterministically render or diff paths.roadmap_file (default specs/ROADMAP.md) grouped by spec kind (Epics, Specs, Bugfixes, Hotfixes, etc.) in the active BCP 47 locale. Pass --remote on 'roadmap sync' to also upsert all local specs into the Incubator database, and combine with --prune (maintainer+) to remove orphaned remote ledger rows and reconcile per-kind Incubator counters with Git.
 
 ```bash
 spechatch roadmap <diff|sync>
@@ -1552,7 +1552,7 @@ spechatch roadmap diff
 Write deterministic roadmap file.
 
 ```bash
-spechatch roadmap sync [--dry-run] [--remote] [--local]
+spechatch roadmap sync [--dry-run] [--remote] [--local] [--prune]
 ```
 
 | Argument / Option | Description |
@@ -1560,6 +1560,7 @@ spechatch roadmap sync [--dry-run] [--remote] [--local]
 | `--dry-run` | Preview roadmap diff without writing to disk. |
 | `--remote` | Also upsert all local specs to the incubator database ledger. |
 | `--local` | Update local ROADMAP.md only, even when SPECHATCH_INCUBATOR_AUTO_SYNC=true. |
+| `--prune` | Prune orphaned Incubator spec rows and reconcile SpecCounters to match Git (requires --remote or auto-sync). |
 
 **Examples:**
 
@@ -1569,6 +1570,12 @@ spechatch roadmap sync
 
 # Update specs/ROADMAP.md and upsert every spec's metadata to the Incubator.
 spechatch roadmap sync --remote
+
+# Preview orphaned Incubator ledger rows and counter resets without modifying remote state.
+spechatch roadmap sync --remote --prune --dry-run
+
+# Upsert local specs, prune orphaned remote ledger rows, and reconcile Incubator counters.
+spechatch roadmap sync --remote --prune
 
 # Exit 0 if specs/ROADMAP.md matches disk, or print a unified diff and exit 1.
 spechatch roadmap diff

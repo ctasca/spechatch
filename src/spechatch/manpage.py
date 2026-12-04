@@ -773,7 +773,8 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
             "Deterministically render or diff paths.roadmap_file (default specs/ROADMAP.md) "
             "grouped by spec kind (Epics, Specs, Bugfixes, Hotfixes, etc.) in the active BCP 47 "
             "locale. Pass --remote on 'roadmap sync' to also upsert all local specs into the "
-            "Incubator database."
+            "Incubator database, and combine with --prune (maintainer+) to remove orphaned remote "
+            "ledger rows and reconcile per-kind Incubator counters with Git."
         ),
         examples=(
             (
@@ -783,6 +784,14 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
             (
                 "spechatch roadmap sync --remote",
                 "Update specs/ROADMAP.md and upsert every spec's metadata to the Incubator.",
+            ),
+            (
+                "spechatch roadmap sync --remote --prune --dry-run",
+                "Preview orphaned Incubator ledger rows and counter resets without modifying remote state.",
+            ),
+            (
+                "spechatch roadmap sync --remote --prune",
+                "Upsert local specs, prune orphaned remote ledger rows, and reconcile Incubator counters.",
             ),
             (
                 "spechatch roadmap diff",

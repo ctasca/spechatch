@@ -1819,14 +1819,33 @@ def _cmd_roadmap(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
 
         settings = load_settings(cwd=cwd, global_env=global_env)
         use_remote, is_auto = _resolve_cli_remote(args, settings)
+        do_prune = bool(getattr(args, "prune", False))
+        if do_prune and not use_remote:
+            print(
+                "Error: '--prune' requires Incubator sync (pass '--remote' or enable SPECHATCH_INCUBATOR_AUTO_SYNC=true).",
+                file=sys.stderr,
+            )
+            return 1
         if use_remote:
             specs, _ = discover_specs(config, cwd)
+            client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
             if args.dry_run:
                 print(
                     f"[dry-run] Would upsert {len(specs)} spec(s) to incubator project '{config.project}'."
                 )
+                if do_prune:
+                    try:
+                        rec = client.reconcile(config, specs, dry_run=True)
+                    except IncubatorClientError as exc:
+                        print(f"Error reconciling incubator: {exc}", file=sys.stderr)
+                        return 1
+                    pruned = rec.get("pruned_spec_ids", [])
+                    cnts = rec.get("counters_updated", [])
+                    print(
+                        f"[dry-run] Would prune {len(pruned)} orphaned spec(s) ({', '.join(pruned) or 'none'}) "
+                        f"and reconcile {len(cnts)} counter(s) ({', '.join(cnts) or 'none'})."
+                    )
                 return 0
-            client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
             const_hash = compute_constitution_hash(config, cwd)
             try:
                 for spec in specs:
@@ -1836,7 +1855,7 @@ def _cmd_roadmap(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
                         constitution_hash=const_hash,
                     )
             except IncubatorClientError as exc:
-                if is_auto:
+                if is_auto and not do_prune:
                     print(
                         f"Warning: auto-sync skipped roadmap upsert ({exc}).",
                         file=sys.stderr,
@@ -1845,6 +1864,19 @@ def _cmd_roadmap(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
                 print(f"Error syncing roadmap to incubator: {exc}", file=sys.stderr)
                 return 1
             print(f"Synced {len(specs)} spec(s) to incubator project '{config.project}'.")
+            if do_prune:
+                try:
+                    rec = client.reconcile(config, specs, dry_run=False)
+                except IncubatorClientError as exc:
+                    print(f"Error reconciling incubator: {exc}", file=sys.stderr)
+                    return 1
+                pruned = rec.get("pruned_spec_ids", [])
+                cnts = rec.get("counters_updated", [])
+                print(
+                    f"Reconciled incubator '{config.project}': pruned {len(pruned)} orphaned spec(s) "
+                    f"({', '.join(pruned) or 'none'}), updated {len(cnts)} counter(s) "
+                    f"({', '.join(cnts) or 'none'})."
+                )
         return 0
 
     if args.subcommand == "diff":
@@ -4861,6 +4893,11 @@ def build_parser() -> argparse.ArgumentParser:
         dest="local_only",
         action="store_true",
         help="Update local ROADMAP.md only, even when SPECHATCH_INCUBATOR_AUTO_SYNC=true.",
+    )
+    rm_sync.add_argument(
+        "--prune",
+        action="store_true",
+        help="Prune orphaned Incubator spec rows and reconcile SpecCounters to match Git (requires --remote or auto-sync).",
     )
     roadmap_sub.add_parser("diff", help="Check for drift between disk specs and roadmap file.")
 

@@ -7,6 +7,8 @@ import threading
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, status
+from pydantic import BaseModel
+from pydantic import Field as PydanticField
 from sqlmodel import col, select
 
 from spechatch.changelog import parse_semver_key
@@ -29,8 +31,10 @@ from spechatch.incubator.models import (
     ProjectVersionView,
     RecordTestRequest,
     RoadmapRowView,
+    SpecApproval,
     SpecCounter,
     SpecLedgerRow,
+    SpecRevision,
     SpecTestRun,
     TestRunView,
     UpsertRoadmapRequest,
@@ -283,8 +287,8 @@ def allocate_id(
         counter = session.exec(stmt).first()
         now = datetime.now(UTC)
 
-        effective_prefix = counter.prefix if counter is not None else payload.prefix
-        effective_step = counter.step if counter is not None else payload.step
+        effective_prefix = payload.prefix
+        effective_step = payload.step
         max_ledger = _max_ledger_counter_value(session, project.id, effective_prefix)
         ledger_floor = (max_ledger + effective_step) if max_ledger is not None else payload.start
 
@@ -301,7 +305,14 @@ def allocate_id(
                 updated_at=now,
             )
         else:
-            issued_num = max(counter.next_value, payload.start, ledger_floor)
+            prefix_changed = counter.prefix != payload.prefix
+            counter.prefix = payload.prefix
+            counter.pad = payload.pad
+            counter.step = payload.step
+            if prefix_changed:
+                issued_num = max(payload.start, ledger_floor)
+            else:
+                issued_num = max(counter.next_value, payload.start, ledger_floor)
             counter.next_value = issued_num + counter.step
             counter.updated_at = now
 
@@ -684,4 +695,138 @@ def bump_project_version_endpoint(
         current=next_ver,
         scheme=payload.scheme,
         reused=False,
+    )
+
+
+class ReconcileCounterSpec(BaseModel):
+    """Desired state of a single `SpecCounter` row derived from `spechatch.project.yml` + Git."""
+
+    counter_name: str = PydanticField(min_length=1, max_length=64)
+    prefix: str = ""
+    pad: int = PydanticField(default=6, ge=1)
+    step: int = PydanticField(default=1, ge=1)
+    next_value: int = PydanticField(default=1, ge=1)
+
+
+class ReconcileRequest(BaseModel):
+    """Request payload for `POST /projects/{slug}/reconcile`."""
+
+    valid_spec_ids: list[str] = PydanticField(default_factory=list)
+    counters: list[ReconcileCounterSpec] = PydanticField(default_factory=list)
+    dry_run: bool = False
+
+
+class ReconcileResponse(BaseModel):
+    """Summary of orphaned specs pruned and counters reconciled."""
+
+    project_slug: str
+    dry_run: bool
+    pruned_spec_ids: list[str] = PydanticField(default_factory=list)
+    counters_updated: list[str] = PydanticField(default_factory=list)
+
+
+@router.post("/reconcile", response_model=ReconcileResponse)
+def reconcile_project(
+    slug: str,
+    payload: ReconcileRequest,
+    session: SessionDep,
+    principal: PrincipalDep,
+) -> ReconcileResponse:
+    """Prune orphaned ledger rows and reconcile SpecCounter definitions to match Git."""
+    project = assert_project_access(session, principal, slug, min_role="maintainer")
+    valid_set = {sid.strip() for sid in payload.valid_spec_ids if sid.strip()}
+
+    with _ALLOCATION_LOCK:
+        ledger_rows = list(
+            session.exec(select(SpecLedgerRow).where(SpecLedgerRow.project_id == project.id)).all()
+        )
+        orphans = sorted(
+            (row for row in ledger_rows if row.spec_id not in valid_set),
+            key=lambda r: r.spec_id,
+        )
+        pruned_ids = [row.spec_id for row in orphans]
+
+        existing_counters = {
+            c.counter_name: c
+            for c in session.exec(
+                select(SpecCounter).where(SpecCounter.project_id == project.id)
+            ).all()
+        }
+        counters_updated: list[str] = []
+        now = datetime.now(UTC)
+
+        for spec_cnt in payload.counters:
+            cur = existing_counters.get(spec_cnt.counter_name)
+            changed = (
+                cur is None
+                or cur.prefix != spec_cnt.prefix
+                or cur.pad != spec_cnt.pad
+                or cur.step != spec_cnt.step
+                or cur.next_value != spec_cnt.next_value
+            )
+            if changed:
+                counters_updated.append(spec_cnt.counter_name)
+                if not payload.dry_run:
+                    if cur is None:
+                        session.add(
+                            SpecCounter(
+                                id=new_id("cnt"),
+                                project_id=project.id,
+                                counter_name=spec_cnt.counter_name,
+                                prefix=spec_cnt.prefix,
+                                next_value=spec_cnt.next_value,
+                                pad=spec_cnt.pad,
+                                step=spec_cnt.step,
+                                updated_at=now,
+                            )
+                        )
+                    else:
+                        cur.prefix = spec_cnt.prefix
+                        cur.pad = spec_cnt.pad
+                        cur.step = spec_cnt.step
+                        cur.next_value = spec_cnt.next_value
+                        cur.updated_at = now
+                        session.add(cur)
+
+        if not payload.dry_run and pruned_ids:
+            pruned_set = set(pruned_ids)
+            for test_row in session.exec(
+                select(SpecTestRun).where(
+                    SpecTestRun.project_id == project.id,
+                    col(SpecTestRun.spec_id).in_(pruned_set),
+                )
+            ).all():
+                session.delete(test_row)
+            for appr_row in session.exec(
+                select(SpecApproval).where(
+                    SpecApproval.project_id == project.id,
+                    col(SpecApproval.spec_id).in_(pruned_set),
+                )
+            ).all():
+                session.delete(appr_row)
+            for rev_row in session.exec(
+                select(SpecRevision).where(
+                    SpecRevision.project_id == project.id,
+                    col(SpecRevision.spec_id).in_(pruned_set),
+                )
+            ).all():
+                session.delete(rev_row)
+            for idem_row in session.exec(
+                select(IdempotencyRecord).where(
+                    IdempotencyRecord.project_id == project.id,
+                    col(IdempotencyRecord.allocated_id).in_(pruned_set),
+                )
+            ).all():
+                session.delete(idem_row)
+            for orphan in orphans:
+                session.delete(orphan)
+
+        if not payload.dry_run and (pruned_ids or counters_updated):
+            session.commit()
+
+    return ReconcileResponse(
+        project_slug=project.slug,
+        dry_run=payload.dry_run,
+        pruned_spec_ids=pruned_ids,
+        counters_updated=sorted(counters_updated),
     )

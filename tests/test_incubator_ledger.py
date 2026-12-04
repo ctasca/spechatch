@@ -292,3 +292,216 @@ def test_atomic_idempotent_ids_roadmap_tests_abandon_and_rbac(
 
     clear_engine_cache()
     get_settings.cache_clear()
+
+
+def test_counter_prefix_sync_and_reconcile_prune_with_rbac(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Covers 000058 AC-1 through AC-4: prefix/pad sync on POST /ids, POST /reconcile dry-run & live prune, and RBAC."""
+    admin_key = "shk_reconcile_admin_secret_0001"
+    admin_headers = {"Authorization": f"Bearer {admin_key}"}
+
+    with _make_client(tmp_path, monkeypatch, auth_enabled=True, bootstrap_key=admin_key) as client:
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects",
+                headers=admin_headers,
+                json={"slug": "acme", "name": "Acme"},
+            ).status_code
+            == 201
+        )
+        dev_id = client.post(
+            "/api/spechatch/v1/users",
+            headers=admin_headers,
+            json={"username": "dev", "password": "devpassword123", "full_name": "Dev"},
+        ).json()["id"]
+        maint_id = client.post(
+            "/api/spechatch/v1/users",
+            headers=admin_headers,
+            json={"username": "maint", "password": "maintpassword123", "full_name": "Maint"},
+        ).json()["id"]
+        client.post(
+            "/api/spechatch/v1/projects/acme/members",
+            headers=admin_headers,
+            json={"user_id": dev_id, "role": "developer"},
+        )
+        client.post(
+            "/api/spechatch/v1/projects/acme/members",
+            headers=admin_headers,
+            json={"user_id": maint_id, "role": "maintainer"},
+        )
+        dev_key = client.post(
+            f"/api/spechatch/v1/users/{dev_id}/api-keys",
+            headers=admin_headers,
+            json={"name": "dev-cli", "actor_type": "human"},
+        ).json()["api_key"]
+        maint_key = client.post(
+            f"/api/spechatch/v1/users/{maint_id}/api-keys",
+            headers=admin_headers,
+            json={"name": "maint-cli", "actor_type": "human"},
+        ).json()["api_key"]
+        dev_headers = {"Authorization": f"Bearer {dev_key}"}
+        maint_headers = {"Authorization": f"Bearer {maint_key}"}
+
+        # Seed a stale unprefixed counter for nice-to-have (prefix="", pad=6, next=58)
+        r_old = client.post(
+            "/api/spechatch/v1/projects/acme/ids",
+            headers={**dev_headers, "Idempotency-Key": "nth-legacy-58"},
+            json={"counter_name": "nice-to-have", "prefix": "", "start": 58, "pad": 6, "step": 1},
+        )
+        assert r_old.status_code == 201
+        assert r_old.json()["id"] == "000058"
+
+        # AC-1: Subsequent allocation with updated prefix="NTH-", pad=4 syncs the counter and allocates NTH-0001
+        r_new = client.post(
+            "/api/spechatch/v1/projects/acme/ids",
+            headers={**dev_headers, "Idempotency-Key": "nth-prefixed-1"},
+            json={
+                "counter_name": "nice-to-have",
+                "prefix": "NTH-",
+                "start": 1,
+                "pad": 4,
+                "step": 1,
+            },
+        )
+        assert r_new.status_code == 201
+        assert r_new.json()["id"] == "NTH-0001"
+        assert r_new.json()["reused"] is False
+
+        # Upsert both 000058 (orphan) and NTH-0001 (canonical) into the ledger,
+        # and attach a test run + approval + revision to the orphan 000058 to verify FK-safe deletion.
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects/acme/roadmap",
+                headers=dev_headers,
+                json={
+                    "spec_id": "000058",
+                    "kind": "nice-to-have",
+                    "title": "Stale Unprefixed NTH",
+                    "status": "draft",
+                },
+            ).status_code
+            == 200
+        )
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects/acme/roadmap",
+                headers=dev_headers,
+                json={
+                    "spec_id": "NTH-0001",
+                    "kind": "nice-to-have",
+                    "title": "Canonical NTH",
+                    "status": "draft",
+                },
+            ).status_code
+            == 200
+        )
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects/acme/specs/000058/tests",
+                headers=dev_headers,
+                json={
+                    "result": "pass",
+                    "content_hash": "abcdef0123456789",
+                    "commit_sha": "deadbeef",
+                    "executed_count": 1,
+                    "failed_count": 0,
+                },
+            ).status_code
+            == 201
+        )
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects/acme/specs/000058/approvals",
+                headers=maint_headers,
+                json={"phase": "specify", "comment": "temp"},
+            ).status_code
+            == 201
+        )
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects/acme/specs/000058/revise",
+                headers=dev_headers,
+                json={"summary": "temp rev"},
+            ).status_code
+            == 201
+        )
+
+        reconcile_payload = {
+            "valid_spec_ids": ["NTH-0001"],
+            "counters": [
+                {
+                    "counter_name": "nice-to-have",
+                    "prefix": "NTH-",
+                    "next_value": 2,
+                    "pad": 4,
+                    "step": 1,
+                },
+                {
+                    "counter_name": "global",
+                    "prefix": "",
+                    "next_value": 1,
+                    "pad": 6,
+                    "step": 1,
+                },
+            ],
+            "dry_run": True,
+        }
+
+        # AC-4: Developer role is rejected with 403 Forbidden
+        r_dev_denied = client.post(
+            "/api/spechatch/v1/projects/acme/reconcile",
+            headers=dev_headers,
+            json=reconcile_payload,
+        )
+        assert r_dev_denied.status_code == 403
+
+        # AC-2: Maintainer dry-run previews orphan without deleting it
+        r_dry = client.post(
+            "/api/spechatch/v1/projects/acme/reconcile",
+            headers=maint_headers,
+            json=reconcile_payload,
+        )
+        assert r_dry.status_code == 200
+        dry_data = r_dry.json()
+        assert dry_data["dry_run"] is True
+        assert dry_data["pruned_spec_ids"] == ["000058"]
+        # Verify 000058 still exists after dry-run
+        roadmap_before = client.get(
+            "/api/spechatch/v1/projects/acme/roadmap", headers=maint_headers
+        ).json()
+        assert {row["spec_id"] for row in roadmap_before} == {"000058", "NTH-0001"}
+
+        # AC-3: Live reconcile deletes 000058 (+ dependent rows) and reconciles counters
+        r_live = client.post(
+            "/api/spechatch/v1/projects/acme/reconcile",
+            headers=maint_headers,
+            json={**reconcile_payload, "dry_run": False},
+        )
+        assert r_live.status_code == 200
+        live_data = r_live.json()
+        assert live_data["dry_run"] is False
+        assert live_data["pruned_spec_ids"] == ["000058"]
+        assert "global" in live_data["counters_updated"]
+        roadmap_after = client.get(
+            "/api/spechatch/v1/projects/acme/roadmap", headers=maint_headers
+        ).json()
+        assert {row["spec_id"] for row in roadmap_after} == {"NTH-0001"}
+
+        # Next allocation on nice-to-have returns NTH-0002 cleanly
+        r_next = client.post(
+            "/api/spechatch/v1/projects/acme/ids",
+            headers={**dev_headers, "Idempotency-Key": "nth-after-reconcile"},
+            json={
+                "counter_name": "nice-to-have",
+                "prefix": "NTH-",
+                "start": 1,
+                "pad": 4,
+                "step": 1,
+            },
+        )
+        assert r_next.status_code == 201
+        assert r_next.json()["id"] == "NTH-0002"
+
+    clear_engine_cache()
+    get_settings.cache_clear()

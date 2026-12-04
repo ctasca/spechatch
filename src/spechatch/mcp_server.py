@@ -414,9 +414,10 @@ class SpechatchMCPToolset:
         *,
         dry_run: bool = False,
         remote: bool | None = None,
+        prune: bool = False,
         locale: str | None = None,
     ) -> dict[str, Any]:
-        """Deterministically sync `specs/ROADMAP.md` and optionally upsert specs to the Incubator."""
+        """Deterministically sync `specs/ROADMAP.md`, optionally upsert specs, and prune orphaned remote rows."""
         try:
             config = self._load_config()
             active_locale = self._resolve_locale(config, override=locale)
@@ -424,6 +425,10 @@ class SpechatchMCPToolset:
             return {"error": str(exc)}
 
         use_remote, is_auto = self._resolve_remote(remote)
+        if prune and not use_remote:
+            return {
+                "error": "prune=True requires Incubator sync (pass remote=True or enable SPECHATCH_INCUBATOR_AUTO_SYNC=true)."
+            }
         roadmap_path, changed, diff_text = sync_roadmap(
             config,
             self.cwd,
@@ -448,6 +453,12 @@ class SpechatchMCPToolset:
             specs, _ = discover_specs(config, self.cwd)
             if dry_run:
                 result["would_upsert"] = len(specs)
+                if prune:
+                    try:
+                        client = self._client(config)
+                        result["reconcile"] = client.reconcile(config, specs, dry_run=True)
+                    except IncubatorClientError as exc:
+                        return {"error": str(exc)}
             else:
                 try:
                     client = self._client(config)
@@ -459,10 +470,12 @@ class SpechatchMCPToolset:
                             constitution_hash=const_hash,
                         )
                     result["upserted"] = len(specs)
+                    if prune:
+                        result["reconcile"] = client.reconcile(config, specs, dry_run=False)
                     if is_auto:
                         result["auto_synced"] = True
                 except IncubatorClientError as exc:
-                    if is_auto:
+                    if is_auto and not prune:
                         result["auto_synced"] = False
                         result["warning"] = f"Auto-sync skipped: {exc}"
                     else:
@@ -1122,10 +1135,11 @@ def create_mcp_server(
     def spechatch_roadmap_sync(
         dry_run: bool = False,
         remote: bool | None = None,
+        prune: bool = False,
         locale: str | None = None,
     ) -> dict[str, Any]:
-        """Sync deterministic specs/ROADMAP.md and optionally upsert specs to the Incubator."""
-        return toolset.roadmap_sync(dry_run=dry_run, remote=remote, locale=locale)
+        """Sync deterministic specs/ROADMAP.md, optionally upsert specs, and prune orphaned remote rows."""
+        return toolset.roadmap_sync(dry_run=dry_run, remote=remote, prune=prune, locale=locale)
 
     @mcp.tool()
     def spechatch_claim(

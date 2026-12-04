@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.56.0] - 2026-12-04
+
+### Features
+
+- **000058**: Incubator Counter Prefix Sync and Roadmap Prune Reconciliation (spechatch roadmap sync --prune) ([000058](specs/000058-incubator-counter-prefix-sync-and-roadmap-prune-reconciliati/specification.md))
+
 ## [0.55.0] - 2026-12-04
 
 ### Features

@@ -180,3 +180,79 @@ def test_cli_coordination_and_offline_draft_sync(
     clear_engine_cache()
     get_settings.cache_clear()
     get_event_bus().clear()
+
+
+def test_cli_roadmap_sync_remote_prune(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Covers 000058 CLI `spechatch roadmap sync --remote --prune` dry-run, live prune, and --local guard."""
+    db_url = f"sqlite:///{tmp_path / 'cli_prune.db'}"
+    monkeypatch.setenv("SPECHATCH_DATABASE_URL", db_url)
+    monkeypatch.setenv("SPECHATCH_TABLE_PREFIX", "spechatch_")
+    monkeypatch.setenv("SPECHATCH_AUTH_ENABLED", "false")
+    monkeypatch.setenv("SPECHATCH_URL", "http://incubator.test")
+    get_settings.cache_clear()
+    clear_engine_cache()
+    get_event_bus().clear()
+
+    with TestClient(create_app(run_startup=True)) as client:
+        _bridge_urlopen_to_testclient(client, monkeypatch)
+
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects",
+                json={"slug": "prune-repo", "name": "Prune Repo"},
+            ).status_code
+            == 201
+        )
+
+        repo = tmp_path / "prune-repo"
+        repo.mkdir()
+        assert run_cli(["init", "--project", "prune-repo"], cwd=repo) == 0
+        assert run_cli(["constitute"], cwd=repo) == 0
+        assert run_cli(["new", "nice-to-have", "Digest Mode"], cwd=repo) == 0
+        capsys.readouterr()
+
+        # Inject an orphaned spec directly into the Incubator ledger that does not exist on disk
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects/prune-repo/roadmap",
+                json={
+                    "spec_id": "000058",
+                    "kind": "nice-to-have",
+                    "title": "Ghost Orphan",
+                    "status": "draft",
+                },
+            ).status_code
+            == 200
+        )
+
+        # --prune with --local must fail cleanly
+        assert run_cli(["roadmap", "sync", "--local", "--prune"], cwd=repo) == 1
+        err_out = capsys.readouterr().err
+        assert "'--prune' requires Incubator sync" in err_out
+
+        # Dry-run previews pruning 000058 without deleting it
+        assert run_cli(["roadmap", "sync", "--remote", "--prune", "--dry-run"], cwd=repo) == 0
+        dry_out = capsys.readouterr().out
+        assert "[dry-run] Would prune 1 orphaned spec(s) (000058)" in dry_out
+        remote_ids = {
+            r["spec_id"] for r in client.get("/api/spechatch/v1/projects/prune-repo/roadmap").json()
+        }
+        assert "000058" in remote_ids
+
+        # Live prune removes 000058 from the Incubator
+        assert run_cli(["roadmap", "sync", "--remote", "--prune"], cwd=repo) == 0
+        live_out = capsys.readouterr().out
+        assert "pruned 1 orphaned spec(s) (000058)" in live_out
+        remote_ids_after = {
+            r["spec_id"] for r in client.get("/api/spechatch/v1/projects/prune-repo/roadmap").json()
+        }
+        assert "000058" not in remote_ids_after
+        assert "NTH-0001" in remote_ids_after
+
+    clear_engine_cache()
+    get_settings.cache_clear()
+    get_event_bus().clear()
