@@ -103,3 +103,9 @@
 | `BS-0002` | [First-Class Windows and PowerShell Support](brainstorms/BS-0002-first-class-windows-and-powershell-support.md) | `done` | 2026-12-01 11:22 |
 | `BS-0003` | [Completing Actionable Webhooks and CLI Management](brainstorms/BS-0003-completing-actionable-webhooks-and-cli-management.md) | `done` | 2026-12-01 13:22 |
 | `BS-0004` | [User Emails and Per-Project Notification Preferences](brainstorms/BS-0004-user-emails-and-per-project-notification-preferences.md) | `deferred` | 2026-12-01 14:15 |
+
+## Nice-to-Have
+
+| ID | Title | Status | Updated |
+| :--- | :--- | :--- | :--- |
+| `NTH-0001` | [Batched Webhook Digest Mode for Multi-Spec Test Regressions and Recoveries](nice-to-have/NTH-0001-batched-webhook-digest-mode-for-multi-spec-test-regressions.md) | `draft` | 2026-12-04 13:09 |
