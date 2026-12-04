@@ -386,6 +386,224 @@ def upsert_roadmap(
     return to_roadmap_view(row)
 
 
+class BulkUpsertRoadmapRequest(BaseModel):
+    """Request payload for `POST /projects/{slug}/roadmap/bulk`."""
+
+    specs: list[UpsertRoadmapRequest] = PydanticField(default_factory=list)
+
+
+class BulkUpsertRoadmapResponse(BaseModel):
+    """Summary returned by `POST /projects/{slug}/roadmap/bulk`."""
+
+    project_slug: str
+    total: int
+    created: int
+    updated: int
+    unchanged: int
+
+
+def _assert_bulk_acyclic_dependencies(graph: dict[str, list[str]]) -> None:
+    """Validate that `graph` contains no directed cycles in O(V + E) time."""
+    # 0 = unvisited, 1 = visiting (on current recursion stack), 2 = visited
+    state: dict[str, int] = {}
+    for start in graph:
+        if state.get(start, 0) != 0:
+            continue
+        stack: list[tuple[str, int]] = [(start, 0)]
+        state[start] = 1
+        while stack:
+            node, idx = stack[-1]
+            neighbors = graph.get(node, ())
+            if idx < len(neighbors):
+                stack[-1] = (node, idx + 1)
+                nxt = neighbors[idx]
+                nxt_state = state.get(nxt, 0)
+                if nxt_state == 1:
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail=f"Dependency cycle detected involving spec '{nxt}'.",
+                    )
+                if nxt_state == 0:
+                    state[nxt] = 1
+                    stack.append((nxt, 0))
+            else:
+                state[node] = 2
+                stack.pop()
+
+
+@router.post("/roadmap/bulk", response_model=BulkUpsertRoadmapResponse)
+def bulk_upsert_roadmap(
+    slug: str,
+    payload: BulkUpsertRoadmapRequest,
+    session: SessionDep,
+    principal: PrincipalDep,
+    background_tasks: BackgroundTasks,
+) -> BulkUpsertRoadmapResponse:
+    """Bulk-upsert specs into the project's ledger in a single transaction, diff-skipping unchanged rows."""
+    project = assert_project_access(session, principal, slug, min_role="developer")
+    if not payload.specs:
+        return BulkUpsertRoadmapResponse(
+            project_slug=project.slug,
+            total=0,
+            created=0,
+            updated=0,
+            unchanged=0,
+        )
+
+    # Deduplicate by spec_id (last-write-wins within the batch)
+    deduped_map: dict[str, UpsertRoadmapRequest] = {}
+    for item in payload.specs:
+        deduped_map[item.spec_id] = item
+    deduped = list(deduped_map.values())
+
+    existing_rows = {
+        r.spec_id: r
+        for r in session.exec(
+            select(SpecLedgerRow).where(SpecLedgerRow.project_id == project.id)
+        ).all()
+    }
+    counters = list(
+        session.exec(select(SpecCounter).where(SpecCounter.project_id == project.id)).all()
+    )
+
+    # Validate merged dependency graph once in memory before mutating anything
+    merged_graph: dict[str, list[str]] = {
+        sid: parse_json_list(r.depends_on_json) for sid, r in existing_rows.items()
+    }
+    for item in deduped:
+        merged_graph[item.spec_id] = list(item.depends_on)
+    _assert_bulk_acyclic_dependencies(merged_graph)
+
+    now = datetime.now(UTC)
+    created = 0
+    updated = 0
+    unchanged = 0
+    dirty_counters: set[str] = set()
+    events_to_emit: list[tuple[SpecLedgerRow, bool, str | None, str | None]] = []
+
+    for item in deduped:
+        deps_json = json.dumps(item.depends_on)
+        row = existing_rows.get(item.spec_id)
+        if row is None:
+            row = SpecLedgerRow(
+                id=new_id("spc"),
+                project_id=project.id,
+                spec_id=item.spec_id,
+                kind=item.kind,
+                title=item.title,
+                status=item.status,
+                epic_id=item.epic_id,
+                depends_on_json=deps_json,
+                version=item.version,
+                owner=item.owner or principal.username,
+                content_hash=item.content_hash,
+                constitution_hash=item.constitution_hash,
+                tasks_done=item.tasks_done,
+                tasks_total=item.tasks_total,
+                created_at=now,
+                updated_at=now,
+            )
+            session.add(row)
+            existing_rows[item.spec_id] = row
+            created += 1
+            events_to_emit.append((row, True, None, None))
+        else:
+            next_owner = row.owner
+            if item.owner is not None:
+                next_owner = item.owner
+            elif row.owner in (None, "", "anonymous") and principal.username != "anonymous":
+                next_owner = principal.username
+            next_content_hash = (
+                item.content_hash if item.content_hash is not None else row.content_hash
+            )
+            next_constitution_hash = (
+                item.constitution_hash
+                if item.constitution_hash is not None
+                else row.constitution_hash
+            )
+
+            is_changed = (
+                row.kind != item.kind
+                or row.title != item.title
+                or row.status != item.status
+                or row.epic_id != item.epic_id
+                or row.depends_on_json != deps_json
+                or row.version != item.version
+                or row.owner != next_owner
+                or row.content_hash != next_content_hash
+                or row.constitution_hash != next_constitution_hash
+                or row.tasks_done != item.tasks_done
+                or row.tasks_total != item.tasks_total
+            )
+            if not is_changed:
+                unchanged += 1
+            else:
+                prev_status = row.status
+                prev_version = row.version
+                row.kind = item.kind
+                row.title = item.title
+                row.status = item.status
+                row.epic_id = item.epic_id
+                row.depends_on_json = deps_json
+                row.version = item.version
+                row.owner = next_owner
+                row.content_hash = next_content_hash
+                row.constitution_hash = next_constitution_hash
+                row.tasks_done = item.tasks_done
+                row.tasks_total = item.tasks_total
+                row.updated_at = now
+                session.add(row)
+                updated += 1
+                if prev_status != row.status or prev_version != row.version:
+                    events_to_emit.append((row, False, prev_status, prev_version))
+
+        # Advance matching counters in memory
+        for counter in counters:
+            num = _parse_counter_numeric(item.spec_id, counter.prefix)
+            if num is None:
+                continue
+            min_next = num + counter.step
+            if counter.next_value < min_next:
+                counter.next_value = min_next
+                counter.updated_at = now
+                dirty_counters.add(counter.id)
+
+    for counter in counters:
+        if counter.id in dirty_counters:
+            session.add(counter)
+
+    if created > 0 or updated > 0 or dirty_counters:
+        session.commit()
+
+    for ev_row, is_new, ev_prev_status, ev_prev_version in events_to_emit:
+        ev = get_event_bus().publish(
+            event="roadmap.upserted",
+            project_slug=project.slug,
+            spec_id=ev_row.spec_id,
+            actor=principal.username,
+            data={
+                "title": ev_row.title,
+                "kind": ev_row.kind,
+                "status": ev_row.status,
+                "previous_status": ev_prev_status,
+                "version": ev_row.version,
+                "previous_version": ev_prev_version,
+                "tasks_done": ev_row.tasks_done,
+                "tasks_total": ev_row.tasks_total,
+            },
+        )
+        if is_new or ev_prev_status != ev_row.status or ev_prev_version != ev_row.version:
+            schedule_webhook_dispatch(background_tasks, session, project.id, ev)
+
+    return BulkUpsertRoadmapResponse(
+        project_slug=project.slug,
+        total=len(deduped),
+        created=created,
+        updated=updated,
+        unchanged=unchanged,
+    )
+
+
 @router.get("/roadmap", response_model=list[RoadmapRowView])
 def get_roadmap(
     slug: str,

@@ -1848,12 +1848,11 @@ def _cmd_roadmap(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
                 return 0
             const_hash = compute_constitution_hash(config, cwd)
             try:
-                for spec in specs:
-                    client.upsert_roadmap(
-                        config.project,
-                        spec=spec,
-                        constitution_hash=const_hash,
-                    )
+                bulk_res = client.upsert_roadmap_bulk(
+                    config.project,
+                    specs=specs,
+                    constitution_hash=const_hash,
+                )
             except IncubatorClientError as exc:
                 if is_auto and not do_prune:
                     print(
@@ -1863,7 +1862,14 @@ def _cmd_roadmap(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
                     return 0
                 print(f"Error syncing roadmap to incubator: {exc}", file=sys.stderr)
                 return 1
-            print(f"Synced {len(specs)} spec(s) to incubator project '{config.project}'.")
+            if bulk_res.get("fallback"):
+                print(f"Synced {len(specs)} spec(s) to incubator project '{config.project}'.")
+            else:
+                print(
+                    f"Synced {bulk_res.get('total', len(specs))} spec(s) to incubator project "
+                    f"'{config.project}'. ({bulk_res.get('created', 0)} created, "
+                    f"{bulk_res.get('updated', 0)} updated, {bulk_res.get('unchanged', 0)} unchanged)"
+                )
             if do_prune:
                 try:
                     rec = client.reconcile(config, specs, dry_run=False)

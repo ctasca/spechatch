@@ -463,13 +463,15 @@ class SpechatchMCPToolset:
                 try:
                     client = self._client(config)
                     const_hash = compute_constitution_hash(config, self.cwd)
-                    for spec in specs:
-                        client.upsert_roadmap(
-                            config.project,
-                            spec=spec,
-                            constitution_hash=const_hash,
-                        )
-                    result["upserted"] = len(specs)
+                    bulk_res = client.upsert_roadmap_bulk(
+                        config.project,
+                        specs=specs,
+                        constitution_hash=const_hash,
+                    )
+                    result["upserted"] = int(bulk_res.get("total", len(specs)))
+                    result["created"] = int(bulk_res.get("created", 0))
+                    result["updated"] = int(bulk_res.get("updated", 0))
+                    result["unchanged"] = int(bulk_res.get("unchanged", 0))
                     if prune:
                         result["reconcile"] = client.reconcile(config, specs, dry_run=False)
                     if is_auto:

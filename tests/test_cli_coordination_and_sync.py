@@ -247,11 +247,38 @@ def test_cli_roadmap_sync_remote_prune(
         assert run_cli(["roadmap", "sync", "--remote", "--prune"], cwd=repo) == 0
         live_out = capsys.readouterr().out
         assert "pruned 1 orphaned spec(s) (000058)" in live_out
+        assert "1 created, 0 updated, 0 unchanged" in live_out
         remote_ids_after = {
             r["spec_id"] for r in client.get("/api/spechatch/v1/projects/prune-repo/roadmap").json()
         }
         assert "000058" not in remote_ids_after
         assert "NTH-0001" in remote_ids_after
+
+        # Second bulk sync skips unchanged row
+        assert run_cli(["roadmap", "sync", "--remote"], cwd=repo) == 0
+        repeat_out = capsys.readouterr().out
+        assert "0 created, 0 updated, 1 unchanged" in repeat_out
+
+        # AC-4 (000059): Client gracefully falls back to per-spec POST /roadmap on 404 from older server
+        orig_urlopen = urllib.request.urlopen
+
+        def _urlopen_without_bulk(
+            req: urllib.request.Request, timeout: float = 10.0
+        ) -> _FakeHTTPResponse:
+            if req.full_url.endswith("/roadmap/bulk"):
+                raise urllib.error.HTTPError(
+                    req.full_url,
+                    404,
+                    "Not Found",
+                    hdrs=None,  # type: ignore[arg-type]
+                    fp=io.BytesIO(b'{"detail":"Not Found"}'),
+                )
+            return orig_urlopen(req, timeout=timeout)  # type: ignore[return-value]
+
+        monkeypatch.setattr(urllib.request, "urlopen", _urlopen_without_bulk)
+        assert run_cli(["roadmap", "sync", "--remote"], cwd=repo) == 0
+        fb_out = capsys.readouterr().out
+        assert "Synced 1 spec(s) to incubator project 'prune-repo'." in fb_out
 
     clear_engine_cache()
     get_settings.cache_clear()

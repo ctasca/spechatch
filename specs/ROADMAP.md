@@ -71,6 +71,7 @@
 | `000056` | [Dedicated spechatch.project.yml Configuration Reference Guide and Drift Check](000056-dedicated-spechatch-project-yml-configuration-reference-guid/specification.md) | `done` | - | `0.54.1` | 3/3 | 2026-12-04 10:39 |
 | `000057` | [Public Agent Skill Marketplace Discovery, Security-Scanned Install, and Updates (spechatch agents market)](000057-public-agent-skill-marketplace-discovery-security-scanned-in/specification.md) | `done` | - | `0.55.0` | 4/4 | 2026-12-04 12:51 |
 | `000058` | [Incubator Counter Prefix Sync and Roadmap Prune Reconciliation (spechatch roadmap sync --prune)](000058-incubator-counter-prefix-sync-and-roadmap-prune-reconciliati/specification.md) | `done` | - | `0.56.0` | 3/3 | 2026-12-04 13:35 |
+| `000059` | [Bulk Roadmap Upsert Endpoint for Fast Incubator Sync](000059-bulk-roadmap-upsert-endpoint-for-fast-incubator-sync/specification.md) | `done` | - | `0.57.0` | 3/3 | 2026-12-04 14:14 |
 
 ## Bugfixes
 

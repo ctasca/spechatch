@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.57.0] - 2026-12-04
+
+### Features
+
+- **000059**: Bulk Roadmap Upsert Endpoint for Fast Incubator Sync ([000059](specs/000059-bulk-roadmap-upsert-endpoint-for-fast-incubator-sync/specification.md))
+
 ## [0.56.0] - 2026-12-04
 
 ### Features

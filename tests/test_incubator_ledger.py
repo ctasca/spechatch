@@ -505,3 +505,235 @@ def test_counter_prefix_sync_and_reconcile_prune_with_rbac(
 
     clear_engine_cache()
     get_settings.cache_clear()
+
+
+def test_bulk_roadmap_upsert_diff_skip_cycles_and_rbac(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Covers 000059 AC-1 through AC-4: bulk create, diff-skip unchanged, partial update, cycle 400 rollback, and viewer 403."""
+    admin_key = "shk_bulk_admin_secret_0001"
+    admin_headers = {"Authorization": f"Bearer {admin_key}"}
+
+    with _make_client(tmp_path, monkeypatch, auth_enabled=True, bootstrap_key=admin_key) as client:
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects",
+                headers=admin_headers,
+                json={"slug": "acme", "name": "Acme"},
+            ).status_code
+            == 201
+        )
+        dev_id = client.post(
+            "/api/spechatch/v1/users",
+            headers=admin_headers,
+            json={"username": "dev", "password": "devpassword123", "full_name": "Dev"},
+        ).json()["id"]
+        viewer_id = client.post(
+            "/api/spechatch/v1/users",
+            headers=admin_headers,
+            json={"username": "viewer", "password": "viewerpassword1", "full_name": "Viewer"},
+        ).json()["id"]
+        client.post(
+            "/api/spechatch/v1/projects/acme/members",
+            headers=admin_headers,
+            json={"user_id": dev_id, "role": "developer"},
+        )
+        client.post(
+            "/api/spechatch/v1/projects/acme/members",
+            headers=admin_headers,
+            json={"user_id": viewer_id, "role": "viewer"},
+        )
+        dev_key = client.post(
+            f"/api/spechatch/v1/users/{dev_id}/api-keys",
+            headers=admin_headers,
+            json={"name": "dev-cli", "actor_type": "human"},
+        ).json()["api_key"]
+        viewer_key = client.post(
+            f"/api/spechatch/v1/users/{viewer_id}/api-keys",
+            headers=admin_headers,
+            json={"name": "viewer-cli", "actor_type": "human"},
+        ).json()["api_key"]
+        dev_headers = {"Authorization": f"Bearer {dev_key}"}
+        viewer_headers = {"Authorization": f"Bearer {viewer_key}"}
+
+        # AC-4: Viewer is rejected with 403 Forbidden
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects/acme/roadmap/bulk",
+                headers=viewer_headers,
+                json={"specs": []},
+            ).status_code
+            == 403
+        )
+
+        # Empty batch succeeds cleanly
+        r_empty = client.post(
+            "/api/spechatch/v1/projects/acme/roadmap/bulk",
+            headers=dev_headers,
+            json={"specs": []},
+        )
+        assert r_empty.status_code == 200
+        assert r_empty.json() == {
+            "project_slug": "acme",
+            "total": 0,
+            "created": 0,
+            "updated": 0,
+            "unchanged": 0,
+        }
+
+        # Seed a global counter so we can verify bulk upsert advances it
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects/acme/ids",
+                headers={**dev_headers, "Idempotency-Key": "seed-global-1"},
+                json={"counter_name": "global", "prefix": "", "start": 1, "pad": 6, "step": 1},
+            ).status_code
+            == 201
+        )
+
+        # AC-1: Bulk create 2 specs (with duplicate spec_id deduplicated last-write-wins)
+        batch = {
+            "specs": [
+                {
+                    "spec_id": "000010",
+                    "kind": "spec",
+                    "title": "First Title",
+                    "status": "draft",
+                },
+                {
+                    "spec_id": "000010",
+                    "kind": "spec",
+                    "title": "Final Title",
+                    "status": "done",
+                    "version": "0.10.0",
+                },
+                {
+                    "spec_id": "000011",
+                    "kind": "spec",
+                    "title": "Second Spec",
+                    "status": "in_progress",
+                    "depends_on": ["000010"],
+                },
+            ]
+        }
+        r_create = client.post(
+            "/api/spechatch/v1/projects/acme/roadmap/bulk",
+            headers=dev_headers,
+            json=batch,
+        )
+        assert r_create.status_code == 200
+        assert r_create.json() == {
+            "project_slug": "acme",
+            "total": 2,
+            "created": 2,
+            "updated": 0,
+            "unchanged": 0,
+        }
+
+        # Verify counter advanced past 000011 -> next allocation is 000012
+        r_after = client.post(
+            "/api/spechatch/v1/projects/acme/ids",
+            headers={**dev_headers, "Idempotency-Key": "after-bulk"},
+            json={"counter_name": "global", "prefix": "", "start": 1, "pad": 6, "step": 1},
+        )
+        assert r_after.status_code == 201
+        assert r_after.json()["id"] == "000012"
+
+        rows_before = {
+            r["spec_id"]: r
+            for r in client.get(
+                "/api/spechatch/v1/projects/acme/roadmap", headers=dev_headers
+            ).json()
+        }
+        assert rows_before["000010"]["title"] == "Final Title"
+        ts_10_before = rows_before["000010"]["updated_at"]
+
+        # AC-2: Re-submitting identical batch skips all rows and preserves updated_at
+        r_repeat = client.post(
+            "/api/spechatch/v1/projects/acme/roadmap/bulk",
+            headers=dev_headers,
+            json=batch,
+        )
+        assert r_repeat.status_code == 200
+        assert r_repeat.json() == {
+            "project_slug": "acme",
+            "total": 2,
+            "created": 0,
+            "updated": 0,
+            "unchanged": 2,
+        }
+        rows_repeat = {
+            r["spec_id"]: r
+            for r in client.get(
+                "/api/spechatch/v1/projects/acme/roadmap", headers=dev_headers
+            ).json()
+        }
+        assert rows_repeat["000010"]["updated_at"] == ts_10_before
+
+        # Partial update: 1 updated, 1 unchanged
+        r_partial = client.post(
+            "/api/spechatch/v1/projects/acme/roadmap/bulk",
+            headers=dev_headers,
+            json={
+                "specs": [
+                    {
+                        "spec_id": "000010",
+                        "kind": "spec",
+                        "title": "Final Title",
+                        "status": "done",
+                        "version": "0.10.0",
+                    },
+                    {
+                        "spec_id": "000011",
+                        "kind": "spec",
+                        "title": "Second Spec",
+                        "status": "done",
+                        "depends_on": ["000010"],
+                        "version": "0.11.0",
+                    },
+                ]
+            },
+        )
+        assert r_partial.status_code == 200
+        assert r_partial.json() == {
+            "project_slug": "acme",
+            "total": 2,
+            "created": 0,
+            "updated": 1,
+            "unchanged": 1,
+        }
+
+        # AC-3: Dependency cycle is rejected atomically with 400 and writes nothing
+        r_cycle = client.post(
+            "/api/spechatch/v1/projects/acme/roadmap/bulk",
+            headers=dev_headers,
+            json={
+                "specs": [
+                    {
+                        "spec_id": "000013",
+                        "kind": "spec",
+                        "title": "Should Not Persist",
+                        "status": "draft",
+                    },
+                    {
+                        "spec_id": "000010",
+                        "kind": "spec",
+                        "title": "Cycle Trigger",
+                        "status": "done",
+                        "depends_on": ["000011"],
+                    },
+                ]
+            },
+        )
+        assert r_cycle.status_code == 400
+        assert "cycle" in r_cycle.json()["detail"].lower()
+        rows_after_cycle = {
+            r["spec_id"]: r
+            for r in client.get(
+                "/api/spechatch/v1/projects/acme/roadmap", headers=dev_headers
+            ).json()
+        }
+        assert "000013" not in rows_after_cycle
+
+    clear_engine_cache()
+    get_settings.cache_clear()

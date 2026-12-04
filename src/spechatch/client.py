@@ -154,6 +154,28 @@ class IncubatorClient:
         )
         return result
 
+    @staticmethod
+    def _spec_to_roadmap_payload(
+        spec: SpecRecord,
+        *,
+        owner: str | None = None,
+        constitution_hash: str | None = None,
+    ) -> dict[str, Any]:
+        return {
+            "spec_id": spec.id,
+            "kind": spec.kind,
+            "title": spec.title,
+            "status": spec.status,
+            "epic_id": spec.epic_id,
+            "depends_on": spec.depends_on,
+            "version": spec.version,
+            "owner": owner or (spec.authors[0] if spec.authors else None),
+            "content_hash": spec.content_hash,
+            "constitution_hash": constitution_hash,
+            "tasks_done": spec.tasks_done,
+            "tasks_total": spec.tasks_total,
+        }
+
     def upsert_roadmap(
         self,
         project_slug: str,
@@ -165,22 +187,50 @@ class IncubatorClient:
         result: dict[str, Any] = self._request(
             "POST",
             f"/api/spechatch/v1/projects/{project_slug}/roadmap",
-            payload={
-                "spec_id": spec.id,
-                "kind": spec.kind,
-                "title": spec.title,
-                "status": spec.status,
-                "epic_id": spec.epic_id,
-                "depends_on": spec.depends_on,
-                "version": spec.version,
-                "owner": owner or (spec.authors[0] if spec.authors else None),
-                "content_hash": spec.content_hash,
-                "constitution_hash": constitution_hash,
-                "tasks_done": spec.tasks_done,
-                "tasks_total": spec.tasks_total,
-            },
+            payload=self._spec_to_roadmap_payload(
+                spec, owner=owner, constitution_hash=constitution_hash
+            ),
         )
         return result
+
+    def upsert_roadmap_bulk(
+        self,
+        project_slug: str,
+        *,
+        specs: list[SpecRecord],
+        owner: str | None = None,
+        constitution_hash: str | None = None,
+    ) -> dict[str, Any]:
+        """Bulk-upsert specs in a single request, falling back to per-spec POST on older servers (404/405)."""
+        items = [
+            self._spec_to_roadmap_payload(spec, owner=owner, constitution_hash=constitution_hash)
+            for spec in specs
+        ]
+        try:
+            result: dict[str, Any] = self._request(
+                "POST",
+                f"/api/spechatch/v1/projects/{project_slug}/roadmap/bulk",
+                payload={"specs": items},
+            )
+            return result
+        except IncubatorClientError as exc:
+            if exc.status_code not in (404, 405):
+                raise
+            for spec in specs:
+                self.upsert_roadmap(
+                    project_slug,
+                    spec=spec,
+                    owner=owner,
+                    constitution_hash=constitution_hash,
+                )
+            return {
+                "project_slug": project_slug,
+                "total": len(specs),
+                "created": 0,
+                "updated": len(specs),
+                "unchanged": 0,
+                "fallback": True,
+            }
 
     def get_roadmap(self, project_slug: str) -> list[dict[str, Any]]:
         result: list[dict[str, Any]] = self._request(
