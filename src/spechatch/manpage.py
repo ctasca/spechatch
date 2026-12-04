@@ -66,9 +66,10 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
     ),
     "agents": CommandDoc(
         description=(
-            "List or synchronize both bundled SDD agent skills and rule packs together across all "
-            "targets configured in spechatch.project.yml (antigravity, cursor, claude, codex). "
-            "Unmanaged user files are never overwritten unless --force is passed."
+            "List, synchronize, or install bundled and marketplace SDD agent skills and rule packs "
+            "across all targets configured in spechatch.project.yml (antigravity, cursor, claude, "
+            "codex, copilot). Use `agents market` to discover, pre-install security-scan, install, "
+            "and update skills from public GitHub repositories or open JSON marketplace indexes."
         ),
         examples=(
             (
@@ -80,15 +81,23 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
                 "Preview unified diffs for .agents/, .cursor/, .claude/, CLAUDE.md, and AGENTS.md without writing.",
             ),
             (
-                "spechatch agents sync",
-                "Write all managed agent skills, rules, Cursor .mdc mirrors, CLAUDE.md, and AGENTS.md.",
+                "spechatch agents market list anthropics/skills",
+                "List all Agent Skills (SKILL.md) published in a public GitHub repository.",
+            ),
+            (
+                "spechatch agents market install anthropics/skills pdf --sync",
+                "Security-scan and install a skill into .spechatch/packs/skills/ and sync all IDEs.",
             ),
         ),
         exit_codes=_STD_EXIT_CODES,
         files=(
             (
                 "spechatch.project.yml",
-                "Defines agents.targets, agents.skills, and agents.rule_packs.",
+                "Defines agents.targets, agents.skills, agents.rule_packs, and agents.marketplaces.",
+            ),
+            (
+                ".spechatch/packs/skills/",
+                "Installed third-party marketplace skills and provenance manifests.",
             ),
             (".agents/skills/", "Antigravity SDD skill directories."),
             (".cursor/rules/", "Cursor .mdc rule mirrors."),
@@ -97,7 +106,7 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
                 "Consolidated managed instructions for Claude Code and Codex.",
             ),
         ),
-        see_also=("skills", "rules", "mcp"),
+        see_also=("skills", "rules", "security", "mcp"),
     ),
     "approve": CommandDoc(
         description=(

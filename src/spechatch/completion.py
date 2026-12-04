@@ -295,16 +295,63 @@ def _render_zsh(tree: _ParserTree) -> str:
             lines.append("                            case $words[1] in")
             for sub in cmd.subcommands:
                 lines.append(f"                                {sub.name})")
-                arg_specs = [_zsh_option_spec(o) for o in sub.options]
-                if sub.positional_kind == "epic_id":
-                    arg_specs.append("'1:epic_id:_spechatch_epic_ids'")
-                if arg_specs:
-                    lines.append("                                    _arguments \\")
-                    for idx, spec in enumerate(arg_specs):
-                        suffix = " \\" if idx < len(arg_specs) - 1 else ""
-                        lines.append(f"                                        {spec}{suffix}")
+                if sub.subcommands:
+                    lines.append("                                    local -a subsubcommands")
+                    lines.append("                                    subsubcommands=(")
+                    for subsub in sub.subcommands:
+                        ssdesc = _sh_single_quote(subsub.help_text.replace(":", "\\:"))
+                        lines.append(
+                            f"                                        '{subsub.name}:{ssdesc}'"
+                        )
+                    lines.append("                                    )")
+                    lines.append("                                    _arguments -C \\")
+                    lines.append(
+                        "                                        '1:action:->subsubcmd' \\"
+                    )
+                    lines.append(
+                        "                                        '*::subsubarg:->subsubargs'"
+                    )
+                    lines.append("                                    case $state in")
+                    lines.append("                                        subsubcmd)")
+                    lines.append(
+                        f"                                            _describe -t subsubcommands '{cmd.name} {sub.name} action' subsubcommands"
+                    )
+                    lines.append("                                            ;;")
+                    lines.append("                                        subsubargs)")
+                    lines.append("                                            case $words[1] in")
+                    for subsub in sub.subcommands:
+                        lines.append(
+                            f"                                                {subsub.name})"
+                        )
+                        ss_specs = [_zsh_option_spec(o) for o in subsub.options]
+                        if ss_specs:
+                            lines.append(
+                                "                                                    _arguments \\"
+                            )
+                            for idx, spec in enumerate(ss_specs):
+                                suffix = " \\" if idx < len(ss_specs) - 1 else ""
+                                lines.append(
+                                    f"                                                        {spec}{suffix}"
+                                )
+                        else:
+                            lines.append(
+                                "                                                    _arguments"
+                            )
+                        lines.append("                                                    ;;")
+                    lines.append("                                            esac")
+                    lines.append("                                            ;;")
+                    lines.append("                                    esac")
                 else:
-                    lines.append("                                    _arguments")
+                    arg_specs = [_zsh_option_spec(o) for o in sub.options]
+                    if sub.positional_kind == "epic_id":
+                        arg_specs.append("'1:epic_id:_spechatch_epic_ids'")
+                    if arg_specs:
+                        lines.append("                                    _arguments \\")
+                        for idx, spec in enumerate(arg_specs):
+                            suffix = " \\" if idx < len(arg_specs) - 1 else ""
+                            lines.append(f"                                        {spec}{suffix}")
+                    else:
+                        lines.append("                                    _arguments")
                 lines.append("                                    ;;")
             lines.append("                            esac")
             lines.append("                            ;;")

@@ -101,10 +101,10 @@ spechatch admin transfer-superuser --from alice --to bob
 
 ## `spechatch agents`
 
-List or synchronize both bundled SDD agent skills and rule packs together across all targets configured in spechatch.project.yml (antigravity, cursor, claude, codex). Unmanaged user files are never overwritten unless --force is passed.
+List, synchronize, or install bundled and marketplace SDD agent skills and rule packs across all targets configured in spechatch.project.yml (antigravity, cursor, claude, codex, copilot). Use `agents market` to discover, pre-install security-scan, install, and update skills from public GitHub repositories or open JSON marketplace indexes.
 
 ```bash
-spechatch agents <add|catalog|list|remove|sync>
+spechatch agents <add|catalog|list|market|remove|sync>
 ```
 
 ### `spechatch agents add`
@@ -139,6 +139,74 @@ Show sync status for configured skills and rules.
 ```bash
 spechatch agents list
 ```
+
+### `spechatch agents market`
+
+Discover, security-scan, install, and update skills from public GitHub repos or JSON indexes.
+
+```bash
+spechatch agents market <install|list|search|update>
+```
+
+#### `spechatch agents market install`
+
+Security-scan and install a skill into .spechatch/packs/skills/<name>/.
+
+```bash
+spechatch agents market install <source> [skill_name] [--ref REF] [--force] [--sync] [--json]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `source` | GitHub repo ('owner/repo' or 'owner/repo@ref') or JSON index URL. |
+| `skill_name` | Skill name to install (optional when repo contains a single skill). |
+| `--ref` `REF` | Branch, tag, or commit SHA override. |
+| `--force` | Override pre-install security scan blocks. |
+| `--sync` | Immediately sync installed skill across configured IDE targets. |
+| `--json` | Emit JSON output. |
+
+#### `spechatch agents market list`
+
+List skills available in a public GitHub repo ('owner/repo') or JSON index URL.
+
+```bash
+spechatch agents market list <source> [--ref REF] [--json]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `source` | GitHub repo ('owner/repo' or 'owner/repo@ref') or JSON index URL. |
+| `--ref` `REF` | Branch, tag, or commit SHA override. |
+| `--json` | Emit JSON output. |
+
+#### `spechatch agents market search`
+
+Search configured agents.marketplaces (or --source repos) by keyword.
+
+```bash
+spechatch agents market search <query> [--source SOURCE] [--json]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `query` | Keyword to search in skill names and descriptions. |
+| `--source` `SOURCE` | Override or specify marketplace source(s) to search (repeatable). |
+| `--json` | Emit JSON output. |
+
+#### `spechatch agents market update`
+
+Re-fetch and re-scan installed marketplace skills from their recorded sources.
+
+```bash
+spechatch agents market update [skill_name] [--force] [--sync] [--json]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `skill_name` | Optional single installed skill name to update (updates all when omitted). |
+| `--force` | Override pre-install security scan blocks. |
+| `--sync` | Immediately re-sync updated skills across configured IDE targets. |
+| `--json` | Emit JSON output. |
 
 ### `spechatch agents remove`
 
@@ -175,20 +243,24 @@ spechatch agents list
 # Preview unified diffs for .agents/, .cursor/, .claude/, CLAUDE.md, and AGENTS.md without writing.
 spechatch agents sync --diff
 
-# Write all managed agent skills, rules, Cursor .mdc mirrors, CLAUDE.md, and AGENTS.md.
-spechatch agents sync
+# List all Agent Skills (SKILL.md) published in a public GitHub repository.
+spechatch agents market list anthropics/skills
+
+# Security-scan and install a skill into .spechatch/packs/skills/ and sync all IDEs.
+spechatch agents market install anthropics/skills pdf --sync
 ```
 
 **Relevant Files:**
 
-- `spechatch.project.yml` — Defines agents.targets, agents.skills, and agents.rule_packs.
+- `spechatch.project.yml` — Defines agents.targets, agents.skills, agents.rule_packs, and agents.marketplaces.
+- `.spechatch/packs/skills/` — Installed third-party marketplace skills and provenance manifests.
 - `.agents/skills/` — Antigravity SDD skill directories.
 - `.cursor/rules/` — Cursor .mdc rule mirrors.
 - `CLAUDE.md / AGENTS.md` — Consolidated managed instructions for Claude Code and Codex.
 
 **Exit Codes:** `0` Command succeeded. · `1` Configuration error, validation failure, or runtime error.
 
-**See also:** [`spechatch skills`](#spechatch-skills), [`spechatch rules`](#spechatch-rules), [`spechatch mcp`](#spechatch-mcp)
+**See also:** [`spechatch skills`](#spechatch-skills), [`spechatch rules`](#spechatch-rules), [`spechatch security`](#spechatch-security), [`spechatch mcp`](#spechatch-mcp)
 
 ---
 

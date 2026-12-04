@@ -357,6 +357,7 @@ Controls which AI coding assistants receive synced skills and rules when running
 | `agents.skills` | `list[str]` | `["spechatch-driven-development", "spechatch-context", "spechatch-sync-cursor"]` | Bundled or custom skill pack names to install into target skill folders. |
 | `agents.rule_packs` | `list[str]` | `["spechatch-core"]` | Bundled or custom rule pack names to install into target rule folders. |
 | `agents.pack_dirs` | `list[str]` | `[".spechatch/packs"]` | Local or shared directories searched for Tier 3 custom/team skills and rule packs. |
+| `agents.marketplaces` | `list[str]` | `[]` | Public GitHub repositories (`"owner/repo"`, `"owner/repo@ref"`) or open JSON marketplace index URLs searched by `spechatch agents market search`. |
 
 ```yaml
 agents:

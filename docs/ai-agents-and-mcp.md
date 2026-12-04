@@ -59,6 +59,26 @@ Drop your organization's custom skills and rules into `.spechatch/packs/` (or an
 
 Custom packs support `{{project}}`, `{{specs_dir}}`, and `{{locale}}` placeholders, can override built-in packs, and are automatically mirrored to all configured `agents.targets` when you run `spechatch agents sync`.
 
+### Installing Skills from Public GitHub Repos & Marketplaces (`spechatch agents market`)
+
+Discover and install community or org-maintained `SKILL.md` packages directly into `.spechatch/packs/skills/<name>/` with **automatic pre-install Layer 1 security scanning** (blocks hidden Unicode "Rules File Backdoor" characters and leaked secrets before writing anything to disk) and `.spechatch-source.json` provenance tracking:
+
+```bash
+# List skills in any public GitHub repo (tarball download — avoids REST API rate limits)
+spechatch agents market list anthropics/skills
+
+# Search across configured agents.marketplaces (or ad-hoc --source repos / JSON indexes)
+spechatch agents market search "pdf" --source anthropics/skills
+
+# Security-scan, install into .spechatch/packs/skills/, enable in config, and sync to all IDEs
+spechatch agents market install anthropics/skills pdf --sync
+
+# Re-fetch and re-scan installed marketplace skills
+spechatch agents market update --sync
+```
+
+![Output of spechatch agents market search showing matched skills with ready-to-copy install commands](images/agents-market-search.png)
+
 ---
 
 ## 3. Project-Specific Template Overrides (`.spechatch/templates/`)

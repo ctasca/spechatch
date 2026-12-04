@@ -140,7 +140,10 @@ Install the managed Git `pre-commit` hook so `spechatch verify --staged` runs au
 ```bash
 spechatch install-hooks
 spechatch ci init
+spechatch ci summary --markdown
 ```
+
+![Output of spechatch ci summary --markdown and spechatch roadmap sync --dry-run](images/ci-summary.png)
 
 ---
 

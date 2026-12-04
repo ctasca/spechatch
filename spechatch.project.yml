@@ -157,6 +157,9 @@ agents:
   - acceptance-criteria
   pack_dirs:
   - .spechatch/packs
+  marketplaces:
+  - anthropics/skills
+  - vercel-labs/agent-skills
 commands:
   strict: true
   entrypoints:

@@ -11,7 +11,7 @@ import sys
 from collections.abc import Sequence
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from spechatch.agents import (
     AVAILABLE_RULE_PACKS,
@@ -296,6 +296,156 @@ def _cmd_constitute(args: argparse.Namespace, cwd: Path, *, global_env: Path | N
     return 0
 
 
+def _print_market_entries(entries: list[Any], *, heading: str) -> None:
+    import textwrap
+
+    is_tty = sys.stdout.isatty()
+    bold_cyan = "\033[1;36m" if is_tty else ""
+    dim = "\033[2m" if is_tty else ""
+    reset = "\033[0m" if is_tty else ""
+
+    print(f"{heading} ({len(entries)}):")
+    for e in entries:
+        print(f"\n  {bold_cyan}{e.name}{reset}  {dim}({e.source}@{e.ref}){reset}")
+        if e.description:
+            desc_clean = " ".join(e.description.split())
+            print(
+                textwrap.fill(
+                    desc_clean,
+                    width=88,
+                    initial_indent="    ",
+                    subsequent_indent="    ",
+                )
+            )
+        print(
+            f"    {dim}Install: spechatch agents market install {e.source} {e.name} --sync{reset}"
+        )
+
+
+def _cmd_agents_market(args: argparse.Namespace, cwd: Path) -> int:
+    from spechatch.agents_market import (
+        MarketError,
+        install_market_skill,
+        list_market_skills,
+        search_market_skills,
+        update_market_skills,
+    )
+
+    action = getattr(args, "market_command", None)
+    if action not in ("list", "search", "install", "update"):
+        print(
+            "Usage: spechatch agents market {list|search|install|update} [options]",
+            file=sys.stderr,
+        )
+        return 1
+
+    as_json = bool(getattr(args, "as_json", False))
+
+    if action == "list":
+        try:
+            entries = list_market_skills(args.source, ref=getattr(args, "ref", None))
+        except MarketError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        if as_json:
+            print(json.dumps([e.model_dump(mode="json") for e in entries], indent=2))
+            return 0
+        if not entries:
+            print(f"No skills found in {args.source}.")
+            return 0
+        _print_market_entries(entries, heading=f"Skills in {args.source}")
+        return 0
+
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if action == "search":
+        sources = getattr(args, "sources", None) or None
+        try:
+            matches = search_market_skills(config, args.query, sources=sources)
+        except MarketError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        if as_json:
+            print(json.dumps([e.model_dump(mode="json") for e in matches], indent=2))
+            return 0
+        if not matches:
+            print(f"No skills matched '{args.query}'.")
+            return 0
+        _print_market_entries(matches, heading=f"Skills matching '{args.query}'")
+        return 0
+
+    if action == "install":
+        try:
+            res = install_market_skill(
+                config,
+                cwd,
+                args.source,
+                skill_name=getattr(args, "skill_name", None),
+                ref=getattr(args, "ref", None),
+                force=bool(getattr(args, "force", False)),
+                sync=bool(getattr(args, "sync", False)),
+                config_path=config_path,
+            )
+        except MarketError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        if as_json:
+            print(json.dumps(res.model_dump(mode="json"), indent=2))
+            return 0 if (res.security_passed or res.files_installed > 0) else 1
+        if not res.security_passed and res.files_installed == 0:
+            print(
+                f"[BLOCKED] Pre-install security scan rejected skill '{res.name}' "
+                f"from {res.source}@{res.ref} ({len(res.security_findings)} finding(s)):",
+                file=sys.stderr,
+            )
+            for f in res.security_findings:
+                loc = f"{f.file}:{f.line}" if f.line is not None else f.file
+                print(f"  [{f.severity.upper()}] {f.code} ({loc}): {f.message}", file=sys.stderr)
+            print("Pass --force only if you have audited and trust this skill.", file=sys.stderr)
+            return 1
+        print(
+            f"Installed skill '{res.name}' ({res.files_installed} file(s)) from "
+            f"{res.source}@{res.ref} -> {res.dest_dir}"
+        )
+        if res.added_to_config:
+            print(f"Enabled '{res.name}' in spechatch.project.yml.")
+        if res.synced:
+            print("Synced agent assets across configured IDE targets.")
+        return 0
+
+    # action == "update"
+    try:
+        results = update_market_skills(
+            config,
+            cwd,
+            skill_name=getattr(args, "skill_name", None),
+            force=bool(getattr(args, "force", False)),
+            sync=bool(getattr(args, "sync", False)),
+            config_path=config_path,
+        )
+    except MarketError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    any_blocked = any(not r.security_passed and r.files_installed == 0 for r in results)
+    if as_json:
+        print(json.dumps([r.model_dump(mode="json") for r in results], indent=2))
+        return 1 if any_blocked else 0
+    if not results:
+        print("No installed marketplace skills found to update.")
+        return 0
+    for r in results:
+        if not r.security_passed and r.files_installed == 0:
+            print(f"[BLOCKED] {r.name} ({r.source}@{r.ref}) failed security scan.", file=sys.stderr)
+        else:
+            print(f"[UPDATED] {r.name} ({r.files_installed} file(s)) from {r.source}@{r.ref}")
+    return 1 if any_blocked else 0
+
+
 def _cmd_agent_group(
     group: str,
     args: argparse.Namespace,
@@ -303,6 +453,8 @@ def _cmd_agent_group(
 ) -> int:
     config_path = _resolve_config_path(args.config, cwd)
     action = args.subcommand
+    if action == "market":
+        return _cmd_agents_market(args, cwd)
     kind_filter: Literal["all", "skill", "rule_pack"] = (
         "skill" if group == "skills" else ("rule_pack" if group == "rules" else "all")
     )
@@ -1807,7 +1959,9 @@ def _cmd_secret(
     return 1
 
 
-def _add_list_sync_subparsers(parent: argparse.ArgumentParser, label: str) -> None:
+def _add_list_sync_subparsers(
+    parent: argparse.ArgumentParser, label: str
+) -> argparse._SubParsersAction[argparse.ArgumentParser]:
     sub = parent.add_subparsers(dest="subcommand")
     cat_p = sub.add_parser("catalog", help=f"Browse available bundled {label} by tier.")
     cat_p.add_argument(
@@ -1850,6 +2004,7 @@ def _add_list_sync_subparsers(parent: argparse.ArgumentParser, label: str) -> No
         action="store_true",
         help="Overwrite existing unmanaged files.",
     )
+    return sub
 
 
 LOCAL_COMMANDS: frozenset[str] = frozenset(
@@ -3656,9 +3811,87 @@ def build_parser() -> argparse.ArgumentParser:
 
     agents_parser = subparsers.add_parser(
         "agents",
-        help="List or sync both skills and rules together.",
+        help="List, sync, or install skills and rules from public marketplaces.",
     )
-    _add_list_sync_subparsers(agents_parser, "skills and rules")
+    agents_sub = _add_list_sync_subparsers(agents_parser, "skills and rules")
+    market_p = agents_sub.add_parser(
+        "market",
+        help="Discover, security-scan, install, and update skills from public GitHub repos or JSON indexes.",
+    )
+    market_sub = market_p.add_subparsers(dest="market_command")
+
+    mk_list = market_sub.add_parser(
+        "list",
+        help="List skills available in a public GitHub repo ('owner/repo') or JSON index URL.",
+    )
+    mk_list.add_argument(
+        "source", help="GitHub repo ('owner/repo' or 'owner/repo@ref') or JSON index URL."
+    )
+    mk_list.add_argument("--ref", default=None, help="Branch, tag, or commit SHA override.")
+    mk_list.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    mk_search = market_sub.add_parser(
+        "search",
+        help="Search configured agents.marketplaces (or --source repos) by keyword.",
+    )
+    mk_search.add_argument("query", help="Keyword to search in skill names and descriptions.")
+    mk_search.add_argument(
+        "--source",
+        dest="sources",
+        action="append",
+        default=[],
+        metavar="SOURCE",
+        help="Override or specify marketplace source(s) to search (repeatable).",
+    )
+    mk_search.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    mk_install = market_sub.add_parser(
+        "install",
+        help="Security-scan and install a skill into .spechatch/packs/skills/<name>/.",
+    )
+    mk_install.add_argument(
+        "source", help="GitHub repo ('owner/repo' or 'owner/repo@ref') or JSON index URL."
+    )
+    mk_install.add_argument(
+        "skill_name",
+        nargs="?",
+        default=None,
+        help="Skill name to install (optional when repo contains a single skill).",
+    )
+    mk_install.add_argument("--ref", default=None, help="Branch, tag, or commit SHA override.")
+    mk_install.add_argument(
+        "--force",
+        action="store_true",
+        help="Override pre-install security scan blocks.",
+    )
+    mk_install.add_argument(
+        "--sync",
+        action="store_true",
+        help="Immediately sync installed skill across configured IDE targets.",
+    )
+    mk_install.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
+
+    mk_update = market_sub.add_parser(
+        "update",
+        help="Re-fetch and re-scan installed marketplace skills from their recorded sources.",
+    )
+    mk_update.add_argument(
+        "skill_name",
+        nargs="?",
+        default=None,
+        help="Optional single installed skill name to update (updates all when omitted).",
+    )
+    mk_update.add_argument(
+        "--force",
+        action="store_true",
+        help="Override pre-install security scan blocks.",
+    )
+    mk_update.add_argument(
+        "--sync",
+        action="store_true",
+        help="Immediately re-sync updated skills across configured IDE targets.",
+    )
+    mk_update.add_argument("--json", dest="as_json", action="store_true", help="Emit JSON output.")
 
     new_parser = subparsers.add_parser(
         "new",

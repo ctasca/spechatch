@@ -69,6 +69,7 @@
 | `000054` | [Configurable Security Scanner Orchestrator and SARIF Export (spechatch security scan)](000054-configurable-security-scanner-orchestrator-and-sarif-export/specification.md) | `done` | - | `0.53.0` | 4/4 | 2026-12-03 15:58 |
 | `000055` | [Spec Template Conformance Inspector Command and MCP Tool (spechatch inspect)](000055-spec-template-conformance-inspector-command-and-mcp-tool-spe/specification.md) | `done` | - | `0.54.0` | 3/3 | 2026-12-04 10:20 |
 | `000056` | [Dedicated spechatch.project.yml Configuration Reference Guide and Drift Check](000056-dedicated-spechatch-project-yml-configuration-reference-guid/specification.md) | `done` | - | `0.54.1` | 3/3 | 2026-12-04 10:39 |
+| `000057` | [Public Agent Skill Marketplace Discovery, Security-Scanned Install, and Updates (spechatch agents market)](000057-public-agent-skill-marketplace-discovery-security-scanned-in/specification.md) | `done` | - | `0.55.0` | 4/4 | 2026-12-04 12:51 |
 
 ## Bugfixes
 

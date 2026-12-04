@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.55.0] - 2026-12-04
+
+### Features
+
+- **000057**: Public Agent Skill Marketplace Discovery, Security-Scanned Install, and Updates (spechatch agents market) ([000057](specs/000057-public-agent-skill-marketplace-discovery-security-scanned-in/specification.md))
+
 ## [0.54.1] - 2026-12-04
 
 ### Features
