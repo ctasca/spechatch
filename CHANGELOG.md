@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.54.0] - 2026-12-04
+
+### Features
+
+- **000055**: Spec Template Conformance Inspector Command and MCP Tool (spechatch inspect) ([000055](specs/000055-spec-template-conformance-inspector-command-and-mcp-tool-spe/specification.md))
+
 ## [0.53.1] - 2026-12-04
 
 ### Bug Fixes

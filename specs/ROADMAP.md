@@ -67,6 +67,7 @@
 | `000052` | [Ambiguity Audit and Interactive Clarify Command and MCP Tool (spechatch clarify)](000052-ambiguity-audit-and-interactive-clarify-command-and-mcp-tool/specification.md) | `done` | - | `0.51.0` | 3/3 | 2026-12-03 14:13 |
 | `000053` | [SDD and AI-Agent Security Audit Command and MCP Tool (spechatch security audit)](000053-sdd-and-ai-agent-security-audit-command-and-mcp-tool-spechat/specification.md) | `done` | - | `0.52.0` | 3/3 | 2026-12-03 15:08 |
 | `000054` | [Configurable Security Scanner Orchestrator and SARIF Export (spechatch security scan)](000054-configurable-security-scanner-orchestrator-and-sarif-export/specification.md) | `done` | - | `0.53.0` | 4/4 | 2026-12-03 15:58 |
+| `000055` | [Spec Template Conformance Inspector Command and MCP Tool (spechatch inspect)](000055-spec-template-conformance-inspector-command-and-mcp-tool-spe/specification.md) | `done` | - | `0.54.0` | 3/3 | 2026-12-04 10:20 |
 
 ## Bugfixes
 

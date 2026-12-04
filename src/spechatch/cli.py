@@ -1863,6 +1863,7 @@ LOCAL_COMMANDS: frozenset[str] = frozenset(
         "create",
         "doctor",
         "init",
+        "inspect",
         "install-hooks",
         "man",
         "mcp",
@@ -2752,6 +2753,60 @@ def _cmd_clarify(
         print("No ambiguities or missing clarify dimensions found.")
 
     return 0 if report.ready_for_clarified else 1
+
+
+def _cmd_inspect(
+    args: argparse.Namespace,
+    cwd: Path,
+    *,
+    global_env: Path | None = None,
+) -> int:
+    from spechatch.inspect_specs import InspectError, inspect_specs
+
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+        effective_locale = _resolve_active_locale(
+            args, cwd, project_locale=config.locale, global_env=global_env
+        )
+    except (ConfigError, LocaleError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        report = inspect_specs(
+            config,
+            cwd,
+            spec_id=getattr(args, "spec_id", None),
+            kind=getattr(args, "kind", None),
+            active_only=bool(getattr(args, "active_only", False)),
+            strict=bool(getattr(args, "strict", False)),
+            locale=effective_locale,
+        )
+    except (InspectError, LocaleError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if args.as_json:
+        print(json.dumps(report.model_dump(mode="json"), indent=2))
+        return 0 if report.passed else 1
+
+    badge = "PASS" if report.passed else "FAIL"
+    print(
+        f"[{badge}] Template inspection for {report.project} "
+        f"(locale: {report.locale}, inspected: {report.specs_inspected}, "
+        f"non-conforming: {report.non_conforming_count})"
+    )
+    for res in report.results:
+        if not res.findings:
+            continue
+        state = "OK" if res.conforms else "DRIFT"
+        print(f"\n  [{state}] {res.spec_id} ({res.kind}, {res.status}) — {res.title}")
+        for f in res.findings:
+            print(f"    [{f.severity.upper()}] {f.code} ({f.file}): {f.message}")
+    if report.passed and all(not r.findings for r in report.results):
+        print("All inspected specs conform to their configured templates.")
+    return 0 if report.passed else 1
 
 
 def _emit_security_output(
@@ -3940,6 +3995,44 @@ def build_parser() -> argparse.ArgumentParser:
         help="Emit machine-readable JSON clarify report.",
     )
 
+    inspect_parser = subparsers.add_parser(
+        "inspect",
+        help="Inspect specs for structural conformance against configured templates.",
+    )
+    inspect_parser.add_argument(
+        "spec_id",
+        nargs="?",
+        default=None,
+        help="Optional single spec ID to inspect (e.g. 000055, BUG-0008). Inspects all when omitted.",
+    )
+    inspect_parser.add_argument(
+        "--kind",
+        default=None,
+        help="Filter inspection to a specific spec kind (e.g. spec, bugfix, hotfix, epic).",
+    )
+    inspect_parser.add_argument(
+        "--active-only",
+        dest="active_only",
+        action="store_true",
+        help="Skip terminal/closed specs (done, archived, rejected, deprecated).",
+    )
+    inspect_parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="Treat warnings (such as unfilled template placeholders) as failures.",
+    )
+    inspect_parser.add_argument(
+        "--lang",
+        default=None,
+        help="Override template locale for inspection (e.g. en-US, it-IT, es-ES, fr-FR, de-DE).",
+    )
+    inspect_parser.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit machine-readable JSON template conformance report.",
+    )
+
     resolve_parser = subparsers.add_parser(
         "resolve",
         help="Deterministically resolve duplicate spec IDs and conflicted ROADMAP.md after merges.",
@@ -4778,6 +4871,8 @@ def run_cli(
         return _cmd_ci(args, work_dir, global_env=global_env)
     if args.command == "clarify":
         return _cmd_clarify(args, work_dir, global_env=global_env)
+    if args.command == "inspect":
+        return _cmd_inspect(args, work_dir, global_env=global_env)
     if args.command == "resolve":
         return _cmd_resolve(args, work_dir, global_env=global_env)
     if args.command == "bootstrap":

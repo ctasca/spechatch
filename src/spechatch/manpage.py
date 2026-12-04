@@ -277,6 +277,40 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
         ),
         see_also=("new", "test", "verify", "approve"),
     ),
+    "inspect": CommandDoc(
+        description=(
+            "Inspect one or all specifications for structural conformance against their configured "
+            "templates (honoring custom overrides in paths.templates_dir first, then built-in "
+            "localized templates). Verifies required sibling artifacts, frontmatter keys, H2 "
+            "section headings (normalizing optional numbering), and unfilled template boilerplate."
+        ),
+        examples=(
+            (
+                "spechatch inspect 000055",
+                "Inspect spec 000055 against its configured template.",
+            ),
+            (
+                "spechatch inspect --active-only --strict",
+                "Inspect all non-closed specs and fail on warnings like unfilled placeholders.",
+            ),
+            (
+                "spechatch inspect --kind bugfix --json",
+                "Inspect all bugfix specs and emit structured JSON conformance output.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "All inspected specs conform to their configured templates."),
+            ("1", "One or more specs have template conformance failures, or unknown spec ID."),
+        ),
+        files=(
+            (
+                ".spechatch/templates/",
+                "Optional project template overrides inspected before built-ins.",
+            ),
+            ("specs/", "Specification files checked for template conformance."),
+        ),
+        see_also=("clarify", "verify", "new", "doctor"),
+    ),
     "completion": CommandDoc(
         description=(
             "Generate or install zero-dependency native shell autocompletion scripts for zsh, "

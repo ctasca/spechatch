@@ -991,6 +991,34 @@ class SpechatchMCPToolset:
             return {"error": str(exc)}
         return report.model_dump(mode="json")
 
+    def inspect(
+        self,
+        *,
+        spec_id: str | None = None,
+        kind: str | None = None,
+        active_only: bool = False,
+        strict: bool = False,
+        locale: str | None = None,
+    ) -> dict[str, Any]:
+        """Inspect one or all specs for structural conformance against configured templates."""
+        from spechatch.inspect_specs import InspectError, inspect_specs
+
+        try:
+            config = self._load_config()
+            effective_locale = self._resolve_locale(config, locale)
+            report = inspect_specs(
+                config,
+                self.cwd,
+                spec_id=spec_id,
+                kind=kind,
+                active_only=active_only,
+                strict=strict,
+                locale=effective_locale,
+            )
+        except (ConfigError, InspectError, LocaleError) as exc:
+            return {"error": str(exc)}
+        return report.model_dump(mode="json")
+
 
 def _load_mcp_server_class() -> type[Any]:
     """Import MCPServer (mcp>=2) with fallback to FastMCP (mcp 1.x)."""
@@ -1256,6 +1284,23 @@ def create_mcp_server(
             include_audit=include_audit,
             fail_on=fail_on,
             allow_missing=allow_missing,
+        )
+
+    @mcp.tool()
+    def spechatch_inspect(
+        spec_id: str | None = None,
+        kind: str | None = None,
+        active_only: bool = False,
+        strict: bool = False,
+        locale: str | None = None,
+    ) -> dict[str, Any]:
+        """Inspect one or all specs for structural conformance against configured templates."""
+        return toolset.inspect(
+            spec_id=spec_id,
+            kind=kind,
+            active_only=active_only,
+            strict=strict,
+            locale=locale,
         )
 
     return mcp

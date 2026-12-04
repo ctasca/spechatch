@@ -20,7 +20,7 @@ spechatch [--version] [--config PATH] [--lang LOCALE] <command> [options]
 
 ## Commands Index
 
-- **Local SDD Commands:** [`agents`](#spechatch-agents) · [`changelog`](#spechatch-changelog) · [`ci`](#spechatch-ci) · [`clarify`](#spechatch-clarify) · [`completion`](#spechatch-completion) · [`constitute`](#spechatch-constitute) · [`create`](#spechatch-create) · [`doctor`](#spechatch-doctor) · [`init`](#spechatch-init) · [`install-hooks`](#spechatch-install-hooks) · [`man`](#spechatch-man) · [`mcp`](#spechatch-mcp) · [`new`](#spechatch-new) · [`promote`](#spechatch-promote) · [`resolve`](#spechatch-resolve) · [`roadmap`](#spechatch-roadmap) · [`rules`](#spechatch-rules) · [`secret`](#spechatch-secret) · [`security`](#spechatch-security) · [`skills`](#spechatch-skills) · [`step`](#spechatch-step) · [`test`](#spechatch-test) · [`verify`](#spechatch-verify) · [`version`](#spechatch-version)
+- **Local SDD Commands:** [`agents`](#spechatch-agents) · [`changelog`](#spechatch-changelog) · [`ci`](#spechatch-ci) · [`clarify`](#spechatch-clarify) · [`completion`](#spechatch-completion) · [`constitute`](#spechatch-constitute) · [`create`](#spechatch-create) · [`doctor`](#spechatch-doctor) · [`init`](#spechatch-init) · [`inspect`](#spechatch-inspect) · [`install-hooks`](#spechatch-install-hooks) · [`man`](#spechatch-man) · [`mcp`](#spechatch-mcp) · [`new`](#spechatch-new) · [`promote`](#spechatch-promote) · [`resolve`](#spechatch-resolve) · [`roadmap`](#spechatch-roadmap) · [`rules`](#spechatch-rules) · [`secret`](#spechatch-secret) · [`security`](#spechatch-security) · [`skills`](#spechatch-skills) · [`step`](#spechatch-step) · [`test`](#spechatch-test) · [`verify`](#spechatch-verify) · [`version`](#spechatch-version)
 - **Incubator & Team Commands (optional):** [`admin`](#spechatch-admin) · [`approve`](#spechatch-approve) · [`bootstrap`](#spechatch-bootstrap) · [`claim`](#spechatch-claim) · [`context`](#spechatch-context) · [`epic`](#spechatch-epic) · [`healthcheck`](#spechatch-healthcheck) · [`incubator`](#spechatch-incubator) · [`ping`](#spechatch-ping) · [`revise`](#spechatch-revise) · [`serve`](#spechatch-serve) · [`sync`](#spechatch-sync) · [`webhook`](#spechatch-webhook)
 
 ---
@@ -1116,6 +1116,47 @@ spechatch init --project acme-api --lang it-IT
 **Exit Codes:** `0` Command succeeded. · `1` Configuration error, validation failure, or runtime error.
 
 **See also:** [`spechatch constitute`](#spechatch-constitute), [`spechatch agents`](#spechatch-agents), [`spechatch create`](#spechatch-create)
+
+---
+
+## `spechatch inspect`
+
+Inspect one or all specifications for structural conformance against their configured templates (honoring custom overrides in paths.templates_dir first, then built-in localized templates). Verifies required sibling artifacts, frontmatter keys, H2 section headings (normalizing optional numbering), and unfilled template boilerplate.
+
+```bash
+spechatch inspect [spec_id] [--kind KIND] [--active-only] [--strict] [--lang LANG] [--json]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `spec_id` | Optional single spec ID to inspect (e.g. 000055, BUG-0008). Inspects all when omitted. |
+| `--kind` `KIND` | Filter inspection to a specific spec kind (e.g. spec, bugfix, hotfix, epic). |
+| `--active-only` | Skip terminal/closed specs (done, archived, rejected, deprecated). |
+| `--strict` | Treat warnings (such as unfilled template placeholders) as failures. |
+| `--lang` `LANG` | Override template locale for inspection (e.g. en-US, it-IT, es-ES, fr-FR, de-DE). |
+| `--json` | Emit machine-readable JSON template conformance report. |
+
+**Examples:**
+
+```bash
+# Inspect spec 000055 against its configured template.
+spechatch inspect 000055
+
+# Inspect all non-closed specs and fail on warnings like unfilled placeholders.
+spechatch inspect --active-only --strict
+
+# Inspect all bugfix specs and emit structured JSON conformance output.
+spechatch inspect --kind bugfix --json
+```
+
+**Relevant Files:**
+
+- `.spechatch/templates/` — Optional project template overrides inspected before built-ins.
+- `specs/` — Specification files checked for template conformance.
+
+**Exit Codes:** `0` All inspected specs conform to their configured templates. · `1` One or more specs have template conformance failures, or unknown spec ID.
+
+**See also:** [`spechatch clarify`](#spechatch-clarify), [`spechatch verify`](#spechatch-verify), [`spechatch new`](#spechatch-new), [`spechatch doctor`](#spechatch-doctor)
 
 ---
 
