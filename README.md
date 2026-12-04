@@ -1,28 +1,58 @@
-<p>
+<p align="center">
   <img src="https://raw.githubusercontent.com/ctasca/spechatch/main/media/spechatch-logo.svg" alt="spechatch — Spec-Driven Incubator" width="340" />
 </p>
 
-![Version](https://img.shields.io/badge/version-0.57.0-6366f1)
+<p align="center">
+  <strong>Stop AI coding agents from drifting off-spec.</strong><br/>
+  Git-first Spec-Driven Development CLI, <strong>19-tool MCP server</strong>, multi-agent rules/skills sync, and optional FastAPI Incubator for teams.
+</p>
+
+<p align="center">
+  <a href="https://spechatch.dev"><strong>Documentation (spechatch.dev)</strong></a> ·
+  <a href="https://pypi.org/project/spechatch/"><strong>PyPI</strong></a> ·
+  <a href="#30-second-quickstart"><strong>30s Quickstart</strong></a> ·
+  <a href="https://github.com/ctasca/spechatch/blob/main/specs/ROADMAP.md"><strong>Live Roadmap</strong></a>
+</p>
+
+![Version](https://img.shields.io/badge/version-0.57.1-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
 ![Tests](https://img.shields.io/badge/tests-265%20passed-22c55e)
+[![MCP](https://img.shields.io/badge/MCP-19%20tools-0891b2)](https://modelcontextprotocol.io/)
+![Specs](https://img.shields.io/badge/specs-80%20verified-10b981)
 [![Code style: ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Type checked: mypy](https://img.shields.io/badge/type--checked-mypy-blue?logo=python&logoColor=white)](https://mypy-lang.org/)
-[![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
-[![MCP](https://img.shields.io/badge/MCP-native%20server-0891b2)](https://modelcontextprotocol.io/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-incubator-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-![Databases](https://img.shields.io/badge/DB-Postgres%20%7C%20MySQL%20%7C%20SQLite-336791)
-![Locales](https://img.shields.io/badge/locales-5%20languages-8b5cf6)
-![Specs](https://img.shields.io/badge/specs-80%20verified-10b981)
 
-**Spec-Driven Development (SDD) CLI, Native MCP Server & Multi-Project Incubator Server** for human + AI agent teams.
+### Why `spechatch`?
 
-`spechatch` keeps specifications as the living source of truth across one or many repositories: it scaffolds project constitutions, multi-lingual templates (`en-US`, `es-ES`, `it-IT`, `fr-FR`, `de-DE`), a 3-tier catalog of bundled & team-owned AI agent skills and rule packs (Antigravity, Cursor, Claude Code, Codex, VS Code / GitHub Copilot), a native Model Context Protocol (MCP) server, monotonic spec IDs (`promote` from `BS-*`/`NTH-*` to `spec`/`epic`), deterministic roadmaps ([specs/ROADMAP.md](https://github.com/ctasca/spechatch/blob/main/specs/ROADMAP.md)), Keep a Changelog generation (`changelog`), SemVer/CalVer manifest bumping (`version`), single-command workspace diagnostics (`doctor`), zero-dependency shell autocompletion (`zsh`, `bash`, `fish`, `powershell`), Unix `man` pages, `sh-*` Makefile & `justfile` shortcuts, pre-commit spec-to-code drift verification, JUnit CI regression attribution, and an optional stateless FastAPI + PostgreSQL (Neon) / MySQL / MariaDB / SQLite incubator server for multi-developer and multi-agent coordination.
+AI coding agents (**Cursor, Claude Code, Codex, Copilot, Antigravity**) love jumping straight into code with unresolved ambiguities — and specs quickly rot once implementation starts. `spechatch` turns plain Markdown specs in Git into an enforceable lifecycle (`specify → clarify → approve → implement → verify`):
 
----
+- **100% local in Git** — zero server required to start; plain Markdown + YAML frontmatter (`specification.md`, `plan.md`, `tasks.md`).
+- **Native 19-tool MCP server (`spechatch mcp`)** — agents read your constitution, allocate monotonic spec IDs, run `clarify`/`inspect`/`verify`, execute tests, and sync `specs/ROADMAP.md` deterministically.
+- **One config → all AI IDEs** — `spechatch agents sync` & `spechatch agents market` keep skills and rules synchronized across Antigravity, Cursor, Claude Code, Codex, and Copilot (with pre-install prompt-injection & secret scanning).
+- **Pre-commit drift & security gates** — `spechatch verify --staged` catches spec-to-code drift and dead test links; `spechatch security audit` & `spechatch security scan` export SARIF 2.1.0 for CI.
+- **Optional team Incubator** — stateless FastAPI + PostgreSQL (Neon) / MySQL / SQLite server for atomic cross-branch IDs, advisory spec leases, JUnit regression attribution, and Slack/Discord/Teams webhooks.
 
-## Table of Contents
+### 30-Second Quickstart
+
+```bash
+uv tool install "spechatch[mcp]"              # or: pip install "spechatch[mcp]"
+spechatch init --scan                         # Detect stack & test runners -> spechatch.project.yml
+spechatch constitute --scan                   # Generate specs/constitution.md guardrails
+spechatch new spec "Add OAuth Login"          # Allocate 000001 + specification.md / plan.md / tasks.md
+spechatch clarify 000001                      # Fail fast on [NEEDS CLARIFICATION] / TBD markers
+spechatch verify --staged                     # Catch spec-to-code drift before committing
+```
+
+Wire the **19-tool MCP server** into Cursor, Claude Code, Codex, Copilot, or Antigravity with a single command (`spechatch mcp`) — [see the AI Agents & MCP guide](https://github.com/ctasca/spechatch/blob/main/docs/ai-agents-and-mcp.md).
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/ctasca/spechatch/main/docs/images/mcp-server-tools.png" alt="Spechatch 19-tool MCP server active in an AI coding IDE" width="820" />
+</p>
+
+<details>
+<summary><strong>Table of Contents</strong></summary>
 
 - [Documentation Guides](#documentation-guides)
 - [Core Features](#core-features)
@@ -44,6 +74,8 @@
   - [Endpoints Reference](#endpoints-reference)
 - [Docker Deployment](#docker-deployment)
 - [Contributing & Roadmap](#contributing--roadmap)
+
+</details>
 
 ---
 
