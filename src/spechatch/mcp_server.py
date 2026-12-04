@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import json
+import os
+import signal
+import sys
+import threading
 from pathlib import Path
 from typing import Any, Literal
 
@@ -1272,7 +1276,35 @@ def run_mcp_server(
         config_path=config_path,
         global_env=global_env,
     )
-    if transport == "streamable-http":
-        mcp.run(transport=transport, host=host, port=port)
-    else:
-        mcp.run(transport=transport)
+    is_tty = sys.stdin is not None and sys.stdin.isatty()
+    if transport == "stdio" and is_tty:
+        print(
+            "spechatch MCP server listening on stdio (waiting for MCP client; press Ctrl+C to exit).\n"
+            "Tip: configure 'spechatch mcp' in your IDE's MCP config, or pass '--transport streamable-http'.",
+            file=sys.stderr,
+            flush=True,
+        )
+
+    prev_sigint: Any = None
+    installed_sigint = False
+    if transport == "stdio" and threading.current_thread() is threading.main_thread():
+
+        def _handle_sigint(_signum: int, _frame: Any) -> None:
+            if is_tty:
+                print("\nspechatch MCP server stopped.", file=sys.stderr, flush=True)
+            os._exit(0)
+
+        prev_sigint = signal.signal(signal.SIGINT, _handle_sigint)
+        installed_sigint = True
+
+    try:
+        if transport == "streamable-http":
+            mcp.run(transport=transport, host=host, port=port)
+        else:
+            mcp.run(transport=transport)
+    except KeyboardInterrupt:
+        if is_tty:
+            print("\nspechatch MCP server stopped.", file=sys.stderr, flush=True)
+    finally:
+        if installed_sigint:
+            signal.signal(signal.SIGINT, prev_sigint)

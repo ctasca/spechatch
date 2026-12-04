@@ -244,3 +244,83 @@ def test_read_constitution_missing_returns_helpful_message(tmp_path: Path) -> No
     msg = toolset.read_constitution()
     assert "spechatch constitute" in msg
     assert render_constitution_markdown is not None
+
+
+def test_run_mcp_server_tty_hint_and_clean_ctrl_c(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import sys
+
+    from spechatch import mcp_server
+
+    assert run_cli(["init", "--project", "mcptty"], cwd=tmp_path) == 0
+    capsys.readouterr()
+
+    class _FakeMCP:
+        def __init__(self, *, raise_interrupt: bool = False) -> None:
+            self.raise_interrupt = raise_interrupt
+            self.called_with: tuple[Any, ...] = ()
+
+        def run(self, **kwargs: Any) -> None:
+            self.called_with = (kwargs,)
+            if self.raise_interrupt:
+                raise KeyboardInterrupt()
+
+    class _FakeStream:
+        def __init__(self, tty: bool) -> None:
+            self._tty = tty
+
+        def isatty(self) -> bool:
+            return self._tty
+
+    # 1. Interactive TTY prints hint to stderr (never stdout) and handles Ctrl+C cleanly
+    monkeypatch.setattr(sys, "stdin", _FakeStream(tty=True))
+    monkeypatch.setattr(
+        mcp_server,
+        "create_mcp_server",
+        lambda *a, **kw: _FakeMCP(raise_interrupt=True),
+    )
+    rc = run_cli(["mcp"], cwd=tmp_path)
+    captured = capsys.readouterr()
+    assert rc == 0
+    assert captured.out == ""
+    assert "listening on stdio" in captured.err
+    assert "spechatch MCP server stopped." in captured.err
+
+    # 2. Non-TTY (piped IDE client) stays completely silent on stdout and stderr
+    monkeypatch.setattr(sys, "stdin", _FakeStream(tty=False))
+    monkeypatch.setattr(
+        mcp_server,
+        "create_mcp_server",
+        lambda *a, **kw: _FakeMCP(raise_interrupt=False),
+    )
+    rc_pipe = run_cli(["mcp"], cwd=tmp_path)
+    captured_pipe = capsys.readouterr()
+    assert rc_pipe == 0
+    assert captured_pipe.out == ""
+    assert captured_pipe.err == ""
+
+    # 3. Single SIGINT in stdio mode exits immediately via os._exit(0) without hanging
+    import os
+    import signal
+
+    exit_codes: list[int] = []
+    monkeypatch.setattr(os, "_exit", lambda code: exit_codes.append(code))
+    monkeypatch.setattr(sys, "stdin", _FakeStream(tty=True))
+
+    class _SigintFakeMCP:
+        def run(self, **kwargs: Any) -> None:
+            handler = signal.getsignal(signal.SIGINT)
+            assert callable(handler)
+            handler(signal.SIGINT, None)
+
+    monkeypatch.setattr(mcp_server, "create_mcp_server", lambda *a, **kw: _SigintFakeMCP())
+    prev_handler = signal.getsignal(signal.SIGINT)
+    rc_sig = run_cli(["mcp"], cwd=tmp_path)
+    captured_sig = capsys.readouterr()
+    assert rc_sig == 0
+    assert exit_codes == [0]
+    assert "spechatch MCP server stopped." in captured_sig.err
+    assert signal.getsignal(signal.SIGINT) is prev_handler

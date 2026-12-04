@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.53.1] - 2026-12-04
+
+### Bug Fixes
+
+- **BUG-0008**: Print interactive stdio hint and handle Ctrl+C cleanly in spechatch mcp ([BUG-0008](specs/bugfixes/BUG-0008-print-interactive-stdio-hint-and-handle-ctrl-c-cleanly-in-sp.md))
+
 ## [0.53.0] - 2026-12-03
 
 ### Features

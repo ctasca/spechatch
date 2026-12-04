@@ -79,6 +79,7 @@
 | `BUG-0005` | [Prevent Incubator counter lag and duplicate ID allocation](bugfixes/BUG-0005-prevent-incubator-counter-lag-and-duplicate-id-allocation.md) | `done` | `0.32.3` | 2026-12-01 11:04 |
 | `BUG-0006` | [Fix Windows CI path normalization in roadmap sync and MCP test_run test](bugfixes/BUG-0006-fix-windows-ci-path-normalization-in-roadmap-sync-and-mcp-te.md) | `done` | `0.38.1` | 2026-12-01 15:48 |
 | `BUG-0007` | [Pin astral-sh/setup-uv to v10.4.0 in GitHub Actions workflows](bugfixes/BUG-0007-pin-astral-sh-setup-uv-to-v10-4-0-in-github-actions-workflow.md) | `done` | `0.39.1` | 2026-12-01 16:24 |
+| `BUG-0008` | [Print interactive stdio hint and handle Ctrl+C cleanly in spechatch mcp](bugfixes/BUG-0008-print-interactive-stdio-hint-and-handle-ctrl-c-cleanly-in-sp.md) | `done` | `0.53.1` | 2026-12-04 09:51 |
 
 ## Hotfixes
 
