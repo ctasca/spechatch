@@ -2,15 +2,15 @@
 id: BS-0005
 kind: brainstorm
 title: Universal Agent Rules and Skills Compiler
-status: draft
+status: done
 authors:
 - ctasca
-created: '2026-12-05 10:24'
-updated: '2026-12-05 10:25'
+created: 2026-12-05 10:24
+updated: 2026-12-06 10:38
 tests:
   required: false
+promoted_to: E-0003
 ---
-
 # BS-0005 — Universal Agent Rules and Skills Compiler
 
 > *Think of it as USB-C for AI agent rules & skills — write once, compile to every IDE.*
@@ -141,3 +141,5 @@ Configure under `agents:` in `spechatch.project.yml`:
 3. **Single-file targets (`CLAUDE.md`, `AGENTS.md`, `.github/copilot-instructions.md`) (Resolved — Hybrid Strategy):** Inline `scope: always` rules inside managed markers in root instruction files; emit `scope: glob` and `scope: model` rules as native scoped files where supported (`.claude/rules/<name>.md`, `.github/instructions/<name>.instructions.md`, `.cursor/rules/<name>.mdc`, `.agents/rules/<name>.md`), and as a compact 1-line-per-rule index table pointing to `agents.compiler.source_dir` on single-file-only targets like `AGENTS.md` to avoid context-window bloat.
 4. **Per-developer IDE preference in `gitignore_targets: true` mode (Resolved):** Add `SPECHATCH_AGENT_TARGETS` to `SpechatchSettings` following the existing precedence (`--targets` CLI flag → repo-local `.spechatch/.env` → user-global `~/.config/spechatch/.env` → `agents.targets` in `spechatch.project.yml`). When `gitignore_targets: false` (committed mode), always compile the full `agents.targets` list from `spechatch.project.yml` by default so one developer never drops another teammate's committed IDE files.
 5. **Skill support files (`scripts/`, `references/`, `assets/`) (Resolved — Deterministic Copy + Pointer Fallback):** Avoid symlinks by default (Windows/IDE file-watcher safety). For IDEs supporting skill folders (`.agents/skills/`, `.claude/skills/`, `.github/skills/`, `.cursor/skills/`), deterministically copy the full skill directory after running Layer 1 `spechatch security audit` on all text/script files. For single-file-only targets (`AGENTS.md`, rules-only IDEs), emit a concise pointer entry referencing the canonical `<source_dir>/skills/<name>/SKILL.md` so the agent reads and runs helper files directly from the canonical source.
+
+> Promoted to `E-0003` ([specs/epics/E-0003-universal-agent-rules-and-skills-compiler/EPIC.md](specs/epics/E-0003-universal-agent-rules-and-skills-compiler/EPIC.md)) on 2026-12-06 10:38.

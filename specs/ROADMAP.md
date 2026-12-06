@@ -8,6 +8,7 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `E-0001` | [Multi-Project Incubator Server, Auth, and Local Secrets](epics/E-0001-multi-project-incubator-server-auth-and-local-secrets/EPIC.md) | 4/4 done | `done` | `0.8.0` | 2026-11-27 16:51 |
 | `E-0002` | [Executable Hooks, Staged Verification, Drift Guard, CI Regression Attribution, and Webhooks](epics/E-0002-executable-hooks-staged-verification-drift-guard-ci-regressi/EPIC.md) | 3/3 done | `done` | `0.11.0` | 2026-11-28 10:53 |
+| `E-0003` | [Universal Agent Rules and Skills Compiler](epics/E-0003-universal-agent-rules-and-skills-compiler/EPIC.md) | 0/0 done | `draft` | - | 2026-12-06 10:39 |
 
 ## Specs
 
@@ -105,7 +106,7 @@
 | `BS-0002` | [First-Class Windows and PowerShell Support](brainstorms/BS-0002-first-class-windows-and-powershell-support.md) | `done` | 2026-12-01 11:22 |
 | `BS-0003` | [Completing Actionable Webhooks and CLI Management](brainstorms/BS-0003-completing-actionable-webhooks-and-cli-management.md) | `done` | 2026-12-01 13:22 |
 | `BS-0004` | [User Emails and Per-Project Notification Preferences](brainstorms/BS-0004-user-emails-and-per-project-notification-preferences.md) | `deferred` | 2026-12-01 14:15 |
-| `BS-0005` | [Universal Agent Rules and Skills Compiler](brainstorms/BS-0005-universal-agent-rules-and-skills-compiler.md) | `draft` | 2026-12-05 10:25 |
+| `BS-0005` | [Universal Agent Rules and Skills Compiler](brainstorms/BS-0005-universal-agent-rules-and-skills-compiler.md) | `done` | 2026-12-06 10:38 |
 
 ## Nice-to-Have
 
