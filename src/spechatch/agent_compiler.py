@@ -9,8 +9,9 @@ from __future__ import annotations
 
 import abc
 import hashlib
+import json
 import re
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Literal
 
 import yaml
@@ -1516,3 +1517,129 @@ def import_agent_sources(
         )
 
     return report
+
+
+# ---------------------------------------------------------------------------
+# Phase D (000063): Incubator Org Pack Registry Packaging & Local Install
+# ---------------------------------------------------------------------------
+
+
+def compute_pack_sha256(files: dict[str, str]) -> str:
+    """Compute a deterministic SHA-256 hex digest over sorted `(rel_path, content)` pairs."""
+    h = hashlib.sha256()
+    for rel_path in sorted(files.keys()):
+        h.update(rel_path.encode("utf-8"))
+        h.update(b"\x00")
+        h.update(files[rel_path].replace("\r\n", "\n").encode("utf-8"))
+        h.update(b"\x00")
+    return h.hexdigest()
+
+
+def _validate_safe_rel_path(rel_path: str) -> str:
+    cleaned = rel_path.strip()
+    if not cleaned or cleaned.startswith("/") or "\\" in cleaned or ":" in cleaned.split("/", 1)[0]:
+        raise AgentSyncError(f"Unsafe relative file path in org pack: '{rel_path}'.")
+    parts = PurePosixPath(cleaned).parts
+    if not parts or any(p in ("", ".", "..") for p in parts):
+        raise AgentSyncError(f"Unsafe relative file path in org pack: '{rel_path}'.")
+    return "/".join(parts)
+
+
+def collect_pack_files_for_push(
+    pack_dir: Path,
+    *,
+    security_gate: bool = True,
+) -> dict[str, str]:
+    """Collect UTF-8 files from `pack_dir` for publishing to the Incubator Org Pack Registry."""
+    if not pack_dir.is_dir():
+        raise AgentSyncError(f"Pack directory not found: {pack_dir}")
+    resolved_root = pack_dir.resolve()
+    files: dict[str, str] = {}
+    for child in sorted(pack_dir.rglob("*")):
+        if child.is_dir() or child.is_symlink():
+            continue
+        rel = child.relative_to(pack_dir).as_posix()
+        if any(part.startswith(".") for part in Path(rel).parts):
+            continue
+        if not child.resolve().is_relative_to(resolved_root):
+            raise AgentSyncError(f"File escapes pack directory: {child}")
+        try:
+            text = child.read_text(encoding="utf-8").replace("\r\n", "\n")
+        except UnicodeDecodeError as exc:
+            raise AgentSyncError(
+                f"Org packs only support UTF-8 text files; failed reading '{rel}'."
+            ) from exc
+        if security_gate:
+            findings = _scan_text_block(rel, text)
+            blocking = [f for f in findings if f.severity in ("critical", "high")]
+            if blocking:
+                summary = "; ".join(
+                    f"[{f.severity.upper()}] {f.file}:{f.line} {f.code}" for f in blocking
+                )
+                raise AgentSyncError(
+                    f"Security gate blocked org pack push ({len(blocking)} finding(s)): {summary}"
+                )
+        files[rel] = text
+
+    if not files:
+        raise AgentSyncError(f"No publishable text files found in pack directory: {pack_dir}")
+    return files
+
+
+def install_org_pack_locally(
+    pack_payload: dict[str, Any],
+    cwd: Path,
+    *,
+    dest_dir: Path | None = None,
+    security_gate: bool = True,
+) -> tuple[Path, int]:
+    """Verify checksum & security gate, write org pack files locally, and stamp provenance."""
+    name = _validate_safe_name(str(pack_payload.get("name", "")), origin="org-pack")
+    version = str(pack_payload.get("version", "")).strip()
+    raw_files = pack_payload.get("files")
+    if not isinstance(raw_files, dict) or not raw_files:
+        raise AgentSyncError(f"Org pack '{name}' contains no files.")
+
+    normalized_files: dict[str, str] = {}
+    for raw_rel, content in sorted(raw_files.items()):
+        safe_rel = _validate_safe_rel_path(str(raw_rel))
+        norm_text = str(content).replace("\r\n", "\n")
+        if security_gate:
+            findings = _scan_text_block(f"{name}/{safe_rel}", norm_text)
+            blocking = [f for f in findings if f.severity in ("critical", "high")]
+            if blocking:
+                summary = "; ".join(
+                    f"[{f.severity.upper()}] {f.file}:{f.line} {f.code}" for f in blocking
+                )
+                raise AgentSyncError(
+                    f"Security gate blocked org pack pull '{name}' ({len(blocking)} finding(s)): {summary}"
+                )
+        normalized_files[safe_rel] = norm_text
+
+    expected_sha = str(pack_payload.get("content_sha256", "")).strip()
+    actual_sha = compute_pack_sha256(normalized_files)
+    if expected_sha and actual_sha != expected_sha:
+        raise AgentSyncError(
+            f"Checksum mismatch for org pack '{name}@{version}': expected {expected_sha}, got {actual_sha}."
+        )
+
+    target_root = dest_dir if dest_dir is not None else (cwd / ".spechatch" / "packs" / name)
+    target_root.mkdir(parents=True, exist_ok=True)
+    for rel, text in normalized_files.items():
+        dest_file = target_root / rel
+        dest_file.parent.mkdir(parents=True, exist_ok=True)
+        dest_file.write_text(text, encoding="utf-8", newline="\n")
+
+    provenance = {
+        "source": "incubator",
+        "name": name,
+        "version": version,
+        "content_sha256": actual_sha,
+        "published_by": pack_payload.get("published_by"),
+    }
+    (target_root / ".spechatch-source.json").write_text(
+        json.dumps(provenance, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    return target_root, len(normalized_files)

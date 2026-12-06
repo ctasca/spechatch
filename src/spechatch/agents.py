@@ -354,6 +354,30 @@ def discover_custom_packs(
                     if md_files:
                         custom_rule_packs[child.name] = md_files
 
+        # Also support self-contained org packs at <pack_dir>/<pack_name>/{rules,skills}/ (000063)
+        for child in sorted(pack_dir.iterdir()):
+            if (
+                not child.is_dir()
+                or child.name in ("rules", "skills")
+                or not _safe_pack_name(child.name)
+            ):
+                continue
+            nested_rules = child / "rules"
+            if nested_rules.is_dir() and child.name not in custom_rule_packs:
+                md_files = [md for md in sorted(nested_rules.glob("*.md")) if md.is_file()]
+                if md_files:
+                    custom_rule_packs[child.name] = md_files
+            nested_skills = child / "skills"
+            if nested_skills.is_dir():
+                for sk_dir in sorted(nested_skills.iterdir()):
+                    if (
+                        sk_dir.is_dir()
+                        and _safe_pack_name(sk_dir.name)
+                        and (sk_dir / "SKILL.md").is_file()
+                        and sk_dir.name not in custom_skills
+                    ):
+                        custom_skills[sk_dir.name] = sk_dir / "SKILL.md"
+
     return custom_skills, custom_rule_packs
 
 

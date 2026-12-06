@@ -4,6 +4,13 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.61.0] - 2026-12-06
+
+### Features
+
+- **000063**: Universal Agent Compiler Phase D: Incubator Org Pack Registry (spechatch agents push / pull) ([000063](specs/000063-universal-agent-compiler-phase-d-incubator-org-pack-registry/specification.md))
+- **E-0003**: Universal Agent Rules and Skills Compiler ([E-0003](specs/epics/E-0003-universal-agent-rules-and-skills-compiler/EPIC.md))
+
 ## [0.60.0] - 2026-12-06
 
 ### Features

@@ -777,3 +777,45 @@ class IncubatorClient:
             "GET", f"/api/spechatch/v1/audit?limit={limit}"
         )
         return result
+
+    # ------------------------------------------------------------------
+    # Org Agent Pack Registry (E-0003 Phase D / 000063)
+    # ------------------------------------------------------------------
+
+    def publish_org_pack(
+        self,
+        *,
+        name: str,
+        version: str,
+        files: dict[str, str],
+        description: str = "",
+    ) -> dict[str, Any]:
+        result: dict[str, Any] = self._request(
+            "POST",
+            "/api/spechatch/v1/orgs/packs",
+            payload={
+                "name": name,
+                "version": version,
+                "description": description,
+                "files": files,
+            },
+        )
+        return result
+
+    def list_org_packs(self, *, all_versions: bool = False) -> list[dict[str, Any]]:
+        suffix = "?all_versions=true" if all_versions else ""
+        result: list[dict[str, Any]] = self._request("GET", f"/api/spechatch/v1/orgs/packs{suffix}")
+        return result
+
+    def get_org_pack(self, name: str, *, version: str | None = None) -> dict[str, Any]:
+        suffix = f"?version={version}" if version else ""
+        result: dict[str, Any] = self._request(
+            "GET", f"/api/spechatch/v1/orgs/packs/{name}{suffix}"
+        )
+        return result
+
+    def delete_org_pack(self, name: str, version: str) -> dict[str, Any]:
+        result: dict[str, Any] = self._request(
+            "DELETE", f"/api/spechatch/v1/orgs/packs/{name}/{version}"
+        )
+        return result

@@ -13,6 +13,7 @@ from spechatch.incubator.dependencies import bootstrap_superuser
 from spechatch.incubator.routes_auth import router as auth_router
 from spechatch.incubator.routes_coordination import router as coordination_router
 from spechatch.incubator.routes_ledger import router as ledger_router
+from spechatch.incubator.routes_orgs import router as orgs_router
 from spechatch.settings import get_settings
 
 
@@ -46,4 +47,5 @@ def create_app(*, run_startup: bool = True) -> FastAPI:
     app.include_router(auth_router)
     app.include_router(ledger_router)
     app.include_router(coordination_router)
+    app.include_router(orgs_router)
     return app

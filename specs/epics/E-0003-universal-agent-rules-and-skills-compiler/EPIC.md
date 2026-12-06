@@ -2,13 +2,17 @@
 id: E-0003
 kind: epic
 title: Universal Agent Rules and Skills Compiler
-status: in_progress
+status: done
+version: 0.61.0
 authors:
 - ctasca
 created: '2026-12-06 10:38'
-updated: '2026-12-06 10:39'
+updated: '2026-12-06 12:53'
 tests:
   required: true
+  files:
+    - tests/test_agent_compiler.py
+    - tests/test_incubator_org_packs.py
 promoted_from: BS-0005
 ---
 
@@ -88,11 +92,11 @@ priority: 50                # deterministic ordering for single-file targets
 
 ## 4. Integration Acceptance Criteria
 
-- [ ] **AC-1:** **GIVEN** a repository with `agents.compiler.enabled: false` (or `compiler:` omitted), **WHEN** `spechatch agents sync` runs, **THEN** existing bundled/Tier-3 pack sync behavior is 100% unchanged and zero new directories are required or created.
-- [ ] **AC-2:** **GIVEN** a repository with `agents.compiler.enabled: true` and canonical rules (`always`, `glob`, `model`, `manual`) plus a multi-file skill bundle in `agents.compiler.source_dir`, **WHEN** `spechatch agents sync` runs across `antigravity`, `cursor`, `claude`, `codex`, `copilot`, `windsurf`, `cline`, `roo`, and `continue`, **THEN** every target receives deterministic, IDE-native files with lossless scope/glob translation and zero symlinks.
-- [ ] **AC-3:** **GIVEN** a canonical rule or skill containing a prompt-injection or leaked-secret finding, **WHEN** `spechatch agents sync` or `spechatch agents import` runs with `security_gate: true`, **THEN** compilation fails cleanly before writing target files and reports the security audit findings.
-- [ ] **AC-4:** **GIVEN** a repository with `gitignore_targets: true` and a developer with `SPECHATCH_AGENT_TARGETS=cursor,claude` in `~/.config/spechatch/.env`, **WHEN** `spechatch agents sync` runs, **THEN** generated IDE paths are ensured in `.gitignore` and only `cursor` and `claude` target files are compiled locally.
-- [ ] **AC-5:** **GIVEN** a brownfield repository containing existing `.cursor/rules/*.mdc`, `CLAUDE.md`, or `.github/instructions/*.instructions.md` files, **WHEN** `spechatch agents import` runs followed by `spechatch agents sync` and `spechatch agents check`, **THEN** rules are normalized into `agents.compiler.source_dir`, recompiled deterministically across all configured targets, and `spechatch agents check` exits 0 with zero drift.
+- [x] **AC-1:** **GIVEN** a repository with `agents.compiler.enabled: false` (or `compiler:` omitted), **WHEN** `spechatch agents sync` runs, **THEN** existing bundled/Tier-3 pack sync behavior is 100% unchanged and zero new directories are required or created.
+- [x] **AC-2:** **GIVEN** a repository with `agents.compiler.enabled: true` and canonical rules (`always`, `glob`, `model`, `manual`) plus a multi-file skill bundle in `agents.compiler.source_dir`, **WHEN** `spechatch agents sync` runs across `antigravity`, `cursor`, `claude`, `codex`, `copilot`, `windsurf`, `cline`, `roo`, and `continue`, **THEN** every target receives deterministic, IDE-native files with lossless scope/glob translation and zero symlinks.
+- [x] **AC-3:** **GIVEN** a canonical rule or skill containing a prompt-injection or leaked-secret finding, **WHEN** `spechatch agents sync` or `spechatch agents import` runs with `security_gate: true`, **THEN** compilation fails cleanly before writing target files and reports the security audit findings.
+- [x] **AC-4:** **GIVEN** a repository with `gitignore_targets: true` and a developer with `SPECHATCH_AGENT_TARGETS=cursor,claude` in `~/.config/spechatch/.env`, **WHEN** `spechatch agents sync` runs, **THEN** generated IDE paths are ensured in `.gitignore` and only `cursor` and `claude` target files are compiled locally.
+- [x] **AC-5:** **GIVEN** a brownfield repository containing existing `.cursor/rules/*.mdc`, `CLAUDE.md`, or `.github/instructions/*.instructions.md` files, **WHEN** `spechatch agents import` runs followed by `spechatch agents sync` and `spechatch agents check`, **THEN** rules are normalized into `agents.compiler.source_dir`, recompiled deterministically across all configured targets, and `spechatch agents check` exits 0 with zero drift.
 
 ## Origin
 

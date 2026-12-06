@@ -16,8 +16,10 @@ from typing import Any, Literal
 from spechatch.agent_compiler import (
     IMPORT_SOURCES,
     check_agent_compiler_drift,
+    collect_pack_files_for_push,
     compile_and_sync_agents,
     import_agent_sources,
+    install_org_pack_locally,
 )
 from spechatch.agents import (
     AVAILABLE_RULE_PACKS,
@@ -543,6 +545,90 @@ def _cmd_agent_group(
             if group in ("rules", "agents"):
                 statuses.extend(list_rules(config, cwd))
             _print_asset_statuses(statuses, cwd)
+            return 0
+
+        if action == "push":
+            pack_name = str(args.name).strip()
+            pack_dir = (
+                Path(args.pack_dir).resolve()
+                if getattr(args, "pack_dir", None)
+                else (cwd / ".spechatch" / "packs" / pack_name)
+            )
+            files_map = collect_pack_files_for_push(
+                pack_dir,
+                security_gate=config.agents.compiler.security_gate,
+            )
+            client = IncubatorClient.from_project(config, cwd=cwd)
+            try:
+                published = client.publish_org_pack(
+                    name=pack_name,
+                    version=str(args.version).strip(),
+                    files=files_map,
+                    description=str(getattr(args, "description", "") or "").strip(),
+                )
+            except IncubatorClientError as exc:
+                print(f"Error publishing org pack: {exc}", file=sys.stderr)
+                return 1
+            print(
+                f"Published org pack '{published['name']}@{published['version']}' "
+                f"({published['file_count']} file(s), sha256={published['content_sha256'][:12]})."
+            )
+            return 0
+
+        if action == "pull":
+            pack_name = str(args.name).strip()
+            client = IncubatorClient.from_project(config, cwd=cwd)
+            try:
+                pack_data = client.get_org_pack(
+                    pack_name,
+                    version=getattr(args, "version", None),
+                )
+            except IncubatorClientError as exc:
+                print(f"Error pulling org pack: {exc}", file=sys.stderr)
+                return 1
+            dest_override = Path(args.dest).resolve() if getattr(args, "dest", None) else None
+            dest_root, count = install_org_pack_locally(
+                pack_data,
+                cwd,
+                dest_dir=dest_override,
+                security_gate=config.agents.compiler.security_gate,
+            )
+            try:
+                rel_dest = dest_root.relative_to(cwd).as_posix()
+            except ValueError:
+                rel_dest = dest_root.as_posix()
+            print(
+                f"Pulled org pack '{pack_data['name']}@{pack_data['version']}' "
+                f"({count} file(s)) -> {rel_dest}"
+            )
+            if getattr(args, "sync", False):
+                if config.agents.compiler.enabled:
+                    combined = compile_and_sync_agents(config, cwd)
+                else:
+                    combined = SyncReport()
+                    combined.items.extend(sync_skills(config, cwd).items)
+                    combined.items.extend(sync_rules(config, cwd).items)
+                _print_sync_report(combined, cwd, dry_run=False)
+            return 0
+
+        if action == "registry":
+            client = IncubatorClient.from_project(config, cwd=cwd)
+            try:
+                packs = client.list_org_packs(
+                    all_versions=bool(getattr(args, "all_versions", False))
+                )
+            except IncubatorClientError as exc:
+                print(f"Error listing org packs: {exc}", file=sys.stderr)
+                return 1
+            if not packs:
+                print("No org agent packs published on the Incubator.")
+                return 0
+            for p in packs:
+                desc = f" — {p['description']}" if p.get("description") else ""
+                print(
+                    f"  {p['name']}@{p['version']}  "
+                    f"({p['file_count']} file(s), by {p['published_by']}){desc}"
+                )
             return 0
 
         if action == "import":
@@ -3962,6 +4048,56 @@ def build_parser() -> argparse.ArgumentParser:
         "--force",
         action="store_true",
         help="Overwrite existing canonical files in agents.compiler.source_dir.",
+    )
+    push_p = agents_sub.add_parser(
+        "push",
+        help="Publish a versioned org agent pack to the Incubator registry (maintainer+).",
+    )
+    push_p.add_argument("name", help="Pack name (matches ^[a-z0-9][a-z0-9_-]*$).")
+    push_p.add_argument(
+        "--version",
+        required=True,
+        help="SemVer version for the published pack (e.g. 1.0.0).",
+    )
+    push_p.add_argument(
+        "--dir",
+        dest="pack_dir",
+        default=None,
+        help="Source directory to package (default: .spechatch/packs/<name>).",
+    )
+    push_p.add_argument(
+        "--description",
+        default="",
+        help="Optional short description of the org pack.",
+    )
+    pull_p = agents_sub.add_parser(
+        "pull",
+        help="Pull a versioned org agent pack from the Incubator registry.",
+    )
+    pull_p.add_argument("name", help="Org pack name to pull.")
+    pull_p.add_argument(
+        "--version",
+        default=None,
+        help="Specific version to pull (default: latest published version).",
+    )
+    pull_p.add_argument(
+        "--dest",
+        default=None,
+        help="Optional destination directory (default: .spechatch/packs/<name>).",
+    )
+    pull_p.add_argument(
+        "--sync",
+        action="store_true",
+        help="Immediately compile/sync agent targets after pulling.",
+    )
+    reg_p = agents_sub.add_parser(
+        "registry",
+        help="List org agent packs published on the Incubator registry.",
+    )
+    reg_p.add_argument(
+        "--all-versions",
+        action="store_true",
+        help="Show all published versions instead of only the latest version per pack.",
     )
     market_p = agents_sub.add_parser(
         "market",

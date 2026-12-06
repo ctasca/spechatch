@@ -104,7 +104,7 @@ spechatch admin transfer-superuser --from alice --to bob
 List, synchronize, or install bundled and marketplace SDD agent skills and rule packs across all targets configured in spechatch.project.yml (antigravity, cursor, claude, codex, copilot). Use `agents market` to discover, pre-install security-scan, install, and update skills from public GitHub repositories or open JSON marketplace indexes.
 
 ```bash
-spechatch agents <add|catalog|check|import|list|market|remove|sync>
+spechatch agents <add|catalog|check|import|list|market|pull|push|registry|remove|sync>
 ```
 
 ### `spechatch agents add`
@@ -233,6 +233,48 @@ spechatch agents market update [skill_name] [--force] [--sync] [--json]
 | `--force` | Override pre-install security scan blocks. |
 | `--sync` | Immediately re-sync updated skills across configured IDE targets. |
 | `--json` | Emit JSON output. |
+
+### `spechatch agents pull`
+
+Pull a versioned org agent pack from the Incubator registry.
+
+```bash
+spechatch agents pull <name> [--version VERSION] [--dest DEST] [--sync]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `name` | Org pack name to pull. |
+| `--version` `VERSION` | Specific version to pull (default: latest published version). |
+| `--dest` `DEST` | Optional destination directory (default: .spechatch/packs/<name>). |
+| `--sync` | Immediately compile/sync agent targets after pulling. |
+
+### `spechatch agents push`
+
+Publish a versioned org agent pack to the Incubator registry (maintainer+).
+
+```bash
+spechatch agents push <name> [--version VERSION] [--dir PACK_DIR] [--description DESCRIPTION]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `name` | Pack name (matches ^[a-z0-9][a-z0-9_-]*$). |
+| `--version` `VERSION` | *(required)* SemVer version for the published pack (e.g. 1.0.0). |
+| `--dir` `PACK_DIR` | Source directory to package (default: .spechatch/packs/<name>). |
+| `--description` `DESCRIPTION` | Optional short description of the org pack. |
+
+### `spechatch agents registry`
+
+List org agent packs published on the Incubator registry.
+
+```bash
+spechatch agents registry [--all-versions]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `--all-versions` | Show all published versions instead of only the latest version per pack. |
 
 ### `spechatch agents remove`
 

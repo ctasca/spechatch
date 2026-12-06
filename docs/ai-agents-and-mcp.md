@@ -250,6 +250,31 @@ spechatch agents check
 
 ![spechatch agents import --dry-run showing managed-file skipping, cross-IDE deduplication, and planned canonical imports](images/agents-import-dry-run.png)
 
+### Sharing Packs Across Repositories (`spechatch agents push` / `pull` / `registry`)
+
+Teams running a shared Incubator server can publish versioned org-wide packs once (`maintainer+`/`superuser`) and pull them into any repository with SHA-256 checksum + Layer 1 security verification:
+
+```bash
+# Publish a canonical pack from .spechatch/packs/acme-security/ to the Incubator
+spechatch agents push acme-security --version 1.0.0 --description "Org security rules"
+
+# List org packs published on the Incubator
+spechatch agents registry
+
+# Pull into another repo and immediately compile to all configured IDEs
+spechatch agents pull acme-security --sync
+```
+
+### Searching Community Marketplaces (e.g. `sickn33/agentic-awesome-skills`)
+
+You can also search any public GitHub skills repository on demand via `--source` (without bloating your default search):
+
+```bash
+spechatch agents market search --source sickn33/agentic-awesome-skills fastapi
+```
+
+![spechatch agents market search against sickn33/agentic-awesome-skills](images/agents-market-sickn33.png)
+
 ---
 
 ## Next Steps

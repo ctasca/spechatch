@@ -365,6 +365,32 @@ class ProjectSettings(SQLModel, table=True):
     )
 
 
+class OrgAgentPack(SQLModel, table=True):
+    """Versioned org-level canonical agent rule/skill pack hosted on the Incubator."""
+
+    __tablename__: ClassVar[Any] = prefixed_table_name("org_agent_packs")
+    __logical_name__: ClassVar[str] = "org_agent_packs"
+    __table_args__ = (UniqueConstraint("name", "version", name="uq_org_agent_pack_name_version"),)
+
+    id: str = Field(primary_key=True, max_length=64)
+    name: str = Field(index=True, max_length=128, nullable=False)
+    version: str = Field(max_length=64, nullable=False)
+    description: str = Field(default="", max_length=512, nullable=False)
+    files_json: str = Field(default="{}", nullable=False)
+    content_sha256: str = Field(max_length=64, nullable=False)
+    published_by: str = Field(max_length=128, nullable=False)
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(UTC),
+        sa_type=DateTime(timezone=True),
+        nullable=False,
+    )
+    updated_at: datetime = Field(
+        default_factory=lambda: datetime.now(UTC),
+        sa_type=DateTime(timezone=True),
+        nullable=False,
+    )
+
+
 _PREFIXED_MODELS: tuple[tuple[type[SQLModel], str], ...] = (
     (User, "users"),
     (ApiKey, "api_keys"),
@@ -380,6 +406,7 @@ _PREFIXED_MODELS: tuple[tuple[type[SQLModel], str], ...] = (
     (ProjectWebhook, "project_webhooks"),
     (WebhookDelivery, "webhook_deliveries"),
     (ProjectSettings, "project_settings"),
+    (OrgAgentPack, "org_agent_packs"),
 )
 
 
@@ -827,3 +854,26 @@ class UpdateProjectRequest(BaseModel):
     name: str | None = PydanticField(default=None, min_length=1, max_length=256)
     description: str | None = None
     is_active: bool | None = None
+
+
+class OrgPackPublishRequest(BaseModel):
+    name: str = PydanticField(min_length=1, max_length=128)
+    version: str = PydanticField(min_length=1, max_length=64)
+    description: str = PydanticField(default="", max_length=512)
+    files: dict[str, str] = PydanticField(default_factory=dict)
+
+
+class OrgPackSummary(BaseModel):
+    id: str
+    name: str
+    version: str
+    description: str
+    file_count: int
+    content_sha256: str
+    published_by: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class OrgPackView(OrgPackSummary):
+    files: dict[str, str] = PydanticField(default_factory=dict)
