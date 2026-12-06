@@ -2,7 +2,7 @@
 id: E-0003
 kind: epic
 title: Universal Agent Rules and Skills Compiler
-status: draft
+status: in_progress
 authors:
 - ctasca
 created: '2026-12-06 10:38'

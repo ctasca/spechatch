@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.58.0] - 2026-12-06
+
+### Features
+
+- **000060**: Universal Agent Compiler Phase A: Canonical IR, Opt-In Config, and Pluggable Target Adapters ([000060](specs/000060-universal-agent-compiler-phase-a-canonical-ir-opt-in-config/specification.md))
+
 ## [0.57.0] - 2026-12-04
 
 ### Features

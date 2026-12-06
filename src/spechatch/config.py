@@ -171,6 +171,15 @@ class HooksConfig(BaseModel):
     )
 
 
+class AgentCompilerConfig(BaseModel):
+    """Opt-in Universal Agent Rules & Skills Compiler settings (E-0003 / 000060)."""
+
+    enabled: bool = False
+    source_dir: str = ".spechatch/agents"
+    gitignore_targets: bool = False
+    security_gate: bool = True
+
+
 class AgentsConfig(BaseModel):
     targets: list[str] = Field(default_factory=lambda: ["antigravity", "cursor"])
     skills: list[str] = Field(
@@ -183,6 +192,7 @@ class AgentsConfig(BaseModel):
     rule_packs: list[str] = Field(default_factory=lambda: ["spechatch-core"])
     pack_dirs: list[str] = Field(default_factory=lambda: [".spechatch/packs"])
     marketplaces: list[str] = Field(default_factory=list)
+    compiler: AgentCompilerConfig = Field(default_factory=AgentCompilerConfig)
 
 
 class CommandTargetConfig(BaseModel):

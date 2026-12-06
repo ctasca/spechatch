@@ -225,7 +225,7 @@ spechatch agents remove <NAME...>
 Render and sync configured skills and rules.
 
 ```bash
-spechatch agents sync [--dry-run] [--diff] [--force]
+spechatch agents sync [--dry-run] [--diff] [--force] [--targets TARGETS]
 ```
 
 | Argument / Option | Description |
@@ -233,6 +233,7 @@ spechatch agents sync [--dry-run] [--diff] [--force]
 | `--dry-run` | Show planned actions without modifying any files. |
 | `--diff` | Show unified diffs without modifying any files. |
 | `--force` | Overwrite existing unmanaged files. |
+| `--targets` `TARGETS` | Optional comma-separated IDE target override when agents.compiler.enabled is true (e.g. cursor,claude). |
 
 **Examples:**
 
@@ -1649,7 +1650,7 @@ spechatch rules remove <NAME...>
 Render and sync configured rules.
 
 ```bash
-spechatch rules sync [--dry-run] [--diff] [--force]
+spechatch rules sync [--dry-run] [--diff] [--force] [--targets TARGETS]
 ```
 
 | Argument / Option | Description |
@@ -1657,6 +1658,7 @@ spechatch rules sync [--dry-run] [--diff] [--force]
 | `--dry-run` | Show planned actions without modifying any files. |
 | `--diff` | Show unified diffs without modifying any files. |
 | `--force` | Overwrite existing unmanaged files. |
+| `--targets` `TARGETS` | Optional comma-separated IDE target override when agents.compiler.enabled is true (e.g. cursor,claude). |
 
 **Examples:**
 
@@ -1944,7 +1946,7 @@ spechatch skills remove <NAME...>
 Render and sync configured skills.
 
 ```bash
-spechatch skills sync [--dry-run] [--diff] [--force]
+spechatch skills sync [--dry-run] [--diff] [--force] [--targets TARGETS]
 ```
 
 | Argument / Option | Description |
@@ -1952,6 +1954,7 @@ spechatch skills sync [--dry-run] [--diff] [--force]
 | `--dry-run` | Show planned actions without modifying any files. |
 | `--diff` | Show unified diffs without modifying any files. |
 | `--force` | Overwrite existing unmanaged files. |
+| `--targets` `TARGETS` | Optional comma-separated IDE target override when agents.compiler.enabled is true (e.g. cursor,claude). |
 
 **Examples:**
 

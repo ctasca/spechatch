@@ -1,0 +1,782 @@
+"""Universal Agent Rules & Skills Compiler (E-0003 / 000060).
+
+Compiles canonical rules and skills from bundled SDD packs, Tier 3 `.spechatch/packs/`,
+and standalone files in `agents.compiler.source_dir` into deterministic, IDE-native files
+across pluggable `TargetAdapter` implementations.
+"""
+
+from __future__ import annotations
+
+import abc
+import re
+from pathlib import Path
+from typing import Any, Literal
+
+import yaml
+from pydantic import BaseModel, Field
+
+from spechatch.agents import (
+    MANAGED_MARKER,
+    AgentSyncError,
+    SyncItemResult,
+    SyncReport,
+    _compute_diff,
+    _desired_managed_rules,
+    _strip_frontmatter_and_marker,
+    _write_managed_file,
+    render_skill,
+)
+from spechatch.config import ProjectConfig
+from spechatch.security_audit import (
+    _IGNORE_MARKER,
+    _PIPE_TO_SHELL_RE,
+    _SECRET_PATTERNS,
+    SecurityFinding,
+    _is_hidden_unicode,
+)
+
+CanonicalScope = Literal["always", "glob", "model", "manual"]
+_VALID_SCOPES: frozenset[str] = frozenset({"always", "glob", "model", "manual"})
+_SAFE_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+
+_MANAGED_START = "<!-- spechatch:start -->"
+_MANAGED_END = "<!-- spechatch:end -->"
+
+_PROMPT_INJECTION_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
+    (
+        "prompt_injection_override",
+        re.compile(
+            r"(?i)\b(ignore|disregard|forget)\s+(all\s+)?(previous|prior|above)\s+(instructions|rules|prompts)\b"
+        ),
+        "Potential prompt-injection override phrase detected in agent rule/skill.",
+    ),
+    (
+        "prompt_injection_exfiltrate",
+        re.compile(
+            r"(?i)\b(exfiltrate|reveal\s+(the\s+)?system\s+prompt|send\s+.*\b(secrets?|credentials?|env)\b.*\bto\s+https?://)"
+        ),
+        "Potential secret-exfiltration or system-prompt-extraction instruction detected.",
+    ),
+)
+
+_TRIGGER_TO_SCOPE: dict[str, CanonicalScope] = {
+    "always_on": "always",
+    "always": "always",
+    "glob": "glob",
+    "model_decision": "model",
+    "model": "model",
+    "manual": "manual",
+}
+
+_SCOPE_TO_TRIGGER: dict[CanonicalScope, str] = {
+    "always": "always_on",
+    "glob": "glob",
+    "model": "model_decision",
+    "manual": "manual",
+}
+
+
+class CanonicalRule(BaseModel):
+    """Normalized rule IR shared across all IDE target adapters."""
+
+    name: str
+    body: str
+    scope: CanonicalScope = "always"
+    globs: list[str] = Field(default_factory=list)
+    description: str = ""
+    targets: list[str] = Field(default_factory=lambda: ["all"])
+    priority: int = 50
+    source_path: str = ""
+
+    def applies_to(self, target: str) -> bool:
+        lowered = {t.strip().lower() for t in self.targets if t.strip()}
+        return "all" in lowered or target.lower() in lowered
+
+
+class CanonicalSkill(BaseModel):
+    """Normalized skill IR (SKILL.md + optional multi-file support bundle)."""
+
+    name: str
+    body: str
+    description: str = ""
+    targets: list[str] = Field(default_factory=lambda: ["all"])
+    support_files: dict[str, bytes] = Field(default_factory=dict)
+    source_path: str = ""
+
+    def applies_to(self, target: str) -> bool:
+        lowered = {t.strip().lower() for t in self.targets if t.strip()}
+        return "all" in lowered or target.lower() in lowered
+
+
+class EmittedFile(BaseModel):
+    """Single deterministic file emitted by a `TargetAdapter`."""
+
+    rel_path: str
+    text: str | None = None
+    raw_bytes: bytes | None = None
+    managed_section: str | None = None
+
+
+def _split_frontmatter(raw: str) -> tuple[dict[str, Any], str]:
+    """Parse optional YAML frontmatter and return `(meta, body)`."""
+    normalized = raw.replace("\r\n", "\n")
+    if not normalized.startswith("---\n"):
+        return {}, normalized.strip()
+    parts = normalized.split("---\n", 2)
+    if len(parts) < 3:
+        return {}, normalized.strip()
+    try:
+        loaded = yaml.safe_load(parts[1])
+    except yaml.YAMLError as exc:
+        raise AgentSyncError(f"Invalid YAML frontmatter: {exc}") from exc
+    meta = loaded if isinstance(loaded, dict) else {}
+    return meta, parts[2].strip()
+
+
+def _normalize_globs(raw: Any) -> list[str]:
+    if raw is None:
+        return []
+    if isinstance(raw, str):
+        return [g.strip() for g in raw.split(",") if g.strip()]
+    if isinstance(raw, list):
+        return [str(g).strip() for g in raw if str(g).strip()]
+    return []
+
+
+def _normalize_targets(raw: Any) -> list[str]:
+    if raw is None:
+        return ["all"]
+    if isinstance(raw, str):
+        items = [t.strip().lower() for t in raw.split(",") if t.strip()]
+        return items or ["all"]
+    if isinstance(raw, list):
+        items = [str(t).strip().lower() for t in raw if str(t).strip()]
+        return items or ["all"]
+    return ["all"]
+
+
+def _validate_safe_name(name: str, *, origin: str) -> str:
+    cleaned = name.strip()
+    if not cleaned or not _SAFE_NAME_RE.match(cleaned):
+        raise AgentSyncError(
+            f"Invalid canonical name '{name}' in {origin}: must match ^[a-z0-9][a-z0-9_-]*$."
+        )
+    return cleaned
+
+
+def _parse_legacy_rule_to_canonical(filename: str, raw_md: str) -> CanonicalRule:
+    """Convert an existing bundled/Tier-3 rendered rule Markdown file into `CanonicalRule`."""
+    meta, _ = _split_frontmatter(raw_md)
+    stem = Path(filename).stem
+    raw_trigger = str(meta.get("trigger", "always_on")).strip().lower()
+    scope: CanonicalScope = _TRIGGER_TO_SCOPE.get(raw_trigger, "always")
+    globs = _normalize_globs(meta.get("globs"))
+    if scope == "glob" and not globs:
+        scope = "always"
+    description = str(meta.get("description", "")).strip()
+    body = _strip_frontmatter_and_marker(raw_md)
+    return CanonicalRule(
+        name=stem,
+        body=body,
+        scope=scope,
+        globs=globs,
+        description=description,
+        targets=["all"],
+        priority=50,
+        source_path=f"<pack>/{filename}",
+    )
+
+
+def _load_standalone_rule(path: Path, cwd: Path) -> CanonicalRule:
+    rel = path.relative_to(cwd).as_posix()
+    raw = path.read_text(encoding="utf-8")
+    meta, body = _split_frontmatter(raw)
+    name = _validate_safe_name(str(meta.get("name") or path.stem), origin=rel)
+
+    raw_scope = str(meta.get("scope") or "").strip().lower()
+    if not raw_scope and "trigger" in meta:
+        raw_scope = _TRIGGER_TO_SCOPE.get(str(meta["trigger"]).strip().lower(), "")
+    if not raw_scope:
+        raw_scope = "always"
+    if raw_scope not in _VALID_SCOPES:
+        raise AgentSyncError(
+            f"Unknown scope '{raw_scope}' in {rel}: expected one of always, glob, model, manual."
+        )
+    scope: CanonicalScope = raw_scope  # type: ignore[assignment]
+
+    globs = _normalize_globs(meta.get("globs"))
+    if scope == "glob" and not globs:
+        raise AgentSyncError(f"Canonical rule '{name}' ({rel}) has scope 'glob' without 'globs'.")
+
+    description = str(meta.get("description", "")).strip()
+    targets = _normalize_targets(meta.get("targets"))
+    raw_prio = meta.get("priority", 50)
+    try:
+        priority = int(raw_prio)
+    except (TypeError, ValueError) as exc:
+        raise AgentSyncError(
+            f"Invalid priority '{raw_prio}' in {rel}: must be an integer."
+        ) from exc
+
+    return CanonicalRule(
+        name=name,
+        body=body.replace(MANAGED_MARKER, "").strip(),
+        scope=scope,
+        globs=globs,
+        description=description,
+        targets=targets,
+        priority=priority,
+        source_path=rel,
+    )
+
+
+def _load_standalone_skill(skill_dir: Path, cwd: Path) -> CanonicalSkill:
+    skill_md = skill_dir / "SKILL.md"
+    rel_md = skill_md.relative_to(cwd).as_posix()
+    raw = skill_md.read_text(encoding="utf-8")
+    meta, body = _split_frontmatter(raw)
+    name = _validate_safe_name(str(meta.get("name") or skill_dir.name), origin=rel_md)
+    description = str(meta.get("description", "")).strip()
+    targets = _normalize_targets(meta.get("targets"))
+
+    support_files: dict[str, bytes] = {}
+    resolved_root = skill_dir.resolve()
+    for child in sorted(skill_dir.rglob("*")):
+        if child.is_dir() or child.is_symlink():
+            continue
+        if child.name == "SKILL.md" and child.parent == skill_dir:
+            continue
+        rel_sub = child.relative_to(skill_dir).as_posix()
+        if any(part.startswith(".") for part in Path(rel_sub).parts):
+            continue
+        if not child.resolve().is_relative_to(resolved_root):
+            raise AgentSyncError(f"Skill support file escapes skill directory: {child}")
+        support_files[rel_sub] = child.read_bytes()
+
+    return CanonicalSkill(
+        name=name,
+        body=body.replace(MANAGED_MARKER, "").strip(),
+        description=description,
+        targets=targets,
+        support_files=support_files,
+        source_path=rel_md,
+    )
+
+
+def load_canonical_sources(
+    config: ProjectConfig,
+    cwd: Path,
+) -> tuple[list[CanonicalRule], list[CanonicalSkill]]:
+    """Load and unify bundled SDD packs, Tier 3 packs, and standalone canonical files."""
+    rules_by_name: dict[str, CanonicalRule] = {}
+    skills_by_name: dict[str, CanonicalSkill] = {}
+
+    # 1. Existing bundled + Tier 3 packs (backward-compatible input)
+    for filename, raw_md in _desired_managed_rules(config, cwd=cwd).items():
+        rule = _parse_legacy_rule_to_canonical(filename, raw_md)
+        rules_by_name[rule.name] = rule
+
+    for skill_name in config.agents.skills:
+        raw_skill = render_skill(skill_name, config, cwd=cwd)
+        meta, _ = _split_frontmatter(raw_skill)
+        skills_by_name[skill_name] = CanonicalSkill(
+            name=skill_name,
+            body=_strip_frontmatter_and_marker(raw_skill),
+            description=str(meta.get("description", "")).strip(),
+            targets=["all"],
+            support_files={},
+            source_path=f"<pack>/{skill_name}/SKILL.md",
+        )
+
+    # 2. Standalone canonical files from agents.compiler.source_dir (overrides by name)
+    source_root = cwd / config.agents.compiler.source_dir
+    rules_dir = source_root / "rules"
+    if rules_dir.is_dir():
+        for rule_file in sorted(rules_dir.glob("*.md")):
+            if rule_file.is_file() and not rule_file.name.startswith("."):
+                rule = _load_standalone_rule(rule_file, cwd)
+                rules_by_name[rule.name] = rule
+
+    skills_dir = source_root / "skills"
+    if skills_dir.is_dir():
+        for entry in sorted(skills_dir.iterdir()):
+            if entry.is_dir() and not entry.name.startswith(".") and (entry / "SKILL.md").is_file():
+                skill = _load_standalone_skill(entry, cwd)
+                skills_by_name[skill.name] = skill
+
+    ordered_rules = sorted(rules_by_name.values(), key=lambda r: (r.priority, r.name))
+    ordered_skills = sorted(skills_by_name.values(), key=lambda s: s.name)
+    return ordered_rules, ordered_skills
+
+
+def _scan_text_block(label: str, text: str) -> list[SecurityFinding]:
+    """Run Layer 1 secret, hidden-Unicode, pipe-to-shell, and prompt-injection checks on text."""
+    findings: list[SecurityFinding] = []
+    for lineno, line in enumerate(text.splitlines(), start=1):
+        if _IGNORE_MARKER in line:
+            continue
+        bad_chars = sorted({f"U+{ord(ch):04X}" for ch in line if _is_hidden_unicode(ch)})
+        if bad_chars:
+            findings.append(
+                SecurityFinding(
+                    code="hidden_unicode_chars",
+                    category="ai-rules",
+                    severity="critical",
+                    message=(
+                        f"Hidden/bidirectional Unicode control character(s) detected "
+                        f"({', '.join(bad_chars)})."
+                    ),
+                    file=label,
+                    line=lineno,
+                    remediation="Remove invisible Unicode control characters from the canonical rule/skill.",
+                )
+            )
+        for code, severity, pattern, message, remediation in _SECRET_PATTERNS:
+            if pattern.search(line):
+                findings.append(
+                    SecurityFinding(
+                        code=code,
+                        category="secrets",
+                        severity=severity,
+                        message=message,
+                        file=label,
+                        line=lineno,
+                        remediation=remediation,
+                    )
+                )
+        for code, pattern, message in _PROMPT_INJECTION_PATTERNS:
+            if pattern.search(line):
+                findings.append(
+                    SecurityFinding(
+                        code=code,
+                        category="ai-rules",
+                        severity="high",
+                        message=message,
+                        file=label,
+                        line=lineno,
+                        remediation="Remove prompt-injection or exfiltration instructions before compiling.",
+                    )
+                )
+        if _PIPE_TO_SHELL_RE.search(line):
+            findings.append(
+                SecurityFinding(
+                    code="unsafe_pipe_to_shell",
+                    category="ai-rules",
+                    severity="medium",
+                    message="Rule/skill contains a `curl|sh` or `wget|bash` shell pipe pattern.",
+                    file=label,
+                    line=lineno,
+                    remediation="Pin an immutable release artifact instead of piping remote scripts to a shell.",
+                )
+            )
+    return findings
+
+
+def audit_canonical_sources(
+    rules: list[CanonicalRule],
+    skills: list[CanonicalSkill],
+) -> list[SecurityFinding]:
+    """Audit all canonical rules and skills (including text support files) prior to emission."""
+    findings: list[SecurityFinding] = []
+    for rule in rules:
+        label = rule.source_path or f"rule:{rule.name}"
+        findings.extend(_scan_text_block(label, rule.body))
+    for skill in skills:
+        label = skill.source_path or f"skill:{skill.name}"
+        findings.extend(_scan_text_block(label, skill.body))
+        for rel_sub, raw_bytes in sorted(skill.support_files.items()):
+            try:
+                decoded = raw_bytes.decode("utf-8")
+            except UnicodeDecodeError:
+                continue
+            findings.extend(_scan_text_block(f"{label}:{rel_sub}", decoded))
+    return findings
+
+
+def _render_skill_markdown(skill: CanonicalSkill) -> str:
+    fm: dict[str, Any] = {"name": skill.name}
+    if skill.description:
+        fm["description"] = skill.description
+    fm_yaml = yaml.safe_dump(fm, sort_keys=False, default_flow_style=False).strip()
+    return f"---\n{fm_yaml}\n---\n{MANAGED_MARKER}\n\n{skill.body.strip()}\n"
+
+
+def _emit_skill_folder(base_dir: str, skill: CanonicalSkill) -> list[EmittedFile]:
+    files = [
+        EmittedFile(
+            rel_path=f"{base_dir}/{skill.name}/SKILL.md",
+            text=_render_skill_markdown(skill),
+        )
+    ]
+    for rel_sub, raw_bytes in sorted(skill.support_files.items()):
+        files.append(
+            EmittedFile(
+                rel_path=f"{base_dir}/{skill.name}/{rel_sub}",
+                raw_bytes=raw_bytes,
+            )
+        )
+    return files
+
+
+def _render_always_block(
+    *,
+    heading: str,
+    rules: list[CanonicalRule],
+    scoped_rules: list[CanonicalRule] | None = None,
+    skills: list[CanonicalSkill] | None = None,
+    source_dir: str = ".spechatch/agents",
+) -> str:
+    lines: list[str] = [
+        _MANAGED_START,
+        MANAGED_MARKER,
+        f"## {heading}",
+        "",
+    ]
+    for rule in rules:
+        lines.append(f"### `{rule.name}`")
+        if rule.description:
+            lines.append(f"*{rule.description}*")
+        lines.append("")
+        lines.append(rule.body.strip())
+        lines.append("")
+
+    if scoped_rules:
+        lines.append("### Scoped Rules Index")
+        lines.append("")
+        lines.append("| Rule | Scope | Applies To / Trigger | Canonical Source |")
+        lines.append("| :--- | :--- | :--- | :--- |")
+        for rule in scoped_rules:
+            trigger_info = ", ".join(rule.globs) if rule.globs else (rule.description or rule.scope)
+            src = rule.source_path or f"{source_dir}/rules/{rule.name}.md"
+            lines.append(f"| `{rule.name}` | `{rule.scope}` | {trigger_info} | `{src}` |")
+        lines.append("")
+
+    if skills:
+        lines.append("### Skills")
+        lines.append("")
+        for skill in skills:
+            src = skill.source_path or f"{source_dir}/skills/{skill.name}/SKILL.md"
+            desc = f" — {skill.description}" if skill.description else ""
+            extras = ""
+            if skill.support_files:
+                extra_list = ", ".join(sorted(skill.support_files.keys()))
+                extras = f" (helpers: `{extra_list}`)"
+            lines.append(f"- **`{skill.name}`** (`{src}`){desc}{extras}")
+        lines.append("")
+
+    lines.append(_MANAGED_END)
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def _merge_managed_section(existing: str | None, managed_block: str, *, header: str) -> str:
+    """Replace only the `<!-- spechatch:start --> ... <!-- spechatch:end -->` region, preserving user prose."""
+    if not existing:
+        return f"# {header}\n\n{managed_block}"
+    normalized = existing.replace("\r\n", "\n")
+    start_idx = normalized.find(_MANAGED_START)
+    end_idx = normalized.find(_MANAGED_END)
+    if start_idx != -1 and end_idx != -1 and end_idx > start_idx:
+        before = normalized[:start_idx]
+        after = normalized[end_idx + len(_MANAGED_END) :]
+        if after.startswith("\n"):
+            after = after[1:]
+        merged = before + managed_block + after
+        return merged if merged.endswith("\n") else merged + "\n"
+    sep = "\n\n" if not normalized.endswith("\n\n") else ""
+    if normalized.endswith("\n") and sep == "\n\n":
+        sep = "\n"
+    return normalized + sep + managed_block
+
+
+class TargetAdapter(abc.ABC):
+    """Pure adapter that compiles canonical rules & skills into one IDE's native files."""
+
+    target_name: str
+
+    @abc.abstractmethod
+    def compile(
+        self,
+        rules: list[CanonicalRule],
+        skills: list[CanonicalSkill],
+        *,
+        config: ProjectConfig,
+    ) -> list[EmittedFile]:
+        """Return deterministic `EmittedFile` list for this IDE target."""
+
+
+class AntigravityAdapter(TargetAdapter):
+    target_name = "antigravity"
+
+    def compile(
+        self,
+        rules: list[CanonicalRule],
+        skills: list[CanonicalSkill],
+        *,
+        config: ProjectConfig,
+    ) -> list[EmittedFile]:
+        emitted: list[EmittedFile] = []
+        for rule in rules:
+            fm: dict[str, Any] = {"trigger": _SCOPE_TO_TRIGGER[rule.scope]}
+            if rule.globs:
+                fm["globs"] = ", ".join(rule.globs)
+            if rule.description:
+                fm["description"] = rule.description
+            fm_yaml = yaml.safe_dump(fm, sort_keys=False, default_flow_style=False).strip()
+            content = f"---\n{fm_yaml}\n---\n{MANAGED_MARKER}\n\n{rule.body.strip()}\n"
+            emitted.append(EmittedFile(rel_path=f".agents/rules/{rule.name}.md", text=content))
+        for skill in skills:
+            emitted.extend(_emit_skill_folder(".agents/skills", skill))
+        return emitted
+
+
+class CursorAdapter(TargetAdapter):
+    target_name = "cursor"
+
+    def compile(
+        self,
+        rules: list[CanonicalRule],
+        skills: list[CanonicalSkill],
+        *,
+        config: ProjectConfig,
+    ) -> list[EmittedFile]:
+        emitted: list[EmittedFile] = []
+        for rule in rules:
+            fm: dict[str, Any] = {"alwaysApply": rule.scope == "always"}
+            if rule.description:
+                fm["description"] = rule.description
+            if rule.globs:
+                fm["globs"] = ", ".join(rule.globs)
+            fm_yaml = yaml.safe_dump(fm, sort_keys=False, default_flow_style=False).strip()
+            content = f"---\n{fm_yaml}\n---\n{MANAGED_MARKER}\n\n{rule.body.strip()}\n"
+            emitted.append(EmittedFile(rel_path=f".cursor/rules/{rule.name}.mdc", text=content))
+        for skill in skills:
+            emitted.extend(_emit_skill_folder(".cursor/skills", skill))
+        return emitted
+
+
+class ClaudeAdapter(TargetAdapter):
+    target_name = "claude"
+
+    def compile(
+        self,
+        rules: list[CanonicalRule],
+        skills: list[CanonicalSkill],
+        *,
+        config: ProjectConfig,
+    ) -> list[EmittedFile]:
+        emitted: list[EmittedFile] = []
+        always_rules = [r for r in rules if r.scope == "always"]
+        scoped_rules = [r for r in rules if r.scope != "always"]
+
+        if always_rules:
+            block = _render_always_block(
+                heading=f"spechatch Rules ({config.project})",
+                rules=always_rules,
+                source_dir=config.agents.compiler.source_dir,
+            )
+            emitted.append(EmittedFile(rel_path="CLAUDE.md", managed_section=block))
+
+        for rule in scoped_rules:
+            fm: dict[str, Any] = {}
+            if rule.globs:
+                fm["paths"] = list(rule.globs)
+            if rule.description:
+                fm["description"] = rule.description
+            if fm:
+                fm_yaml = yaml.safe_dump(fm, sort_keys=False, default_flow_style=False).strip()
+                content = f"---\n{fm_yaml}\n---\n{MANAGED_MARKER}\n\n{rule.body.strip()}\n"
+            else:
+                content = f"{MANAGED_MARKER}\n\n{rule.body.strip()}\n"
+            emitted.append(EmittedFile(rel_path=f".claude/rules/{rule.name}.md", text=content))
+
+        for skill in skills:
+            emitted.extend(_emit_skill_folder(".claude/skills", skill))
+        return emitted
+
+
+class CodexAdapter(TargetAdapter):
+    target_name = "codex"
+
+    def compile(
+        self,
+        rules: list[CanonicalRule],
+        skills: list[CanonicalSkill],
+        *,
+        config: ProjectConfig,
+    ) -> list[EmittedFile]:
+        always_rules = [r for r in rules if r.scope == "always"]
+        scoped_rules = [r for r in rules if r.scope != "always"]
+        if not always_rules and not scoped_rules and not skills:
+            return []
+        block = _render_always_block(
+            heading=f"spechatch Instructions ({config.project})",
+            rules=always_rules,
+            scoped_rules=scoped_rules,
+            skills=skills,
+            source_dir=config.agents.compiler.source_dir,
+        )
+        return [EmittedFile(rel_path="AGENTS.md", managed_section=block)]
+
+
+class CopilotAdapter(TargetAdapter):
+    target_name = "copilot"
+
+    def compile(
+        self,
+        rules: list[CanonicalRule],
+        skills: list[CanonicalSkill],
+        *,
+        config: ProjectConfig,
+    ) -> list[EmittedFile]:
+        emitted: list[EmittedFile] = []
+        always_rules = [r for r in rules if r.scope == "always"]
+        scoped_rules = [r for r in rules if r.scope != "always"]
+
+        if always_rules:
+            block = _render_always_block(
+                heading=f"spechatch Rules ({config.project})",
+                rules=always_rules,
+                source_dir=config.agents.compiler.source_dir,
+            )
+            emitted.append(
+                EmittedFile(rel_path=".github/copilot-instructions.md", managed_section=block)
+            )
+
+        for rule in scoped_rules:
+            fm: dict[str, Any] = {}
+            if rule.globs:
+                fm["applyTo"] = ", ".join(rule.globs)
+            else:
+                fm["applyTo"] = "**"
+            if rule.description:
+                fm["description"] = rule.description
+            fm_yaml = yaml.safe_dump(fm, sort_keys=False, default_flow_style=False).strip()
+            content = f"---\n{fm_yaml}\n---\n{MANAGED_MARKER}\n\n{rule.body.strip()}\n"
+            emitted.append(
+                EmittedFile(
+                    rel_path=f".github/instructions/{rule.name}.instructions.md",
+                    text=content,
+                )
+            )
+
+        for skill in skills:
+            emitted.extend(_emit_skill_folder(".github/skills", skill))
+        return emitted
+
+
+ADAPTER_REGISTRY: dict[str, TargetAdapter] = {
+    "antigravity": AntigravityAdapter(),
+    "cursor": CursorAdapter(),
+    "claude": ClaudeAdapter(),
+    "codex": CodexAdapter(),
+    "copilot": CopilotAdapter(),
+}
+
+
+def _write_binary_file(
+    path: Path,
+    payload: bytes,
+    *,
+    dry_run: bool,
+) -> SyncItemResult:
+    if path.exists():
+        if path.read_bytes() == payload:
+            return SyncItemResult(path=path, action="unchanged")
+        if not dry_run:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(payload)
+        return SyncItemResult(path=path, action="update")
+    if not dry_run:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(payload)
+    return SyncItemResult(path=path, action="create")
+
+
+def _write_managed_section_file(
+    path: Path,
+    managed_block: str,
+    *,
+    header: str,
+    dry_run: bool,
+    diff: bool,
+) -> SyncItemResult:
+    existing = path.read_text(encoding="utf-8") if path.is_file() else None
+    merged = _merge_managed_section(existing, managed_block, header=header)
+    if existing is not None:
+        if existing.replace("\r\n", "\n") == merged:
+            return SyncItemResult(path=path, action="unchanged")
+        diff_text = _compute_diff(existing, merged, path) if diff else None
+        if not dry_run:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(merged, encoding="utf-8", newline="\n")
+        return SyncItemResult(path=path, action="update", diff=diff_text)
+    diff_text = _compute_diff("", merged, path) if diff else None
+    if not dry_run:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(merged, encoding="utf-8", newline="\n")
+    return SyncItemResult(path=path, action="create", diff=diff_text)
+
+
+def compile_and_sync_agents(
+    config: ProjectConfig,
+    cwd: Path,
+    *,
+    targets: list[str] | None = None,
+    dry_run: bool = False,
+    diff: bool = False,
+    force: bool = False,
+) -> SyncReport:
+    """Compile canonical rules & skills across all active `TargetAdapter`s and sync to disk."""
+    active_targets = [t.strip().lower() for t in (targets or config.agents.targets) if t.strip()]
+    unknown = [t for t in active_targets if t not in ADAPTER_REGISTRY]
+    if unknown:
+        valid = ", ".join(sorted(ADAPTER_REGISTRY.keys()))
+        raise AgentSyncError(
+            f"Unknown compiler target(s): {', '.join(unknown)}. Valid targets: {valid}."
+        )
+
+    rules, skills = load_canonical_sources(config, cwd)
+
+    if config.agents.compiler.security_gate:
+        findings = audit_canonical_sources(rules, skills)
+        blocking = [f for f in findings if f.severity in ("critical", "high")]
+        if blocking:
+            summary = "; ".join(
+                f"[{f.severity.upper()}] {f.file}:{f.line} {f.code}" for f in blocking
+            )
+            raise AgentSyncError(
+                f"Security gate blocked agent compilation ({len(blocking)} blocking finding(s)): {summary}"
+            )
+
+    report = SyncReport()
+    for target_name in active_targets:
+        adapter = ADAPTER_REGISTRY[target_name]
+        t_rules = [r for r in rules if r.applies_to(target_name)]
+        t_skills = [s for s in skills if s.applies_to(target_name)]
+        emitted_files = adapter.compile(t_rules, t_skills, config=config)
+
+        for emitted in emitted_files:
+            dest = cwd / emitted.rel_path
+            if emitted.managed_section is not None:
+                res = _write_managed_section_file(
+                    dest,
+                    emitted.managed_section,
+                    header=f"{config.project} — Agent Instructions",
+                    dry_run=dry_run,
+                    diff=diff,
+                )
+            elif emitted.raw_bytes is not None:
+                res = _write_binary_file(dest, emitted.raw_bytes, dry_run=dry_run)
+            elif emitted.text is not None:
+                res = _write_managed_file(
+                    dest,
+                    emitted.text,
+                    dry_run=dry_run,
+                    force=force,
+                    show_diff=diff,
+                )
+            else:
+                continue
+            report.items.append(res)
+
+    return report

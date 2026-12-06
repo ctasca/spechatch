@@ -13,6 +13,7 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any, Literal
 
+from spechatch.agent_compiler import compile_and_sync_agents
 from spechatch.agents import (
     AVAILABLE_RULE_PACKS,
     AVAILABLE_SKILLS,
@@ -509,11 +510,14 @@ def _cmd_agent_group(
             if already:
                 print(f"Already enabled: {', '.join(already)}")
             if args.sync:
-                combined = SyncReport()
-                if group in ("skills", "agents"):
-                    combined.items.extend(sync_skills(config, cwd).items)
-                if group in ("rules", "agents"):
-                    combined.items.extend(sync_rules(config, cwd).items)
+                if group == "agents" and config.agents.compiler.enabled:
+                    combined = compile_and_sync_agents(config, cwd)
+                else:
+                    combined = SyncReport()
+                    if group in ("skills", "agents"):
+                        combined.items.extend(sync_skills(config, cwd).items)
+                    if group in ("rules", "agents"):
+                        combined.items.extend(sync_rules(config, cwd).items)
                 _print_sync_report(combined, cwd, dry_run=False)
             return 0
 
@@ -537,27 +541,43 @@ def _cmd_agent_group(
             return 0
 
         if action == "sync":
-            combined = SyncReport()
-            if group in ("skills", "agents"):
-                combined.items.extend(
-                    sync_skills(
-                        config,
-                        cwd,
-                        dry_run=args.dry_run,
-                        show_diff=args.diff,
-                        force=args.force,
-                    ).items
+            cli_targets_raw = getattr(args, "targets", None)
+            cli_targets = (
+                [t.strip() for t in cli_targets_raw.split(",") if t.strip()]
+                if isinstance(cli_targets_raw, str) and cli_targets_raw.strip()
+                else None
+            )
+            if group == "agents" and config.agents.compiler.enabled:
+                combined = compile_and_sync_agents(
+                    config,
+                    cwd,
+                    targets=cli_targets,
+                    dry_run=args.dry_run or args.diff,
+                    diff=args.diff,
+                    force=args.force,
                 )
-            if group in ("rules", "agents"):
-                combined.items.extend(
-                    sync_rules(
-                        config,
-                        cwd,
-                        dry_run=args.dry_run,
-                        show_diff=args.diff,
-                        force=args.force,
-                    ).items
-                )
+            else:
+                combined = SyncReport()
+                if group in ("skills", "agents"):
+                    combined.items.extend(
+                        sync_skills(
+                            config,
+                            cwd,
+                            dry_run=args.dry_run,
+                            show_diff=args.diff,
+                            force=args.force,
+                        ).items
+                    )
+                if group in ("rules", "agents"):
+                    combined.items.extend(
+                        sync_rules(
+                            config,
+                            cwd,
+                            dry_run=args.dry_run,
+                            show_diff=args.diff,
+                            force=args.force,
+                        ).items
+                    )
             _print_sync_report(combined, cwd, dry_run=args.dry_run or args.diff)
             return 0
     except AgentSyncError as exc:
@@ -2041,6 +2061,11 @@ def _add_list_sync_subparsers(
         "--force",
         action="store_true",
         help="Overwrite existing unmanaged files.",
+    )
+    sync_p.add_argument(
+        "--targets",
+        default=None,
+        help="Optional comma-separated IDE target override when agents.compiler.enabled is true (e.g. cursor,claude).",
     )
     return sub
 

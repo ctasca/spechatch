@@ -358,6 +358,11 @@ Controls which AI coding assistants receive synced skills and rules when running
 | `agents.rule_packs` | `list[str]` | `["spechatch-core"]` | Bundled or custom rule pack names to install into target rule folders. |
 | `agents.pack_dirs` | `list[str]` | `[".spechatch/packs"]` | Local or shared directories searched for Tier 3 custom/team skills and rule packs. |
 | `agents.marketplaces` | `list[str]` | `[]` | Public GitHub repositories (`"owner/repo"`, `"owner/repo@ref"`) or open JSON marketplace index URLs searched by `spechatch agents market search`. |
+| `agents.compiler` | `AgentCompilerConfig` | *(see below)* | Opt-in Universal Agent Rules & Skills Compiler settings (`E-0003`). |
+| `agents.compiler.enabled` | `bool` | `false` | Explicitly enable the Universal Agent Compiler on `spechatch agents sync`. When `false`, existing legacy pack sync behavior is 100% unchanged. |
+| `agents.compiler.source_dir` | `str` | `".spechatch/agents"` | Canonical directory holding standalone project rules (`<source_dir>/rules/*.md`) and skills (`<source_dir>/skills/<name>/SKILL.md`). |
+| `agents.compiler.gitignore_targets` | `bool` | `false` | When `true`, compiled IDE target directories are intended to be gitignored and compiled locally per developer. |
+| `agents.compiler.security_gate` | `bool` | `true` | Run Layer 1 security checks (secrets, hidden Unicode, prompt-injection patterns) on canonical rules and skills before emitting target files. |
 
 ```yaml
 agents:
@@ -372,6 +377,11 @@ agents:
     - domain-driven-design
   pack_dirs:
     - .spechatch/packs
+  compiler:
+    enabled: true
+    source_dir: .spechatch/agents
+    gitignore_targets: false
+    security_gate: true
 ```
 
 ---
