@@ -13,7 +13,7 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any, Literal
 
-from spechatch.agent_compiler import compile_and_sync_agents
+from spechatch.agent_compiler import check_agent_compiler_drift, compile_and_sync_agents
 from spechatch.agents import (
     AVAILABLE_RULE_PACKS,
     AVAILABLE_SKILLS,
@@ -539,6 +539,32 @@ def _cmd_agent_group(
                 statuses.extend(list_rules(config, cwd))
             _print_asset_statuses(statuses, cwd)
             return 0
+
+        if action == "check":
+            if not config.agents.compiler.enabled:
+                print(
+                    "Agent compiler is not enabled (set agents.compiler.enabled: true in "
+                    f"{config_path.name})."
+                )
+                return 0
+            cli_targets_raw = getattr(args, "targets", None)
+            cli_targets = (
+                [t.strip() for t in cli_targets_raw.split(",") if t.strip()]
+                if isinstance(cli_targets_raw, str) and cli_targets_raw.strip()
+                else None
+            )
+            drifted = check_agent_compiler_drift(config, cwd, targets=cli_targets)
+            if not drifted:
+                print("All compiled agent target files are up to date.")
+                return 0
+            print(
+                f"Detected drift in {len(drifted)} compiled agent target file(s):",
+                file=sys.stderr,
+            )
+            for rel_path in drifted:
+                print(f"  - {rel_path}", file=sys.stderr)
+            print("Run 'spechatch agents sync' to recompile.", file=sys.stderr)
+            return 1
 
         if action == "sync":
             cli_targets_raw = getattr(args, "targets", None)
@@ -3877,6 +3903,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="List, sync, or install skills and rules from public marketplaces.",
     )
     agents_sub = _add_list_sync_subparsers(agents_parser, "skills and rules")
+    check_p = agents_sub.add_parser(
+        "check",
+        help="Verify compiled agent target files match canonical sources (exit 1 on drift).",
+    )
+    check_p.add_argument(
+        "--targets",
+        default=None,
+        help="Optional comma-separated IDE target override (e.g. cursor,claude,windsurf).",
+    )
     market_p = agents_sub.add_parser(
         "market",
         help="Discover, security-scan, install, and update skills from public GitHub repos or JSON indexes.",

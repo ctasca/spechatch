@@ -14,13 +14,13 @@
   <a href="https://github.com/ctasca/spechatch/blob/main/specs/ROADMAP.md"><strong>Live Roadmap</strong></a>
 </p>
 
-![Version](https://img.shields.io/badge/version-0.58.0-6366f1)
+![Version](https://img.shields.io/badge/version-0.59.0-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
-![Tests](https://img.shields.io/badge/tests-269%20passed-22c55e)
+![Tests](https://img.shields.io/badge/tests-272%20passed-22c55e)
 [![MCP](https://img.shields.io/badge/MCP-19%20tools-0891b2)](https://modelcontextprotocol.io/)
-![Specs](https://img.shields.io/badge/specs-83%20verified-10b981)
+![Specs](https://img.shields.io/badge/specs-84%20verified-10b981)
 [![Code style: ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Type checked: mypy](https://img.shields.io/badge/type--checked-mypy-blue?logo=python&logoColor=white)](https://mypy-lang.org/)
 
@@ -867,6 +867,7 @@ See [.env.example](https://github.com/ctasca/spechatch/blob/main/.env.example) f
 | `SPECHATCH_CONFIG` | `spechatch.project.yml` | Default path to project configuration file. |
 | `SPECHATCH_LOCALE` | *(unset; falls back to project `locale` / `en-US`)* | BCP 47 locale override for generated templates and roadmap (`en-US`, `es-ES`, `it-IT`, `fr-FR`, `de-DE`). |
 | `SPECHATCH_AUTHOR` | *(unset)* | Default author handle auto-populated into frontmatter `authors:` by `spechatch new` and `spechatch_new_spec` (overridden by `--author`). |
+| `SPECHATCH_AGENT_TARGETS` | *(unset)* | Personal comma-separated IDE target list (e.g. `cursor,claude,windsurf`) used by `spechatch agents sync` when `agents.compiler.gitignore_targets: true` (overridden by `--targets`). |
 | `SPECHATCH_INCUBATOR_AUTO_SYNC` | `false` | Set `true` so both CLI commands (`new`, `promote`, `roadmap sync`, `step`, `test run`/`ingest`, `version`; pass `--local` to opt out) and MCP tools automatically sync with the Incubator (gracefully warns and continues locally if unreachable). |
 | `SPECHATCH_API_KEY` | *(unset)* | Bearer API key (`shk_...`) for authenticating against the incubator. |
 | `SPECHATCH_API_TOKEN` | *(unset)* | Legacy alias for `SPECHATCH_API_KEY`. |

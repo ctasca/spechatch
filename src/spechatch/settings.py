@@ -23,6 +23,7 @@ class SpechatchSettings(BaseSettings):
     config: Path = Path("spechatch.project.yml")
     locale: str | None = None
     author: str | None = None
+    agent_targets: str | None = None
     incubator_auto_sync: bool = False
     api_key: str | None = None
     api_token: str | None = None
@@ -64,6 +65,7 @@ class _OptionalSettingsFields(BaseSettings):
     config: Path | None = None
     locale: str | None = None
     author: str | None = None
+    agent_targets: str | None = None
     incubator_auto_sync: bool | None = None
     api_key: str | None = None
     api_token: str | None = None

@@ -104,7 +104,7 @@ spechatch admin transfer-superuser --from alice --to bob
 List, synchronize, or install bundled and marketplace SDD agent skills and rule packs across all targets configured in spechatch.project.yml (antigravity, cursor, claude, codex, copilot). Use `agents market` to discover, pre-install security-scan, install, and update skills from public GitHub repositories or open JSON marketplace indexes.
 
 ```bash
-spechatch agents <add|catalog|list|market|remove|sync>
+spechatch agents <add|catalog|check|list|market|remove|sync>
 ```
 
 ### `spechatch agents add`
@@ -131,6 +131,18 @@ spechatch agents catalog [--tier {core|methodology|tooling|custom}]
 | Argument / Option | Description |
 | :--- | :--- |
 | `--tier` `core`/`methodology`/`tooling`/`custom` | Optional tier filter (core, methodology, tooling, or custom). |
+
+### `spechatch agents check`
+
+Verify compiled agent target files match canonical sources (exit 1 on drift).
+
+```bash
+spechatch agents check [--targets TARGETS]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `--targets` `TARGETS` | Optional comma-separated IDE target override (e.g. cursor,claude,windsurf). |
 
 ### `spechatch agents list`
 

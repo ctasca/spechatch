@@ -9,6 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from spechatch.agent_compiler import check_agent_compiler_drift
 from spechatch.config import ProjectConfig
 from spechatch.roadmap import diff_roadmap
 from spechatch.runner import validate_specs
@@ -165,6 +166,25 @@ def verify_repository(
     if staged_list:
         specs, _ = discover_specs(config, cwd)
         findings.extend(detect_spec_drift(config, specs, staged_list))
+
+    if config.agents.compiler.enabled and not config.agents.compiler.gitignore_targets:
+        drifted_targets = check_agent_compiler_drift(config, cwd)
+        if drifted_targets:
+            drift_sev: Literal["error", "warning"] = (
+                "error" if config.mode == "strict" else "warning"
+            )
+            for rel_path in drifted_targets:
+                findings.append(
+                    VerifyFinding(
+                        code="agent_compiler_drift",
+                        severity=drift_sev,
+                        message=(
+                            f"Compiled agent target '{rel_path}' is out of sync with canonical sources. "
+                            "Run 'spechatch agents sync' to recompile."
+                        ),
+                        path=rel_path,
+                    )
+                )
 
     has_errors = any(f.severity == "error" for f in findings)
     return VerifyReport(

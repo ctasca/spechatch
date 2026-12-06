@@ -256,3 +256,151 @@ def test_managed_sections_preserve_user_prose_and_validate_invalid_globs(tmp_pat
     )
     with pytest.raises(AgentSyncError, match="without 'globs'"):
         compile_and_sync_agents(config, tmp_path)
+
+
+def test_phase_b_windsurf_cline_roo_continue_adapters(tmp_path: Path) -> None:
+    """Covers 000061 AC-1: windsurf, cline, roo, continue adapters emit deterministic IDE-native files."""
+    config = ProjectConfig(
+        project="phase-b",
+        agents=AgentsConfig(
+            targets=["windsurf", "cline", "roo", "continue"],
+            skills=[],
+            rule_packs=[],
+            compiler=AgentCompilerConfig(enabled=True, source_dir=".spechatch/agents"),
+        ),
+    )
+    _write_config(tmp_path, config)
+    _seed_canonical_workspace(tmp_path)
+
+    assert run_cli(["agents", "sync"], cwd=tmp_path) == 0
+
+    # Windsurf
+    ws_glob = (tmp_path / ".windsurf" / "rules" / "python-glob.md").read_text(encoding="utf-8")
+    assert "trigger: glob" in ws_glob
+    assert "**/*.py" in ws_glob
+    ws_skills = (tmp_path / ".windsurf" / "rules" / "spechatch-skills-index.md").read_text(
+        encoding="utf-8"
+    )
+    assert "db-migrate" in ws_skills
+
+    # Cline
+    cl_glob = (tmp_path / ".clinerules" / "python-glob.md").read_text(encoding="utf-8")
+    assert "paths:" in cl_glob
+    assert "**/*.py" in cl_glob
+    assert (tmp_path / ".clinerules" / "spechatch-skills-index.md").is_file()
+
+    # Roo Code
+    roo_glob = (tmp_path / ".roo" / "rules" / "python-glob.md").read_text(encoding="utf-8")
+    assert "Applies to: `**/*.py`" in roo_glob
+    assert (tmp_path / ".roo" / "rules" / "spechatch-skills-index.md").is_file()
+
+    # Continue
+    cont_always = (tmp_path / ".continue" / "rules" / "always-typing.md").read_text(
+        encoding="utf-8"
+    )
+    assert "alwaysApply: true" in cont_always
+    cont_glob = (tmp_path / ".continue" / "rules" / "python-glob.md").read_text(encoding="utf-8")
+    assert "alwaysApply: false" in cont_glob
+    assert "**/*.py" in cont_glob
+    assert (tmp_path / ".continue" / "rules" / "spechatch-skills-index.md").is_file()
+
+
+def test_phase_b_agents_check_and_verify_drift_guard(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Covers 000061 AC-2: spechatch agents check and verify_repository catch hand-edited target drift."""
+    from spechatch.verify import verify_repository
+
+    config = ProjectConfig(
+        project="drift-demo",
+        mode="strict",
+        agents=AgentsConfig(
+            targets=["cursor", "windsurf"],
+            skills=[],
+            rule_packs=[],
+            compiler=AgentCompilerConfig(enabled=True, gitignore_targets=False),
+        ),
+    )
+    _write_config(tmp_path, config)
+    _seed_canonical_workspace(tmp_path)
+    assert run_cli(["roadmap", "sync"], cwd=tmp_path) == 0
+
+    # Sync -> check exits 0 and verify passes
+    assert run_cli(["agents", "sync"], cwd=tmp_path) == 0
+    capsys.readouterr()
+    assert run_cli(["agents", "check"], cwd=tmp_path) == 0
+    assert "up to date" in capsys.readouterr().out
+    assert verify_repository(config, tmp_path).passed is True
+
+    # Hand-edit a compiled target file -> check exits 1 and verify reports agent_compiler_drift
+    cursor_rule = tmp_path / ".cursor" / "rules" / "always-typing.mdc"
+    cursor_rule.write_text(
+        cursor_rule.read_text(encoding="utf-8") + "\nHand-edited drift!\n", encoding="utf-8"
+    )
+    assert run_cli(["agents", "check"], cwd=tmp_path) == 1
+    assert ".cursor/rules/always-typing.mdc" in capsys.readouterr().err
+
+    vreport = verify_repository(config, tmp_path)
+    assert vreport.passed is False
+    assert any(f.code == "agent_compiler_drift" for f in vreport.findings)
+
+    # Re-sync restores clean state
+    assert run_cli(["agents", "sync"], cwd=tmp_path) == 0
+    assert run_cli(["agents", "check"], cwd=tmp_path) == 0
+
+
+def test_phase_b_gitignore_targets_and_env_precedence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Covers 000061 AC-3 and AC-4: gitignore_targets=True uses SPECHATCH_AGENT_TARGETS & updates .gitignore; False compiles all project targets."""
+    # AC-3: gitignore_targets=True respects SPECHATCH_AGENT_TARGETS and updates .gitignore idempotently
+    repo_local = tmp_path / "local-mode"
+    repo_local.mkdir()
+    (repo_local / ".gitignore").write_text("node_modules/\n", encoding="utf-8")
+    cfg_local = ProjectConfig(
+        project="local-mode",
+        agents=AgentsConfig(
+            targets=["antigravity", "cursor", "claude", "windsurf"],
+            skills=[],
+            rule_packs=[],
+            compiler=AgentCompilerConfig(enabled=True, gitignore_targets=True),
+        ),
+    )
+    _write_config(repo_local, cfg_local)
+    _seed_canonical_workspace(repo_local)
+
+    monkeypatch.setenv("SPECHATCH_AGENT_TARGETS", "cursor,windsurf")
+    assert run_cli(["agents", "sync"], cwd=repo_local) == 0
+    assert (repo_local / ".cursor" / "rules" / "always-typing.mdc").is_file()
+    assert (repo_local / ".windsurf" / "rules" / "always-typing.md").is_file()
+    assert not (repo_local / ".agents").exists()
+    assert not (repo_local / "CLAUDE.md").exists()
+
+    gi_text = (repo_local / ".gitignore").read_text(encoding="utf-8")
+    assert "node_modules/" in gi_text
+    assert ".cursor/rules/" in gi_text
+    assert ".windsurf/rules/" in gi_text
+
+    # Re-running is idempotent (no duplicate gitignore blocks)
+    assert run_cli(["agents", "sync"], cwd=repo_local) == 0
+    assert (repo_local / ".gitignore").read_text(encoding="utf-8") == gi_text
+
+    # AC-4: gitignore_targets=False ignores SPECHATCH_AGENT_TARGETS so all team targets are compiled
+    repo_committed = tmp_path / "committed-mode"
+    repo_committed.mkdir()
+    cfg_committed = ProjectConfig(
+        project="committed-mode",
+        agents=AgentsConfig(
+            targets=["antigravity", "cursor"],
+            skills=[],
+            rule_packs=[],
+            compiler=AgentCompilerConfig(enabled=True, gitignore_targets=False),
+        ),
+    )
+    _write_config(repo_committed, cfg_committed)
+    _seed_canonical_workspace(repo_committed)
+
+    assert run_cli(["agents", "sync"], cwd=repo_committed) == 0
+    assert (repo_committed / ".agents" / "rules" / "always-typing.md").is_file()
+    assert (repo_committed / ".cursor" / "rules" / "always-typing.mdc").is_file()
+    assert not (repo_committed / ".windsurf").exists()

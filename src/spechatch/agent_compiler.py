@@ -34,6 +34,7 @@ from spechatch.security_audit import (
     SecurityFinding,
     _is_hidden_unicode,
 )
+from spechatch.settings import load_settings
 
 CanonicalScope = Literal["always", "glob", "model", "manual"]
 _VALID_SCOPES: frozenset[str] = frozenset({"always", "glob", "model", "manual"})
@@ -492,6 +493,7 @@ class TargetAdapter(abc.ABC):
     """Pure adapter that compiles canonical rules & skills into one IDE's native files."""
 
     target_name: str
+    gitignore_patterns: tuple[str, ...] = ()
 
     @abc.abstractmethod
     def compile(
@@ -504,8 +506,30 @@ class TargetAdapter(abc.ABC):
         """Return deterministic `EmittedFile` list for this IDE target."""
 
 
+def _render_skills_index_rule(
+    skills: list[CanonicalSkill],
+    *,
+    source_dir: str,
+    frontmatter: dict[str, Any] | None = None,
+) -> str:
+    lines: list[str] = [MANAGED_MARKER, "", "# Skills Index", ""]
+    for skill in skills:
+        src = skill.source_path or f"{source_dir}/skills/{skill.name}/SKILL.md"
+        desc = f" — {skill.description}" if skill.description else ""
+        extras = ""
+        if skill.support_files:
+            extras = f" (helpers: `{', '.join(sorted(skill.support_files.keys()))}`)"
+        lines.append(f"- **`{skill.name}`** (`{src}`){desc}{extras}")
+    body = "\n".join(lines).rstrip() + "\n"
+    if frontmatter:
+        fm_yaml = yaml.safe_dump(frontmatter, sort_keys=False, default_flow_style=False).strip()
+        return f"---\n{fm_yaml}\n---\n{body}"
+    return body
+
+
 class AntigravityAdapter(TargetAdapter):
     target_name = "antigravity"
+    gitignore_patterns = (".agents/rules/", ".agents/skills/")
 
     def compile(
         self,
@@ -531,6 +555,7 @@ class AntigravityAdapter(TargetAdapter):
 
 class CursorAdapter(TargetAdapter):
     target_name = "cursor"
+    gitignore_patterns = (".cursor/rules/", ".cursor/skills/")
 
     def compile(
         self,
@@ -556,6 +581,7 @@ class CursorAdapter(TargetAdapter):
 
 class ClaudeAdapter(TargetAdapter):
     target_name = "claude"
+    gitignore_patterns = ("CLAUDE.md", ".claude/rules/", ".claude/skills/")
 
     def compile(
         self,
@@ -596,6 +622,7 @@ class ClaudeAdapter(TargetAdapter):
 
 class CodexAdapter(TargetAdapter):
     target_name = "codex"
+    gitignore_patterns = ("AGENTS.md",)
 
     def compile(
         self,
@@ -620,6 +647,11 @@ class CodexAdapter(TargetAdapter):
 
 class CopilotAdapter(TargetAdapter):
     target_name = "copilot"
+    gitignore_patterns = (
+        ".github/copilot-instructions.md",
+        ".github/instructions/",
+        ".github/skills/",
+    )
 
     def compile(
         self,
@@ -664,13 +696,225 @@ class CopilotAdapter(TargetAdapter):
         return emitted
 
 
+class WindsurfAdapter(TargetAdapter):
+    target_name = "windsurf"
+    gitignore_patterns = (".windsurf/rules/",)
+
+    def compile(
+        self,
+        rules: list[CanonicalRule],
+        skills: list[CanonicalSkill],
+        *,
+        config: ProjectConfig,
+    ) -> list[EmittedFile]:
+        emitted: list[EmittedFile] = []
+        for rule in rules:
+            fm: dict[str, Any] = {"trigger": _SCOPE_TO_TRIGGER[rule.scope]}
+            if rule.globs:
+                fm["globs"] = ", ".join(rule.globs)
+            if rule.description:
+                fm["description"] = rule.description
+            fm_yaml = yaml.safe_dump(fm, sort_keys=False, default_flow_style=False).strip()
+            content = f"---\n{fm_yaml}\n---\n{MANAGED_MARKER}\n\n{rule.body.strip()}\n"
+            emitted.append(EmittedFile(rel_path=f".windsurf/rules/{rule.name}.md", text=content))
+        if skills:
+            emitted.append(
+                EmittedFile(
+                    rel_path=".windsurf/rules/spechatch-skills-index.md",
+                    text=_render_skills_index_rule(
+                        skills,
+                        source_dir=config.agents.compiler.source_dir,
+                        frontmatter={"trigger": "always_on"},
+                    ),
+                )
+            )
+        return emitted
+
+
+class ClineAdapter(TargetAdapter):
+    target_name = "cline"
+    gitignore_patterns = (".clinerules/",)
+
+    def compile(
+        self,
+        rules: list[CanonicalRule],
+        skills: list[CanonicalSkill],
+        *,
+        config: ProjectConfig,
+    ) -> list[EmittedFile]:
+        emitted: list[EmittedFile] = []
+        for rule in rules:
+            fm: dict[str, Any] = {}
+            if rule.globs:
+                fm["paths"] = list(rule.globs)
+            if rule.description:
+                fm["description"] = rule.description
+            if fm:
+                fm_yaml = yaml.safe_dump(fm, sort_keys=False, default_flow_style=False).strip()
+                content = f"---\n{fm_yaml}\n---\n{MANAGED_MARKER}\n\n{rule.body.strip()}\n"
+            else:
+                content = f"{MANAGED_MARKER}\n\n{rule.body.strip()}\n"
+            emitted.append(EmittedFile(rel_path=f".clinerules/{rule.name}.md", text=content))
+        if skills:
+            emitted.append(
+                EmittedFile(
+                    rel_path=".clinerules/spechatch-skills-index.md",
+                    text=_render_skills_index_rule(
+                        skills,
+                        source_dir=config.agents.compiler.source_dir,
+                    ),
+                )
+            )
+        return emitted
+
+
+class RooAdapter(TargetAdapter):
+    target_name = "roo"
+    gitignore_patterns = (".roo/rules/",)
+
+    def compile(
+        self,
+        rules: list[CanonicalRule],
+        skills: list[CanonicalSkill],
+        *,
+        config: ProjectConfig,
+    ) -> list[EmittedFile]:
+        emitted: list[EmittedFile] = []
+        for rule in rules:
+            header_lines: list[str] = [MANAGED_MARKER, ""]
+            if rule.description:
+                header_lines.append(f"> {rule.description}")
+            if rule.globs:
+                header_lines.append(f"> Applies to: `{', '.join(rule.globs)}`")
+            if rule.description or rule.globs:
+                header_lines.append("")
+            header_lines.append(rule.body.strip())
+            content = "\n".join(header_lines).rstrip() + "\n"
+            emitted.append(EmittedFile(rel_path=f".roo/rules/{rule.name}.md", text=content))
+        if skills:
+            emitted.append(
+                EmittedFile(
+                    rel_path=".roo/rules/spechatch-skills-index.md",
+                    text=_render_skills_index_rule(
+                        skills,
+                        source_dir=config.agents.compiler.source_dir,
+                    ),
+                )
+            )
+        return emitted
+
+
+class ContinueAdapter(TargetAdapter):
+    target_name = "continue"
+    gitignore_patterns = (".continue/rules/",)
+
+    def compile(
+        self,
+        rules: list[CanonicalRule],
+        skills: list[CanonicalSkill],
+        *,
+        config: ProjectConfig,
+    ) -> list[EmittedFile]:
+        emitted: list[EmittedFile] = []
+        for rule in rules:
+            fm: dict[str, Any] = {"alwaysApply": rule.scope == "always"}
+            if rule.description:
+                fm["description"] = rule.description
+            if rule.globs:
+                fm["globs"] = ", ".join(rule.globs)
+            fm_yaml = yaml.safe_dump(fm, sort_keys=False, default_flow_style=False).strip()
+            content = f"---\n{fm_yaml}\n---\n{MANAGED_MARKER}\n\n{rule.body.strip()}\n"
+            emitted.append(EmittedFile(rel_path=f".continue/rules/{rule.name}.md", text=content))
+        if skills:
+            emitted.append(
+                EmittedFile(
+                    rel_path=".continue/rules/spechatch-skills-index.md",
+                    text=_render_skills_index_rule(
+                        skills,
+                        source_dir=config.agents.compiler.source_dir,
+                        frontmatter={"alwaysApply": True},
+                    ),
+                )
+            )
+        return emitted
+
+
 ADAPTER_REGISTRY: dict[str, TargetAdapter] = {
     "antigravity": AntigravityAdapter(),
     "cursor": CursorAdapter(),
     "claude": ClaudeAdapter(),
     "codex": CodexAdapter(),
     "copilot": CopilotAdapter(),
+    "windsurf": WindsurfAdapter(),
+    "cline": ClineAdapter(),
+    "roo": RooAdapter(),
+    "continue": ContinueAdapter(),
 }
+
+
+def resolve_compiler_targets(
+    config: ProjectConfig,
+    cwd: Path,
+    *,
+    cli_targets: list[str] | None = None,
+    global_env: Path | None = None,
+) -> list[str]:
+    """Resolve active compiler targets honoring `gitignore_targets` + `SPECHATCH_AGENT_TARGETS`."""
+    if cli_targets:
+        raw_targets = cli_targets
+    elif config.agents.compiler.gitignore_targets:
+        settings = load_settings(
+            cwd=cwd,
+            global_env=global_env,
+            secret_prefix=config.secret_prefix,
+        )
+        if settings.agent_targets and settings.agent_targets.strip():
+            raw_targets = [t.strip() for t in settings.agent_targets.split(",") if t.strip()]
+        else:
+            raw_targets = list(config.agents.targets)
+    else:
+        raw_targets = list(config.agents.targets)
+
+    cleaned = [t.strip().lower() for t in raw_targets if t.strip()]
+    unknown = [t for t in cleaned if t not in ADAPTER_REGISTRY]
+    if unknown:
+        valid = ", ".join(sorted(ADAPTER_REGISTRY.keys()))
+        raise AgentSyncError(
+            f"Unknown compiler target(s): {', '.join(unknown)}. Valid targets: {valid}."
+        )
+    return cleaned
+
+
+_GITIGNORE_START = "# spechatch-agent-targets:start"
+_GITIGNORE_END = "# spechatch-agent-targets:end"
+
+
+def _ensure_gitignore_patterns(cwd: Path, patterns: list[str]) -> None:
+    """Idempotently ensure managed IDE target patterns are listed in `.gitignore`."""
+    if not patterns:
+        return
+    gi_path = cwd / ".gitignore"
+    existing = gi_path.read_text(encoding="utf-8") if gi_path.is_file() else ""
+    normalized = existing.replace("\r\n", "\n")
+    block_lines = [_GITIGNORE_START, *sorted(dict.fromkeys(patterns)), _GITIGNORE_END]
+    block = "\n".join(block_lines) + "\n"
+
+    start_idx = normalized.find(_GITIGNORE_START)
+    end_idx = normalized.find(_GITIGNORE_END)
+    if start_idx != -1 and end_idx != -1 and end_idx > start_idx:
+        before = normalized[:start_idx]
+        after = normalized[end_idx + len(_GITIGNORE_END) :]
+        if after.startswith("\n"):
+            after = after[1:]
+        updated = before + block + after
+    elif normalized:
+        sep = "\n" if normalized.endswith("\n") else "\n\n"
+        updated = normalized + sep + block
+    else:
+        updated = block
+
+    if updated != normalized:
+        gi_path.write_text(updated, encoding="utf-8", newline="\n")
 
 
 def _write_binary_file(
@@ -725,15 +969,15 @@ def compile_and_sync_agents(
     dry_run: bool = False,
     diff: bool = False,
     force: bool = False,
+    global_env: Path | None = None,
 ) -> SyncReport:
     """Compile canonical rules & skills across all active `TargetAdapter`s and sync to disk."""
-    active_targets = [t.strip().lower() for t in (targets or config.agents.targets) if t.strip()]
-    unknown = [t for t in active_targets if t not in ADAPTER_REGISTRY]
-    if unknown:
-        valid = ", ".join(sorted(ADAPTER_REGISTRY.keys()))
-        raise AgentSyncError(
-            f"Unknown compiler target(s): {', '.join(unknown)}. Valid targets: {valid}."
-        )
+    active_targets = resolve_compiler_targets(
+        config,
+        cwd,
+        cli_targets=targets,
+        global_env=global_env,
+    )
 
     rules, skills = load_canonical_sources(config, cwd)
 
@@ -749,8 +993,10 @@ def compile_and_sync_agents(
             )
 
     report = SyncReport()
+    gitignore_patterns: list[str] = []
     for target_name in active_targets:
         adapter = ADAPTER_REGISTRY[target_name]
+        gitignore_patterns.extend(adapter.gitignore_patterns)
         t_rules = [r for r in rules if r.applies_to(target_name)]
         t_skills = [s for s in skills if s.applies_to(target_name)]
         emitted_files = adapter.compile(t_rules, t_skills, config=config)
@@ -779,4 +1025,37 @@ def compile_and_sync_agents(
                 continue
             report.items.append(res)
 
+    if config.agents.compiler.gitignore_targets and not dry_run:
+        _ensure_gitignore_patterns(cwd, gitignore_patterns)
+
     return report
+
+
+def check_agent_compiler_drift(
+    config: ProjectConfig,
+    cwd: Path,
+    *,
+    targets: list[str] | None = None,
+    global_env: Path | None = None,
+) -> list[str]:
+    """Return relative paths of compiled target files that are missing or drifted from canonical sources."""
+    if not config.agents.compiler.enabled:
+        return []
+    report = compile_and_sync_agents(
+        config,
+        cwd,
+        targets=targets,
+        dry_run=True,
+        diff=False,
+        force=False,
+        global_env=global_env,
+    )
+    drifted: list[str] = []
+    for item in report.items:
+        if item.action != "unchanged":
+            try:
+                rel = item.path.relative_to(cwd).as_posix()
+            except ValueError:
+                rel = item.path.as_posix()
+            drifted.append(rel)
+    return sorted(drifted)

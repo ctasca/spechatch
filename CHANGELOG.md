@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.59.0] - 2026-12-06
+
+### Features
+
+- **000061**: Universal Agent Compiler Phase B: Windsurf/Cline/Roo/Continue Adapters, Drift Check, and Local-Compile Mode ([000061](specs/000061-universal-agent-compiler-phase-b-windsurf-cline-roo-continue/specification.md))
+
 ## [0.58.0] - 2026-12-06
 
 ### Features
