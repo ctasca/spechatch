@@ -8,6 +8,7 @@ across pluggable `TargetAdapter` implementations.
 from __future__ import annotations
 
 import abc
+import hashlib
 import re
 from pathlib import Path
 from typing import Any, Literal
@@ -1059,3 +1060,459 @@ def check_agent_compiler_drift(
                 rel = item.path.as_posix()
             drifted.append(rel)
     return sorted(drifted)
+
+
+# ---------------------------------------------------------------------------
+# Phase C (000062): Brownfield Rule & Skill Importer
+# ---------------------------------------------------------------------------
+
+ImportAction = Literal[
+    "imported", "overwritten", "deduplicated", "skipped_managed", "skipped_existing"
+]
+
+IMPORT_SOURCES: tuple[str, ...] = (
+    "antigravity",
+    "cursor",
+    "claude",
+    "copilot",
+    "windsurf",
+    "cline",
+    "roo",
+    "continue",
+)
+
+
+class ImportItemResult(BaseModel):
+    """Single item outcome recorded by `import_agent_sources`."""
+
+    kind: Literal["rule", "skill"]
+    name: str
+    source_path: str
+    dest_path: str
+    action: ImportAction
+
+
+class ImportReport(BaseModel):
+    """Summary returned by `import_agent_sources`."""
+
+    source_dir: str
+    dry_run: bool = False
+    items: list[ImportItemResult] = Field(default_factory=list)
+
+
+def _slugify_canonical_name(raw: str) -> str:
+    """Normalize an arbitrary brownfield filename into a safe canonical name."""
+    cleaned = re.sub(r"[^a-z0-9_-]+", "-", raw.strip().lower()).strip("-_")
+    if not cleaned or not cleaned[0].isalnum():
+        cleaned = f"rule-{cleaned}" if cleaned else "imported-rule"
+    return cleaned
+
+
+def _strip_managed_sections(text: str) -> str:
+    """Remove `<!-- spechatch:start --> ... <!-- spechatch:end -->` blocks from shared root files."""
+    normalized = text.replace("\r\n", "\n")
+    while True:
+        start_idx = normalized.find(_MANAGED_START)
+        end_idx = normalized.find(_MANAGED_END)
+        if start_idx == -1 or end_idx == -1 or end_idx <= start_idx:
+            break
+        before = normalized[:start_idx]
+        after = normalized[end_idx + len(_MANAGED_END) :]
+        normalized = before + after
+    return normalized.strip()
+
+
+def _body_hash(body: str) -> str:
+    collapsed = "\n".join(line.rstrip() for line in body.replace("\r\n", "\n").strip().splitlines())
+    return hashlib.sha256(collapsed.encode("utf-8")).hexdigest()
+
+
+def _render_canonical_rule_markdown(rule: CanonicalRule) -> str:
+    fm: dict[str, Any] = {
+        "name": rule.name,
+        "kind": "rule",
+        "scope": rule.scope,
+    }
+    if rule.globs:
+        fm["globs"] = list(rule.globs)
+    if rule.description:
+        fm["description"] = rule.description
+    if rule.targets and rule.targets != ["all"]:
+        fm["targets"] = list(rule.targets)
+    if rule.priority != 50:
+        fm["priority"] = rule.priority
+    fm_yaml = yaml.safe_dump(fm, sort_keys=False, default_flow_style=False).strip()
+    return f"---\n{fm_yaml}\n---\n\n{rule.body.strip()}\n"
+
+
+def _render_canonical_skill_markdown(skill: CanonicalSkill) -> str:
+    fm: dict[str, Any] = {"name": skill.name}
+    if skill.description:
+        fm["description"] = skill.description
+    if skill.targets and skill.targets != ["all"]:
+        fm["targets"] = list(skill.targets)
+    fm_yaml = yaml.safe_dump(fm, sort_keys=False, default_flow_style=False).strip()
+    return f"---\n{fm_yaml}\n---\n\n{skill.body.strip()}\n"
+
+
+def _collect_skill_folder_for_import(
+    skill_dir: Path,
+    cwd: Path,
+) -> tuple[CanonicalSkill | None, bool]:
+    """Return `(skill, is_managed)` for a brownfield skill folder."""
+    skill_md = skill_dir / "SKILL.md"
+    if not skill_md.is_file():
+        return None, False
+    raw = skill_md.read_text(encoding="utf-8")
+    if MANAGED_MARKER in raw:
+        return None, True
+    meta, body = _split_frontmatter(raw)
+    name = _slugify_canonical_name(str(meta.get("name") or skill_dir.name))
+    description = str(meta.get("description", "")).strip()
+    support_files: dict[str, bytes] = {}
+    resolved_root = skill_dir.resolve()
+    for child in sorted(skill_dir.rglob("*")):
+        if child.is_dir() or child.is_symlink():
+            continue
+        if child.name == "SKILL.md" and child.parent == skill_dir:
+            continue
+        rel_sub = child.relative_to(skill_dir).as_posix()
+        if any(part.startswith(".") for part in Path(rel_sub).parts):
+            continue
+        if not child.resolve().is_relative_to(resolved_root):
+            continue
+        support_files[rel_sub] = child.read_bytes()
+    return (
+        CanonicalSkill(
+            name=name,
+            body=body.strip(),
+            description=description,
+            support_files=support_files,
+            source_path=skill_md.relative_to(cwd).as_posix(),
+        ),
+        False,
+    )
+
+
+def _discover_ide_rules_and_skills(
+    ide: str,
+    cwd: Path,
+) -> tuple[
+    list[CanonicalRule], list[CanonicalSkill], list[tuple[Literal["rule", "skill"], str, str]]
+]:
+    """Discover unmanaged rules/skills from a single IDE layout.
+
+    Returns `(rules, skills, skipped_managed_list)` where each skipped entry is `(kind, name, rel_path)`.
+    """
+    rules: list[CanonicalRule] = []
+    skills: list[CanonicalSkill] = []
+    skipped_managed: list[tuple[Literal["rule", "skill"], str, str]] = []
+
+    def _scan_rule_dir(
+        directory: Path,
+        pattern: str,
+        *,
+        strip_suffix: str = "",
+        mode: str = "trigger",
+    ) -> None:
+        if not directory.is_dir():
+            return
+        for fpath in sorted(directory.glob(pattern)):
+            if not fpath.is_file() or fpath.name.startswith("."):
+                continue
+            rel = fpath.relative_to(cwd).as_posix()
+            raw = fpath.read_text(encoding="utf-8")
+            stem = fpath.name
+            if strip_suffix and stem.endswith(strip_suffix):
+                stem = stem[: -len(strip_suffix)]
+            else:
+                stem = fpath.stem
+            name = _slugify_canonical_name(stem)
+            if MANAGED_MARKER in raw:
+                skipped_managed.append(("rule", name, rel))
+                continue
+            meta, body = _split_frontmatter(raw)
+            if not body.strip():
+                continue
+            globs: list[str] = []
+            scope: CanonicalScope = "always"
+            description = str(meta.get("description", "")).strip()
+
+            if mode == "trigger":
+                raw_trig = str(meta.get("trigger", "always_on")).strip().lower()
+                scope = _TRIGGER_TO_SCOPE.get(raw_trig, "always")
+                globs = _normalize_globs(meta.get("globs"))
+                if scope == "glob" and not globs:
+                    scope = "always"
+            elif mode == "cursor":
+                always_apply = meta.get("alwaysApply")
+                globs = _normalize_globs(meta.get("globs"))
+                if always_apply is True:
+                    scope = "always"
+                elif globs:
+                    scope = "glob"
+                elif description:
+                    scope = "model"
+                else:
+                    scope = "manual"
+            elif mode == "claude":
+                globs = _normalize_globs(meta.get("paths") or meta.get("globs"))
+                if globs:
+                    scope = "glob"
+                elif description:
+                    scope = "model"
+                else:
+                    scope = "always"
+            elif mode == "copilot":
+                raw_apply = _normalize_globs(meta.get("applyTo"))
+                globs = [g for g in raw_apply if g != "**"]
+                if globs:
+                    scope = "glob"
+                elif description:
+                    scope = "model"
+                else:
+                    scope = "always"
+            else:
+                scope = "always"
+
+            rules.append(
+                CanonicalRule(
+                    name=name,
+                    body=body.strip(),
+                    scope=scope,
+                    globs=globs,
+                    description=description,
+                    source_path=rel,
+                )
+            )
+
+    def _scan_skills_dir(directory: Path) -> None:
+        if not directory.is_dir():
+            return
+        for entry in sorted(directory.iterdir()):
+            if not entry.is_dir() or entry.name.startswith("."):
+                continue
+            skill, is_managed = _collect_skill_folder_for_import(entry, cwd)
+            if is_managed:
+                skipped_managed.append(
+                    (
+                        "skill",
+                        _slugify_canonical_name(entry.name),
+                        (entry / "SKILL.md").relative_to(cwd).as_posix(),
+                    )
+                )
+            elif skill is not None:
+                skills.append(skill)
+
+    def _scan_root_instructions(fpath: Path, canonical_name: str, desc: str) -> None:
+        if not fpath.is_file():
+            return
+        rel = fpath.relative_to(cwd).as_posix()
+        raw = fpath.read_text(encoding="utf-8")
+        unmanaged = _strip_managed_sections(raw)
+        if not unmanaged:
+            if MANAGED_MARKER in raw:
+                skipped_managed.append(("rule", canonical_name, rel))
+            return
+        rules.append(
+            CanonicalRule(
+                name=canonical_name,
+                body=unmanaged,
+                scope="always",
+                description=desc,
+                source_path=rel,
+            )
+        )
+
+    if ide == "antigravity":
+        _scan_rule_dir(cwd / ".agents" / "rules", "*.md", mode="trigger")
+        _scan_skills_dir(cwd / ".agents" / "skills")
+    elif ide == "cursor":
+        _scan_rule_dir(cwd / ".cursor" / "rules", "*.mdc", mode="cursor")
+        _scan_skills_dir(cwd / ".cursor" / "skills")
+    elif ide == "claude":
+        _scan_root_instructions(cwd / "CLAUDE.md", "claude-instructions", "Imported from CLAUDE.md")
+        _scan_rule_dir(cwd / ".claude" / "rules", "*.md", mode="claude")
+        _scan_skills_dir(cwd / ".claude" / "skills")
+    elif ide == "copilot":
+        _scan_root_instructions(
+            cwd / ".github" / "copilot-instructions.md",
+            "copilot-instructions",
+            "Imported from .github/copilot-instructions.md",
+        )
+        _scan_rule_dir(
+            cwd / ".github" / "instructions",
+            "*.instructions.md",
+            strip_suffix=".instructions.md",
+            mode="copilot",
+        )
+        _scan_skills_dir(cwd / ".github" / "skills")
+    elif ide == "windsurf":
+        _scan_rule_dir(cwd / ".windsurf" / "rules", "*.md", mode="trigger")
+    elif ide == "cline":
+        _scan_rule_dir(cwd / ".clinerules", "*.md", mode="claude")
+    elif ide == "roo":
+        _scan_rule_dir(cwd / ".roo" / "rules", "*.md", mode="plain")
+    elif ide == "continue":
+        _scan_rule_dir(cwd / ".continue" / "rules", "*.md", mode="cursor")
+
+    return rules, skills, skipped_managed
+
+
+def import_agent_sources(
+    config: ProjectConfig,
+    cwd: Path,
+    *,
+    source: str = "auto",
+    dry_run: bool = False,
+    force: bool = False,
+) -> ImportReport:
+    """Import brownfield IDE rules & skills into `agents.compiler.source_dir`."""
+    src_norm = source.strip().lower()
+    if src_norm == "auto":
+        ide_list = list(IMPORT_SOURCES)
+    elif src_norm in IMPORT_SOURCES:
+        ide_list = [src_norm]
+    else:
+        valid = ", ".join(("auto", *IMPORT_SOURCES))
+        raise AgentSyncError(f"Unknown import source '{source}'. Valid sources: {valid}.")
+
+    source_dir_rel = config.agents.compiler.source_dir.rstrip("/")
+    source_root = cwd / source_dir_rel
+    report = ImportReport(source_dir=source_dir_rel, dry_run=dry_run)
+
+    discovered_rules: list[CanonicalRule] = []
+    discovered_skills: list[CanonicalSkill] = []
+    seen_rule_names: set[str] = set()
+    seen_rule_hashes: set[str] = set()
+    seen_skill_names: set[str] = set()
+
+    for ide in ide_list:
+        ide_rules, ide_skills, skipped_managed = _discover_ide_rules_and_skills(ide, cwd)
+        for kind, name, rel_src in skipped_managed:
+            dest_rel = (
+                f"{source_dir_rel}/rules/{name}.md"
+                if kind == "rule"
+                else f"{source_dir_rel}/skills/{name}/SKILL.md"
+            )
+            report.items.append(
+                ImportItemResult(
+                    kind=kind,
+                    name=name,
+                    source_path=rel_src,
+                    dest_path=dest_rel,
+                    action="skipped_managed",
+                )
+            )
+
+        for rule in ide_rules:
+            dest_rel = f"{source_dir_rel}/rules/{rule.name}.md"
+            h = _body_hash(rule.body)
+            if rule.name in seen_rule_names or h in seen_rule_hashes:
+                report.items.append(
+                    ImportItemResult(
+                        kind="rule",
+                        name=rule.name,
+                        source_path=rule.source_path,
+                        dest_path=dest_rel,
+                        action="deduplicated",
+                    )
+                )
+                continue
+            seen_rule_names.add(rule.name)
+            seen_rule_hashes.add(h)
+            discovered_rules.append(rule)
+
+        for skill in ide_skills:
+            dest_rel = f"{source_dir_rel}/skills/{skill.name}/SKILL.md"
+            if skill.name in seen_skill_names:
+                report.items.append(
+                    ImportItemResult(
+                        kind="skill",
+                        name=skill.name,
+                        source_path=skill.source_path,
+                        dest_path=dest_rel,
+                        action="deduplicated",
+                    )
+                )
+                continue
+            seen_skill_names.add(skill.name)
+            discovered_skills.append(skill)
+
+    # Layer 1 security gate before writing anything to source_dir
+    if config.agents.compiler.security_gate and (discovered_rules or discovered_skills):
+        findings = audit_canonical_sources(discovered_rules, discovered_skills)
+        blocking = [f for f in findings if f.severity in ("critical", "high")]
+        if blocking:
+            summary = "; ".join(
+                f"[{f.severity.upper()}] {f.file}:{f.line} {f.code}" for f in blocking
+            )
+            raise AgentSyncError(
+                f"Security gate blocked agent import ({len(blocking)} blocking finding(s)): {summary}"
+            )
+
+    for rule in discovered_rules:
+        dest_rel = f"{source_dir_rel}/rules/{rule.name}.md"
+        dest_path = source_root / "rules" / f"{rule.name}.md"
+        existed = dest_path.is_file()
+        if existed and not force:
+            report.items.append(
+                ImportItemResult(
+                    kind="rule",
+                    name=rule.name,
+                    source_path=rule.source_path,
+                    dest_path=dest_rel,
+                    action="skipped_existing",
+                )
+            )
+            continue
+        rendered = _render_canonical_rule_markdown(rule)
+        if not dry_run:
+            dest_path.parent.mkdir(parents=True, exist_ok=True)
+            dest_path.write_text(rendered, encoding="utf-8", newline="\n")
+        report.items.append(
+            ImportItemResult(
+                kind="rule",
+                name=rule.name,
+                source_path=rule.source_path,
+                dest_path=dest_rel,
+                action="overwritten" if existed else "imported",
+            )
+        )
+
+    for skill in discovered_skills:
+        dest_rel = f"{source_dir_rel}/skills/{skill.name}/SKILL.md"
+        dest_dir = source_root / "skills" / skill.name
+        dest_md = dest_dir / "SKILL.md"
+        existed = dest_md.is_file()
+        if existed and not force:
+            report.items.append(
+                ImportItemResult(
+                    kind="skill",
+                    name=skill.name,
+                    source_path=skill.source_path,
+                    dest_path=dest_rel,
+                    action="skipped_existing",
+                )
+            )
+            continue
+        if not dry_run:
+            dest_dir.mkdir(parents=True, exist_ok=True)
+            dest_md.write_text(
+                _render_canonical_skill_markdown(skill), encoding="utf-8", newline="\n"
+            )
+            for rel_sub, raw_bytes in sorted(skill.support_files.items()):
+                sub_dest = dest_dir / rel_sub
+                sub_dest.parent.mkdir(parents=True, exist_ok=True)
+                sub_dest.write_bytes(raw_bytes)
+        report.items.append(
+            ImportItemResult(
+                kind="skill",
+                name=skill.name,
+                source_path=skill.source_path,
+                dest_path=dest_rel,
+                action="overwritten" if existed else "imported",
+            )
+        )
+
+    return report

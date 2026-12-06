@@ -8,7 +8,7 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `E-0001` | [Multi-Project Incubator Server, Auth, and Local Secrets](epics/E-0001-multi-project-incubator-server-auth-and-local-secrets/EPIC.md) | 4/4 done | `done` | `0.8.0` | 2026-11-27 16:51 |
 | `E-0002` | [Executable Hooks, Staged Verification, Drift Guard, CI Regression Attribution, and Webhooks](epics/E-0002-executable-hooks-staged-verification-drift-guard-ci-regressi/EPIC.md) | 3/3 done | `done` | `0.11.0` | 2026-11-28 10:53 |
-| `E-0003` | [Universal Agent Rules and Skills Compiler](epics/E-0003-universal-agent-rules-and-skills-compiler/EPIC.md) | 2/2 done | `in_progress` | - | 2026-12-06 10:39 |
+| `E-0003` | [Universal Agent Rules and Skills Compiler](epics/E-0003-universal-agent-rules-and-skills-compiler/EPIC.md) | 3/3 done | `in_progress` | - | 2026-12-06 10:39 |
 
 ## Specs
 
@@ -75,6 +75,7 @@
 | `000059` | [Bulk Roadmap Upsert Endpoint for Fast Incubator Sync](000059-bulk-roadmap-upsert-endpoint-for-fast-incubator-sync/specification.md) | `done` | - | `0.57.0` | 3/3 | 2026-12-04 14:14 |
 | `000060` | [Universal Agent Compiler Phase A: Canonical IR, Opt-In Config, and Pluggable Target Adapters](000060-universal-agent-compiler-phase-a-canonical-ir-opt-in-config/specification.md) | `done` | `E-0003` | `0.58.0` | 4/4 | 2026-12-06 11:06 |
 | `000061` | [Universal Agent Compiler Phase B: Windsurf/Cline/Roo/Continue Adapters, Drift Check, and Local-Compile Mode](000061-universal-agent-compiler-phase-b-windsurf-cline-roo-continue/specification.md) | `done` | `E-0003` | `0.59.0` | 4/4 | 2026-12-06 11:49 |
+| `000062` | [Universal Agent Compiler Phase C: Brownfield Rule & Skill Importer (spechatch agents import)](000062-universal-agent-compiler-phase-c-brownfield-rule-skill-impor/specification.md) | `done` | `E-0003` | `0.60.0` | 3/3 | 2026-12-06 12:34 |
 
 ## Bugfixes
 

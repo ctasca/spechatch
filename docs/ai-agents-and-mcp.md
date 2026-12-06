@@ -216,6 +216,42 @@ In practice, your AI agent now executes the entire SDD loop end-to-end — verif
 
 ---
 
+## 6. Universal Agent Compiler (`agents.compiler`, Opt-In)
+
+*Think of it as USB-C for AI agent rules & skills — write once, compile deterministically to every IDE.*
+
+When you want a single canonical authoring directory (`.spechatch/agents/{rules,skills}`) compiled across up to **9 IDE targets** (`antigravity`, `cursor`, `claude`, `codex`, `copilot`, `windsurf`, `cline`, `roo`, `continue`), opt in via `agents.compiler` in `spechatch.project.yml`:
+
+```yaml
+agents:
+  targets: [antigravity, cursor, claude, codex, copilot, windsurf, cline, roo, continue]
+  compiler:
+    enabled: true                   # explicit opt-in (default: false)
+    source_dir: .spechatch/agents   # canonical {rules,skills} folder
+    gitignore_targets: false        # true = zero IDE clutter in Git (each dev sets SPECHATCH_AGENT_TARGETS)
+    security_gate: true             # Layer 1 secret / hidden-Unicode / prompt-injection gate
+```
+
+### Importing Existing Brownfield Rules (`spechatch agents import`)
+
+Migrating a repository that already has handwritten `.cursor/rules/*.mdc`, `.agents/rules/*.md`, `.claude/rules/*.md`, `.github/instructions/*.instructions.md`, or `.windsurf/rules/*.md` files takes one command. `spechatch agents import` automatically skips `<!-- managed-by: spechatch -->` files, deduplicates rules mirrored across IDEs, and runs the Layer 1 security gate before writing:
+
+```bash
+# Preview what will be skipped, deduplicated, and imported
+spechatch agents import --dry-run
+
+# Import into .spechatch/agents/{rules,skills}
+spechatch agents import
+
+# Compile deterministically to every configured IDE and verify zero drift
+spechatch agents sync
+spechatch agents check
+```
+
+![spechatch agents import --dry-run showing managed-file skipping, cross-IDE deduplication, and planned canonical imports](images/agents-import-dry-run.png)
+
+---
+
 ## Next Steps
 
 - **[Incubator Server Setup](./incubator-setup.md)** — Deploy the shared multi-project Incubator server with RBAC and atomic IDs.

@@ -13,7 +13,12 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any, Literal
 
-from spechatch.agent_compiler import check_agent_compiler_drift, compile_and_sync_agents
+from spechatch.agent_compiler import (
+    IMPORT_SOURCES,
+    check_agent_compiler_drift,
+    compile_and_sync_agents,
+    import_agent_sources,
+)
 from spechatch.agents import (
     AVAILABLE_RULE_PACKS,
     AVAILABLE_SKILLS,
@@ -538,6 +543,31 @@ def _cmd_agent_group(
             if group in ("rules", "agents"):
                 statuses.extend(list_rules(config, cwd))
             _print_asset_statuses(statuses, cwd)
+            return 0
+
+        if action == "import":
+            imp_report = import_agent_sources(
+                config,
+                cwd,
+                source=getattr(args, "from_source", "auto") or "auto",
+                dry_run=bool(getattr(args, "dry_run", False)),
+                force=bool(getattr(args, "force", False)),
+            )
+            if not imp_report.items:
+                print("No unmanaged IDE rules or skills found to import.")
+                return 0
+            prefix = "[dry-run] " if imp_report.dry_run else ""
+            for item in imp_report.items:
+                print(
+                    f"{prefix}[{item.action:16s}] {item.kind:5s} {item.source_path} -> {item.dest_path}"
+                )
+            imported_cnt = sum(
+                1 for i in imp_report.items if i.action in ("imported", "overwritten")
+            )
+            print(
+                f"{prefix}Processed {len(imp_report.items)} item(s) "
+                f"({imported_cnt} {'planned' if imp_report.dry_run else 'written'} in {imp_report.source_dir})."
+            )
             return 0
 
         if action == "check":
@@ -3911,6 +3941,27 @@ def build_parser() -> argparse.ArgumentParser:
         "--targets",
         default=None,
         help="Optional comma-separated IDE target override (e.g. cursor,claude,windsurf).",
+    )
+    import_p = agents_sub.add_parser(
+        "import",
+        help="Import brownfield IDE rules and skills into agents.compiler.source_dir.",
+    )
+    import_p.add_argument(
+        "--from",
+        dest="from_source",
+        default="auto",
+        choices=("auto", *IMPORT_SOURCES),
+        help="IDE source to import from (default: auto-detect all known IDEs).",
+    )
+    import_p.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Preview planned canonical imports without writing any files.",
+    )
+    import_p.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite existing canonical files in agents.compiler.source_dir.",
     )
     market_p = agents_sub.add_parser(
         "market",

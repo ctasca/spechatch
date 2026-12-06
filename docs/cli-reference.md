@@ -104,7 +104,7 @@ spechatch admin transfer-superuser --from alice --to bob
 List, synchronize, or install bundled and marketplace SDD agent skills and rule packs across all targets configured in spechatch.project.yml (antigravity, cursor, claude, codex, copilot). Use `agents market` to discover, pre-install security-scan, install, and update skills from public GitHub repositories or open JSON marketplace indexes.
 
 ```bash
-spechatch agents <add|catalog|check|list|market|remove|sync>
+spechatch agents <add|catalog|check|import|list|market|remove|sync>
 ```
 
 ### `spechatch agents add`
@@ -143,6 +143,20 @@ spechatch agents check [--targets TARGETS]
 | Argument / Option | Description |
 | :--- | :--- |
 | `--targets` `TARGETS` | Optional comma-separated IDE target override (e.g. cursor,claude,windsurf). |
+
+### `spechatch agents import`
+
+Import brownfield IDE rules and skills into agents.compiler.source_dir.
+
+```bash
+spechatch agents import [--from {auto|antigravity|cursor|claude|copilot|windsurf|cline|roo|continue}] [--dry-run] [--force]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `--from` `auto`/`antigravity`/`cursor`/`claude`/`copilot`/`windsurf`/`cline`/`roo`/`continue` | IDE source to import from (default: auto-detect all known IDEs). |
+| `--dry-run` | Preview planned canonical imports without writing any files. |
+| `--force` | Overwrite existing canonical files in agents.compiler.source_dir. |
 
 ### `spechatch agents list`
 

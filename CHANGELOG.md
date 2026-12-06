@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.60.0] - 2026-12-06
+
+### Features
+
+- **000062**: Universal Agent Compiler Phase C: Brownfield Rule & Skill Importer (spechatch agents import) ([000062](specs/000062-universal-agent-compiler-phase-c-brownfield-rule-skill-impor/specification.md))
+
 ## [0.59.0] - 2026-12-06
 
 ### Features
