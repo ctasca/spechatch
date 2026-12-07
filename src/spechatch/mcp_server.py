@@ -1054,6 +1054,26 @@ def _load_mcp_server_class() -> type[Any]:
         ) from exc
 
 
+def _tool_annotations(
+    *,
+    read_only: bool,
+    destructive: bool,
+    idempotent: bool,
+    open_world: bool,
+) -> Any:
+    """Build an MCP `ToolAnnotations` object with all four explicit boolean hints (mcp 1.x & 2.x safe)."""
+    from mcp.types import ToolAnnotations
+
+    return ToolAnnotations.model_validate(
+        {
+            "readOnlyHint": read_only,
+            "destructiveHint": destructive,
+            "idempotentHint": idempotent,
+            "openWorldHint": open_world,
+        }
+    )
+
+
 def create_mcp_server(
     cwd: Path,
     *,
@@ -1080,17 +1100,29 @@ def create_mcp_server(
         """Read normalized spechatch.project.yml configuration as JSON."""
         return toolset.read_config()
 
-    @mcp.tool()
+    @mcp.tool(
+        annotations=_tool_annotations(
+            read_only=True, destructive=False, idempotent=True, open_world=True
+        )
+    )
     def spechatch_context(spec_id: str | None = None, remote: bool | None = None) -> dict[str, Any]:
         """Get SDD project orientation context, constitution hash, and active specs."""
         return toolset.context(spec_id=spec_id, remote=remote)
 
-    @mcp.tool()
+    @mcp.tool(
+        annotations=_tool_annotations(
+            read_only=True, destructive=False, idempotent=True, open_world=False
+        )
+    )
     def spechatch_list_specs(kind: str | None = None, status: str | None = None) -> dict[str, Any]:
         """List local specifications, optionally filtered by kind or status."""
         return toolset.list_specs(kind=kind, status=status)
 
-    @mcp.tool()
+    @mcp.tool(
+        annotations=_tool_annotations(
+            read_only=False, destructive=False, idempotent=False, open_world=True
+        )
+    )
     def spechatch_new_spec(
         kind: str,
         title: str,
@@ -1115,12 +1147,20 @@ def create_mcp_server(
             locale=locale,
         )
 
-    @mcp.tool()
+    @mcp.tool(
+        annotations=_tool_annotations(
+            read_only=False, destructive=False, idempotent=True, open_world=True
+        )
+    )
     def spechatch_step(spec_id: str, remote: bool | None = None) -> dict[str, Any]:
         """Report tasks.md progress for a spec and optionally sync to the Incubator."""
         return toolset.step(spec_id=spec_id, remote=remote)
 
-    @mcp.tool()
+    @mcp.tool(
+        annotations=_tool_annotations(
+            read_only=True, destructive=False, idempotent=True, open_world=False
+        )
+    )
     def spechatch_verify(
         staged: bool = False,
         run_linked: bool = False,
@@ -1133,7 +1173,11 @@ def create_mcp_server(
             check_roadmap=check_roadmap,
         )
 
-    @mcp.tool()
+    @mcp.tool(
+        annotations=_tool_annotations(
+            read_only=False, destructive=True, idempotent=True, open_world=True
+        )
+    )
     def spechatch_roadmap_sync(
         dry_run: bool = False,
         remote: bool | None = None,
@@ -1143,7 +1187,11 @@ def create_mcp_server(
         """Sync deterministic specs/ROADMAP.md, optionally upsert specs, and prune orphaned remote rows."""
         return toolset.roadmap_sync(dry_run=dry_run, remote=remote, prune=prune, locale=locale)
 
-    @mcp.tool()
+    @mcp.tool(
+        annotations=_tool_annotations(
+            read_only=False, destructive=False, idempotent=True, open_world=True
+        )
+    )
     def spechatch_claim(
         spec_id: str,
         ttl_seconds: int = 1800,
@@ -1158,7 +1206,11 @@ def create_mcp_server(
             release=release,
         )
 
-    @mcp.tool()
+    @mcp.tool(
+        annotations=_tool_annotations(
+            read_only=False, destructive=False, idempotent=False, open_world=True
+        )
+    )
     def spechatch_revise(
         spec_id: str,
         summary: str,
@@ -1177,22 +1229,38 @@ def create_mcp_server(
             no_local_delta=no_local_delta,
         )
 
-    @mcp.tool()
+    @mcp.tool(
+        annotations=_tool_annotations(
+            read_only=True, destructive=False, idempotent=True, open_world=True
+        )
+    )
     def spechatch_epic_status(epic_id: str) -> dict[str, Any]:
         """Query live roll-up progress for an epic from the Incubator."""
         return toolset.epic_status(epic_id=epic_id)
 
-    @mcp.tool()
+    @mcp.tool(
+        annotations=_tool_annotations(
+            read_only=True, destructive=False, idempotent=True, open_world=True
+        )
+    )
     def spechatch_epic_next(epic_id: str) -> dict[str, Any]:
         """List unblocked, unleased child specs ready for parallel dispatch under an epic."""
         return toolset.epic_next(epic_id=epic_id)
 
-    @mcp.tool()
+    @mcp.tool(
+        annotations=_tool_annotations(
+            read_only=True, destructive=False, idempotent=True, open_world=True
+        )
+    )
     def spechatch_healthcheck(db_only: bool = False, timeout: float = 15.0) -> dict[str, Any]:
         """Check Incubator server & DB health (or ping SPECHATCH_DATABASE_URL directly)."""
         return toolset.healthcheck(db_only=db_only, timeout=timeout)
 
-    @mcp.tool()
+    @mcp.tool(
+        annotations=_tool_annotations(
+            read_only=False, destructive=False, idempotent=True, open_world=True
+        )
+    )
     def spechatch_test_run(
         runner: str | None = None,
         commit: str | None = None,
@@ -1207,7 +1275,11 @@ def create_mcp_server(
             remote=remote,
         )
 
-    @mcp.tool()
+    @mcp.tool(
+        annotations=_tool_annotations(
+            read_only=False, destructive=False, idempotent=False, open_world=True
+        )
+    )
     def spechatch_promote(
         spec_id: str,
         to_kind: str = "spec",
@@ -1232,7 +1304,11 @@ def create_mcp_server(
             remote=remote,
         )
 
-    @mcp.tool()
+    @mcp.tool(
+        annotations=_tool_annotations(
+            read_only=True, destructive=False, idempotent=True, open_world=True
+        )
+    )
     def spechatch_doctor(
         skip_remote: bool = False,
         timeout: float = 5.0,
@@ -1241,7 +1317,11 @@ def create_mcp_server(
         """Run a single-command health and configuration audit of this spechatch workspace."""
         return toolset.doctor(skip_remote=skip_remote, timeout=timeout, strict=strict)
 
-    @mcp.tool()
+    @mcp.tool(
+        annotations=_tool_annotations(
+            read_only=False, destructive=False, idempotent=False, open_world=True
+        )
+    )
     def spechatch_version(
         action: Literal["show", "bump"] = "show",
         target: str = "patch",
@@ -1264,7 +1344,11 @@ def create_mcp_server(
             remote=remote,
         )
 
-    @mcp.tool()
+    @mcp.tool(
+        annotations=_tool_annotations(
+            read_only=False, destructive=False, idempotent=True, open_world=False
+        )
+    )
     def spechatch_clarify(
         spec_id: str,
         answers: dict[str, str] | None = None,
@@ -1279,7 +1363,11 @@ def create_mcp_server(
             remote=remote,
         )
 
-    @mcp.tool()
+    @mcp.tool(
+        annotations=_tool_annotations(
+            read_only=True, destructive=False, idempotent=True, open_world=False
+        )
+    )
     def spechatch_security_audit(
         category: Literal["all", "secrets", "ai-rules", "workspace", "ci"] = "all",
         fail_on: Literal["critical", "high", "medium", "low"] = "high",
@@ -1287,7 +1375,11 @@ def create_mcp_server(
         """Run deterministic Layer 1 SDD & AI-agent security audit (secrets, ai-rules, workspace, ci)."""
         return toolset.security_audit(category=category, fail_on=fail_on)
 
-    @mcp.tool()
+    @mcp.tool(
+        annotations=_tool_annotations(
+            read_only=True, destructive=False, idempotent=True, open_world=False
+        )
+    )
     def spechatch_security_scan(
         scanners: list[str] | None = None,
         include_audit: bool = False,
@@ -1302,7 +1394,11 @@ def create_mcp_server(
             allow_missing=allow_missing,
         )
 
-    @mcp.tool()
+    @mcp.tool(
+        annotations=_tool_annotations(
+            read_only=True, destructive=False, idempotent=True, open_world=False
+        )
+    )
     def spechatch_inspect(
         spec_id: str | None = None,
         kind: str | None = None,

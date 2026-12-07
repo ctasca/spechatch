@@ -102,6 +102,7 @@
 | `HF-0004` | [Sort CLI commands and subcommands alphabetically in help output](hotfixes/HF-0004-sort-cli-commands-and-subcommands-alphabetically-in-help-out.md) | `done` | `0.15.1` | 2026-11-28 14:23 |
 | `HF-0005` | [Refresh README sections, sync TOC, and remove redundant Roadmap section](hotfixes/HF-0005-refresh-readme-sections-sync-toc-and-remove-redundant-roadma.md) | `done` | `0.30.1` | 2026-12-01 09:24 |
 | `HF-0006` | [Decouple macOS CI job from push and PR matrix](hotfixes/HF-0006-decouple-macos-ci-job-from-push-and-pr-matrix.md) | `done` | `0.51.1` | 2026-12-03 14:23 |
+| `HF-0007` | [Declare MCP ToolAnnotations hints on all 19 tools and add full 19-tool test coverage](hotfixes/HF-0007-declare-mcp-toolannotations-hints-on-all-19-tools-and-add-fu.md) | `done` | `0.61.2` | 2026-12-07 09:13 |
 
 ## Brainstorms
 

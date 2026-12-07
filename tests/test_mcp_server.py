@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import builtins
 import io
 import json
@@ -327,3 +328,313 @@ def test_run_mcp_server_tty_hint_and_clean_ctrl_c(
     assert exit_codes == [0]
     assert "spechatch MCP server stopped." in captured_sig.err
     assert signal.getsignal(signal.SIGINT) is prev_handler
+
+
+EXPECTED_MCP_TOOL_ANNOTATIONS: dict[str, dict[str, bool]] = {
+    "spechatch_context": {
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+    "spechatch_list_specs": {
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": False,
+    },
+    "spechatch_new_spec": {
+        "readOnlyHint": False,
+        "destructiveHint": False,
+        "idempotentHint": False,
+        "openWorldHint": True,
+    },
+    "spechatch_step": {
+        "readOnlyHint": False,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+    "spechatch_verify": {
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": False,
+    },
+    "spechatch_roadmap_sync": {
+        "readOnlyHint": False,
+        "destructiveHint": True,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+    "spechatch_claim": {
+        "readOnlyHint": False,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+    "spechatch_revise": {
+        "readOnlyHint": False,
+        "destructiveHint": False,
+        "idempotentHint": False,
+        "openWorldHint": True,
+    },
+    "spechatch_epic_status": {
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+    "spechatch_epic_next": {
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+    "spechatch_healthcheck": {
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+    "spechatch_test_run": {
+        "readOnlyHint": False,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+    "spechatch_promote": {
+        "readOnlyHint": False,
+        "destructiveHint": False,
+        "idempotentHint": False,
+        "openWorldHint": True,
+    },
+    "spechatch_doctor": {
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+    "spechatch_version": {
+        "readOnlyHint": False,
+        "destructiveHint": False,
+        "idempotentHint": False,
+        "openWorldHint": True,
+    },
+    "spechatch_clarify": {
+        "readOnlyHint": False,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": False,
+    },
+    "spechatch_security_audit": {
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": False,
+    },
+    "spechatch_security_scan": {
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": False,
+    },
+    "spechatch_inspect": {
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": False,
+    },
+}
+
+
+def test_mcp_server_all_19_tools_declare_four_boolean_annotations(tmp_path: Path) -> None:
+    """Every registered MCP tool declares all four explicit boolean ToolAnnotations hints."""
+    assert run_cli(["init", "--project", "mcpann"], cwd=tmp_path) == 0
+
+    server = create_mcp_server(tmp_path)
+    tools = asyncio.run(server.list_tools())
+    tools_by_name = {tool.name: tool for tool in tools}
+
+    assert set(tools_by_name.keys()) == set(EXPECTED_MCP_TOOL_ANNOTATIONS.keys())
+    assert len(tools_by_name) == 19
+
+    for name, expected_hints in EXPECTED_MCP_TOOL_ANNOTATIONS.items():
+        tool = tools_by_name[name]
+        assert tool.annotations is not None, f"{name} is missing ToolAnnotations"
+        dumped = tool.annotations.model_dump(by_alias=True)
+        for hint_key, expected_val in expected_hints.items():
+            assert hint_key in dumped, f"{name} missing {hint_key}"
+            actual_val = dumped[hint_key]
+            assert isinstance(actual_val, bool), f"{name}.{hint_key} must be bool"
+            assert actual_val is expected_val, (
+                f"{name}.{hint_key}: expected {expected_val}, got {actual_val}"
+            )
+
+
+def _call_mcp_tool_json(server: Any, tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    """Invoke a registered MCP tool by exact name and decode its JSON payload."""
+    result = asyncio.run(server.call_tool(tool_name, arguments))
+    # mcp 2.x returns (content_blocks, structured_dict) or CallToolResult/list
+    if isinstance(result, tuple) and len(result) == 2 and isinstance(result[1], dict):
+        return result[1]
+    if isinstance(result, dict):
+        return result
+    content = getattr(result, "content", result)
+    assert content, f"{tool_name} returned empty content"
+    first = content[0]
+    text = getattr(first, "text", str(first))
+    parsed = json.loads(text)
+    assert isinstance(parsed, dict)
+    return parsed
+
+
+def test_mcp_server_call_all_19_tools_by_name(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Exercise all 19 registered MCP tools by exact tool name through MCPServer.call_tool."""
+    db_file = tmp_path / "mcp_all19.db"
+    monkeypatch.setenv("SPECHATCH_DATABASE_URL", f"sqlite:///{db_file}")
+    monkeypatch.setenv("SPECHATCH_AUTH_ENABLED", "false")
+    monkeypatch.setenv("SPECHATCH_URL", "http://127.0.0.1:8787")
+    clear_engine_cache()
+    get_settings.cache_clear()
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    assert run_cli(["init", "--project", "mcpall"], cwd=repo) == 0
+    assert run_cli(["constitute"], cwd=repo) == 0
+    (repo / "VERSION").write_text("0.1.0\n", encoding="utf-8")
+
+    app = create_app()
+    with TestClient(app) as client:
+        _bridge_urlopen(monkeypatch, client)
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects",
+                json={"slug": "mcpall", "name": "MCP All 19"},
+            ).status_code
+            == 201
+        )
+
+        server = create_mcp_server(repo)
+
+        # 1. spechatch_healthcheck
+        hc = _call_mcp_tool_json(server, "spechatch_healthcheck", {"db_only": False})
+        assert hc["ok"] is True
+
+        # 2. spechatch_doctor
+        doc = _call_mcp_tool_json(server, "spechatch_doctor", {"skip_remote": True})
+        assert "checks" in doc and "passed" in doc
+
+        # 3. spechatch_new_spec (epic, spec, brainstorm)
+        epic = _call_mcp_tool_json(
+            server,
+            "spechatch_new_spec",
+            {"kind": "epic", "title": "All Tools Epic", "remote": True},
+        )
+        assert epic["id"] == "E-0001"
+        spec = _call_mcp_tool_json(
+            server,
+            "spechatch_new_spec",
+            {"kind": "spec", "title": "Core Tool Spec", "epic_id": "E-0001", "remote": True},
+        )
+        assert spec["id"] == "000001"
+        bs = _call_mcp_tool_json(
+            server,
+            "spechatch_new_spec",
+            {"kind": "brainstorm", "title": "Promote Idea", "remote": False},
+        )
+        assert bs["id"] == "BS-0001"
+
+        # 4. spechatch_list_specs
+        listed = _call_mcp_tool_json(server, "spechatch_list_specs", {"kind": "spec"})
+        assert listed["count"] == 1
+
+        # 5. spechatch_context
+        ctx = _call_mcp_tool_json(server, "spechatch_context", {"spec_id": "000001"})
+        assert ctx["project"] == "mcpall"
+        assert ctx["spec"]["id"] == "000001"
+
+        # 6. spechatch_step
+        step = _call_mcp_tool_json(server, "spechatch_step", {"spec_id": "000001"})
+        assert step["tasks_total"] == 2
+
+        # 7. spechatch_clarify
+        clarify = _call_mcp_tool_json(server, "spechatch_clarify", {"spec_id": "000001"})
+        assert clarify["spec_id"] == "000001"
+
+        # 8. spechatch_inspect
+        insp = _call_mcp_tool_json(server, "spechatch_inspect", {"spec_id": "000001"})
+        assert insp["specs_inspected"] == 1
+
+        # 9. spechatch_promote
+        promoted = _call_mcp_tool_json(
+            server,
+            "spechatch_promote",
+            {"spec_id": "BS-0001", "to_kind": "spec", "remote": False},
+        )
+        assert promoted["source_id"] == "BS-0001"
+        assert promoted["id"] == "000002"
+
+        # 10. spechatch_roadmap_sync
+        synced = _call_mcp_tool_json(server, "spechatch_roadmap_sync", {"remote": False})
+        assert "changed" in synced
+
+        # 11. spechatch_verify
+        verified = _call_mcp_tool_json(server, "spechatch_verify", {})
+        assert verified["passed"] is True
+
+        # 12. spechatch_claim
+        claimed = _call_mcp_tool_json(
+            server,
+            "spechatch_claim",
+            {"spec_id": "000001", "ttl_seconds": 600},
+        )
+        assert claimed["claimed_by"] == "anonymous"
+        released = _call_mcp_tool_json(
+            server,
+            "spechatch_claim",
+            {"spec_id": "000001", "release": True},
+        )
+        assert released["claimed_by"] is None
+
+        # 13. spechatch_revise
+        revised = _call_mcp_tool_json(
+            server,
+            "spechatch_revise",
+            {"spec_id": "000001", "summary": "Add hints", "added": ["All four hints"]},
+        )
+        assert revised["rev"] == 2
+
+        # 14. spechatch_epic_status
+        ep_status = _call_mcp_tool_json(server, "spechatch_epic_status", {"epic_id": "E-0001"})
+        assert ep_status["epic_id"] == "E-0001"
+
+        # 15. spechatch_epic_next
+        ep_next = _call_mcp_tool_json(server, "spechatch_epic_next", {"epic_id": "E-0001"})
+        assert ep_next["epic_id"] == "E-0001"
+
+        # 16. spechatch_version
+        ver = _call_mcp_tool_json(
+            server,
+            "spechatch_version",
+            {"action": "show", "remote": False},
+        )
+        assert ver["version"] == "0.1.0"
+
+        # 17. spechatch_security_audit
+        sec_audit = _call_mcp_tool_json(server, "spechatch_security_audit", {})
+        assert sec_audit["project"] == "mcpall"
+
+        # 18. spechatch_security_scan
+        sec_scan = _call_mcp_tool_json(server, "spechatch_security_scan", {})
+        assert sec_scan["project"] == "mcpall"
+
+        # 19. spechatch_test_run
+        test_res = _call_mcp_tool_json(server, "spechatch_test_run", {"remote": False})
+        assert "No test runners configured" in test_res["error"]
+
+    clear_engine_cache()
+    get_settings.cache_clear()

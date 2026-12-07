@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.61.2] - 2026-12-07
+
+### Bug Fixes
+
+- **HF-0007**: Declare MCP ToolAnnotations hints on all 19 tools and add full 19-tool test coverage ([HF-0007](specs/hotfixes/HF-0007-declare-mcp-toolannotations-hints-on-all-19-tools-and-add-fu.md))
+
 ## [0.61.1] - 2026-12-07
 
 ### Features
