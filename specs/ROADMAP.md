@@ -79,6 +79,7 @@
 | `000063` | [Universal Agent Compiler Phase D: Incubator Org Pack Registry (spechatch agents push / pull)](000063-universal-agent-compiler-phase-d-incubator-org-pack-registry/specification.md) | `done` | `E-0003` | `0.61.0` | 4/4 | 2026-12-06 12:53 |
 | `000064` | [Dedicated Deep-Dive Guide for the Universal Agent Rules and Skills Compiler (docs/universal-agent-compiler.md)](000064-dedicated-deep-dive-guide-for-the-universal-agent-rules-and/specification.md) | `done` | - | `0.61.1` | 3/3 | 2026-12-07 08:26 |
 | `000065` | [CLI for managing spechatch.project.yml (spechatch config)](000065-cli-for-managing-spechatch-project-yml-spechatch-config/specification.md) | `done` | - | `0.62.0` | 5/5 | 2026-12-07 11:36 |
+| `000066` | [End-to-end step-by-step walkthrough guide](000066-end-to-end-step-by-step-walkthrough-guide/specification.md) | `done` | - | `0.62.1` | 5/5 | 2026-12-07 11:57 |
 
 ## Bugfixes
 

@@ -163,3 +163,40 @@ def test_universal_agent_compiler_guide_covers_all_adapters_and_config_fields() 
     assert missing_fields == [], (
         f"AgentCompilerConfig fields missing from docs/universal-agent-compiler.md: {missing_fields}"
     )
+
+
+def test_step_by_step_guide_exists_and_covers_lifecycle() -> None:
+    guide_path = REPO_ROOT / "docs/step-by-step-guide.md"
+    assert guide_path.is_file(), "docs/step-by-step-guide.md must exist"
+    guide = guide_path.read_text(encoding="utf-8")
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "docs/step-by-step-guide.md" in readme
+
+    required_snippets = (
+        "spechatch completion zsh --install",
+        "spechatch completion bash --install",
+        "spechatch completion powershell --install",
+        "spechatch create blueprint",
+        ".spechatch/templates/blueprint.md",
+        "spechatch init --scan",
+        "spechatch constitute --scan",
+        "spechatch config set",
+        "spechatch agents list",
+        "spechatch agents sync",
+        "spechatch mcp",
+        "spechatch new spec",
+        "spechatch clarify",
+        "spechatch inspect",
+        "spechatch step",
+        "spechatch verify",
+        "spechatch security audit",
+        "spechatch test run",
+        "spechatch version bump",
+        "spechatch roadmap sync",
+        "spechatch changelog",
+        "spechatch serve --auth",
+    )
+    missing = [snippet for snippet in required_snippets if snippet not in guide]
+    assert missing == [], (
+        f"Key lifecycle snippets missing from docs/step-by-step-guide.md: {missing}"
+    )

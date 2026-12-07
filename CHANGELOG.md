@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.62.1] - 2026-12-07
+
+### Features
+
+- **000066**: End-to-end step-by-step walkthrough guide ([000066](specs/000066-end-to-end-step-by-step-walkthrough-guide/specification.md))
+
 ## [0.62.0] - 2026-12-07
 
 ### Features
