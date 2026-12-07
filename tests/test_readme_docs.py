@@ -200,3 +200,33 @@ def test_step_by_step_guide_exists_and_covers_lifecycle() -> None:
     assert missing == [], (
         f"Key lifecycle snippets missing from docs/step-by-step-guide.md: {missing}"
     )
+
+
+def test_cloud_deployment_guide_exists_and_covers_recipes() -> None:
+    guide_path = REPO_ROOT / "docs/cloud-deployment-guide.md"
+    assert guide_path.is_file(), "docs/cloud-deployment-guide.md must exist"
+    guide = guide_path.read_text(encoding="utf-8")
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "docs/cloud-deployment-guide.md" in readme
+
+    for img in (
+        "docs/images/cloud-run-deploy-healthcheck.png",
+        "docs/images/cloud-run-ping-json.png",
+    ):
+        assert (REPO_ROOT / img).is_file(), f"Missing cloud deployment screenshot: {img}"
+
+    required_snippets = (
+        "spechatch incubator init",
+        "gcloud secrets create",
+        "gcloud run deploy",
+        "SPECHATCH_AUTH_ENABLED=true",
+        "spechatch healthcheck",
+        "spechatch ping --json",
+        "Cloudflare Containers",
+        "Fly.io",
+        "Can't locate revision",
+    )
+    missing = [snippet for snippet in required_snippets if snippet not in guide]
+    assert missing == [], (
+        f"Key cloud deployment snippets missing from docs/cloud-deployment-guide.md: {missing}"
+    )

@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.63.1] - 2026-12-07
+
+### Features
+
+- **000068**: Cloud Run and Docker Incubator deployment guide ([000068](specs/000068-cloud-run-and-docker-incubator-deployment-guide/specification.md))
+
 ## [0.63.0] - 2026-12-07
 
 ### Features

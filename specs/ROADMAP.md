@@ -81,6 +81,7 @@
 | `000065` | [CLI for managing spechatch.project.yml (spechatch config)](000065-cli-for-managing-spechatch-project-yml-spechatch-config/specification.md) | `done` | - | `0.62.0` | 5/5 | 2026-12-07 11:36 |
 | `000066` | [End-to-end step-by-step walkthrough guide](000066-end-to-end-step-by-step-walkthrough-guide/specification.md) | `done` | - | `0.62.1` | 5/5 | 2026-12-07 11:57 |
 | `000067` | [Support chained multi-spec IDs on spec CLI commands](000067-support-chained-multi-spec-ids-on-spec-cli-commands/specification.md) | `done` | - | `0.63.0` | 5/5 | 2026-12-07 13:06 |
+| `000068` | [Cloud Run and Docker Incubator deployment guide](000068-cloud-run-and-docker-incubator-deployment-guide/specification.md) | `done` | - | `0.63.1` | 6/6 | 2026-12-07 14:10 |
 
 ## Bugfixes
 

@@ -14,14 +14,14 @@
   <a href="https://github.com/ctasca/spechatch/blob/main/specs/ROADMAP.md"><strong>Live Roadmap</strong></a>
 </p>
 
-![Version](https://img.shields.io/badge/version-0.63.0-6366f1)
+![Version](https://img.shields.io/badge/version-0.63.1-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
-![Tests](https://img.shields.io/badge/tests-294%20passed-22c55e)
+![Tests](https://img.shields.io/badge/tests-295%20passed-22c55e)
 [![MCP](https://img.shields.io/badge/MCP-19%20tools-0891b2)](https://modelcontextprotocol.io/)
 [![M8ven Score](https://m8ven.ai/badge/mcp/ctasca-spechatch-7tf9zw?v=14dc1e2451ad357b10ad9c3318a7361d)](https://m8ven.ai/mcp/ctasca-spechatch-7tf9zw?s=readme)
-![Specs](https://img.shields.io/badge/specs-92%20verified-10b981)
+![Specs](https://img.shields.io/badge/specs-93%20verified-10b981)
 [![Code style: ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Type checked: mypy](https://img.shields.io/badge/type--checked-mypy-blue?logo=python&logoColor=white)](https://mypy-lang.org/)
 
@@ -93,6 +93,7 @@ Prefer a step-by-step walkthrough with screenshots over the full reference below
 | **[AI Agents & Native MCP](https://github.com/ctasca/spechatch/blob/main/docs/ai-agents-and-mcp.md)** | Browse & sync the 31-pack catalog across Antigravity, Cursor, Claude Code, Codex & Copilot, build custom packs, and wire up the 19-tool MCP server. |
 | **[Universal Agent Compiler](https://github.com/ctasca/spechatch/blob/main/docs/universal-agent-compiler.md)** | Deep dive into the opt-in "USB-C for AI agent rules & skills" compiler: Canonical IR, 9-IDE compilation matrix, zero-clutter `gitignore_targets`, `agents import`, drift guard, and Incubator Org Pack Registry (`push`/`pull`). |
 | **[Incubator Server Setup](https://github.com/ctasca/spechatch/blob/main/docs/incubator-setup.md)** | Deploy the multi-project FastAPI Incubator (Neon PostgreSQL, MySQL/MariaDB, SQLite, or Docker), bootstrap RBAC, manage users/keys/projects via CLI, and ingest test health. |
+| **[Cloud Deployment Guide (Cloud Run / Cloudflare / Fly.io)](https://github.com/ctasca/spechatch/blob/main/docs/cloud-deployment-guide.md)** | Verified step-by-step guide for deploying the stateless Incubator container to Google Cloud Run + Neon (with Secret Manager, scale-to-zero, and troubleshooting), plus Cloudflare Containers and Fly.io recipes. |
 | **[Webhooks & Notifications](https://github.com/ctasca/spechatch/blob/main/docs/webhooks-and-notifications.md)** | Stream HMAC-SHA256 signed lifecycle, regression, and version-bump alerts to Slack, Discord, Microsoft Teams, or custom JSON/Markdown templates. |
 | **[Complete CLI Reference](https://github.com/ctasca/spechatch/blob/main/docs/cli-reference.md)** | Exhaustive reference of all 34 CLI commands, every nested subcommand, flag, option, example, file, and exit code (generated from `spechatch man`). |
 

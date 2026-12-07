@@ -2,7 +2,7 @@
 
 The **Incubator** is an optional, stateless FastAPI + SQLModel + Alembic server that coordinates multiple developers, repositories, and AI agents around one authoritative database (**Neon PostgreSQL**, **MySQL 8+ / MariaDB 10.6+**, or **SQLite**).
 
-> **Other guides:** [Methodology & Philosophy](./methodology-and-philosophy.md) · [Getting Started](./getting-started.md) · [AI Agents & Native MCP](./ai-agents-and-mcp.md) · [Webhooks & Notifications](./webhooks-and-notifications.md) · [CLI Reference](./cli-reference.md)
+> **Other guides:** [Cloud Deployment Guide (Cloud Run / Cloudflare / Fly.io)](./cloud-deployment-guide.md) · [Complete Step-by-Step Guide](./step-by-step-guide.md) · [Methodology & Philosophy](./methodology-and-philosophy.md) · [Getting Started](./getting-started.md) · [AI Agents & Native MCP](./ai-agents-and-mcp.md) · [Webhooks & Notifications](./webhooks-and-notifications.md) · [CLI Reference](./cli-reference.md)
 
 ---
 
