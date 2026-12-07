@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.61.3] - 2026-12-07
+
+### Bug Fixes
+
+- **HF-0008**: Add --auth flag to spechatch serve ([HF-0008](specs/hotfixes/HF-0008-add-auth-flag-to-spechatch-serve.md))
+
 ## [0.61.2] - 2026-12-07
 
 ### Bug Fixes

@@ -1250,16 +1250,25 @@ _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 
 
 def _cmd_serve(args: argparse.Namespace) -> int:
+    auth_flag = bool(getattr(args, "auth", False))
+    allow_insecure = bool(getattr(args, "allow_insecure_open_mode", False))
+    if auth_flag and allow_insecure:
+        print(
+            "Error: --auth and --allow-insecure-open-mode cannot be used together.",
+            file=sys.stderr,
+        )
+        return 1
+
+    if auth_flag:
+        os.environ["SPECHATCH_AUTH_ENABLED"] = "true"
+        get_settings.cache_clear()
+
     settings = get_settings()
-    if (
-        not settings.auth_enabled
-        and args.host not in _LOOPBACK_HOSTS
-        and not getattr(args, "allow_insecure_open_mode", False)
-    ):
+    if not settings.auth_enabled and args.host not in _LOOPBACK_HOSTS and not allow_insecure:
         print(
             f"Error: Refusing to bind '{args.host}' with SPECHATCH_AUTH_ENABLED=false "
-            "(unauthenticated superuser open mode). Set SPECHATCH_AUTH_ENABLED=true or "
-            "pass --allow-insecure-open-mode explicitly.",
+            "(unauthenticated superuser open mode). Pass --auth (or set "
+            "SPECHATCH_AUTH_ENABLED=true) or pass --allow-insecure-open-mode explicitly.",
             file=sys.stderr,
         )
         return 1
@@ -4958,6 +4967,11 @@ def build_parser() -> argparse.ArgumentParser:
     serve_parser.add_argument("--host", default="127.0.0.1", help="Bind host (default 127.0.0.1).")
     serve_parser.add_argument("--port", type=int, default=8787, help="Bind port (default 8787).")
     serve_parser.add_argument("--reload", action="store_true", help="Enable auto-reload for dev.")
+    serve_parser.add_argument(
+        "--auth",
+        action="store_true",
+        help="Enable Bearer API-key authentication and RBAC (sets SPECHATCH_AUTH_ENABLED=true).",
+    )
     serve_parser.add_argument(
         "--allow-insecure-open-mode",
         action="store_true",

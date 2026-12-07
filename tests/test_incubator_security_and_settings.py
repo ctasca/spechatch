@@ -45,7 +45,83 @@ def test_serve_blocks_non_loopback_open_mode(
 
     rc = run_cli(["serve", "--host", "0.0.0.0", "--port", "8787"])
     assert rc == 1
-    assert "Refusing to bind '0.0.0.0'" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "Refusing to bind '0.0.0.0'" in err
+    assert "--auth" in err
+    get_settings.cache_clear()
+
+
+def test_serve_auth_flag_enables_auth_and_allows_non_loopback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import os
+    import sys
+    import types
+
+    calls: list[dict[str, object]] = []
+    fake_uvicorn = types.ModuleType("uvicorn")
+
+    def _fake_run(*args: object, **kwargs: object) -> None:
+        calls.append({"args": args, "kwargs": kwargs, "auth_enabled": get_settings().auth_enabled})
+
+    fake_uvicorn.run = _fake_run  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "uvicorn", fake_uvicorn)
+
+    # AC-1: Loopback with SPECHATCH_AUTH_ENABLED=false -> --auth enables auth
+    monkeypatch.setenv("SPECHATCH_AUTH_ENABLED", "false")
+    get_settings.cache_clear()
+    rc = run_cli(["serve", "--auth"])
+    assert rc == 0
+    assert os.environ.get("SPECHATCH_AUTH_ENABLED") == "true"
+    assert get_settings().auth_enabled is True
+    assert len(calls) == 1
+    assert calls[0]["auth_enabled"] is True
+    assert calls[0]["kwargs"] == {
+        "factory": True,
+        "host": "127.0.0.1",
+        "port": 8787,
+        "reload": False,
+    }
+
+    # AC-2: Non-loopback bind with --auth succeeds without --allow-insecure-open-mode
+    monkeypatch.setenv("SPECHATCH_AUTH_ENABLED", "false")
+    get_settings.cache_clear()
+    rc2 = run_cli(["serve", "--auth", "--host", "0.0.0.0", "--port", "9000"])
+    assert rc2 == 0
+    assert get_settings().auth_enabled is True
+    assert len(calls) == 2
+    assert calls[1]["auth_enabled"] is True
+    assert calls[1]["kwargs"] == {
+        "factory": True,
+        "host": "0.0.0.0",
+        "port": 9000,
+        "reload": False,
+    }
+    get_settings.cache_clear()
+
+
+def test_serve_auth_and_allow_insecure_open_mode_conflict(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import sys
+    import types
+
+    called = False
+    fake_uvicorn = types.ModuleType("uvicorn")
+
+    def _fake_run(*args: object, **kwargs: object) -> None:
+        nonlocal called
+        called = True
+
+    fake_uvicorn.run = _fake_run  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "uvicorn", fake_uvicorn)
+    monkeypatch.setenv("SPECHATCH_AUTH_ENABLED", "false")
+    get_settings.cache_clear()
+
+    rc = run_cli(["serve", "--auth", "--allow-insecure-open-mode"])
+    assert rc == 1
+    assert called is False
+    assert "cannot be used together" in capsys.readouterr().err
     get_settings.cache_clear()
 
 

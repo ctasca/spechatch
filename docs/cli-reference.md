@@ -1927,10 +1927,10 @@ spechatch security scan --scanner pip-audit --json
 
 ## `spechatch serve`
 
-Start the stateless FastAPI + SQLModel Incubator server (requires the optional [incubator] extra). Runs Alembic migrations automatically on startup against PostgreSQL/Neon, MySQL/MariaDB, or local SQLite. Refuses non-loopback binding in open mode (SPECHATCH_AUTH_ENABLED=false) unless --allow-insecure-open-mode is set.
+Start the stateless FastAPI + SQLModel Incubator server (requires the optional [incubator] extra). Runs Alembic migrations automatically on startup against PostgreSQL/Neon, MySQL/MariaDB, or local SQLite. Pass --auth to enforce Bearer API-key authentication and RBAC (equivalent to SPECHATCH_AUTH_ENABLED=true). Refuses non-loopback binding in open mode (SPECHATCH_AUTH_ENABLED=false) unless --allow-insecure-open-mode is set.
 
 ```bash
-spechatch serve [--host HOST] [--port PORT] [--reload] [--allow-insecure-open-mode]
+spechatch serve [--host HOST] [--port PORT] [--reload] [--auth] [--allow-insecure-open-mode]
 ```
 
 | Argument / Option | Description |
@@ -1938,16 +1938,17 @@ spechatch serve [--host HOST] [--port PORT] [--reload] [--allow-insecure-open-mo
 | `--host` `HOST` | Bind host (default 127.0.0.1). |
 | `--port` `PORT` | Bind port (default 8787). |
 | `--reload` | Enable auto-reload for dev. |
+| `--auth` | Enable Bearer API-key authentication and RBAC (sets SPECHATCH_AUTH_ENABLED=true). |
 | `--allow-insecure-open-mode` | Explicitly allow binding a non-loopback host with SPECHATCH_AUTH_ENABLED=false. |
 
 **Examples:**
 
 ```bash
 # Start the authenticated Incubator server on 127.0.0.1:8787.
-SPECHATCH_AUTH_ENABLED=true spechatch serve
+spechatch serve --auth
 
 # Bind on all interfaces for Docker or shared network access with auth enforced.
-SPECHATCH_AUTH_ENABLED=true spechatch serve --host 0.0.0.0 --port 8787
+spechatch serve --auth --host 0.0.0.0 --port 8787
 ```
 
 **Exit Codes:** `0` Server shut down cleanly. · `1` Missing [incubator] extra, insecure non-loopback bind refused, or startup error.

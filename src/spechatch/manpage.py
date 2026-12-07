@@ -884,16 +884,18 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
         description=(
             "Start the stateless FastAPI + SQLModel Incubator server (requires the optional "
             "[incubator] extra). Runs Alembic migrations automatically on startup against "
-            "PostgreSQL/Neon, MySQL/MariaDB, or local SQLite. Refuses non-loopback binding in "
-            "open mode (SPECHATCH_AUTH_ENABLED=false) unless --allow-insecure-open-mode is set."
+            "PostgreSQL/Neon, MySQL/MariaDB, or local SQLite. Pass --auth to enforce Bearer "
+            "API-key authentication and RBAC (equivalent to SPECHATCH_AUTH_ENABLED=true). "
+            "Refuses non-loopback binding in open mode (SPECHATCH_AUTH_ENABLED=false) unless "
+            "--allow-insecure-open-mode is set."
         ),
         examples=(
             (
-                "SPECHATCH_AUTH_ENABLED=true spechatch serve",
+                "spechatch serve --auth",
                 "Start the authenticated Incubator server on 127.0.0.1:8787.",
             ),
             (
-                "SPECHATCH_AUTH_ENABLED=true spechatch serve --host 0.0.0.0 --port 8787",
+                "spechatch serve --auth --host 0.0.0.0 --port 8787",
                 "Bind on all interfaces for Docker or shared network access with auth enforced.",
             ),
         ),
