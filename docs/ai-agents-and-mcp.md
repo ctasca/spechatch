@@ -220,6 +220,8 @@ In practice, your AI agent now executes the entire SDD loop end-to-end — verif
 
 *Think of it as USB-C for AI agent rules & skills — write once, compile deterministically to every IDE.*
 
+> **Full Deep-Dive Guide:** See **[Universal Agent Rules & Skills Compiler](./universal-agent-compiler.md)** for the architecture pipeline diagram, canonical frontmatter reference, complete 9-IDE compilation matrix, committed vs. zero-clutter `gitignore_targets: true` modes, brownfield import, Incubator Org Pack Registry RBAC, and security gate troubleshooting.
+
 When you want a single canonical authoring directory (`.spechatch/agents/{rules,skills}`) compiled across up to **9 IDE targets** (`antigravity`, `cursor`, `claude`, `codex`, `copilot`, `windsurf`, `cline`, `roo`, `continue`), opt in via `agents.compiler` in `spechatch.project.yml`:
 
 ```yaml

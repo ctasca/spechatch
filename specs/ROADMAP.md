@@ -77,6 +77,7 @@
 | `000061` | [Universal Agent Compiler Phase B: Windsurf/Cline/Roo/Continue Adapters, Drift Check, and Local-Compile Mode](000061-universal-agent-compiler-phase-b-windsurf-cline-roo-continue/specification.md) | `done` | `E-0003` | `0.59.0` | 4/4 | 2026-12-06 11:49 |
 | `000062` | [Universal Agent Compiler Phase C: Brownfield Rule & Skill Importer (spechatch agents import)](000062-universal-agent-compiler-phase-c-brownfield-rule-skill-impor/specification.md) | `done` | `E-0003` | `0.60.0` | 3/3 | 2026-12-06 12:34 |
 | `000063` | [Universal Agent Compiler Phase D: Incubator Org Pack Registry (spechatch agents push / pull)](000063-universal-agent-compiler-phase-d-incubator-org-pack-registry/specification.md) | `done` | `E-0003` | `0.61.0` | 4/4 | 2026-12-06 12:53 |
+| `000064` | [Dedicated Deep-Dive Guide for the Universal Agent Rules and Skills Compiler (docs/universal-agent-compiler.md)](000064-dedicated-deep-dive-guide-for-the-universal-agent-rules-and/specification.md) | `done` | - | `0.61.1` | 3/3 | 2026-12-07 08:26 |
 
 ## Bugfixes
 

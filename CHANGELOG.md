@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.61.1] - 2026-12-07
+
+### Features
+
+- **000064**: Dedicated Deep-Dive Guide for the Universal Agent Rules and Skills Compiler (docs/universal-agent-compiler.md) ([000064](specs/000064-dedicated-deep-dive-guide-for-the-universal-agent-rules-and/specification.md))
+
 ## [0.61.0] - 2026-12-06
 
 ### Features

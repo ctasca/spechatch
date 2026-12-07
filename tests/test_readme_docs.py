@@ -83,6 +83,7 @@ def test_docs_guides_and_images_integrity() -> None:
         "docs/getting-started.md",
         "docs/project-config-reference.md",
         "docs/ai-agents-and-mcp.md",
+        "docs/universal-agent-compiler.md",
         "docs/incubator-setup.md",
         "docs/webhooks-and-notifications.md",
         "docs/cli-reference.md",
@@ -130,6 +131,7 @@ def test_project_config_reference_covers_all_schema_fields() -> None:
         cfg_mod.HooksConfig,
         cfg_mod.HookCommand,
         cfg_mod.AgentsConfig,
+        cfg_mod.AgentCompilerConfig,
         cfg_mod.CommandsConfig,
         cfg_mod.CommandEntrypointConfig,
         cfg_mod.CommandTargetConfig,
@@ -146,3 +148,18 @@ def test_project_config_reference_covers_all_schema_fields() -> None:
 
     for lang_keyword in ("pytest", "vitest", "React", "phpunit", "cargo nextest", "--runner"):
         assert lang_keyword in doc, f"Missing multi-language runner example '{lang_keyword}'"
+
+
+def test_universal_agent_compiler_guide_covers_all_adapters_and_config_fields() -> None:
+    from spechatch.agent_compiler import ADAPTER_REGISTRY
+
+    doc = (REPO_ROOT / "docs/universal-agent-compiler.md").read_text(encoding="utf-8")
+    missing_adapters = [t for t in sorted(ADAPTER_REGISTRY.keys()) if f"`{t}`" not in doc]
+    assert missing_adapters == [], (
+        f"Compiler targets missing from docs/universal-agent-compiler.md: {missing_adapters}"
+    )
+
+    missing_fields = [name for name in cfg_mod.AgentCompilerConfig.model_fields if name not in doc]
+    assert missing_fields == [], (
+        f"AgentCompilerConfig fields missing from docs/universal-agent-compiler.md: {missing_fields}"
+    )
