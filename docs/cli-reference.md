@@ -20,7 +20,7 @@ spechatch [--version] [--config PATH] [--lang LOCALE] <command> [options]
 
 ## Commands Index
 
-- **Local SDD Commands:** [`agents`](#spechatch-agents) · [`changelog`](#spechatch-changelog) · [`ci`](#spechatch-ci) · [`clarify`](#spechatch-clarify) · [`completion`](#spechatch-completion) · [`constitute`](#spechatch-constitute) · [`create`](#spechatch-create) · [`doctor`](#spechatch-doctor) · [`init`](#spechatch-init) · [`inspect`](#spechatch-inspect) · [`install-hooks`](#spechatch-install-hooks) · [`man`](#spechatch-man) · [`mcp`](#spechatch-mcp) · [`new`](#spechatch-new) · [`promote`](#spechatch-promote) · [`resolve`](#spechatch-resolve) · [`roadmap`](#spechatch-roadmap) · [`rules`](#spechatch-rules) · [`secret`](#spechatch-secret) · [`security`](#spechatch-security) · [`skills`](#spechatch-skills) · [`step`](#spechatch-step) · [`test`](#spechatch-test) · [`verify`](#spechatch-verify) · [`version`](#spechatch-version)
+- **Local SDD Commands:** [`agents`](#spechatch-agents) · [`changelog`](#spechatch-changelog) · [`ci`](#spechatch-ci) · [`clarify`](#spechatch-clarify) · [`completion`](#spechatch-completion) · [`config`](#spechatch-config) · [`constitute`](#spechatch-constitute) · [`create`](#spechatch-create) · [`doctor`](#spechatch-doctor) · [`init`](#spechatch-init) · [`inspect`](#spechatch-inspect) · [`install-hooks`](#spechatch-install-hooks) · [`man`](#spechatch-man) · [`mcp`](#spechatch-mcp) · [`new`](#spechatch-new) · [`promote`](#spechatch-promote) · [`resolve`](#spechatch-resolve) · [`roadmap`](#spechatch-roadmap) · [`rules`](#spechatch-rules) · [`secret`](#spechatch-secret) · [`security`](#spechatch-security) · [`skills`](#spechatch-skills) · [`step`](#spechatch-step) · [`test`](#spechatch-test) · [`verify`](#spechatch-verify) · [`version`](#spechatch-version)
 - **Incubator & Team Commands (optional):** [`admin`](#spechatch-admin) · [`approve`](#spechatch-approve) · [`bootstrap`](#spechatch-bootstrap) · [`claim`](#spechatch-claim) · [`context`](#spechatch-context) · [`epic`](#spechatch-epic) · [`healthcheck`](#spechatch-healthcheck) · [`incubator`](#spechatch-incubator) · [`ping`](#spechatch-ping) · [`revise`](#spechatch-revise) · [`serve`](#spechatch-serve) · [`sync`](#spechatch-sync) · [`webhook`](#spechatch-webhook)
 
 ---
@@ -618,6 +618,145 @@ spechatch completion fish --install
 **Exit Codes:** `0` Completion script printed or installed successfully. · `1` Unsupported shell or filesystem write error during --install.
 
 **See also:** [`spechatch man`](#spechatch-man), [`spechatch create`](#spechatch-create)
+
+---
+
+## `spechatch config`
+
+Inspect, validate, and edit spechatch.project.yml safely from the CLI without hand-editing YAML. Supports dot-path queries (show, get, path), schema-validated mutations (set, add, remove, unset) with --dry-run and --json, and strict unknown-key detection (validate).
+
+```bash
+spechatch config <add|get|path|remove|set|show|unset|validate>
+```
+
+### `spechatch config add`
+
+Idempotently append unique values to a list-typed key in spechatch.project.yml.
+
+```bash
+spechatch config add <key> <values...> [--dry-run] [--json]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `key` | List-typed dot-path key (e.g. agents.targets). |
+| `values` | One or more values to append. |
+| `--dry-run` | Validate without writing to disk. |
+| `--json` | Emit JSON output. |
+
+### `spechatch config get`
+
+Read a single dot-path value from spechatch.project.yml.
+
+```bash
+spechatch config get <key> [--json]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `key` | Dot-path key (e.g. locale, agents.compiler.enabled). |
+| `--json` | Emit JSON output. |
+
+### `spechatch config path`
+
+Print the resolved path to spechatch.project.yml.
+
+```bash
+spechatch config path
+```
+
+### `spechatch config remove`
+
+Remove values from a list-typed key in spechatch.project.yml.
+
+```bash
+spechatch config remove <key> <values...> [--dry-run] [--json]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `key` | List-typed dot-path key (e.g. agents.targets). |
+| `values` | One or more values to remove. |
+| `--dry-run` | Validate without writing to disk. |
+| `--json` | Emit JSON output. |
+
+### `spechatch config set`
+
+Validate and set a dot-path key in spechatch.project.yml.
+
+```bash
+spechatch config set <key> <value> [--dry-run] [--json]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `key` | Dot-path key (e.g. agents.compiler.enabled, mode). |
+| `value` | New value (YAML/JSON coercion applied by schema type). |
+| `--dry-run` | Validate without writing to disk. |
+| `--json` | Emit JSON output. |
+
+### `spechatch config show`
+
+Display the validated spechatch.project.yml configuration (or a subtree).
+
+```bash
+spechatch config show [--section PATH] [--json]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `--section` `PATH` | Optional dot-path subtree to display (e.g. agents.compiler, tests). |
+| `--json` | Emit JSON output. |
+
+### `spechatch config unset`
+
+Remove a dynamic map entry or reset an optional field to its schema default.
+
+```bash
+spechatch config unset <key> [--dry-run] [--json]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `key` | Dot-path key (e.g. tests.runners.pytest, secret_prefix). |
+| `--dry-run` | Validate without writing to disk. |
+| `--json` | Emit JSON output. |
+
+### `spechatch config validate`
+
+Validate spechatch.project.yml against the ProjectConfig schema and flag unknown keys.
+
+```bash
+spechatch config validate [--json]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `--json` | Emit JSON output. |
+
+**Examples:**
+
+```bash
+# Display only the agents.compiler configuration subtree as YAML.
+spechatch config show --section agents.compiler
+
+# Enable the Universal Agent Compiler and validate spechatch.project.yml before writing.
+spechatch config set agents.compiler.enabled true
+
+# Idempotently append new IDE targets to agents.targets.
+spechatch config add agents.targets windsurf cline
+
+# Validate spechatch.project.yml against ProjectConfig and flag any unknown/typo keys.
+spechatch config validate
+```
+
+**Relevant Files:**
+
+- `spechatch.project.yml` — Project configuration manifest (override via --config or SPECHATCH_CONFIG).
+
+**Exit Codes:** `0` Command succeeded. · `1` Configuration error, validation failure, or runtime error.
+
+**See also:** [`spechatch init`](#spechatch-init), [`spechatch doctor`](#spechatch-doctor), [`spechatch secret`](#spechatch-secret)
 
 ---
 

@@ -57,6 +57,15 @@ from spechatch.config import (
     load_project_config,
     render_project_config_yaml,
 )
+from spechatch.config_ops import (
+    ConfigMutationResult,
+    add_config_list_values,
+    get_config_value,
+    remove_config_list_values,
+    set_config_value,
+    unset_config_value,
+    validate_config_file,
+)
 from spechatch.constitution import ConstitutionError, render_constitution_markdown
 from spechatch.doctor import run_doctor
 from spechatch.hooks import (
@@ -1246,6 +1255,156 @@ def _cmd_bootstrap(args: argparse.Namespace, cwd: Path, *, global_env: Path | No
     return 0
 
 
+def _print_config_mutation(result: ConfigMutationResult, *, as_json: bool) -> None:
+    if as_json:
+        print(
+            json.dumps(
+                {
+                    "path": str(result.path),
+                    "key": result.key,
+                    "previous": result.previous,
+                    "current": result.current,
+                    "changed": result.changed,
+                    "dry_run": result.dry_run,
+                },
+                indent=2,
+            )
+        )
+        return
+    prefix = "[dry-run] " if result.dry_run else ""
+    if not result.changed:
+        print(f"{prefix}{result.key}: unchanged ({result.current!r})")
+    else:
+        print(f"{prefix}{result.key}: {result.previous!r} -> {result.current!r}")
+
+
+def _cmd_config(args: argparse.Namespace, cwd: Path) -> int:
+    import yaml
+
+    cfg_path = _resolve_config_path(getattr(args, "config", None), cwd)
+    sub = getattr(args, "config_command", None)
+    as_json = bool(getattr(args, "json", False))
+
+    if sub == "path":
+        print(str(cfg_path))
+        return 0
+
+    if sub == "validate":
+        res = validate_config_file(cfg_path)
+        if as_json:
+            print(
+                json.dumps(
+                    {
+                        "path": str(res.path),
+                        "valid": res.valid,
+                        "project": res.project,
+                        "errors": res.errors,
+                        "unknown_keys": res.unknown_keys,
+                    },
+                    indent=2,
+                )
+            )
+        elif res.valid:
+            print(f"OK: {res.path} is valid (project={res.project}).")
+        else:
+            for key in res.unknown_keys:
+                print(f"Error: unknown configuration key '{key}' in {res.path}", file=sys.stderr)
+            for err in res.errors:
+                print(f"Error: {err}", file=sys.stderr)
+        return 0 if res.valid else 1
+
+    try:
+        if sub == "show":
+            cfg = load_project_config(cfg_path)
+            section = getattr(args, "section", None)
+            if section:
+                value: Any = get_config_value(cfg, section)
+            else:
+                value = cfg.model_dump(mode="json", by_alias=True, exclude_none=True)
+            if as_json:
+                print(json.dumps(value, indent=2))
+            elif section:
+                if isinstance(value, (dict, list)):
+                    print(yaml.safe_dump(value, sort_keys=False, default_flow_style=False).rstrip())
+                else:
+                    print(
+                        "true"
+                        if value is True
+                        else "false"
+                        if value is False
+                        else "null"
+                        if value is None
+                        else str(value)
+                    )
+            else:
+                print(render_project_config_yaml(cfg).rstrip())
+            return 0
+
+        if sub == "get":
+            cfg = load_project_config(cfg_path)
+            val = get_config_value(cfg, args.key)
+            if as_json:
+                print(json.dumps(val, indent=2))
+            elif isinstance(val, bool):
+                print("true" if val else "false")
+            elif val is None:
+                print("null")
+            elif isinstance(val, (dict, list)):
+                print(yaml.safe_dump(val, sort_keys=False, default_flow_style=False).rstrip())
+            else:
+                print(str(val))
+            return 0
+
+        if sub == "set":
+            res_mut = set_config_value(
+                cfg_path,
+                args.key,
+                args.value,
+                dry_run=bool(getattr(args, "dry_run", False)),
+            )
+            _print_config_mutation(res_mut, as_json=as_json)
+            return 0
+
+        if sub == "add":
+            res_mut = add_config_list_values(
+                cfg_path,
+                args.key,
+                list(args.values),
+                dry_run=bool(getattr(args, "dry_run", False)),
+            )
+            _print_config_mutation(res_mut, as_json=as_json)
+            return 0
+
+        if sub == "remove":
+            res_mut = remove_config_list_values(
+                cfg_path,
+                args.key,
+                list(args.values),
+                dry_run=bool(getattr(args, "dry_run", False)),
+            )
+            _print_config_mutation(res_mut, as_json=as_json)
+            return 0
+
+        if sub == "unset":
+            res_mut = unset_config_value(
+                cfg_path,
+                args.key,
+                dry_run=bool(getattr(args, "dry_run", False)),
+            )
+            _print_config_mutation(res_mut, as_json=as_json)
+            return 0
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    print(
+        "Error: specify a subcommand after 'spechatch config' "
+        "(show, get, set, add, remove, unset, validate, path).",
+        file=sys.stderr,
+    )
+    return 1
+
+
 _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 
 
@@ -2228,6 +2387,7 @@ LOCAL_COMMANDS: frozenset[str] = frozenset(
         "ci",
         "clarify",
         "completion",
+        "config",
         "constitute",
         "create",
         "doctor",
@@ -4960,6 +5120,84 @@ def build_parser() -> argparse.ArgumentParser:
         help="Seed incubator counters and ledger rows from existing specs on disk.",
     )
 
+    config_parser = subparsers.add_parser(
+        "config",
+        help="Inspect, validate, and edit spechatch.project.yml safely from the CLI.",
+    )
+    config_sub = config_parser.add_subparsers(dest="config_command")
+
+    cfg_show = config_sub.add_parser(
+        "show",
+        help="Display the validated spechatch.project.yml configuration (or a subtree).",
+    )
+    cfg_show.add_argument(
+        "--section",
+        default=None,
+        metavar="PATH",
+        help="Optional dot-path subtree to display (e.g. agents.compiler, tests).",
+    )
+    cfg_show.add_argument("--json", action="store_true", help="Emit JSON output.")
+
+    cfg_get = config_sub.add_parser(
+        "get",
+        help="Read a single dot-path value from spechatch.project.yml.",
+    )
+    cfg_get.add_argument("key", help="Dot-path key (e.g. locale, agents.compiler.enabled).")
+    cfg_get.add_argument("--json", action="store_true", help="Emit JSON output.")
+
+    cfg_set = config_sub.add_parser(
+        "set",
+        help="Validate and set a dot-path key in spechatch.project.yml.",
+    )
+    cfg_set.add_argument("key", help="Dot-path key (e.g. agents.compiler.enabled, mode).")
+    cfg_set.add_argument("value", help="New value (YAML/JSON coercion applied by schema type).")
+    cfg_set.add_argument("--dry-run", action="store_true", help="Validate without writing to disk.")
+    cfg_set.add_argument("--json", action="store_true", help="Emit JSON output.")
+
+    cfg_add = config_sub.add_parser(
+        "add",
+        help="Idempotently append unique values to a list-typed key in spechatch.project.yml.",
+    )
+    cfg_add.add_argument("key", help="List-typed dot-path key (e.g. agents.targets).")
+    cfg_add.add_argument("values", nargs="+", help="One or more values to append.")
+    cfg_add.add_argument("--dry-run", action="store_true", help="Validate without writing to disk.")
+    cfg_add.add_argument("--json", action="store_true", help="Emit JSON output.")
+
+    cfg_remove = config_sub.add_parser(
+        "remove",
+        help="Remove values from a list-typed key in spechatch.project.yml.",
+    )
+    cfg_remove.add_argument("key", help="List-typed dot-path key (e.g. agents.targets).")
+    cfg_remove.add_argument("values", nargs="+", help="One or more values to remove.")
+    cfg_remove.add_argument(
+        "--dry-run", action="store_true", help="Validate without writing to disk."
+    )
+    cfg_remove.add_argument("--json", action="store_true", help="Emit JSON output.")
+
+    cfg_unset = config_sub.add_parser(
+        "unset",
+        help="Remove a dynamic map entry or reset an optional field to its schema default.",
+    )
+    cfg_unset.add_argument(
+        "key",
+        help="Dot-path key (e.g. tests.runners.pytest, secret_prefix).",
+    )
+    cfg_unset.add_argument(
+        "--dry-run", action="store_true", help="Validate without writing to disk."
+    )
+    cfg_unset.add_argument("--json", action="store_true", help="Emit JSON output.")
+
+    cfg_validate = config_sub.add_parser(
+        "validate",
+        help="Validate spechatch.project.yml against the ProjectConfig schema and flag unknown keys.",
+    )
+    cfg_validate.add_argument("--json", action="store_true", help="Emit JSON output.")
+
+    config_sub.add_parser(
+        "path",
+        help="Print the resolved path to spechatch.project.yml.",
+    )
+
     serve_parser = subparsers.add_parser(
         "serve",
         help="Start the FastAPI spechatch incubator server.",
@@ -5414,6 +5652,8 @@ def run_cli(
         return _cmd_resolve(args, work_dir, global_env=global_env)
     if args.command == "bootstrap":
         return _cmd_bootstrap(args, work_dir, global_env=global_env)
+    if args.command == "config":
+        return _cmd_config(args, work_dir)
     if args.command == "serve":
         return _cmd_serve(args)
     if args.command == "admin":

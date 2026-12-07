@@ -219,3 +219,22 @@ def test_man_markdown_full_single_output_and_unknown_command(
     # Unknown command fails cleanly
     assert run_cli(["man", "nonexistent-cmd", "--markdown"], cwd=tmp_path) == 1
     assert "Unknown command" in capsys.readouterr().err
+
+
+def test_command_manpage_strips_python314_ansi_usage_codes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Python 3.14 argparse emits ANSI color escapes in format_usage() on TTYs; roff must strip them."""
+    from spechatch.manpage import render_command_manpage
+
+    parser = build_parser()
+    colored_usage = (
+        "\x1b[1;34musage: \x1b[0m\x1b[1;35mspechatch\x1b[0m serve "
+        "[\x1b[32m-h\x1b[0m] [\x1b[36m--auth\x1b[0m]\n"
+    )
+    monkeypatch.setattr(argparse.ArgumentParser, "format_usage", lambda _self: colored_usage)
+
+    roff = render_command_manpage(parser, "serve", version="0.62.0")
+    assert "\x1b[" not in roff
+    assert "usage:" not in roff.lower()
+    assert r".B spechatch serve [\-h] [\-\-auth]" in roff

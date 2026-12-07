@@ -14,14 +14,14 @@
   <a href="https://github.com/ctasca/spechatch/blob/main/specs/ROADMAP.md"><strong>Live Roadmap</strong></a>
 </p>
 
-![Version](https://img.shields.io/badge/version-0.61.3-6366f1)
+![Version](https://img.shields.io/badge/version-0.62.0-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
-![Tests](https://img.shields.io/badge/tests-280%20passed-22c55e)
+![Tests](https://img.shields.io/badge/tests-288%20passed-22c55e)
 [![MCP](https://img.shields.io/badge/MCP-19%20tools-0891b2)](https://modelcontextprotocol.io/)
 [![M8ven Score](https://m8ven.ai/badge/mcp/ctasca-spechatch-7tf9zw?v=14dc1e2451ad357b10ad9c3318a7361d)](https://m8ven.ai/mcp/ctasca-spechatch-7tf9zw?s=readme)
-![Specs](https://img.shields.io/badge/specs-89%20verified-10b981)
+![Specs](https://img.shields.io/badge/specs-90%20verified-10b981)
 [![Code style: ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Type checked: mypy](https://img.shields.io/badge/type--checked-mypy-blue?logo=python&logoColor=white)](https://mypy-lang.org/)
 
@@ -705,6 +705,17 @@ DB-direct operator bootstrap and break-glass recovery commands against `SPECHATC
 
 #### `spechatch bootstrap`
 Idempotently seed the incubator server's counters (`highest + 1`) and ledger rows from existing local `specs/` on disk.
+
+#### `spechatch config`
+Inspect, validate, and edit `spechatch.project.yml` safely from the CLI with full Pydantic schema and unknown-key validation before writing:
+
+- `spechatch config show [--section PATH] [--json]` — Display the validated configuration (or a dot-path subtree like `agents.compiler`) as YAML or JSON.
+- `spechatch config get <key> [--json]` — Read a single dot-path value (plain scalar output for shell scripts).
+- `spechatch config set <key> <value> [--dry-run] [--json]` — Coerce and validate a dot-path value, reject typo/unknown keys, and write atomically.
+- `spechatch config add <key> <value...> [--dry-run]` / `remove <key> <value...>` — Idempotently append or remove items on list-typed keys (e.g. `agents.targets`, `agents.skills`, `tests.required`).
+- `spechatch config unset <key> [--dry-run]` — Remove a dynamic map entry (e.g. `tests.runners.pytest`) or reset an optional field (e.g. `secret_prefix`) to its default.
+- `spechatch config validate [--json]` — Validate `spechatch.project.yml` and report schema errors or unknown/typo keys.
+- `spechatch config path` — Print the resolved path to `spechatch.project.yml`.
 
 #### `spechatch healthcheck` / `spechatch ping`
 Check Incubator server availability, version, auth mode, and live database latency (`SELECT 1` via `GET /api/spechatch/v1/health`) — or pass `--db` to ping `SPECHATCH_DATABASE_URL` directly without a running server (useful for waking scale-to-zero Neon databases).

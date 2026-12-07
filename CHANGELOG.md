@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.62.0] - 2026-12-07
+
+### Features
+
+- **000065**: CLI for managing spechatch.project.yml (spechatch config) ([000065](specs/000065-cli-for-managing-spechatch-project-yml-spechatch-config/specification.md))
+
 ## [0.61.3] - 2026-12-07
 
 ### Bug Fixes

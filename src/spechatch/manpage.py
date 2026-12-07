@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 import shutil
 import subprocess
 import sys
@@ -362,6 +363,40 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
             ),
         ),
         see_also=("man", "create"),
+    ),
+    "config": CommandDoc(
+        description=(
+            "Inspect, validate, and edit spechatch.project.yml safely from the CLI without "
+            "hand-editing YAML. Supports dot-path queries (show, get, path), schema-validated "
+            "mutations (set, add, remove, unset) with --dry-run and --json, and strict "
+            "unknown-key detection (validate)."
+        ),
+        examples=(
+            (
+                "spechatch config show --section agents.compiler",
+                "Display only the agents.compiler configuration subtree as YAML.",
+            ),
+            (
+                "spechatch config set agents.compiler.enabled true",
+                "Enable the Universal Agent Compiler and validate spechatch.project.yml before writing.",
+            ),
+            (
+                "spechatch config add agents.targets windsurf cline",
+                "Idempotently append new IDE targets to agents.targets.",
+            ),
+            (
+                "spechatch config validate",
+                "Validate spechatch.project.yml against ProjectConfig and flag any unknown/typo keys.",
+            ),
+        ),
+        exit_codes=_STD_EXIT_CODES,
+        files=(
+            (
+                "spechatch.project.yml",
+                "Project configuration manifest (override via --config or SPECHATCH_CONFIG).",
+            ),
+        ),
+        see_also=("init", "doctor", "secret"),
     ),
     "constitute": CommandDoc(
         description=(
@@ -1379,7 +1414,8 @@ def render_command_manpage(
     date_str = (today or date.today()).isoformat()
     title_upper = f"SPECHATCH-{command.upper()}"
 
-    usage_line = cmd_parser.format_usage().strip()
+    usage_line = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", cmd_parser.format_usage())
+    usage_line = " ".join(usage_line.split())
     if usage_line.lower().startswith("usage:"):
         usage_line = usage_line[6:].strip()
 
