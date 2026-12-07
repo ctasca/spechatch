@@ -268,20 +268,32 @@ def inspect_specs(
     cwd: Path,
     *,
     spec_id: str | None = None,
+    spec_ids: list[str] | None = None,
     kind: str | None = None,
     active_only: bool = False,
     strict: bool = False,
     locale: str | None = None,
 ) -> InspectReport:
-    """Inspect one or all specifications against their configured templates."""
+    """Inspect one, several, or all specifications against their configured templates."""
     effective_locale = normalize_locale(locale if locale is not None else config.locale)
     specs, _ = discover_specs(config, cwd)
 
-    if spec_id is not None:
-        matched = [s for s in specs if s.id == spec_id]
-        if not matched:
-            raise InspectError(f"Spec '{spec_id}' not found under {config.paths.specs_dir}.")
-        selected = matched
+    requested_ids: list[str] = []
+    if spec_ids:
+        requested_ids.extend(spec_ids)
+    elif spec_id is not None:
+        requested_ids.append(spec_id)
+
+    if requested_ids:
+        by_id = {s.id: s for s in specs}
+        missing = [sid for sid in requested_ids if sid not in by_id]
+        if missing:
+            if len(missing) == 1:
+                raise InspectError(f"Spec '{missing[0]}' not found under {config.paths.specs_dir}.")
+            raise InspectError(
+                f"Specs not found under {config.paths.specs_dir}: {', '.join(missing)}."
+            )
+        selected = [by_id[sid] for sid in requested_ids]
     else:
         selected = specs
         if kind is not None:

@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.63.0] - 2026-12-07
+
+### Features
+
+- **000067**: Support chained multi-spec IDs on spec CLI commands ([000067](specs/000067-support-chained-multi-spec-ids-on-spec-cli-commands/specification.md))
+
 ## [0.62.1] - 2026-12-07
 
 ### Features

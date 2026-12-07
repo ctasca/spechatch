@@ -80,6 +80,7 @@
 | `000064` | [Dedicated Deep-Dive Guide for the Universal Agent Rules and Skills Compiler (docs/universal-agent-compiler.md)](000064-dedicated-deep-dive-guide-for-the-universal-agent-rules-and/specification.md) | `done` | - | `0.61.1` | 3/3 | 2026-12-07 08:26 |
 | `000065` | [CLI for managing spechatch.project.yml (spechatch config)](000065-cli-for-managing-spechatch-project-yml-spechatch-config/specification.md) | `done` | - | `0.62.0` | 5/5 | 2026-12-07 11:36 |
 | `000066` | [End-to-end step-by-step walkthrough guide](000066-end-to-end-step-by-step-walkthrough-guide/specification.md) | `done` | - | `0.62.1` | 5/5 | 2026-12-07 11:57 |
+| `000067` | [Support chained multi-spec IDs on spec CLI commands](000067-support-chained-multi-spec-ids-on-spec-cli-commands/specification.md) | `done` | - | `0.63.0` | 5/5 | 2026-12-07 13:06 |
 
 ## Bugfixes
 

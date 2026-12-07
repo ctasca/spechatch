@@ -1124,6 +1124,22 @@ def _cmd_create(args: argparse.Namespace, cwd: Path, *, global_env: Path | None 
     return 0
 
 
+def _expand_spec_ids(raw_ids: list[str] | str | None) -> list[str]:
+    """Expand space- and comma-separated spec IDs, deduplicating while preserving order."""
+    if raw_ids is None:
+        return []
+    items = [raw_ids] if isinstance(raw_ids, str) else list(raw_ids)
+    expanded: list[str] = []
+    seen: set[str] = set()
+    for item in items:
+        for part in item.split(","):
+            sid = part.strip()
+            if sid and sid not in seen:
+                seen.add(sid)
+                expanded.append(sid)
+    return expanded
+
+
 def _cmd_step(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
     config_path = _resolve_config_path(args.config, cwd)
     try:
@@ -1132,34 +1148,49 @@ def _cmd_step(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = 
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
-    specs, _ = discover_specs(config, cwd)
-    matched = next((s for s in specs if s.id == args.spec_id), None)
-    if matched is None:
-        print(f"Error: Spec '{args.spec_id}' not found.", file=sys.stderr)
+    spec_ids = _expand_spec_ids(args.spec_id)
+    if not spec_ids:
+        print("Error: Provide at least one spec ID.", file=sys.stderr)
         return 1
+
+    specs, _ = discover_specs(config, cwd)
+    by_id = {s.id: s for s in specs}
 
     settings = load_settings(cwd=cwd, global_env=global_env)
     use_remote, is_auto = _resolve_cli_remote(args, settings)
-    if use_remote:
-        client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
-        try:
-            client.upsert_roadmap(
-                config.project,
-                spec=matched,
-                constitution_hash=compute_constitution_hash(config, cwd),
-            )
-        except IncubatorClientError as exc:
-            if is_auto:
-                print(f"Warning: auto-sync skipped ({exc}).", file=sys.stderr)
-            else:
-                print(f"Error: {exc}", file=sys.stderr)
-                return 1
-
-    print(
-        f"{matched.id} ({matched.kind}, status={matched.status}): "
-        f"{matched.tasks_done}/{matched.tasks_total} tasks complete"
+    client = (
+        IncubatorClient.from_project(config, cwd=cwd, global_env=global_env) if use_remote else None
     )
-    return 0
+    const_hash = compute_constitution_hash(config, cwd) if use_remote else None
+
+    rc = 0
+    for sid in spec_ids:
+        matched = by_id.get(sid)
+        if matched is None:
+            print(f"Error: Spec '{sid}' not found.", file=sys.stderr)
+            rc = 1
+            continue
+
+        if client is not None:
+            try:
+                client.upsert_roadmap(
+                    config.project,
+                    spec=matched,
+                    constitution_hash=const_hash,
+                )
+            except IncubatorClientError as exc:
+                if is_auto:
+                    print(f"Warning: auto-sync skipped ({exc}).", file=sys.stderr)
+                else:
+                    print(f"Error: {exc}", file=sys.stderr)
+                    rc = 1
+                    continue
+
+        print(
+            f"{matched.id} ({matched.kind}, status={matched.status}): "
+            f"{matched.tasks_done}/{matched.tasks_total} tasks complete"
+        )
+    return rc
 
 
 def _cmd_install_hooks(args: argparse.Namespace, cwd: Path) -> int:
@@ -1695,30 +1726,39 @@ def _cmd_approve(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
-    specs, _ = discover_specs(config, cwd)
-    matched = next((s for s in specs if s.id == args.spec_id), None)
-    content_hash = matched.content_hash if matched else None
-    const_hash = compute_constitution_hash(config, cwd)
-
-    client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
-    try:
-        res = client.approve_spec(
-            config.project,
-            args.spec_id,
-            phase=args.phase,
-            content_hash=content_hash,
-            constitution_hash=const_hash,
-            comment=args.comment,
-        )
-    except IncubatorClientError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
+    spec_ids = _expand_spec_ids(args.spec_id)
+    if not spec_ids:
+        print("Error: Provide at least one spec ID.", file=sys.stderr)
         return 1
 
-    print(
-        f"Approved {res['spec_id']} phase '{res['phase']}' "
-        f"by {res['actor_username']} ({res['actor_type']})"
-    )
-    return 0
+    specs, _ = discover_specs(config, cwd)
+    by_id = {s.id: s for s in specs}
+    const_hash = compute_constitution_hash(config, cwd)
+    client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+
+    rc = 0
+    for sid in spec_ids:
+        matched = by_id.get(sid)
+        content_hash = matched.content_hash if matched else None
+        try:
+            res = client.approve_spec(
+                config.project,
+                sid,
+                phase=args.phase,
+                content_hash=content_hash,
+                constitution_hash=const_hash,
+                comment=args.comment,
+            )
+        except IncubatorClientError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            rc = 1
+            continue
+
+        print(
+            f"Approved {res['spec_id']} phase '{res['phase']}' "
+            f"by {res['actor_username']} ({res['actor_type']})"
+        )
+    return rc
 
 
 def _cmd_revise(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
@@ -1767,26 +1807,33 @@ def _cmd_claim(args: argparse.Namespace, cwd: Path, *, global_env: Path | None =
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
-    client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
-    try:
-        if args.release:
-            res = client.release_claim(config.project, args.spec_id)
-            print(f"Released lease on {res['spec_id']}")
-        else:
-            res = client.claim_spec(
-                config.project,
-                args.spec_id,
-                ttl_seconds=args.ttl,
-                force=args.force,
-            )
-            print(
-                f"Claimed {res['spec_id']} as {res['claimed_by']} "
-                f"(expires {res['lease_expires_at']})"
-            )
-    except IncubatorClientError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
+    spec_ids = _expand_spec_ids(args.spec_id)
+    if not spec_ids:
+        print("Error: Provide at least one spec ID.", file=sys.stderr)
         return 1
-    return 0
+
+    client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+    rc = 0
+    for sid in spec_ids:
+        try:
+            if args.release:
+                res = client.release_claim(config.project, sid)
+                print(f"Released lease on {res['spec_id']}")
+            else:
+                res = client.claim_spec(
+                    config.project,
+                    sid,
+                    ttl_seconds=args.ttl,
+                    force=args.force,
+                )
+                print(
+                    f"Claimed {res['spec_id']} as {res['claimed_by']} "
+                    f"(expires {res['lease_expires_at']})"
+                )
+        except IncubatorClientError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            rc = 1
+    return rc
 
 
 def _cmd_epic(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
@@ -3198,6 +3245,18 @@ def _cmd_clarify(
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
+    spec_ids = _expand_spec_ids(args.spec_id)
+    if not spec_ids:
+        print("Error: Provide at least one spec ID.", file=sys.stderr)
+        return 1
+
+    if len(spec_ids) > 1 and (args.interactive or args.answers):
+        print(
+            "Error: --interactive and --answer can only be used with a single spec ID.",
+            file=sys.stderr,
+        )
+        return 1
+
     answers: dict[int, str] = {}
     if args.answers:
         try:
@@ -3206,37 +3265,51 @@ def _cmd_clarify(
             print(f"Error: {exc}", file=sys.stderr)
             return 1
 
-    try:
-        if args.interactive:
-            initial = audit_spec_clarity(config, cwd, args.spec_id)
-            if initial.markers:
-                print(
-                    f"Resolving {len(initial.markers)} clarification marker(s) in {initial.spec_id}:"
+    reports: list[Any] = []
+    any_error = False
+    any_transitioned = False
+    transitioned_ids: list[str] = []
+
+    for sid in spec_ids:
+        try:
+            if args.interactive:
+                initial = audit_spec_clarity(config, cwd, sid)
+                if initial.markers:
+                    print(
+                        f"Resolving {len(initial.markers)} clarification marker(s) in {initial.spec_id}:"
+                    )
+                    for marker in initial.markers:
+                        if marker.index in answers:
+                            continue
+                        ans = input(
+                            f"  [{marker.index}] {marker.question} ({marker.file}:{marker.line}): "
+                        ).strip()
+                        if ans:
+                            answers[marker.index] = ans
+
+            if answers or args.mark_clarified:
+                report = apply_clarifications(
+                    config,
+                    cwd,
+                    sid,
+                    answers=answers,
+                    mark_clarified=bool(args.mark_clarified),
                 )
-                for marker in initial.markers:
-                    if marker.index in answers:
-                        continue
-                    ans = input(
-                        f"  [{marker.index}] {marker.question} ({marker.file}:{marker.line}): "
-                    ).strip()
-                    if ans:
-                        answers[marker.index] = ans
+            else:
+                report = audit_spec_clarity(config, cwd, sid)
+        except ClarifyError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            any_error = True
+            if len(spec_ids) == 1:
+                return 1
+            continue
 
-        if answers or args.mark_clarified:
-            report = apply_clarifications(
-                config,
-                cwd,
-                args.spec_id,
-                answers=answers,
-                mark_clarified=bool(args.mark_clarified),
-            )
-        else:
-            report = audit_spec_clarity(config, cwd, args.spec_id)
-    except ClarifyError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
-        return 1
+        reports.append(report)
+        if report.transitioned_to_clarified:
+            any_transitioned = True
+            transitioned_ids.append(report.spec_id)
 
-    if report.transitioned_to_clarified:
+    if any_transitioned:
         effective_locale = _resolve_active_locale(
             args, cwd, project_locale=config.locale, global_env=global_env
         )
@@ -3247,9 +3320,11 @@ def _cmd_clarify(
             try:
                 client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
                 specs, _ = discover_specs(config, cwd)
-                target_spec = next((s for s in specs if s.id == report.spec_id), None)
-                if target_spec is not None:
-                    client.upsert_roadmap(config.project, spec=target_spec)
+                by_id = {s.id: s for s in specs}
+                for tid in transitioned_ids:
+                    target_spec = by_id.get(tid)
+                    if target_spec is not None:
+                        client.upsert_roadmap(config.project, spec=target_spec)
             except IncubatorClientError as exc:
                 if is_auto:
                     print(f"Warning: Auto-sync skipped: {exc}", file=sys.stderr)
@@ -3257,31 +3332,47 @@ def _cmd_clarify(
                     print(f"Error: {exc}", file=sys.stderr)
                     return 1
 
+    all_ready = (not any_error) and all(r.ready_for_clarified for r in reports)
     if args.as_json:
-        print(json.dumps(report.model_dump(mode="json"), indent=2))
-        return 0 if report.ready_for_clarified else 1
+        if len(spec_ids) == 1 and reports:
+            print(json.dumps(reports[0].model_dump(mode="json"), indent=2))
+        else:
+            print(
+                json.dumps(
+                    {
+                        "count": len(reports),
+                        "passed": all_ready,
+                        "specs": [r.model_dump(mode="json") for r in reports],
+                    },
+                    indent=2,
+                )
+            )
+        return 0 if all_ready else 1
 
-    status_badge = "READY" if report.ready_for_clarified else "NEEDS CLARIFICATION"
-    print(f"[{status_badge}] {report.spec_id} ({report.status}) — {report.title}")
-    if report.resolved_count:
-        print(f"Resolved {report.resolved_count} clarification marker(s).")
-    if report.transitioned_to_clarified:
-        print(f"Transitioned {report.spec_id} to status: clarified and synced roadmap.")
-    if report.markers:
-        print("\nOpen Clarification Markers:")
-        for m in report.markers:
-            print(f"  [{m.index}] {m.file}:{m.line} — {m.question}")
-    if report.findings:
-        non_marker = [f for f in report.findings if f.code != "needs_clarification"]
-        if non_marker:
-            print("\nFindings:")
-            for f in non_marker:
-                loc = f"{f.file}:{f.line}" if f.line else f.file
-                print(f"  [{f.severity.upper()}] {f.code} ({loc}): {f.message}")
-    elif not report.markers:
-        print("No ambiguities or missing clarify dimensions found.")
+    for idx, report in enumerate(reports):
+        if idx > 0:
+            print("")
+        status_badge = "READY" if report.ready_for_clarified else "NEEDS CLARIFICATION"
+        print(f"[{status_badge}] {report.spec_id} ({report.status}) — {report.title}")
+        if report.resolved_count:
+            print(f"Resolved {report.resolved_count} clarification marker(s).")
+        if report.transitioned_to_clarified:
+            print(f"Transitioned {report.spec_id} to status: clarified and synced roadmap.")
+        if report.markers:
+            print("\nOpen Clarification Markers:")
+            for m in report.markers:
+                print(f"  [{m.index}] {m.file}:{m.line} — {m.question}")
+        if report.findings:
+            non_marker = [f for f in report.findings if f.code != "needs_clarification"]
+            if non_marker:
+                print("\nFindings:")
+                for f in non_marker:
+                    loc = f"{f.file}:{f.line}" if f.line else f.file
+                    print(f"  [{f.severity.upper()}] {f.code} ({loc}): {f.message}")
+        elif not report.markers:
+            print("No ambiguities or missing clarify dimensions found.")
 
-    return 0 if report.ready_for_clarified else 1
+    return 0 if all_ready else 1
 
 
 def _cmd_inspect(
@@ -3302,11 +3393,12 @@ def _cmd_inspect(
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
+    spec_ids = _expand_spec_ids(getattr(args, "spec_id", None))
     try:
         report = inspect_specs(
             config,
             cwd,
-            spec_id=getattr(args, "spec_id", None),
+            spec_ids=spec_ids or None,
             kind=getattr(args, "kind", None),
             active_only=bool(getattr(args, "active_only", False)),
             strict=bool(getattr(args, "strict", False)),
@@ -4459,7 +4551,12 @@ def build_parser() -> argparse.ArgumentParser:
         "step",
         help="Report tasks.md progress for a spec and optionally sync to the incubator.",
     )
-    step_parser.add_argument("spec_id", help="Spec ID to inspect/sync.")
+    step_parser.add_argument(
+        "spec_id",
+        nargs="+",
+        metavar="SPEC_ID",
+        help="One or more spec IDs to inspect/sync (space- or comma-separated).",
+    )
     step_sync_group = step_parser.add_mutually_exclusive_group()
     step_sync_group.add_argument(
         "--remote",
@@ -4643,8 +4740,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     clarify_parser.add_argument(
         "spec_id",
+        nargs="+",
         metavar="SPEC_ID",
-        help="Target specification ID (e.g. 000052, BUG-0001).",
+        help="One or more target specification IDs (space- or comma-separated, e.g. 000052 BUG-0001).",
     )
     clarify_parser.add_argument(
         "--interactive",
@@ -4688,9 +4786,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     inspect_parser.add_argument(
         "spec_id",
-        nargs="?",
-        default=None,
-        help="Optional single spec ID to inspect (e.g. 000055, BUG-0008). Inspects all when omitted.",
+        nargs="*",
+        default=[],
+        metavar="SPEC_ID",
+        help="Optional spec ID(s) to inspect (space- or comma-separated). Inspects all when omitted.",
     )
     inspect_parser.add_argument(
         "--kind",
@@ -5270,7 +5369,12 @@ def build_parser() -> argparse.ArgumentParser:
         "approve",
         help="Record a human checkpoint approval for a spec phase on the incubator.",
     )
-    approve_parser.add_argument("spec_id", help="Spec ID to approve.")
+    approve_parser.add_argument(
+        "spec_id",
+        nargs="+",
+        metavar="SPEC_ID",
+        help="One or more spec IDs to approve (space- or comma-separated).",
+    )
     approve_parser.add_argument(
         "--phase",
         required=True,
@@ -5302,7 +5406,12 @@ def build_parser() -> argparse.ArgumentParser:
         "claim",
         help="Acquire, renew, or release a soft advisory TTL lease on a spec.",
     )
-    claim_parser.add_argument("spec_id", help="Spec ID to claim or release.")
+    claim_parser.add_argument(
+        "spec_id",
+        nargs="+",
+        metavar="SPEC_ID",
+        help="One or more spec IDs to claim or release (space- or comma-separated).",
+    )
     claim_parser.add_argument(
         "--ttl", type=int, default=1800, help="Lease TTL in seconds (default 1800)."
     )

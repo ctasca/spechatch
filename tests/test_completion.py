@@ -131,3 +131,30 @@ def test_powershell_completion_script_and_install_prints_profile_snippet(
     out = capsys.readouterr().out
     assert "$PROFILE" in out
     assert str(installed) in out
+
+
+def test_completion_chains_spec_ids_for_multi_spec_commands() -> None:
+    """AC-6 (000067): chained spec commands repeat spec ID completion unless typing '-'."""
+    parser = build_parser()
+    zsh_script = render_completion_script(parser, "zsh")
+    bash_script = render_completion_script(parser, "bash")
+    ps_script = render_completion_script(parser, "powershell")
+
+    # In zsh, multi-spec commands use '*:spec_id:_spechatch_spec_ids' while single-spec keep '1:spec_id:...'
+    for cmd in ("step", "clarify", "inspect", "claim", "approve"):
+        cmd_idx = zsh_script.index(f"                {cmd})")
+        next_break = zsh_script.index("                    ;;", cmd_idx)
+        block = zsh_script[cmd_idx:next_break]
+        assert "'*:spec_id:_spechatch_spec_ids'" in block, f"zsh {cmd} should chain spec IDs"
+
+    for single_cmd in ("promote", "revise"):
+        cmd_idx = zsh_script.index(f"                {single_cmd})")
+        next_break = zsh_script.index("                    ;;", cmd_idx)
+        block = zsh_script[cmd_idx:next_break]
+        assert "'1:spec_id:_spechatch_spec_ids'" in block
+
+    # In bash, multi-spec commands check $cur == -* for flags vs _spechatch_spec_ids otherwise
+    assert 'if [[ "$cur" == -* ]]; then' in bash_script
+
+    # In PowerShell, multi-spec commands suggest spec IDs unless word starts with '-'
+    assert "if ($wordToComplete -like '-*')" in ps_script

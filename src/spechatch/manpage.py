@@ -971,13 +971,18 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
     ),
     "step": CommandDoc(
         description=(
-            "Inspect tasks.md checkbox progress (completed vs. total tasks) for a specific spec "
-            "ID and optionally push the updated progress counters to the Incubator with --remote."
+            "Inspect tasks.md checkbox progress (completed vs. total tasks) for one or more "
+            "chained spec IDs (space- or comma-separated) and optionally push the updated "
+            "progress counters to the Incubator with --remote."
         ),
         examples=(
             (
                 "spechatch step 000018",
                 "Display local tasks.md completion progress for spec 000018.",
+            ),
+            (
+                "spechatch step 000018 000019 BUG-0001",
+                "Report progress for multiple chained spec IDs in one pass.",
             ),
             (
                 "spechatch step 000018 --remote",

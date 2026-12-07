@@ -338,12 +338,12 @@ spechatch agents market install anthropics/skills pdf --sync
 Record an immutable human checkpoint approval for a specification phase (specify, clarify, plan, tasks, or implement) on the Incubator server. Approvals are cryptographically bound to the spec's current content_hash and constitution_hash, and require a human API key when SPECHATCH_AUTH_ENABLED=true.
 
 ```bash
-spechatch approve <spec_id> [--phase {specify|clarify|plan|tasks|implement}] [--comment COMMENT]
+spechatch approve <SPEC_ID...> [--phase {specify|clarify|plan|tasks|implement}] [--comment COMMENT]
 ```
 
 | Argument / Option | Description |
 | :--- | :--- |
-| `spec_id` | Spec ID to approve. |
+| `SPEC_ID` | One or more spec IDs to approve (space- or comma-separated). |
 | `--phase` `specify`/`clarify`/`plan`/`tasks`/`implement` | *(required)* SDD lifecycle phase being approved. |
 | `--comment` `COMMENT` | Optional reviewer note. |
 
@@ -508,12 +508,12 @@ spechatch ci summary --json
 Acquire, renew, or release a soft advisory TTL lease on a specification in the Incubator so parallel developers or AI agents do not pick up the same spec simultaneously. Expired leases release automatically.
 
 ```bash
-spechatch claim <spec_id> [--ttl TTL] [--force] [--release]
+spechatch claim <SPEC_ID...> [--ttl TTL] [--force] [--release]
 ```
 
 | Argument / Option | Description |
 | :--- | :--- |
-| `spec_id` | Spec ID to claim or release. |
+| `SPEC_ID` | One or more spec IDs to claim or release (space- or comma-separated). |
 | `--ttl` `TTL` | Lease TTL in seconds (default 1800). |
 | `--force` | Override an existing active lease. |
 | `--release` | Release the active lease on this spec. |
@@ -539,12 +539,12 @@ spechatch claim 000015 --release
 Audit a specification for ambiguities (SDD Clarify phase — eliminate the Ambiguity Tax): finds numbered [NEEDS CLARIFICATION] markers, TBD/TODO placeholders, missing or vague GIVEN/WHEN/THEN Acceptance Criteria, and missing Out of Scope sections. Supports interactive (--interactive) or scripted (--answer N=TEXT) resolution with a dated ## Clarifications Q&A log and gated transition to status: clarified (--mark-clarified).
 
 ```bash
-spechatch clarify <SPEC_ID> [--interactive] [--answer N=TEXT] [--mark-clarified] [--remote] [--local] [--json]
+spechatch clarify <SPEC_ID...> [--interactive] [--answer N=TEXT] [--mark-clarified] [--remote] [--local] [--json]
 ```
 
 | Argument / Option | Description |
 | :--- | :--- |
-| `SPEC_ID` | Target specification ID (e.g. 000052, BUG-0001). |
+| `SPEC_ID` | One or more target specification IDs (space- or comma-separated, e.g. 000052 BUG-0001). |
 | `--interactive` | Prompt interactively to resolve each [NEEDS CLARIFICATION] marker. |
 | `--answer` `N=TEXT` | Resolve marker #N non-interactively (repeatable, e.g. --answer 1='30m TTL'). |
 | `--mark-clarified` | Transition frontmatter status to 'clarified' and sync ROADMAP.md once 0 blocking ambiguities remain. |
@@ -1404,12 +1404,12 @@ spechatch init --project acme-api --lang it-IT
 Inspect one or all specifications for structural conformance against their configured templates (honoring custom overrides in paths.templates_dir first, then built-in localized templates). Verifies required sibling artifacts, frontmatter keys, H2 section headings (normalizing optional numbering), and unfilled template boilerplate.
 
 ```bash
-spechatch inspect [spec_id] [--kind KIND] [--active-only] [--strict] [--lang LANG] [--json]
+spechatch inspect [SPEC_ID] [--kind KIND] [--active-only] [--strict] [--lang LANG] [--json]
 ```
 
 | Argument / Option | Description |
 | :--- | :--- |
-| `spec_id` | Optional single spec ID to inspect (e.g. 000055, BUG-0008). Inspects all when omitted. |
+| `SPEC_ID` | Optional spec ID(s) to inspect (space- or comma-separated). Inspects all when omitted. |
 | `--kind` `KIND` | Filter inspection to a specific spec kind (e.g. spec, bugfix, hotfix, epic). |
 | `--active-only` | Skip terminal/closed specs (done, archived, rejected, deprecated). |
 | `--strict` | Treat warnings (such as unfilled template placeholders) as failures. |
@@ -2187,15 +2187,15 @@ spechatch skills sync --diff
 
 ## `spechatch step`
 
-Inspect tasks.md checkbox progress (completed vs. total tasks) for a specific spec ID and optionally push the updated progress counters to the Incubator with --remote.
+Inspect tasks.md checkbox progress (completed vs. total tasks) for one or more chained spec IDs (space- or comma-separated) and optionally push the updated progress counters to the Incubator with --remote.
 
 ```bash
-spechatch step <spec_id> [--remote] [--local]
+spechatch step <SPEC_ID...> [--remote] [--local]
 ```
 
 | Argument / Option | Description |
 | :--- | :--- |
-| `spec_id` | Spec ID to inspect/sync. |
+| `SPEC_ID` | One or more spec IDs to inspect/sync (space- or comma-separated). |
 | `--remote` | Upsert updated task counts to the incubator ledger. |
 | `--local` | Skip remote upsert even when SPECHATCH_INCUBATOR_AUTO_SYNC=true. |
 
@@ -2204,6 +2204,9 @@ spechatch step <spec_id> [--remote] [--local]
 ```bash
 # Display local tasks.md completion progress for spec 000018.
 spechatch step 000018
+
+# Report progress for multiple chained spec IDs in one pass.
+spechatch step 000018 000019 BUG-0001
 
 # Report progress and upsert tasks_done/tasks_total to the Incubator.
 spechatch step 000018 --remote

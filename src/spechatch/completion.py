@@ -56,6 +56,7 @@ class CommandSpec:
         "none"  # "none" | "command" | "kind" | "spec_id" | "epic_id" | "test" | "shell"
     )
     positional_choices: tuple[str, ...] = ()
+    positional_multi: bool = False
 
 
 @dataclass
@@ -145,6 +146,13 @@ def _extract_subcommands(
                     elif name in _SPEC_ID_COMMANDS:
                         pos_kind = "spec_id"
 
+                pos_multi = False
+                if pos_kind == "spec_id":
+                    for sub_action in sub._actions:
+                        if not sub_action.option_strings and sub_action.dest == "spec_id":
+                            pos_multi = sub_action.nargs in ("+", "*")
+                            break
+
                 specs.append(
                     CommandSpec(
                         name=name,
@@ -153,6 +161,7 @@ def _extract_subcommands(
                         subcommands=nested,
                         positional_kind=pos_kind,
                         positional_choices=pos_choices,
+                        positional_multi=pos_multi,
                     )
                 )
             return tuple(specs)
@@ -367,7 +376,10 @@ def _render_zsh(tree: _ParserTree) -> str:
                 shells_str = " ".join(cmd.positional_choices)
                 arg_specs.append(f"'1:shell:({shells_str})'")
             elif cmd.positional_kind == "spec_id":
-                arg_specs.append("'1:spec_id:_spechatch_spec_ids'")
+                if cmd.positional_multi:
+                    arg_specs.append("'*:spec_id:_spechatch_spec_ids'")
+                else:
+                    arg_specs.append("'1:spec_id:_spechatch_spec_ids'")
             elif cmd.positional_kind == "test":
                 arg_specs.append("'1:target:(run ingest)'")
 
@@ -784,9 +796,14 @@ def _render_powershell(tree: _ParserTree) -> str:
         if sub_names:
             lines.append(f"                $candidates = {_ps_string_array(sub_names + cmd_flags)}")
         elif cmd.positional_kind == "spec_id":
-            lines.append(
-                f"                $candidates = @(_Get-SpechatchSpecIds) + {_ps_string_array(cmd_flags)}"
-            )
+            if cmd.positional_multi:
+                lines.append(
+                    f"                if ($wordToComplete -like '-*') {{ $candidates = {_ps_string_array(cmd_flags)} }} else {{ $candidates = @(_Get-SpechatchSpecIds) }}"
+                )
+            else:
+                lines.append(
+                    f"                $candidates = @(_Get-SpechatchSpecIds) + {_ps_string_array(cmd_flags)}"
+                )
         elif cmd.positional_kind == "epic_id":
             lines.append(
                 f"                $candidates = @(_Get-SpechatchEpicIds) + {_ps_string_array(cmd_flags)}"
