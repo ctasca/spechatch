@@ -14,7 +14,7 @@
   <a href="https://github.com/ctasca/spechatch/blob/main/specs/ROADMAP.md"><strong>Live Roadmap</strong></a>
 </p>
 
-![Version](https://img.shields.io/badge/version-0.63.1-6366f1)
+![Version](https://img.shields.io/badge/version-0.63.2-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
@@ -45,6 +45,10 @@ spechatch new spec "Add OAuth Login"          # Allocate 000001 + specification.
 spechatch clarify 000001                      # Fail fast on [NEEDS CLARIFICATION] / TBD markers
 spechatch verify --staged                     # Catch spec-to-code drift before committing
 ```
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/ctasca/spechatch/main/media/clips/9-ide-compiler/clip1-9-ide-compiler.gif" alt="Write one canonical AI rule, compile deterministically to 9 AI IDEs, and catch drift with spechatch" width="820" />
+</p>
 
 Wire the **19-tool MCP server** into Cursor, Claude Code, Codex, Copilot, or Antigravity with a single command (`spechatch mcp`) — [see the AI Agents & MCP guide](https://github.com/ctasca/spechatch/blob/main/docs/ai-agents-and-mcp.md).
 

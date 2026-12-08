@@ -1,6 +1,6 @@
 [project]
 name = "spechatch"
-version = "0.63.1"
+version = "0.63.2"
 description = "Spec-Driven Development (SDD) CLI, Native MCP Server & Multi-Project Incubator Server for human + AI agent teams."
 readme = "README.md"
 license = "MIT"
