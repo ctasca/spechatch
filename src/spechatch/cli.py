@@ -67,6 +67,12 @@ from spechatch.config_ops import (
     validate_config_file,
 )
 from spechatch.constitution import ConstitutionError, render_constitution_markdown
+from spechatch.decisions import (
+    DecisionError,
+    add_decision_to_spec,
+    collect_decisions,
+    supersede_decision_in_specs,
+)
 from spechatch.doctor import run_doctor
 from spechatch.hooks import (
     HookError,
@@ -2162,6 +2168,85 @@ def _cmd_test(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = 
     return 1 if failed_count > 0 else 0
 
 
+def _cmd_decisions(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    _ = global_env
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    specs, _ = discover_specs(config, cwd)
+    sub = args.subcommand
+
+    if sub == "list":
+        try:
+            entries = collect_decisions(
+                specs,
+                status=args.status,
+                scope_file=args.file,
+                spec_id=args.spec,
+            )
+        except DecisionError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+        if args.as_json:
+            print(json.dumps([e.model_dump(mode="json") for e in entries], indent=2))
+            return 0
+
+        if not entries:
+            print("No matching decisions found.")
+            return 0
+
+        for entry in entries:
+            sup = f" -> superseded by {entry.superseded_by}" if entry.superseded_by else ""
+            print(f"{entry.id} [{entry.status}{sup}] (spec {entry.spec_id}: {entry.spec_title})")
+            print(f"  Choice:   {entry.choice}")
+            if entry.rejected:
+                print(f"  Rejected: {', '.join(entry.rejected)}")
+            print(f"  Reason:   {entry.reason}")
+            if entry.scope:
+                print(f"  Scope:    {', '.join(entry.scope)}")
+        return 0
+
+    if sub == "add":
+        try:
+            created = add_decision_to_spec(
+                specs,
+                spec_id=args.spec_id,
+                choice=args.choice,
+                reason=args.reason,
+                rejected=args.rejected or [],
+                scope=args.scope or [],
+                decision_id=args.decision_id,
+            )
+        except DecisionError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        print(f"Added decision {created.id} to spec {created.spec_id}: {created.choice}")
+        return 0
+
+    if sub == "supersede":
+        try:
+            updated = supersede_decision_in_specs(
+                specs,
+                decision_id=args.decision_id,
+                superseded_by=args.by,
+            )
+        except DecisionError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        print(
+            f"Superseded decision {updated.id} -> {updated.superseded_by} (spec {updated.spec_id})"
+        )
+        return 0
+
+    print("Error: missing subcommand (list, add, supersede).", file=sys.stderr)
+    return 1
+
+
 def _cmd_roadmap(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
     config_path = _resolve_config_path(args.config, cwd)
     try:
@@ -2478,6 +2563,7 @@ LOCAL_COMMANDS: frozenset[str] = frozenset(
         "config",
         "constitute",
         "create",
+        "decisions",
         "doctor",
         "init",
         "inspect",
@@ -5526,6 +5612,84 @@ def build_parser() -> argparse.ArgumentParser:
         help="Skip remote test ingest even when SPECHATCH_INCUBATOR_AUTO_SYNC=true.",
     )
 
+    decisions_parser = subparsers.add_parser(
+        "decisions",
+        help="Manage first-class architectural decision memory across specs.",
+    )
+    decisions_sub = decisions_parser.add_subparsers(dest="subcommand")
+
+    dec_list = decisions_sub.add_parser(
+        "list",
+        help="List architectural decisions across specs (defaults to active only).",
+    )
+    dec_list.add_argument(
+        "--status",
+        choices=("active", "superseded", "deprecated", "all"),
+        default="active",
+        help="Filter by decision status (default: active).",
+    )
+    dec_list.add_argument(
+        "--file",
+        default=None,
+        metavar="PATH",
+        help="Show decisions whose scope matches PATH (including project-wide decisions).",
+    )
+    dec_list.add_argument(
+        "--spec",
+        default=None,
+        metavar="SPEC_ID",
+        help="Filter decisions belonging to a specific spec ID.",
+    )
+    dec_list.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Output matching decisions as JSON.",
+    )
+
+    dec_add = decisions_sub.add_parser(
+        "add",
+        help="Record a new active architectural decision in a spec's YAML frontmatter.",
+    )
+    dec_add.add_argument("spec_id", metavar="SPEC_ID", help="Target spec ID (e.g. 000070).")
+    dec_add.add_argument("--choice", required=True, help="The architectural choice made.")
+    dec_add.add_argument(
+        "--reason", required=True, help="Why this choice was made over alternatives."
+    )
+    dec_add.add_argument(
+        "--rejected",
+        action="append",
+        default=None,
+        metavar="ALT",
+        help="Rejected alternative (repeatable).",
+    )
+    dec_add.add_argument(
+        "--scope",
+        action="append",
+        default=None,
+        metavar="GLOB",
+        help="Repo-relative path or glob governed by this decision (repeatable).",
+    )
+    dec_add.add_argument(
+        "--id",
+        dest="decision_id",
+        default=None,
+        metavar="DEC_ID",
+        help="Explicit decision ID (auto-allocates DEC-NNN when omitted).",
+    )
+
+    dec_sup = decisions_sub.add_parser(
+        "supersede",
+        help="Mark an existing decision as superseded by a newer decision ID.",
+    )
+    dec_sup.add_argument("decision_id", metavar="DEC_ID", help="Decision ID to supersede.")
+    dec_sup.add_argument(
+        "--by",
+        required=True,
+        metavar="NEW_DEC_ID",
+        help="Replacement decision ID.",
+    )
+
     roadmap_parser = subparsers.add_parser(
         "roadmap",
         help="Render or diff the deterministic roadmap file from specs on disk.",
@@ -5874,6 +6038,8 @@ def run_cli(
         return _cmd_sync(args, work_dir, global_env=global_env)
     if args.command == "test":
         return _cmd_test(args, work_dir, global_env=global_env)
+    if args.command == "decisions":
+        return _cmd_decisions(args, work_dir, global_env=global_env)
     if args.command == "roadmap":
         return _cmd_roadmap(args, work_dir, global_env=global_env)
     if args.command == "secret":

@@ -20,7 +20,7 @@ spechatch [--version] [--config PATH] [--lang LOCALE] <command> [options]
 
 ## Commands Index
 
-- **Local SDD Commands:** [`agents`](#spechatch-agents) · [`changelog`](#spechatch-changelog) · [`ci`](#spechatch-ci) · [`clarify`](#spechatch-clarify) · [`completion`](#spechatch-completion) · [`config`](#spechatch-config) · [`constitute`](#spechatch-constitute) · [`create`](#spechatch-create) · [`doctor`](#spechatch-doctor) · [`init`](#spechatch-init) · [`inspect`](#spechatch-inspect) · [`install-hooks`](#spechatch-install-hooks) · [`man`](#spechatch-man) · [`mcp`](#spechatch-mcp) · [`new`](#spechatch-new) · [`promote`](#spechatch-promote) · [`resolve`](#spechatch-resolve) · [`roadmap`](#spechatch-roadmap) · [`rules`](#spechatch-rules) · [`secret`](#spechatch-secret) · [`security`](#spechatch-security) · [`skills`](#spechatch-skills) · [`step`](#spechatch-step) · [`test`](#spechatch-test) · [`verify`](#spechatch-verify) · [`version`](#spechatch-version)
+- **Local SDD Commands:** [`agents`](#spechatch-agents) · [`changelog`](#spechatch-changelog) · [`ci`](#spechatch-ci) · [`clarify`](#spechatch-clarify) · [`completion`](#spechatch-completion) · [`config`](#spechatch-config) · [`constitute`](#spechatch-constitute) · [`create`](#spechatch-create) · [`decisions`](#spechatch-decisions) · [`doctor`](#spechatch-doctor) · [`init`](#spechatch-init) · [`inspect`](#spechatch-inspect) · [`install-hooks`](#spechatch-install-hooks) · [`man`](#spechatch-man) · [`mcp`](#spechatch-mcp) · [`new`](#spechatch-new) · [`promote`](#spechatch-promote) · [`resolve`](#spechatch-resolve) · [`roadmap`](#spechatch-roadmap) · [`rules`](#spechatch-rules) · [`secret`](#spechatch-secret) · [`security`](#spechatch-security) · [`skills`](#spechatch-skills) · [`step`](#spechatch-step) · [`test`](#spechatch-test) · [`verify`](#spechatch-verify) · [`version`](#spechatch-version)
 - **Incubator & Team Commands (optional):** [`admin`](#spechatch-admin) · [`approve`](#spechatch-approve) · [`bootstrap`](#spechatch-bootstrap) · [`claim`](#spechatch-claim) · [`context`](#spechatch-context) · [`epic`](#spechatch-epic) · [`healthcheck`](#spechatch-healthcheck) · [`incubator`](#spechatch-incubator) · [`ping`](#spechatch-ping) · [`revise`](#spechatch-revise) · [`serve`](#spechatch-serve) · [`sync`](#spechatch-sync) · [`webhook`](#spechatch-webhook)
 
 ---
@@ -906,6 +906,85 @@ spechatch create makefile --dir makefiles --local-only
 **Exit Codes:** `0` Command succeeded. · `1` Configuration error, validation failure, or runtime error.
 
 **See also:** [`spechatch init`](#spechatch-init), [`spechatch constitute`](#spechatch-constitute), [`spechatch new`](#spechatch-new)
+
+---
+
+## `spechatch decisions`
+
+Manage first-class architectural decision memory stored in spec YAML frontmatter ('decisions:'). Record why an approach was chosen, which alternatives were rejected, and which file globs it governs. Only 'active' decisions are surfaced automatically by 'spechatch_context' (MCP) so fresh AI agent sessions never revert deliberate engineering choices without polluting prompts with superseded history.
+
+```bash
+spechatch decisions <add|list|supersede>
+```
+
+### `spechatch decisions add`
+
+Record a new active architectural decision in a spec's YAML frontmatter.
+
+```bash
+spechatch decisions add <SPEC_ID> [--choice CHOICE] [--reason REASON] [--rejected ALT] [--scope GLOB] [--id DEC_ID]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `SPEC_ID` | Target spec ID (e.g. 000070). |
+| `--choice` `CHOICE` | *(required)* The architectural choice made. |
+| `--reason` `REASON` | *(required)* Why this choice was made over alternatives. |
+| `--rejected` `ALT` | Rejected alternative (repeatable). |
+| `--scope` `GLOB` | Repo-relative path or glob governed by this decision (repeatable). |
+| `--id` `DEC_ID` | Explicit decision ID (auto-allocates DEC-NNN when omitted). |
+
+### `spechatch decisions list`
+
+List architectural decisions across specs (defaults to active only).
+
+```bash
+spechatch decisions list [--status {active|superseded|deprecated|all}] [--file PATH] [--spec SPEC_ID] [--json]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `--status` `active`/`superseded`/`deprecated`/`all` | Filter by decision status (default: active). |
+| `--file` `PATH` | Show decisions whose scope matches PATH (including project-wide decisions). |
+| `--spec` `SPEC_ID` | Filter decisions belonging to a specific spec ID. |
+| `--json` | Output matching decisions as JSON. |
+
+### `spechatch decisions supersede`
+
+Mark an existing decision as superseded by a newer decision ID.
+
+```bash
+spechatch decisions supersede <DEC_ID> [--by NEW_DEC_ID]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `DEC_ID` | Decision ID to supersede. |
+| `--by` `NEW_DEC_ID` | *(required)* Replacement decision ID. |
+
+**Examples:**
+
+```bash
+# List all active architectural decisions across specs.
+spechatch decisions list
+
+# Show active decisions governing a specific file as JSON.
+spechatch decisions list --file src/payments/idempotency.py --json
+
+# Record a new active decision with an auto-allocated DEC-NNN ID.
+spechatch decisions add 000070 --choice "Use pydantic-settings" --rejected "Direct os.getenv()" --reason "Typed validation and test isolation" --scope "src/spechatch/**"
+
+# Mark DEC-001 as superseded by DEC-002 so fresh agent sessions stop obeying the obsolete choice.
+spechatch decisions supersede DEC-001 --by DEC-002
+```
+
+**Relevant Files:**
+
+- `specs/**/specification.md` — YAML frontmatter 'decisions:' list.
+
+**Exit Codes:** `0` Decision command succeeded. · `1` Unknown spec/decision ID, duplicate decision ID, or validation error.
+
+**See also:** [`spechatch context`](#spechatch-context), [`spechatch verify`](#spechatch-verify), [`spechatch roadmap`](#spechatch-roadmap)
 
 ---
 

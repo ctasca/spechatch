@@ -803,6 +803,39 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
         exit_codes=_STD_EXIT_CODES,
         see_also=("approve", "verify", "roadmap"),
     ),
+    "decisions": CommandDoc(
+        description=(
+            "Manage first-class architectural decision memory stored in spec YAML frontmatter "
+            "('decisions:'). Record why an approach was chosen, which alternatives were rejected, "
+            "and which file globs it governs. Only 'active' decisions are surfaced automatically "
+            "by 'spechatch_context' (MCP) so fresh AI agent sessions never revert deliberate "
+            "engineering choices without polluting prompts with superseded history."
+        ),
+        examples=(
+            (
+                "spechatch decisions list",
+                "List all active architectural decisions across specs.",
+            ),
+            (
+                "spechatch decisions list --file src/payments/idempotency.py --json",
+                "Show active decisions governing a specific file as JSON.",
+            ),
+            (
+                'spechatch decisions add 000070 --choice "Use pydantic-settings" --rejected "Direct os.getenv()" --reason "Typed validation and test isolation" --scope "src/spechatch/**"',
+                "Record a new active decision with an auto-allocated DEC-NNN ID.",
+            ),
+            (
+                "spechatch decisions supersede DEC-001 --by DEC-002",
+                "Mark DEC-001 as superseded by DEC-002 so fresh agent sessions stop obeying the obsolete choice.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "Decision command succeeded."),
+            ("1", "Unknown spec/decision ID, duplicate decision ID, or validation error."),
+        ),
+        files=(("specs/**/specification.md", "YAML frontmatter 'decisions:' list."),),
+        see_also=("context", "verify", "roadmap"),
+    ),
     "roadmap": CommandDoc(
         description=(
             "Deterministically render or diff paths.roadmap_file (default specs/ROADMAP.md) "

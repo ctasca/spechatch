@@ -14,14 +14,14 @@
   <a href="https://github.com/ctasca/spechatch/blob/main/specs/ROADMAP.md"><strong>Live Roadmap</strong></a>
 </p>
 
-![Version](https://img.shields.io/badge/version-0.64.1-6366f1)
+![Version](https://img.shields.io/badge/version-0.65.0-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
-![Tests](https://img.shields.io/badge/tests-299%20passed-22c55e)
+![Tests](https://img.shields.io/badge/tests-303%20passed-22c55e)
 [![MCP](https://img.shields.io/badge/MCP-19%20tools-0891b2)](https://modelcontextprotocol.io/)
 [![M8ven Score](https://m8ven.ai/badge/mcp/ctasca-spechatch-7tf9zw?v=14dc1e2451ad357b10ad9c3318a7361d)](https://m8ven.ai/mcp/ctasca-spechatch-7tf9zw?s=readme)
-![Specs](https://img.shields.io/badge/specs-94%20verified-10b981)
+![Specs](https://img.shields.io/badge/specs-95%20verified-10b981)
 [![Code style: ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Type checked: mypy](https://img.shields.io/badge/type--checked-mypy-blue?logo=python&logoColor=white)](https://mypy-lang.org/)
 
@@ -30,7 +30,8 @@
 AI coding agents (**Cursor, Claude Code, Codex, Copilot, Antigravity**) love jumping straight into code with unresolved ambiguities — and specs quickly rot once implementation starts. `spechatch` turns plain Markdown specs in Git into an enforceable lifecycle (`specify → clarify → approve → implement → verify`):
 
 - **100% local in Git** — zero server required to start; plain Markdown + YAML frontmatter (`specification.md`, `plan.md`, `tasks.md`).
-- **Native 19-tool MCP server (`spechatch mcp`)** — agents read your constitution, allocate monotonic spec IDs, run `clarify`/`inspect`/`verify`, execute tests, and sync `specs/ROADMAP.md` deterministically.
+- **Architectural Decision Memory (`spechatch decisions`)** — record *why* you chose X and explicitly rejected Y right in spec frontmatter; `spechatch_context` (MCP) automatically injects only **`active`** decisions into every fresh AI agent session (never stale superseded history), and `spechatch verify --staged` warns whenever a diff touches a governed file.
+- **Native 19-tool MCP server (`spechatch mcp`)** — agents read your constitution, active architectural decisions, allocate monotonic spec IDs, run `clarify`/`inspect`/`verify`, execute tests, and sync `specs/ROADMAP.md` deterministically.
 - **One config → all AI IDEs** — `spechatch agents sync` & `spechatch agents market` keep skills and rules synchronized across Antigravity, Cursor, Claude Code, Codex, and Copilot (with pre-install prompt-injection & secret scanning).
 - **Pre-commit drift & security gates** — `spechatch verify --staged` catches spec-to-code drift and dead test links; `spechatch security audit` & `spechatch security scan` export SARIF 2.1.0 for CI.
 - **Optional team Incubator** — stateless FastAPI + PostgreSQL (Neon) / MySQL / SQLite server for atomic cross-branch IDs, advisory spec leases, JUnit regression attribution, and Slack/Discord/Teams webhooks.
@@ -45,6 +46,30 @@ spechatch new spec "Add OAuth Login"          # Allocate 000001 + specification.
 spechatch clarify 000001                      # Fail fast on [NEEDS CLARIFICATION] / TBD markers
 spechatch verify --staged                     # Catch spec-to-code drift before committing
 ```
+
+### Architectural Decision Memory (`spechatch decisions`)
+
+Most SDD tools only track *what* to build — so two weeks later, a fresh AI agent session sees your code, thinks an alternative pattern is cleaner, and silently reverts a deliberate engineering decision while all unit tests still pass.
+
+`spechatch` solves this with **lifecycle-managed architectural decision memory** stored directly in spec YAML frontmatter:
+
+```bash
+# Record why you chose X, what you explicitly rejected, and which files it governs
+spechatch decisions add 000001 \
+  --choice "Store idempotency keys in-memory with an injectable clock" \
+  --rejected "Redis" \
+  --reason "Keep local CLI and single-container deployments dependency-free" \
+  --scope "src/payments/idempotency.py"
+
+# List active decisions (optionally filtered to a specific file)
+spechatch decisions list --file src/payments/idempotency.py
+
+# Retire an old decision cleanly when architecture evolves (never pollutes prompts with stale history)
+spechatch decisions supersede DEC-001 --by DEC-002
+```
+
+- **Auto-surfaced over MCP (`spechatch_context`):** Every fresh agent session automatically receives `active_decisions` (only `status: active` — superseded decisions are excluded) prioritized by file scope.
+- **Pre-commit decision guard (`spechatch verify --staged`):** Emits a non-blocking warning whenever a staged diff touches a file governed by an active decision, reminding humans and agents of the choice and rejected alternatives.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/ctasca/spechatch/main/media/clips/9-ide-compiler/clip1-9-ide-compiler.gif" alt="Write one canonical AI rule, compile deterministically to 9 AI IDEs, and catch drift with spechatch" width="820" />
@@ -629,6 +654,7 @@ Run a read-only, single-command diagnostic audit of your workspace (`config`, `c
 #### `spechatch roadmap`
 - `spechatch roadmap sync [--dry-run] [--remote] [--prune]` — Deterministically render `specs/ROADMAP.md` grouped by kind (`Epics`, `Specs`, `Bugfixes`, `Hotfixes`, etc.) with `Version` and `YYYY-MM-DD HH:MM` timestamps. Pass `--remote` to also upsert all local specs to the incubator database (`developer+` role), and combine with `--prune` (`maintainer+` role) to remove orphaned remote ledger rows not in Git and reconcile per-kind Incubator counter prefixes, padding, and `next_value` floors (supports `--dry-run` preview).
 - `spechatch roadmap diff` — Exit `1` and show unified diff if `specs/ROADMAP.md` is out of sync with `specs/`.
+- `spechatch decisions list|add|supersede` — Record, query (by status/file/spec), and supersede scoped architectural decisions (`choice`, `rejected`, `reason`, `scope`) surfaced automatically in `spechatch_context` (MCP) and `spechatch verify --staged`.
 - `spechatch roadmap summarize [--audience engineering|stakeholders] [--format markdown|html|json|text|csv] [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--status STATUS] [--epic EPIC_ID] [-o PATH]` — Generate deterministic, audience-tailored sprint, release, or executive summary reports directly from `specs/`.
 
 #### `spechatch changelog`

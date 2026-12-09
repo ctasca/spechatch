@@ -20,7 +20,9 @@ _DEFAULT_SPEC_KINDS: tuple[str, ...] = (
     "code-review",
 )
 
-_FILE_OPTIONS: frozenset[str] = frozenset({"--config", "--template", "--output", "--junit"})
+_FILE_OPTIONS: frozenset[str] = frozenset(
+    {"--config", "--template", "--output", "--junit", "--file"}
+)
 _DIR_OPTIONS: frozenset[str] = frozenset({"--dir"})
 _SPEC_ID_OPTIONS: frozenset[str] = frozenset({"--spec"})
 _EPIC_ID_OPTIONS: frozenset[str] = frozenset({"--epic"})

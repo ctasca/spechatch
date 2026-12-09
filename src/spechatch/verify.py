@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from spechatch.agent_compiler import check_agent_compiler_drift
 from spechatch.config import ProjectConfig
+from spechatch.decisions import scope_matches_path, validate_decisions_integrity
 from spechatch.roadmap import diff_roadmap
 from spechatch.runner import validate_specs
 from spechatch.specs import SpecRecord, discover_specs
@@ -113,6 +114,37 @@ def detect_spec_drift(
     return findings
 
 
+def detect_active_decision_scopes(
+    specs: list[SpecRecord],
+    staged_files: list[str],
+) -> list[VerifyFinding]:
+    """Emit non-blocking warnings when staged files match an active decision's `scope`."""
+    if not staged_files:
+        return []
+    findings: list[VerifyFinding] = []
+    for staged_file in staged_files:
+        for spec in specs:
+            for dec in spec.decisions:
+                if dec.status != "active" or not dec.scope:
+                    continue
+                if scope_matches_path(dec.scope, staged_file, match_empty=False):
+                    rejected_part = f" Rejected: {', '.join(dec.rejected)}." if dec.rejected else ""
+                    findings.append(
+                        VerifyFinding(
+                            code="active_decision_scope",
+                            severity="warning",
+                            spec_id=spec.id,
+                            path=staged_file,
+                            message=(
+                                f"Staged file '{staged_file}' is governed by active decision "
+                                f"{dec.id} (spec {spec.id}): {dec.choice}.{rejected_part} "
+                                f"Reason: {dec.reason}"
+                            ),
+                        )
+                    )
+    return findings
+
+
 def verify_repository(
     config: ProjectConfig,
     cwd: Path,
@@ -157,6 +189,18 @@ def verify_repository(
                 )
             )
 
+    specs, _ = discover_specs(config, cwd)
+    for code, message, spec_id, path in validate_decisions_integrity(specs):
+        findings.append(
+            VerifyFinding(
+                code=code,
+                message=message,
+                severity=default_severity,
+                spec_id=spec_id,
+                path=path,
+            )
+        )
+
     staged_list: list[str] = []
     if changed_files is not None:
         staged_list = [_normalize_rel(f) for f in changed_files]
@@ -164,8 +208,8 @@ def verify_repository(
         staged_list = get_staged_files(cwd)
 
     if staged_list:
-        specs, _ = discover_specs(config, cwd)
         findings.extend(detect_spec_drift(config, specs, staged_list))
+        findings.extend(detect_active_decision_scopes(specs, staged_list))
 
     if config.agents.compiler.enabled and not config.agents.compiler.gitignore_targets:
         drifted_targets = check_agent_compiler_drift(config, cwd)

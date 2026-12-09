@@ -12,6 +12,7 @@ from typing import Any, Literal
 
 from spechatch.client import IncubatorClient, IncubatorClientError, make_idempotency_key
 from spechatch.config import ConfigError, ProjectConfig, load_project_config
+from spechatch.decisions import collect_decisions
 from spechatch.doctor import run_doctor
 from spechatch.i18n import LocaleError, resolve_locale
 from spechatch.junit import (
@@ -151,6 +152,27 @@ class SpechatchMCPToolset:
             or defn.category in ("open", "active")
         ]
 
+        matched = next((s for s in specs if s.id == spec_id), None) if spec_id else None
+        target_files = [*matched.files, *matched.contracts] if matched is not None else None
+        active_decisions_entries = collect_decisions(
+            specs,
+            status="active",
+            target_spec_files=target_files,
+        )
+        active_decisions: list[dict[str, Any]] = []
+        for entry in active_decisions_entries:
+            dec_payload: dict[str, Any] = {
+                "id": entry.id,
+                "spec_id": entry.spec_id,
+                "choice": entry.choice,
+                "rejected": entry.rejected,
+                "reason": entry.reason,
+                "scope": entry.scope,
+            }
+            if entry.matches_spec_scope is not None:
+                dec_payload["matches_spec_scope"] = entry.matches_spec_scope
+            active_decisions.append(dec_payload)
+
         result: dict[str, Any] = {
             "project": config.project,
             "mode": config.mode,
@@ -159,24 +181,23 @@ class SpechatchMCPToolset:
             "constitution_hash": const_hash,
             "total_specs": len(specs),
             "active_specs": active_specs,
+            "active_decisions": active_decisions,
             "parse_errors": parse_errors,
         }
 
-        if spec_id:
-            matched = next((s for s in specs if s.id == spec_id), None)
-            if matched is not None:
-                result["spec"] = {
-                    "id": matched.id,
-                    "kind": matched.kind,
-                    "title": matched.title,
-                    "status": matched.status,
-                    "epic_id": matched.epic_id,
-                    "depends_on": matched.depends_on,
-                    "version": matched.version,
-                    "tasks_done": matched.tasks_done,
-                    "tasks_total": matched.tasks_total,
-                    "path": str(matched.path),
-                }
+        if matched is not None:
+            result["spec"] = {
+                "id": matched.id,
+                "kind": matched.kind,
+                "title": matched.title,
+                "status": matched.status,
+                "epic_id": matched.epic_id,
+                "depends_on": matched.depends_on,
+                "version": matched.version,
+                "tasks_done": matched.tasks_done,
+                "tasks_total": matched.tasks_total,
+                "path": str(matched.path),
+            }
 
         if use_remote:
             try:

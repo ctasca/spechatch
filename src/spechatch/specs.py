@@ -12,6 +12,7 @@ import yaml
 from pydantic import BaseModel, Field
 
 from spechatch.config import CounterConfig, ProjectConfig
+from spechatch.decisions import DecisionRecord, parse_decisions_from_frontmatter
 from spechatch.templates import TemplateContext, render_spec_artifacts
 
 _FRONTMATTER_RE = re.compile(r"\A---\s*\n(.*?)\n---\s*(?:\n|\Z)", re.DOTALL)
@@ -41,6 +42,7 @@ class SpecRecord(BaseModel):
     linked_tests: dict[str, list[str]] = Field(default_factory=dict)
     files: list[str] = Field(default_factory=list)
     contracts: list[str] = Field(default_factory=list)
+    decisions: list[DecisionRecord] = Field(default_factory=list)
     tasks_done: int = 0
     tasks_total: int = 0
     content_hash: str = ""
@@ -216,6 +218,9 @@ def _parse_spec_file(
     authors_raw = fm.get("authors") or []
     files_raw = fm.get("files") or []
     contracts_raw = fm.get("contracts") or []
+    decisions, decision_errors = parse_decisions_from_frontmatter(fm.get("decisions"))
+    if decision_errors:
+        return None, f"{primary_file}: {'; '.join(decision_errors)}"
 
     record = SpecRecord(
         id=spec_id,
@@ -238,6 +243,7 @@ def _parse_spec_file(
         contracts=[str(c).strip() for c in contracts_raw if str(c).strip()]
         if isinstance(contracts_raw, list)
         else [],
+        decisions=decisions,
         tasks_done=tasks_done,
         tasks_total=tasks_total,
         content_hash=compute_content_hash(spec_path),

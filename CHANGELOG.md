@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.65.0] - 2026-12-09
+
+### Features
+
+- **000070**: First-class architectural decision memory (spechatch decisions and MCP context) ([000070](specs/000070-first-class-architectural-decision-memory-spechatch-decision/specification.md))
+
 ## [0.64.0] - 2026-12-09
 
 ### Features
