@@ -14,7 +14,7 @@
   <a href="https://github.com/ctasca/spechatch/blob/main/specs/ROADMAP.md"><strong>Live Roadmap</strong></a>
 </p>
 
-![Version](https://img.shields.io/badge/version-0.65.0-6366f1)
+![Version](https://img.shields.io/badge/version-0.65.1-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
@@ -47,6 +47,10 @@ spechatch clarify 000001                      # Fail fast on [NEEDS CLARIFICATIO
 spechatch verify --staged                     # Catch spec-to-code drift before committing
 ```
 
+### 90-Second Product Demo
+
+https://github.com/user-attachments/assets/9b1fccaa-d14b-40a7-95d4-316177f8ee8b
+
 ### Architectural Decision Memory (`spechatch decisions`)
 
 Most SDD tools only track *what* to build — so two weeks later, a fresh AI agent session sees your code, thinks an alternative pattern is cleaner, and silently reverts a deliberate engineering decision while all unit tests still pass.
@@ -70,10 +74,6 @@ spechatch decisions supersede DEC-001 --by DEC-002
 
 - **Auto-surfaced over MCP (`spechatch_context`):** Every fresh agent session automatically receives `active_decisions` (only `status: active` — superseded decisions are excluded) prioritized by file scope.
 - **Pre-commit decision guard (`spechatch verify --staged`):** Emits a non-blocking warning whenever a staged diff touches a file governed by an active decision, reminding humans and agents of the choice and rejected alternatives.
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/ctasca/spechatch/main/media/clips/9-ide-compiler/clip1-9-ide-compiler.gif" alt="Write one canonical AI rule, compile deterministically to 9 AI IDEs, and catch drift with spechatch" width="820" />
-</p>
 
 Wire the **19-tool MCP server** into Cursor, Claude Code, Codex, Copilot, or Antigravity with a single command (`spechatch mcp`) — [see the AI Agents & MCP guide](https://github.com/ctasca/spechatch/blob/main/docs/ai-agents-and-mcp.md).
 
