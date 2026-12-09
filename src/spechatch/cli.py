@@ -2270,7 +2270,48 @@ def _cmd_roadmap(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
         print(diff_text, end="" if diff_text.endswith("\n") else "\n")
         return 1
 
-    print("Error: specify 'sync' or 'diff' after 'spechatch roadmap'.", file=sys.stderr)
+    if args.subcommand == "summarize":
+        from spechatch.roadmap_summary import (
+            RoadmapSummaryError,
+            build_roadmap_summary,
+            render_roadmap_summary,
+        )
+
+        try:
+            report = build_roadmap_summary(
+                config,
+                cwd,
+                audience=args.audience,
+                date_from=getattr(args, "date_from", None),
+                date_to=getattr(args, "date_to", None),
+                statuses=list(getattr(args, "statuses", None) or []),
+                epic_id=getattr(args, "epic", None),
+            )
+            rendered = render_roadmap_summary(report, args.output_format)
+        except RoadmapSummaryError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+        output_path = getattr(args, "output", None)
+        if output_path:
+            raw_out = Path(output_path)
+            target = raw_out if raw_out.is_absolute() else (cwd / raw_out)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(rendered, encoding="utf-8", newline="\n")
+            try:
+                rel = target.resolve().relative_to(cwd.resolve()).as_posix()
+            except ValueError:
+                rel = target.as_posix()
+            print(f"Wrote {args.audience} roadmap summary ({args.output_format}) to {rel}.")
+            return 0
+
+        print(rendered, end="" if rendered.endswith("\n") else "\n")
+        return 0
+
+    print(
+        "Error: specify 'sync', 'diff', or 'summarize' after 'spechatch roadmap'.",
+        file=sys.stderr,
+    )
     return 1
 
 
@@ -5514,6 +5555,58 @@ def build_parser() -> argparse.ArgumentParser:
         help="Prune orphaned Incubator spec rows and reconcile SpecCounters to match Git (requires --remote or auto-sync).",
     )
     roadmap_sub.add_parser("diff", help="Check for drift between disk specs and roadmap file.")
+    rm_sum = roadmap_sub.add_parser(
+        "summarize",
+        help="Generate an audience-aware summary report of implemented and active specs.",
+    )
+    rm_sum.add_argument(
+        "--audience",
+        choices=("engineering", "stakeholders"),
+        default="engineering",
+        help="Target audience: 'engineering' (default) or 'stakeholders'.",
+    )
+    rm_sum.add_argument(
+        "--format",
+        dest="output_format",
+        choices=("markdown", "html", "json", "text", "csv"),
+        default="markdown",
+        help="Output format: markdown (default), html, json, text, or csv.",
+    )
+    rm_sum.add_argument(
+        "--from",
+        dest="date_from",
+        default=None,
+        metavar="YYYY-MM-DD",
+        help="Inclusive start date (YYYY-MM-DD) matched against spec updated/created date.",
+    )
+    rm_sum.add_argument(
+        "--to",
+        dest="date_to",
+        default=None,
+        metavar="YYYY-MM-DD",
+        help="Inclusive end date (YYYY-MM-DD) matched against spec updated/created date.",
+    )
+    rm_sum.add_argument(
+        "--status",
+        dest="statuses",
+        action="append",
+        default=None,
+        metavar="STATUS",
+        help="Filter by status (repeatable or comma-separated, e.g. --status done).",
+    )
+    rm_sum.add_argument(
+        "--epic",
+        default=None,
+        metavar="EPIC_ID",
+        help="Filter report to a specific epic and its child specs (e.g. E-0003).",
+    )
+    rm_sum.add_argument(
+        "-o",
+        "--output",
+        default=None,
+        metavar="PATH",
+        help="Write rendered summary report to PATH instead of stdout.",
+    )
 
     secret_parser = subparsers.add_parser(
         "secret",

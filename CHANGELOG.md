@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.64.0] - 2026-12-09
+
+### Features
+
+- **000069**: Audience-aware roadmap summary reports (spechatch roadmap summarize) ([000069](specs/000069-audience-aware-roadmap-summary-reports-spechatch-roadmap-sum/specification.md))
+
 ## [0.63.1] - 2026-12-07
 
 ### Features

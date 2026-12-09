@@ -832,6 +832,14 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
                 "spechatch roadmap diff",
                 "Exit 0 if specs/ROADMAP.md matches disk, or print a unified diff and exit 1.",
             ),
+            (
+                "spechatch roadmap summarize --audience stakeholders --format html --from 2026-12-01 -o report.html",
+                "Generate a self-contained stakeholder HTML summary report for specs updated since 2026-12-01.",
+            ),
+            (
+                "spechatch roadmap summarize --audience engineering --format markdown --from 2026-12-01 --to 2026-12-31",
+                "Generate an engineering Markdown report with IDs, versions, tasks, and file/test counts.",
+            ),
         ),
         exit_codes=(
             ("0", "Roadmap synced or already up to date."),

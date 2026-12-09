@@ -1744,7 +1744,7 @@ spechatch revise 000012 --summary "Clarify retry policy" --modified "Exponential
 Deterministically render or diff paths.roadmap_file (default specs/ROADMAP.md) grouped by spec kind (Epics, Specs, Bugfixes, Hotfixes, etc.) in the active BCP 47 locale. Pass --remote on 'roadmap sync' to also upsert all local specs into the Incubator database, and combine with --prune (maintainer+) to remove orphaned remote ledger rows and reconcile per-kind Incubator counters with Git.
 
 ```bash
-spechatch roadmap <diff|sync>
+spechatch roadmap <diff|summarize|sync>
 ```
 
 ### `spechatch roadmap diff`
@@ -1754,6 +1754,24 @@ Check for drift between disk specs and roadmap file.
 ```bash
 spechatch roadmap diff
 ```
+
+### `spechatch roadmap summarize`
+
+Generate an audience-aware summary report of implemented and active specs.
+
+```bash
+spechatch roadmap summarize [--audience {engineering|stakeholders}] [--format {markdown|html|json|text|csv}] [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--status STATUS] [--epic EPIC_ID] [--output PATH]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `--audience` `engineering`/`stakeholders` | Target audience: 'engineering' (default) or 'stakeholders'. |
+| `--format` `markdown`/`html`/`json`/`text`/`csv` | Output format: markdown (default), html, json, text, or csv. |
+| `--from` `YYYY-MM-DD` | Inclusive start date (YYYY-MM-DD) matched against spec updated/created date. |
+| `--to` `YYYY-MM-DD` | Inclusive end date (YYYY-MM-DD) matched against spec updated/created date. |
+| `--status` `STATUS` | Filter by status (repeatable or comma-separated, e.g. --status done). |
+| `--epic` `EPIC_ID` | Filter report to a specific epic and its child specs (e.g. E-0003). |
+| `-o`, `--output` `PATH` | Write rendered summary report to PATH instead of stdout. |
 
 ### `spechatch roadmap sync`
 
@@ -1787,6 +1805,12 @@ spechatch roadmap sync --remote --prune
 
 # Exit 0 if specs/ROADMAP.md matches disk, or print a unified diff and exit 1.
 spechatch roadmap diff
+
+# Generate a self-contained stakeholder HTML summary report for specs updated since 2026-12-01.
+spechatch roadmap summarize --audience stakeholders --format html --from 2026-12-01 -o report.html
+
+# Generate an engineering Markdown report with IDs, versions, tasks, and file/test counts.
+spechatch roadmap summarize --audience engineering --format markdown --from 2026-12-01 --to 2026-12-31
 ```
 
 **Relevant Files:**

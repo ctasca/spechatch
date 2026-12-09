@@ -14,14 +14,14 @@
   <a href="https://github.com/ctasca/spechatch/blob/main/specs/ROADMAP.md"><strong>Live Roadmap</strong></a>
 </p>
 
-![Version](https://img.shields.io/badge/version-0.63.2-6366f1)
+![Version](https://img.shields.io/badge/version-0.64.0-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
-![Tests](https://img.shields.io/badge/tests-295%20passed-22c55e)
+![Tests](https://img.shields.io/badge/tests-299%20passed-22c55e)
 [![MCP](https://img.shields.io/badge/MCP-19%20tools-0891b2)](https://modelcontextprotocol.io/)
 [![M8ven Score](https://m8ven.ai/badge/mcp/ctasca-spechatch-7tf9zw?v=14dc1e2451ad357b10ad9c3318a7361d)](https://m8ven.ai/mcp/ctasca-spechatch-7tf9zw?s=readme)
-![Specs](https://img.shields.io/badge/specs-93%20verified-10b981)
+![Specs](https://img.shields.io/badge/specs-94%20verified-10b981)
 [![Code style: ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Type checked: mypy](https://img.shields.io/badge/type--checked-mypy-blue?logo=python&logoColor=white)](https://mypy-lang.org/)
 
@@ -629,6 +629,7 @@ Run a read-only, single-command diagnostic audit of your workspace (`config`, `c
 #### `spechatch roadmap`
 - `spechatch roadmap sync [--dry-run] [--remote] [--prune]` — Deterministically render `specs/ROADMAP.md` grouped by kind (`Epics`, `Specs`, `Bugfixes`, `Hotfixes`, etc.) with `Version` and `YYYY-MM-DD HH:MM` timestamps. Pass `--remote` to also upsert all local specs to the incubator database (`developer+` role), and combine with `--prune` (`maintainer+` role) to remove orphaned remote ledger rows not in Git and reconcile per-kind Incubator counter prefixes, padding, and `next_value` floors (supports `--dry-run` preview).
 - `spechatch roadmap diff` — Exit `1` and show unified diff if `specs/ROADMAP.md` is out of sync with `specs/`.
+- `spechatch roadmap summarize [--audience engineering|stakeholders] [--format markdown|html|json|text|csv] [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--status STATUS] [--epic EPIC_ID] [-o PATH]` — Generate deterministic, audience-tailored sprint, release, or executive summary reports directly from `specs/`.
 
 #### `spechatch changelog`
 Deterministically generate Keep a Changelog Markdown (or structured JSON) directly from completed, versioned specifications (`Features` for `spec`/`epic`, `Bug Fixes` for `bugfix`/`hotfix`, sorted by descending SemVer).
