@@ -8,6 +8,8 @@
 
 ## The 8-Stage Loop at a Glance
 
+![Zero to Shipped Feature — Complete Step-by-Step Walkthrough](../media/clips/step-by-step-walkthrough/clip6-step-by-step-walkthrough.gif)
+
 Throughout this guide we will take one realistic feature — **Add API Rate Limiting** — all the way from an empty setup to a verified, versioned release. Every stage builds directly on the previous one, and **no database or server is required** (Stages 1–8 work 100% locally in Git; team Incubator scaling is an optional drop-in at the end).
 
 ```mermaid
