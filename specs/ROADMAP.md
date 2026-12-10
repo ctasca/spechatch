@@ -111,6 +111,7 @@
 | `HF-0006` | [Decouple macOS CI job from push and PR matrix](hotfixes/HF-0006-decouple-macos-ci-job-from-push-and-pr-matrix.md) | `done` | `0.51.1` | 2026-12-03 14:23 |
 | `HF-0007` | [Declare MCP ToolAnnotations hints on all 19 tools and add full 19-tool test coverage](hotfixes/HF-0007-declare-mcp-toolannotations-hints-on-all-19-tools-and-add-fu.md) | `done` | `0.61.2` | 2026-12-07 09:13 |
 | `HF-0008` | [Add --auth flag to spechatch serve](hotfixes/HF-0008-add-auth-flag-to-spechatch-serve.md) | `done` | `0.61.3` | 2026-12-07 11:11 |
+| `HF-0009` | [Improve MCP tool docstrings and parameter JSON Schema descriptions (Glama TDQS)](hotfixes/HF-0009-improve-mcp-tool-docstrings-and-parameter-json-schema-descri.md) | `done` | `0.66.2` | 2026-12-10 11:47 |
 
 ## Brainstorms
 

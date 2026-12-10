@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.66.2] - 2026-12-10
+
+### Bug Fixes
+
+- **HF-0009**: Improve MCP tool docstrings and parameter JSON Schema descriptions (Glama TDQS) ([HF-0009](specs/hotfixes/HF-0009-improve-mcp-tool-docstrings-and-parameter-json-schema-descri.md))
+
 ## [0.66.0] - 2026-12-10
 
 ### Features

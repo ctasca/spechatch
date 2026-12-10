@@ -638,3 +638,27 @@ def test_mcp_server_call_all_19_tools_by_name(
 
     clear_engine_cache()
     get_settings.cache_clear()
+
+
+def test_mcp_all_19_tools_have_rich_descriptions_and_parameter_schemas(tmp_path: Path) -> None:
+    """HF-0009 (AC-1, AC-2, AC-3): All 19 MCP tools have rich docstrings and 100% parameter descriptions."""
+    pytest.importorskip("mcp")
+    assert run_cli(["init", "--project", "tdqs"], cwd=tmp_path) == 0
+
+    server = create_mcp_server(tmp_path)
+    tools = asyncio.run(server.list_tools())
+    assert len(tools) == 19
+
+    for tool in tools:
+        desc = (tool.description or "").strip()
+        assert len(desc) >= 120, f"{tool.name} description too short ({len(desc)} chars): {desc!r}"
+
+        wire = tool.model_dump(by_alias=True)
+        props = (wire.get("inputSchema") or {}).get("properties", {})
+        assert props, f"{tool.name} expected at least one parameter in inputSchema"
+        for param_name, schema in props.items():
+            param_desc = str(schema.get("description", "")).strip()
+            assert param_desc, f"{tool.name}.{param_name} is missing a JSON Schema 'description'"
+            assert len(param_desc) >= 20, (
+                f"{tool.name}.{param_name} description too terse: {param_desc!r}"
+            )

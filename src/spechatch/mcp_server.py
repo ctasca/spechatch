@@ -8,7 +8,9 @@ import signal
 import sys
 import threading
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
+
+from pydantic import Field
 
 from spechatch.client import IncubatorClient, IncubatorClientError, make_idempotency_key
 from spechatch.config import ConfigError, ProjectConfig, load_project_config
@@ -1126,8 +1128,35 @@ def create_mcp_server(
             read_only=True, destructive=False, idempotent=True, open_world=True
         )
     )
-    def spechatch_context(spec_id: str | None = None, remote: bool | None = None) -> dict[str, Any]:
-        """Get SDD project orientation context, constitution hash, and active specs."""
+    def spechatch_context(
+        spec_id: Annotated[
+            str | None,
+            Field(
+                description=(
+                    "Optional spec or epic ID (e.g. '000042' or 'E-0001') to include detailed "
+                    "metadata and prioritize scope-matching active architectural decisions."
+                )
+            ),
+        ] = None,
+        remote: Annotated[
+            bool | None,
+            Field(
+                description=(
+                    "Query the Incubator server for live remote context. Omit (null) to honor "
+                    "SPECHATCH_INCUBATOR_AUTO_SYNC; set false for strictly local offline context."
+                )
+            ),
+        ] = None,
+    ) -> dict[str, Any]:
+        """Orient an AI agent at the start of a session before authoring or editing code.
+
+        Reads local `spechatch.project.yml`, constitution hash, active specs, and active
+        architectural decisions (`active_decisions`, excluding superseded/deprecated entries).
+        When `spec_id` is supplied, annotates each active decision with `matches_spec_scope` and
+        sorts relevant decisions first. Read-only; optionally fetches remote Incubator state.
+        Returns JSON with `project`, `mode`, `constitution_file`, `constitution_hash`,
+        `active_specs`, `active_decisions`, `parse_errors`, and optional `spec` / `remote` data.
+        """
         return toolset.context(spec_id=spec_id, remote=remote)
 
     @mcp.tool(
@@ -1135,8 +1164,33 @@ def create_mcp_server(
             read_only=True, destructive=False, idempotent=True, open_world=False
         )
     )
-    def spechatch_list_specs(kind: str | None = None, status: str | None = None) -> dict[str, Any]:
-        """List local specifications, optionally filtered by kind or status."""
+    def spechatch_list_specs(
+        kind: Annotated[
+            str | None,
+            Field(
+                description=(
+                    "Optional spec kind filter (e.g. 'spec', 'epic', 'bugfix', 'hotfix', "
+                    "'brainstorm', 'nice-to-have', 'code-review'). Omit to list all kinds."
+                )
+            ),
+        ] = None,
+        status: Annotated[
+            str | None,
+            Field(
+                description=(
+                    "Optional lifecycle status filter (e.g. 'draft', 'clarified', 'approved', "
+                    "'in_progress', 'done'). Omit to list all statuses."
+                )
+            ),
+        ] = None,
+    ) -> dict[str, Any]:
+        """List local specifications discovered on disk, optionally filtered by kind or status.
+
+        Use this read-only tool to inspect the local backlog, find spec IDs, or check task
+        completion counts without modifying any files or contacting the Incubator server.
+        Returns JSON containing `count`, `specs` (id, kind, title, status, epic_id, version,
+        tasks_done, tasks_total, path), and `parse_errors`.
+        """
         return toolset.list_specs(kind=kind, status=status)
 
     @mcp.tool(
@@ -1145,17 +1199,94 @@ def create_mcp_server(
         )
     )
     def spechatch_new_spec(
-        kind: str,
-        title: str,
-        epic_id: str | None = None,
-        depends_on: list[str] | None = None,
-        version: str | None = None,
-        author: str | None = None,
-        offline: bool = False,
-        remote: bool | None = None,
-        locale: str | None = None,
+        kind: Annotated[
+            str,
+            Field(
+                description=(
+                    "Configured spec kind to scaffold: 'spec', 'epic', 'bugfix', 'hotfix', "
+                    "'brainstorm', 'nice-to-have', or 'code-review'."
+                )
+            ),
+        ],
+        title: Annotated[
+            str,
+            Field(
+                description=(
+                    "Human-readable title for the new specification (used for heading and "
+                    "kebab-case directory/file slug)."
+                )
+            ),
+        ],
+        epic_id: Annotated[
+            str | None,
+            Field(
+                description=(
+                    "Optional parent epic ID (e.g. 'E-0001') to link this spec under an epic."
+                )
+            ),
+        ] = None,
+        depends_on: Annotated[
+            list[str] | None,
+            Field(
+                description=(
+                    "Optional list of prerequisite spec IDs (e.g. ['000010', '000011']) that "
+                    "must complete before this spec starts."
+                )
+            ),
+        ] = None,
+        version: Annotated[
+            str | None,
+            Field(
+                description=(
+                    "Optional target release version string (e.g. '1.2.0') recorded in YAML "
+                    "frontmatter."
+                )
+            ),
+        ] = None,
+        author: Annotated[
+            str | None,
+            Field(
+                description=(
+                    "Optional author handle recorded in frontmatter `authors:` (falls back to "
+                    "SPECHATCH_AUTHOR when omitted)."
+                )
+            ),
+        ] = None,
+        offline: Annotated[
+            bool,
+            Field(
+                description=(
+                    "Set true to allocate an offline DRAFT-YYYYMMDD-<slug> ID instead of a "
+                    "sequential counter ID (useful when disconnected from a team Incubator)."
+                )
+            ),
+        ] = False,
+        remote: Annotated[
+            bool | None,
+            Field(
+                description=(
+                    "Allocate the ID atomically from the Incubator server and upsert to the "
+                    "remote ledger. Omit to follow SPECHATCH_INCUBATOR_AUTO_SYNC."
+                )
+            ),
+        ] = None,
+        locale: Annotated[
+            str | None,
+            Field(
+                description=(
+                    "Optional BCP 47 template locale override ('en-US', 'es-ES', 'it-IT', "
+                    "'fr-FR', 'de-DE'). Defaults to project/env locale."
+                )
+            ),
+        ] = None,
     ) -> dict[str, Any]:
-        """Scaffold a new specification using configured counters and templates."""
+        """Scaffold a new specification on disk using configured counters and Markdown templates.
+
+        Creates the spec directory or single file under `paths.specs_dir` (e.g. `specification.md`,
+        `plan.md`, `tasks.md`), honoring project-local overrides in `.spechatch/templates/`.
+        Mutates local filesystem and optionally allocates IDs remotely on the Incubator.
+        Returns JSON with allocated `id`, `kind`, `title`, `status`, `locale`, and `path`.
+        """
         return toolset.new_spec(
             kind=kind,
             title=title,
@@ -1173,8 +1304,33 @@ def create_mcp_server(
             read_only=False, destructive=False, idempotent=True, open_world=True
         )
     )
-    def spechatch_step(spec_id: str, remote: bool | None = None) -> dict[str, Any]:
-        """Report tasks.md progress for a spec and optionally sync to the Incubator."""
+    def spechatch_step(
+        spec_id: Annotated[
+            str,
+            Field(
+                description=(
+                    "Spec ID (e.g. '000042') whose `tasks.md` checklist progress should be "
+                    "evaluated and reported."
+                )
+            ),
+        ],
+        remote: Annotated[
+            bool | None,
+            Field(
+                description=(
+                    "Push updated task progress to the Incubator server. Omit to follow "
+                    "SPECHATCH_INCUBATOR_AUTO_SYNC; set false for local-only reporting."
+                )
+            ),
+        ] = None,
+    ) -> dict[str, Any]:
+        """Compute `tasks.md` completion progress for a spec and optionally sync to the Incubator.
+
+        Call this after checking off tasks during implementation to track progress and trigger
+        configured `on_step` hooks. When `remote` is enabled, upserts task counts and content hash
+        to the Incubator ledger. Returns JSON with `spec_id`, `status`, `tasks_done`,
+        `tasks_total`, and sync status.
+        """
         return toolset.step(spec_id=spec_id, remote=remote)
 
     @mcp.tool(
@@ -1183,11 +1339,41 @@ def create_mcp_server(
         )
     )
     def spechatch_verify(
-        staged: bool = False,
-        run_linked: bool = False,
-        check_roadmap: bool = True,
+        staged: Annotated[
+            bool,
+            Field(
+                description=(
+                    "When true, inspect currently staged Git files to detect undocumented code "
+                    "drift on completed specs and emit active decision scope reminders."
+                )
+            ),
+        ] = False,
+        run_linked: Annotated[
+            bool,
+            Field(
+                description=(
+                    "When true, execute configured test runners for each spec's linked test "
+                    "targets in addition to static validation (runs local test subprocesses)."
+                )
+            ),
+        ] = False,
+        check_roadmap: Annotated[
+            bool,
+            Field(
+                description=(
+                    "When true (default), verify that `specs/ROADMAP.md` matches specs on disk "
+                    "with zero drift."
+                )
+            ),
+        ] = True,
     ) -> dict[str, Any]:
-        """Validate specs, roadmap drift, and optional staged spec-implementation drift."""
+        """Validate all repository specs, roadmap sync, decision integrity, and staged drift.
+
+        Run before committing or closing a spec to catch dead test links, roadmap drift,
+        duplicate/dangling decision IDs, agent compiler drift, and (with `staged=true`)
+        undocumented edits to files owned by completed specs. Does not modify repository files.
+        Returns JSON with `passed` (bool), `mode`, `specs_checked`, `staged_files`, and `findings`.
+        """
         return toolset.verify(
             staged=staged,
             run_linked=run_linked,
@@ -1200,12 +1386,51 @@ def create_mcp_server(
         )
     )
     def spechatch_roadmap_sync(
-        dry_run: bool = False,
-        remote: bool | None = None,
-        prune: bool = False,
-        locale: str | None = None,
+        dry_run: Annotated[
+            bool,
+            Field(
+                description=(
+                    "When true, preview roadmap changes and remote prune/reconcile diffs without "
+                    "writing `specs/ROADMAP.md` or mutating remote state."
+                )
+            ),
+        ] = False,
+        remote: Annotated[
+            bool | None,
+            Field(
+                description=(
+                    "Also bulk-upsert all local specs to the Incubator database ledger. Omit to "
+                    "honor SPECHATCH_INCUBATOR_AUTO_SYNC; set false for local ROADMAP.md only."
+                )
+            ),
+        ] = None,
+        prune: Annotated[
+            bool,
+            Field(
+                description=(
+                    "Destructive remote cleanup (requires maintainer+ Incubator key and remote "
+                    "sync): deletes orphaned remote ledger rows missing from Git and reconciles "
+                    "Incubator counters to match Git."
+                )
+            ),
+        ] = False,
+        locale: Annotated[
+            str | None,
+            Field(
+                description=(
+                    "Optional BCP 47 locale override for generated roadmap headings and labels "
+                    "('en-US', 'es-ES', 'it-IT', 'fr-FR', 'de-DE')."
+                )
+            ),
+        ] = None,
     ) -> dict[str, Any]:
-        """Sync deterministic specs/ROADMAP.md, optionally upsert specs, and prune orphaned remote rows."""
+        """Deterministically regenerate `specs/ROADMAP.md` from disk and optionally sync remotely.
+
+        Call after creating, updating, or completing specs so the roadmap table stays in sync and
+        passes `spechatch_verify`. Writes `specs/ROADMAP.md` locally; with `remote=true` upserts
+        to the Incubator, and with `prune=true` removes orphaned remote rows. Returns JSON with
+        `path`, `changed`, `dry_run`, `upserted`, `created`, `updated`, and `unchanged` counts.
+        """
         return toolset.roadmap_sync(dry_run=dry_run, remote=remote, prune=prune, locale=locale)
 
     @mcp.tool(
@@ -1214,12 +1439,46 @@ def create_mcp_server(
         )
     )
     def spechatch_claim(
-        spec_id: str,
-        ttl_seconds: int = 1800,
-        force: bool = False,
-        release: bool = False,
+        spec_id: Annotated[
+            str,
+            Field(
+                description=(
+                    "Spec ID (e.g. '000042') to claim, renew, or release on the Incubator."
+                )
+            ),
+        ],
+        ttl_seconds: Annotated[
+            int,
+            Field(
+                description=(
+                    "Advisory lease duration in seconds (default 1800 = 30 minutes). Ignored "
+                    "when `release=true`."
+                )
+            ),
+        ] = 1800,
+        force: Annotated[
+            bool,
+            Field(
+                description=(
+                    "Set true to override an active lease held by another developer or agent."
+                )
+            ),
+        ] = False,
+        release: Annotated[
+            bool,
+            Field(
+                description=(
+                    "Set true to release an existing lease early instead of acquiring or renewing."
+                )
+            ),
+        ] = False,
     ) -> dict[str, Any]:
-        """Acquire, renew, or release a soft advisory TTL lease on the Incubator."""
+        """Acquire, renew, or release an advisory TTL lease on a spec via the Incubator server.
+
+        Use in multi-developer or multi-agent teams before starting implementation to signal
+        active ownership and prevent duplicate work across branches. Requires a reachable
+        Incubator server (`SPECHATCH_URL`). Returns JSON with lease holder, expiry, and status.
+        """
         return toolset.claim(
             spec_id=spec_id,
             ttl_seconds=ttl_seconds,
@@ -1233,14 +1492,50 @@ def create_mcp_server(
         )
     )
     def spechatch_revise(
-        spec_id: str,
-        summary: str,
-        added: list[str] | None = None,
-        modified: list[str] | None = None,
-        removed: list[str] | None = None,
-        no_local_delta: bool = False,
+        spec_id: Annotated[
+            str,
+            Field(
+                description=(
+                    "Completed spec ID (e.g. '000042') to open a living post-merge revision on."
+                )
+            ),
+        ],
+        summary: Annotated[
+            str,
+            Field(
+                description=("Concise summary explaining why the shipped spec is being revised.")
+            ),
+        ],
+        added: Annotated[
+            list[str] | None,
+            Field(
+                description=("Optional list of newly added requirements or acceptance criteria.")
+            ),
+        ] = None,
+        modified: Annotated[
+            list[str] | None,
+            Field(description=("Optional list of modified behaviors or updated contracts.")),
+        ] = None,
+        removed: Annotated[
+            list[str] | None,
+            Field(description=("Optional list of deprecated or removed behaviors.")),
+        ] = None,
+        no_local_delta: Annotated[
+            bool,
+            Field(
+                description=(
+                    "When true, record the revision only on the Incubator without appending a "
+                    "`## Change Delta` section to the local Markdown spec file."
+                )
+            ),
+        ] = False,
     ) -> dict[str, Any]:
-        """Open a living revision with a Change Delta on the Incubator."""
+        """Open a living revision with a structured Change Delta on a completed specification.
+
+        Use for post-merge behavioral changes so specs stay aligned with code. Records the
+        revision on the Incubator server and (unless `no_local_delta=true`) appends a dated
+        Change Delta section to the local spec file. Returns JSON with revision metadata.
+        """
         return toolset.revise(
             spec_id=spec_id,
             summary=summary,
@@ -1255,8 +1550,20 @@ def create_mcp_server(
             read_only=True, destructive=False, idempotent=True, open_world=True
         )
     )
-    def spechatch_epic_status(epic_id: str) -> dict[str, Any]:
-        """Query live roll-up progress for an epic from the Incubator."""
+    def spechatch_epic_status(
+        epic_id: Annotated[
+            str,
+            Field(
+                description=("Epic ID (e.g. 'E-0001') to inspect roll-up completion progress for.")
+            ),
+        ],
+    ) -> dict[str, Any]:
+        """Query live roll-up completion progress for an epic from the Incubator server.
+
+        Use to check overall epic health, child spec statuses, and completion percentage across
+        parallel branches. Read-only; requires a reachable Incubator server (`SPECHATCH_URL`).
+        Returns JSON with epic progress totals and child spec breakdown.
+        """
         return toolset.epic_status(epic_id=epic_id)
 
     @mcp.tool(
@@ -1264,8 +1571,20 @@ def create_mcp_server(
             read_only=True, destructive=False, idempotent=True, open_world=True
         )
     )
-    def spechatch_epic_next(epic_id: str) -> dict[str, Any]:
-        """List unblocked, unleased child specs ready for parallel dispatch under an epic."""
+    def spechatch_epic_next(
+        epic_id: Annotated[
+            str,
+            Field(
+                description=("Epic ID (e.g. 'E-0001') to find ready, unblocked child specs under.")
+            ),
+        ],
+    ) -> dict[str, Any]:
+        """List unblocked, unleased child specs ready for parallel dispatch under an epic.
+
+        Use when orchestrating multiple developers or AI agents to pick the next child spec whose
+        `depends_on` prerequisites are satisfied and that has no active lease. Read-only; requires
+        a reachable Incubator server. Returns JSON listing ready child specs.
+        """
         return toolset.epic_next(epic_id=epic_id)
 
     @mcp.tool(
@@ -1273,8 +1592,32 @@ def create_mcp_server(
             read_only=True, destructive=False, idempotent=True, open_world=True
         )
     )
-    def spechatch_healthcheck(db_only: bool = False, timeout: float = 15.0) -> dict[str, Any]:
-        """Check Incubator server & DB health (or ping SPECHATCH_DATABASE_URL directly)."""
+    def spechatch_healthcheck(
+        db_only: Annotated[
+            bool,
+            Field(
+                description=(
+                    "When true, ping SPECHATCH_DATABASE_URL directly instead of calling the "
+                    "Incubator HTTP `/health` endpoint."
+                )
+            ),
+        ] = False,
+        timeout: Annotated[
+            float,
+            Field(
+                description=(
+                    "HTTP request timeout in seconds when checking the Incubator `/health` "
+                    "endpoint (default 15.0)."
+                )
+            ),
+        ] = 15.0,
+    ) -> dict[str, Any]:
+        """Check Incubator server and database connectivity, schema status, and latency.
+
+        Use to diagnose connectivity before running remote sync, claim, or test ingestion tools.
+        Read-only; performs either an HTTP health check against `SPECHATCH_URL` or a direct DB
+        ping when `db_only=true`. Returns JSON with `ok`, `mode`, status, and latency/error info.
+        """
         return toolset.healthcheck(db_only=db_only, timeout=timeout)
 
     @mcp.tool(
@@ -1283,12 +1626,50 @@ def create_mcp_server(
         )
     )
     def spechatch_test_run(
-        runner: str | None = None,
-        commit: str | None = None,
-        branch: str | None = None,
-        remote: bool | None = None,
+        runner: Annotated[
+            str | None,
+            Field(
+                description=(
+                    "Optional configured test runner name from `spechatch.project.yml` (e.g. "
+                    "'pytest', 'vitest'). Omit to execute all configured runners."
+                )
+            ),
+        ] = None,
+        commit: Annotated[
+            str | None,
+            Field(
+                description=(
+                    "Optional Git commit SHA to attach to ingested test results (auto-detected "
+                    "from current HEAD when omitted)."
+                )
+            ),
+        ] = None,
+        branch: Annotated[
+            str | None,
+            Field(
+                description=(
+                    "Optional Git branch name to attach to ingested test results (auto-detected "
+                    "when omitted)."
+                )
+            ),
+        ] = None,
+        remote: Annotated[
+            bool | None,
+            Field(
+                description=(
+                    "Ingest attributed JUnit test results to the Incubator server for regression "
+                    "tracking. Omit to honor SPECHATCH_INCUBATOR_AUTO_SYNC."
+                )
+            ),
+        ] = None,
     ) -> dict[str, Any]:
-        """Run configured test runners, attribute JUnit results to specs, and optionally ingest health."""
+        """Execute configured test runners, attribute JUnit results to specs, and sync health.
+
+        Runs the test commands declared in `spechatch.project.yml` (`tests.runners`), parses JUnit
+        XML output, maps pass/fail counts to owning specs via linked test paths, and optionally
+        ingests results into the Incubator. Executes local test subprocesses. Returns JSON with
+        per-spec attribution, regressed spec IDs, and runner errors.
+        """
         return toolset.test_run(
             runner=runner,
             commit=commit,
@@ -1302,17 +1683,79 @@ def create_mcp_server(
         )
     )
     def spechatch_promote(
-        spec_id: str,
-        to_kind: str = "spec",
-        title: str | None = None,
-        epic_id: str | None = None,
-        depends_on: list[str] | None = None,
-        version: str | None = None,
-        author: str | None = None,
-        force: bool = False,
-        remote: bool | None = None,
+        spec_id: Annotated[
+            str,
+            Field(
+                description=(
+                    "Source brainstorm or nice-to-have spec ID (e.g. 'BS-0001' or 'NTH-0003') "
+                    "to promote."
+                )
+            ),
+        ],
+        to_kind: Annotated[
+            str,
+            Field(description=("Target specification kind: 'spec' (default) or 'epic'.")),
+        ] = "spec",
+        title: Annotated[
+            str | None,
+            Field(
+                description=(
+                    "Optional new title for the promoted spec (defaults to source spec title)."
+                )
+            ),
+        ] = None,
+        epic_id: Annotated[
+            str | None,
+            Field(
+                description=(
+                    "Optional parent epic ID (e.g. 'E-0001') to attach the promoted spec to."
+                )
+            ),
+        ] = None,
+        depends_on: Annotated[
+            list[str] | None,
+            Field(description=("Optional list of prerequisite spec IDs for the promoted spec.")),
+        ] = None,
+        version: Annotated[
+            str | None,
+            Field(
+                description=(
+                    "Optional target release version string (e.g. '1.3.0') for the promoted spec."
+                )
+            ),
+        ] = None,
+        author: Annotated[
+            str | None,
+            Field(
+                description=(
+                    "Optional author handle for the promoted spec (falls back to SPECHATCH_AUTHOR)."
+                )
+            ),
+        ] = None,
+        force: Annotated[
+            bool,
+            Field(
+                description=(
+                    "Set true to allow promoting a source document that was already promoted."
+                )
+            ),
+        ] = False,
+        remote: Annotated[
+            bool | None,
+            Field(
+                description=(
+                    "Allocate the new ID and sync both source and promoted specs with the "
+                    "Incubator. Omit to follow SPECHATCH_INCUBATOR_AUTO_SYNC."
+                )
+            ),
+        ] = None,
     ) -> dict[str, Any]:
-        """Promote a brainstorm (BS-*) or nice-to-have (NTH-*) spec to a full spec or epic."""
+        """Promote a brainstorm (`BS-*`) or nice-to-have (`NTH-*`) into a formal `spec` or `epic`.
+
+        Allocates a new ID, scaffolds the target artifacts carrying over prose context, and marks
+        the source document `promoted` with a cross-link. Mutates local spec files and optionally
+        syncs to the Incubator. Returns JSON with source ID, new ID, target path, and sync status.
+        """
         return toolset.promote(
             spec_id=spec_id,
             to_kind=to_kind,
@@ -1331,11 +1774,38 @@ def create_mcp_server(
         )
     )
     def spechatch_doctor(
-        skip_remote: bool = False,
-        timeout: float = 5.0,
-        strict: bool = False,
+        skip_remote: Annotated[
+            bool,
+            Field(
+                description=(
+                    "When true, skip Incubator HTTP connectivity and authentication checks for "
+                    "strictly offline workspace diagnostics."
+                )
+            ),
+        ] = False,
+        timeout: Annotated[
+            float,
+            Field(
+                description=(
+                    "HTTP timeout in seconds for optional remote Incubator checks (default 5.0)."
+                )
+            ),
+        ] = 5.0,
+        strict: Annotated[
+            bool,
+            Field(
+                description=(
+                    "When true, treat warnings as errors when computing the overall `passed` flag."
+                )
+            ),
+        ] = False,
     ) -> dict[str, Any]:
-        """Run a single-command health and configuration audit of this spechatch workspace."""
+        """Run a comprehensive configuration and workspace health audit for this repository.
+
+        Checks `spechatch.project.yml` validity, `specs/constitution.md`, Git hooks, test runner
+        commands, environment secrets precedence, and optional Incubator reachability. Read-only.
+        Returns JSON with `passed`, `error_count`, `warn_count`, and per-check `checks` details.
+        """
         return toolset.doctor(skip_remote=skip_remote, timeout=timeout, strict=strict)
 
     @mcp.tool(
@@ -1344,16 +1814,79 @@ def create_mcp_server(
         )
     )
     def spechatch_version(
-        action: Literal["show", "bump"] = "show",
-        target: str = "patch",
-        scheme: Literal["semver", "calver"] = "semver",
-        pre: str | None = None,
-        files: list[str] | None = None,
-        dry_run: bool = False,
-        no_lock: bool = False,
-        remote: bool | None = None,
+        action: Annotated[
+            Literal["show", "bump"],
+            Field(
+                description=(
+                    "Operation to perform: 'show' inspects current manifest versions (read-only), "
+                    "'bump' increments and synchronizes versions across project manifests."
+                )
+            ),
+        ] = "show",
+        target: Annotated[
+            str,
+            Field(
+                description=(
+                    "Bump target when `action='bump'`: 'patch', 'minor', 'major', or an explicit "
+                    "version string (e.g. '1.2.0')."
+                )
+            ),
+        ] = "patch",
+        scheme: Annotated[
+            Literal["semver", "calver"],
+            Field(
+                description=(
+                    "Versioning scheme: 'semver' (default, X.Y.Z) or 'calver' (YYYY.MM.N)."
+                )
+            ),
+        ] = "semver",
+        pre: Annotated[
+            str | None,
+            Field(
+                description=("Optional prerelease suffix (e.g. 'rc.1', 'alpha.1') when bumping.")
+            ),
+        ] = None,
+        files: Annotated[
+            list[str] | None,
+            Field(
+                description=(
+                    "Optional explicit list of manifest files to update (auto-detects "
+                    "`pyproject.toml`, `package.json`, `README.md`, etc. when omitted)."
+                )
+            ),
+        ] = None,
+        dry_run: Annotated[
+            bool,
+            Field(
+                description=(
+                    "When true, compute and preview the next version and affected manifests "
+                    "without writing to disk or updating remote state."
+                )
+            ),
+        ] = False,
+        no_lock: Annotated[
+            bool,
+            Field(
+                description=("When true, skip running `uv sync` / lockfile refresh after bumping.")
+            ),
+        ] = False,
+        remote: Annotated[
+            bool | None,
+            Field(
+                description=(
+                    "Compare or atomically bump the version against the Incubator server. Omit "
+                    "to follow SPECHATCH_INCUBATOR_AUTO_SYNC."
+                )
+            ),
+        ] = None,
     ) -> dict[str, Any]:
-        """Inspect or bump the project's version across manifests (locally or atomically via Incubator)."""
+        """Inspect or synchronize project version numbers across manifests (SemVer or CalVer).
+
+        Use `action='show'` to read the current version or `action='bump'` before committing a
+        release to update `pyproject.toml`, `uv.lock`, `README.md`, and configured manifests in
+        lockstep. Writes manifest files when `action='bump'` and `dry_run=false`. Returns JSON
+        with `previous_version`, `version`, `updated_files`, and optional remote drift/sync info.
+        """
         return toolset.version(
             action=action,
             target=target,
@@ -1371,12 +1904,50 @@ def create_mcp_server(
         )
     )
     def spechatch_clarify(
-        spec_id: str,
-        answers: dict[str, str] | None = None,
-        mark_clarified: bool = False,
-        remote: bool | None = None,
+        spec_id: Annotated[
+            str,
+            Field(
+                description=(
+                    "Spec ID (e.g. '000042' or 'HF-0009') to audit for ambiguities and "
+                    "unresolved clarification markers."
+                )
+            ),
+        ],
+        answers: Annotated[
+            dict[str, str] | None,
+            Field(
+                description=(
+                    "Optional mapping of 1-based marker index strings to resolved answers "
+                    "(e.g. {'1': 'Expire keys after 24 hours'}) to rewrite markers in place."
+                )
+            ),
+        ] = None,
+        mark_clarified: Annotated[
+            bool,
+            Field(
+                description=(
+                    "When true and zero blocking markers/errors remain, transition the spec's "
+                    "frontmatter status to 'clarified' and sync ROADMAP.md."
+                )
+            ),
+        ] = False,
+        remote: Annotated[
+            bool | None,
+            Field(
+                description=(
+                    "Sync the updated clarified status to the Incubator server when "
+                    "`mark_clarified=true`. Omit to follow SPECHATCH_INCUBATOR_AUTO_SYNC."
+                )
+            ),
+        ] = None,
     ) -> dict[str, Any]:
-        """Audit a spec for ambiguities, optionally resolve numbered [NEEDS CLARIFICATION] markers, and promote to clarified."""
+        """Audit a spec for ambiguities, resolve `[NEEDS CLARIFICATION]` markers, and promote it.
+
+        Call before writing implementation code to detect `[NEEDS CLARIFICATION]` markers, TBD
+        placeholders, missing BDD GIVEN/WHEN/THEN clauses, or missing out-of-scope sections.
+        Read-only unless `answers` or `mark_clarified=true` is passed. Returns JSON with
+        `ready_for_clarified`, `markers`, `findings`, `resolved_count`, and transition status.
+        """
         return toolset.clarify(
             spec_id=spec_id,
             answers=answers,
@@ -1390,10 +1961,32 @@ def create_mcp_server(
         )
     )
     def spechatch_security_audit(
-        category: Literal["all", "secrets", "ai-rules", "workspace", "ci"] = "all",
-        fail_on: Literal["critical", "high", "medium", "low"] = "high",
+        category: Annotated[
+            Literal["all", "secrets", "ai-rules", "workspace", "ci"],
+            Field(
+                description=(
+                    "Audit scope: 'all' (default), 'secrets' (hardcoded credentials), 'ai-rules' "
+                    "(prompt injection & hidden Unicode in rules/skills), 'workspace' (.gitignore "
+                    "& file permissions), or 'ci' (unpinned GitHub Actions)."
+                )
+            ),
+        ] = "all",
+        fail_on: Annotated[
+            Literal["critical", "high", "medium", "low"],
+            Field(
+                description=(
+                    "Minimum severity threshold that causes `passed` to be false (default 'high')."
+                )
+            ),
+        ] = "high",
     ) -> dict[str, Any]:
-        """Run deterministic Layer 1 SDD & AI-agent security audit (secrets, ai-rules, workspace, ci)."""
+        """Run deterministic Layer 1 SDD & AI-agent static security audit on the repository.
+
+        Pure-Python, zero-subprocess static scan detecting leaked secrets, hidden Unicode /
+        prompt-injection attacks in AI agent rule/skill files, insecure workspace permissions, and
+        CI supply-chain hygiene issues. Strictly read-only. Returns JSON with `passed`,
+        `scanned_files`, `summary_by_severity`, and structured `findings` with remediation hints.
+        """
         return toolset.security_audit(category=category, fail_on=fail_on)
 
     @mcp.tool(
@@ -1402,12 +1995,50 @@ def create_mcp_server(
         )
     )
     def spechatch_security_scan(
-        scanners: list[str] | None = None,
-        include_audit: bool = False,
-        fail_on: Literal["critical", "high", "medium", "low"] | None = None,
-        allow_missing: bool = False,
+        scanners: Annotated[
+            list[str] | None,
+            Field(
+                description=(
+                    "Optional list of configured external scanner names from "
+                    "`spechatch.project.yml` (e.g. ['bandit', 'semgrep']). Omit to run all."
+                )
+            ),
+        ] = None,
+        include_audit: Annotated[
+            bool,
+            Field(
+                description=(
+                    "When true, combine built-in Layer 1 static audit findings with Layer 2 "
+                    "external scanner results."
+                )
+            ),
+        ] = False,
+        fail_on: Annotated[
+            Literal["critical", "high", "medium", "low"] | None,
+            Field(
+                description=(
+                    "Optional minimum severity threshold to fail the scan (overrides config "
+                    "default when set)."
+                )
+            ),
+        ] = None,
+        allow_missing: Annotated[
+            bool,
+            Field(
+                description=(
+                    "When true, treat missing scanner binaries as skipped warnings instead of "
+                    "failing the scan."
+                )
+            ),
+        ] = False,
     ) -> dict[str, Any]:
-        """Run Layer 2 configured external security scanners from spechatch.project.yml."""
+        """Run Layer 2 configured external security scanners declared in `spechatch.project.yml`.
+
+        Executes configured external scanner subprocesses (e.g. Bandit, Semgrep, TruffleHog,
+        Trivy) and normalizes findings into unified severities. Does not edit repository files.
+        Returns JSON with `passed`, per-scanner execution status, `summary_by_severity`, and
+        `findings`.
+        """
         return toolset.security_scan(
             scanners=scanners,
             include_audit=include_audit,
@@ -1421,13 +2052,51 @@ def create_mcp_server(
         )
     )
     def spechatch_inspect(
-        spec_id: str | None = None,
-        kind: str | None = None,
-        active_only: bool = False,
-        strict: bool = False,
-        locale: str | None = None,
+        spec_id: Annotated[
+            str | None,
+            Field(
+                description=(
+                    "Optional spec ID (e.g. '000042') to inspect a single specification. Omit to "
+                    "inspect all specs matching the other filters."
+                )
+            ),
+        ] = None,
+        kind: Annotated[
+            str | None,
+            Field(
+                description=(
+                    "Optional spec kind filter (e.g. 'spec', 'epic', 'bugfix', 'hotfix') when "
+                    "`spec_id` is omitted."
+                )
+            ),
+        ] = None,
+        active_only: Annotated[
+            bool,
+            Field(
+                description=(
+                    "When true, inspect only open/in-progress specs and skip completed ones."
+                )
+            ),
+        ] = False,
+        strict: Annotated[
+            bool,
+            Field(description=("When true, treat template conformance warnings as failures.")),
+        ] = False,
+        locale: Annotated[
+            str | None,
+            Field(
+                description=(
+                    "Optional BCP 47 locale override for expected template section headings."
+                )
+            ),
+        ] = None,
     ) -> dict[str, Any]:
-        """Inspect one or all specs for structural conformance against configured templates."""
+        """Inspect one or all specs for structural conformance against configured templates.
+
+        Verifies required YAML frontmatter fields, expected Markdown headings, and artifact files
+        (`specification.md`, `plan.md`, `tasks.md`) against built-in or project-local templates.
+        Strictly read-only. Returns JSON with `passed`, `specs_inspected`, and per-spec findings.
+        """
         return toolset.inspect(
             spec_id=spec_id,
             kind=kind,
