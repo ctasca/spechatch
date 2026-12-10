@@ -139,14 +139,16 @@ Example custom `.spechatch/templates/bugfix.md`:
 
 The native MCP server lets agents scaffold specs, verify drift, sync roadmaps, run tests, bump versions, and coordinate with the Incubator via structured JSON — without brittle shell parsing.
 
-### Resources (3) & Tools (16)
+### Resources (3) & Tools (19)
 
 - **Resources:** `spechatch://constitution`, `spechatch://roadmap`, `spechatch://config`
 - **Tools:** `spechatch_context`, `spechatch_list_specs`, `spechatch_new_spec`, `spechatch_clarify`, `spechatch_inspect`, `spechatch_security_audit`, `spechatch_security_scan`, `spechatch_promote`, `spechatch_step`, `spechatch_verify`, `spechatch_doctor`, `spechatch_version`, `spechatch_roadmap_sync`, `spechatch_claim`, `spechatch_revise`, `spechatch_epic_status`, `spechatch_epic_next`, `spechatch_healthcheck`, `spechatch_test_run`
 
-![All 15 spechatch MCP tools enabled inside the IDE MCP server manager](images/mcp-server-tools.png)
+![All 19 spechatch MCP tools enabled inside the IDE MCP server manager](images/mcp-server-tools.png)
 
 ### Client Configuration Examples
+
+Install the global CLI + MCP extra once with `uv tool install "spechatch[mcp]"` (so the `spechatch` binary is on your `PATH`), then configure your IDE to launch `spechatch mcp` directly:
 
 #### Project-Local — Cursor (`.cursor/mcp.json`) & Claude Code (`.mcp.json`)
 
@@ -154,8 +156,8 @@ The native MCP server lets agents scaffold specs, verify drift, sync roadmaps, r
 {
   "mcpServers": {
     "spechatch": {
-      "command": "uv",
-      "args": ["run", "--extra", "mcp", "spechatch", "mcp"]
+      "command": "spechatch",
+      "args": ["mcp"]
     }
   }
 }
@@ -168,8 +170,8 @@ The native MCP server lets agents scaffold specs, verify drift, sync roadmaps, r
   "servers": {
     "spechatch": {
       "type": "stdio",
-      "command": "uv",
-      "args": ["run", "--directory", "${workspaceFolder}", "--extra", "mcp", "spechatch", "mcp"]
+      "command": "spechatch",
+      "args": ["mcp"]
     }
   }
 }
@@ -183,8 +185,8 @@ Create `plugin.json` (`{"name": "spechatch"}`) and `mcp_config.json`:
 {
   "mcpServers": {
     "spechatch": {
-      "command": "/Users/<you>/.local/bin/uv",
-      "args": ["run", "--extra", "mcp", "spechatch", "mcp"]
+      "command": "spechatch",
+      "args": ["mcp"]
     }
   }
 }
@@ -194,11 +196,11 @@ Create `plugin.json` (`{"name": "spechatch"}`) and `mcp_config.json`:
 
 ```toml
 [mcp_servers.spechatch]
-command = "uv"
-args = ["run", "--extra", "mcp", "spechatch", "mcp"]
+command = "spechatch"
+args = ["mcp"]
 ```
 
-> **Tip (macOS / GUI IDEs):** Desktop apps often do not inherit your shell `PATH`. Use the absolute path from `which uv` (or a globally installed `spechatch` binary) in global MCP configs.
+> **Tip (macOS / GUI IDEs):** Desktop apps often do not inherit your shell `PATH`. Use the absolute path from `which spechatch` (e.g. `/Users/<you>/.local/bin/spechatch`) in global MCP configs. If you are developing inside a repo-local virtualenv without a global install, you can alternatively set `"command": "uv"` with `"args": ["run", "--extra", "mcp", "spechatch", "mcp"]`.
 
 ---
 
