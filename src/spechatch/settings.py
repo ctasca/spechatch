@@ -25,6 +25,7 @@ class SpechatchSettings(BaseSettings):
     author: str | None = None
     agent_targets: str | None = None
     incubator_auto_sync: bool = False
+    no_spinner: bool = False
     api_key: str | None = None
     api_token: str | None = None
     database_url: str | None = None
@@ -67,6 +68,7 @@ class _OptionalSettingsFields(BaseSettings):
     author: str | None = None
     agent_targets: str | None = None
     incubator_auto_sync: bool | None = None
+    no_spinner: bool | None = None
     api_key: str | None = None
     api_token: str | None = None
     database_url: str | None = None

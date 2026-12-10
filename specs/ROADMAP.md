@@ -84,6 +84,7 @@
 | `000068` | [Cloud Run and Docker Incubator deployment guide](000068-cloud-run-and-docker-incubator-deployment-guide/specification.md) | `done` | - | `0.63.1` | 6/6 | 2026-12-07 14:10 |
 | `000069` | [Audience-aware roadmap summary reports (spechatch roadmap summarize)](000069-audience-aware-roadmap-summary-reports-spechatch-roadmap-sum/specification.md) | `done` | - | `0.64.0` | 5/5 | 2026-12-09 13:03 |
 | `000070` | [First-class architectural decision memory (spechatch decisions and MCP context)](000070-first-class-architectural-decision-memory-spechatch-decision/specification.md) | `done` | - | `0.65.0` | 6/6 | 2026-12-09 15:00 |
+| `000071` | [CLI progress spinner with elapsed timer for long-running commands](000071-cli-progress-spinner-with-elapsed-timer-for-long-running-com/specification.md) | `done` | - | `0.66.0` | 5/5 | 2026-12-10 10:45 |
 
 ## Bugfixes
 

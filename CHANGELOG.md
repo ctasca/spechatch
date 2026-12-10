@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.66.0] - 2026-12-10
+
+### Features
+
+- **000071**: CLI progress spinner with elapsed timer for long-running commands ([000071](specs/000071-cli-progress-spinner-with-elapsed-timer-for-long-running-com/specification.md))
+
 ## [0.65.0] - 2026-12-09
 
 ### Features

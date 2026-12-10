@@ -133,6 +133,7 @@ from spechatch.specs import (
     rewrite_spec_id_on_disk,
     slugify,
 )
+from spechatch.spinner import cli_spinner
 from spechatch.verify import VerifyError, verify_repository
 from spechatch.versioning import VersionError, bump_project_version, detect_project_version
 
@@ -366,7 +367,8 @@ def _cmd_agents_market(args: argparse.Namespace, cwd: Path) -> int:
 
     if action == "list":
         try:
-            entries = list_market_skills(args.source, ref=getattr(args, "ref", None))
+            with cli_spinner(f"Listing skills in {args.source}...", cwd=cwd):
+                entries = list_market_skills(args.source, ref=getattr(args, "ref", None))
         except MarketError as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 1
@@ -388,8 +390,10 @@ def _cmd_agents_market(args: argparse.Namespace, cwd: Path) -> int:
 
     if action == "search":
         sources = getattr(args, "sources", None) or None
+        source_label = ", ".join(sources) if sources else "configured marketplaces"
         try:
-            matches = search_market_skills(config, args.query, sources=sources)
+            with cli_spinner(f"Searching {source_label} for '{args.query}'...", cwd=cwd):
+                matches = search_market_skills(config, args.query, sources=sources)
         except MarketError as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 1
@@ -403,17 +407,19 @@ def _cmd_agents_market(args: argparse.Namespace, cwd: Path) -> int:
         return 0
 
     if action == "install":
+        skill_label = getattr(args, "skill_name", None) or args.source
         try:
-            res = install_market_skill(
-                config,
-                cwd,
-                args.source,
-                skill_name=getattr(args, "skill_name", None),
-                ref=getattr(args, "ref", None),
-                force=bool(getattr(args, "force", False)),
-                sync=bool(getattr(args, "sync", False)),
-                config_path=config_path,
-            )
+            with cli_spinner(f"Installing skill '{skill_label}' from {args.source}...", cwd=cwd):
+                res = install_market_skill(
+                    config,
+                    cwd,
+                    args.source,
+                    skill_name=getattr(args, "skill_name", None),
+                    ref=getattr(args, "ref", None),
+                    force=bool(getattr(args, "force", False)),
+                    sync=bool(getattr(args, "sync", False)),
+                    config_path=config_path,
+                )
         except MarketError as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 1
@@ -443,14 +449,15 @@ def _cmd_agents_market(args: argparse.Namespace, cwd: Path) -> int:
 
     # action == "update"
     try:
-        results = update_market_skills(
-            config,
-            cwd,
-            skill_name=getattr(args, "skill_name", None),
-            force=bool(getattr(args, "force", False)),
-            sync=bool(getattr(args, "sync", False)),
-            config_path=config_path,
-        )
+        with cli_spinner("Updating installed marketplace skills...", cwd=cwd):
+            results = update_market_skills(
+                config,
+                cwd,
+                skill_name=getattr(args, "skill_name", None),
+                force=bool(getattr(args, "force", False)),
+                sync=bool(getattr(args, "sync", False)),
+                config_path=config_path,
+            )
     except MarketError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
@@ -1237,14 +1244,20 @@ def _cmd_verify(args: argparse.Namespace, cwd: Path, *, global_env: Path | None 
         return 1
 
     try:
-        report = verify_repository(
-            config,
-            cwd,
-            staged=args.staged,
-            run_linked=args.run_linked,
-            check_roadmap=not args.no_roadmap,
-            locale=active_locale,
-        )
+        with cli_spinner(
+            "Verifying repository and running linked tests...",
+            cwd=cwd,
+            global_env=global_env,
+            enabled=bool(args.run_linked),
+        ):
+            report = verify_repository(
+                config,
+                cwd,
+                staged=args.staged,
+                run_linked=args.run_linked,
+                check_roadmap=not args.no_roadmap,
+                locale=active_locale,
+            )
     except (SpecError, VerifyError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
@@ -1938,15 +1951,20 @@ def _cmd_sync(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = 
         local_floor = next_local_counter_value(config, draft.kind, current_specs)
         idem_key = f"sync:{config.project}:{draft.id}"
         try:
-            alloc = client.allocate_id(
-                config.project,
-                counter_name=eff_name,
-                prefix=ctr_cfg.prefix or "",
-                start=local_floor,
-                pad=ctr_cfg.pad if ctr_cfg.pad is not None else 6,
-                step=ctr_cfg.step if ctr_cfg.step is not None else 1,
-                idempotency_key=idem_key,
-            )
+            with cli_spinner(
+                f"Allocating Incubator ID for {draft.id}...",
+                cwd=cwd,
+                global_env=global_env,
+            ):
+                alloc = client.allocate_id(
+                    config.project,
+                    counter_name=eff_name,
+                    prefix=ctr_cfg.prefix or "",
+                    start=local_floor,
+                    pad=ctr_cfg.pad if ctr_cfg.pad is not None else 6,
+                    step=ctr_cfg.step if ctr_cfg.step is not None else 1,
+                    idempotency_key=idem_key,
+                )
         except IncubatorClientError as exc:
             print(f"Error allocating ID for {draft.id}: {exc}", file=sys.stderr)
             return 1
@@ -2071,9 +2089,10 @@ def _cmd_test_run(
         return 1
 
     try:
-        cases, runner_errors, any_failed = run_configured_runners(
-            config, cwd, runner_filter=getattr(args, "runner", None)
-        )
+        with cli_spinner("Running configured test runners...", cwd=cwd, global_env=global_env):
+            cases, runner_errors, any_failed = run_configured_runners(
+                config, cwd, runner_filter=getattr(args, "runner", None)
+            )
     except JUnitParseError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
@@ -2139,12 +2158,18 @@ def _cmd_test(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = 
         return 1
 
     try:
-        results = validate_specs(
-            config,
-            cwd,
-            spec_id=args.spec_id,
-            run_linked=args.run_linked,
-        )
+        with cli_spinner(
+            "Running linked spec tests...",
+            cwd=cwd,
+            global_env=global_env,
+            enabled=bool(args.run_linked),
+        ):
+            results = validate_specs(
+                config,
+                cwd,
+                spec_id=args.spec_id,
+                run_linked=args.run_linked,
+            )
     except SpecError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
@@ -2310,11 +2335,16 @@ def _cmd_roadmap(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
                 return 0
             const_hash = compute_constitution_hash(config, cwd)
             try:
-                bulk_res = client.upsert_roadmap_bulk(
-                    config.project,
-                    specs=specs,
-                    constitution_hash=const_hash,
-                )
+                with cli_spinner(
+                    f"Syncing {len(specs)} spec(s) to Incubator...",
+                    cwd=cwd,
+                    global_env=global_env,
+                ):
+                    bulk_res = client.upsert_roadmap_bulk(
+                        config.project,
+                        specs=specs,
+                        constitution_hash=const_hash,
+                    )
             except IncubatorClientError as exc:
                 if is_auto and not do_prune:
                     print(
@@ -3669,15 +3699,16 @@ def _cmd_security(
     allow_missing = bool(getattr(args, "allow_missing", False))
 
     try:
-        scan_report = run_security_scan(
-            config,
-            cwd,
-            scanner_names=scanner_names,
-            include_audit=include_audit,
-            fail_on=scan_fail_on,
-            allow_missing=allow_missing,
-            global_env=global_env,
-        )
+        with cli_spinner("Running security scanners...", cwd=cwd, global_env=global_env):
+            scan_report = run_security_scan(
+                config,
+                cwd,
+                scanner_names=scanner_names,
+                include_audit=include_audit,
+                fail_on=scan_fail_on,
+                allow_missing=allow_missing,
+                global_env=global_env,
+            )
     except SecurityScanError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
@@ -3928,15 +3959,21 @@ def _cmd_resolve(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
 
 def _cmd_doctor(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
     cfg_path = _resolve_config_path(args.config, cwd) if args.config else None
-    report = run_doctor(
-        cwd,
-        config_path=cfg_path,
+    with cli_spinner(
+        "Running workspace & Incubator diagnostics...",
+        cwd=cwd,
         global_env=global_env,
-        skip_remote=bool(args.skip_remote),
-        timeout=float(args.timeout),
-        strict=bool(args.strict),
-        stdout_encoding=_ORIGINAL_STDOUT_ENCODING,
-    )
+        enabled=not bool(args.skip_remote),
+    ):
+        report = run_doctor(
+            cwd,
+            config_path=cfg_path,
+            global_env=global_env,
+            skip_remote=bool(args.skip_remote),
+            timeout=float(args.timeout),
+            strict=bool(args.strict),
+            stdout_encoding=_ORIGINAL_STDOUT_ENCODING,
+        )
     if args.as_json:
         print(json.dumps(report.model_dump(), indent=2))
         return 0 if report.passed else 1
@@ -3995,7 +4032,8 @@ def _cmd_healthcheck(
                 print(f"Error: {msg}", file=sys.stderr)
             return 1
 
-        ok, latency_ms, err = ping_database(settings.effective_database_url)
+        with cli_spinner("Pinging Incubator database...", cwd=cwd, global_env=global_env):
+            ok, latency_ms, err = ping_database(settings.effective_database_url)
         payload = {
             "ok": ok,
             "mode": "db",
@@ -4017,7 +4055,12 @@ def _cmd_healthcheck(
         timeout=float(getattr(args, "timeout", 15.0)),
     )
     try:
-        data = client.health()
+        with cli_spinner(
+            f"Checking Incubator health at {settings.url}...",
+            cwd=cwd,
+            global_env=global_env,
+        ):
+            data = client.health()
     except IncubatorClientError as exc:
         payload = {
             "ok": False,
