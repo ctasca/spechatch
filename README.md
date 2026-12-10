@@ -14,7 +14,7 @@
   <a href="https://github.com/ctasca/spechatch/blob/main/specs/ROADMAP.md"><strong>Live Roadmap</strong></a>
 </p>
 
-![Version](https://img.shields.io/badge/version-0.66.0-6366f1)
+![Version](https://img.shields.io/badge/version-0.66.1-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
@@ -80,6 +80,14 @@ Wire the **19-tool MCP server** into Cursor, Claude Code, Codex, Copilot, or Ant
 <p align="center">
   <img src="https://raw.githubusercontent.com/ctasca/spechatch/main/docs/images/mcp-server-tools.png" alt="Spechatch 19-tool MCP server active in an AI coding IDE" width="820" />
 </p>
+
+<p align="center">
+  <a href="https://glama.ai/mcp/servers/ctasca/spechatch">
+    <img width="380" height="200" src="https://glama.ai/mcp/servers/ctasca/spechatch/badge" alt="SpecHatch MCP server on Glama" />
+  </a>
+</p>
+
+> **Try SpecHatch MCP on [Glama](https://glama.ai/mcp/servers/ctasca/spechatch):** browse all 19 tools, inspect its security & quality score, or test the server online with [MCP Inspector](https://glama.ai/mcp/inspector) before installing.
 
 <details>
 <summary><strong>Table of Contents</strong></summary>
