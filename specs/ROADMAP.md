@@ -85,6 +85,7 @@
 | `000069` | [Audience-aware roadmap summary reports (spechatch roadmap summarize)](000069-audience-aware-roadmap-summary-reports-spechatch-roadmap-sum/specification.md) | `done` | - | `0.64.0` | 5/5 | 2026-12-09 13:03 |
 | `000070` | [First-class architectural decision memory (spechatch decisions and MCP context)](000070-first-class-architectural-decision-memory-spechatch-decision/specification.md) | `done` | - | `0.65.0` | 6/6 | 2026-12-09 15:00 |
 | `000071` | [CLI progress spinner with elapsed timer for long-running commands](000071-cli-progress-spinner-with-elapsed-timer-for-long-running-com/specification.md) | `done` | - | `0.66.0` | 5/5 | 2026-12-10 10:45 |
+| `000072` | [Interactive CLI status cockpit, Kanban board, and dependency graph (spechatch status)](000072-interactive-cli-status-cockpit-kanban-board-and-dependency-g/specification.md) | `done` | - | `0.67.0` | 5/5 | 2026-12-10 15:14 |
 
 ## Bugfixes
 

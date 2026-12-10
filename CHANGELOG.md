@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.67.0] - 2026-12-10
+
+### Features
+
+- **000072**: Interactive CLI status cockpit, Kanban board, and dependency graph (spechatch status) ([000072](specs/000072-interactive-cli-status-cockpit-kanban-board-and-dependency-g/specification.md))
+
 ## [0.66.2] - 2026-12-10
 
 ### Bug Fixes

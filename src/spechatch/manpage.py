@@ -803,6 +803,47 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
         exit_codes=_STD_EXIT_CODES,
         see_also=("approve", "verify", "roadmap"),
     ),
+    "status": CommandDoc(
+        description=(
+            "Display a local-first morning status cockpit for your repository: project version, "
+            "Git branch, enforcement mode, overall spec completion bar, roadmap & agent-compiler "
+            "drift health, active/open specs with task progress bars, active architectural "
+            "decisions, and recently shipped specs. Pass --board for a 3-column terminal Kanban "
+            "board, --graph for an epic & depends_on dependency tree, --json for machine-readable "
+            "output, or --remote to enrich with live Incubator claims and test regressions."
+        ),
+        examples=(
+            (
+                "spechatch status",
+                "Show the default local-first morning cockpit.",
+            ),
+            (
+                "spechatch status --board --recent 5",
+                "Render a 3-column Kanban board (OPEN | IN PROGRESS | DONE · RECENT).",
+            ),
+            (
+                "spechatch status --graph --epic E-0006",
+                "Show the epic & depends_on dependency tree with ready/blocked badges.",
+            ),
+            (
+                "spechatch status --remote",
+                "Enrich the cockpit with live Incubator claims and test health.",
+            ),
+            (
+                "spechatch status --json",
+                "Output the full structured StatusSnapshot as JSON.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "Status snapshot rendered successfully."),
+            ("1", "Invalid configuration or explicit --remote Incubator request failed."),
+        ),
+        files=(
+            ("spechatch.project.yml", "Project configuration, statuses, and compiler settings."),
+            ("specs/", "Discovered specs, tasks, and active architectural decisions."),
+        ),
+        see_also=("decisions", "roadmap", "verify", "epic"),
+    ),
     "decisions": CommandDoc(
         description=(
             "Manage first-class architectural decision memory stored in spec YAML frontmatter "

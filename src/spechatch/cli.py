@@ -134,6 +134,14 @@ from spechatch.specs import (
     slugify,
 )
 from spechatch.spinner import cli_spinner
+from spechatch.status_view import (
+    build_status_snapshot,
+    render_status_board,
+    render_status_cockpit,
+    render_status_graph,
+    should_use_color,
+    should_use_unicode,
+)
 from spechatch.verify import VerifyError, verify_repository
 from spechatch.versioning import VersionError, bump_project_version, detect_project_version
 
@@ -2193,6 +2201,74 @@ def _cmd_test(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = 
     return 1 if failed_count > 0 else 0
 
 
+def _cmd_status(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        active_locale = _resolve_active_locale(
+            args, cwd, project_locale=config.locale, global_env=global_env
+        )
+    except LocaleError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    settings = load_settings(cwd=cwd, global_env=global_env)
+    use_remote, is_auto = _resolve_cli_remote(args, settings)
+
+    remote_context: dict[str, Any] | None = None
+    remote_warning: str | None = None
+    if use_remote:
+        client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+        try:
+            with cli_spinner(
+                f"Fetching live Incubator status from {settings.url}...",
+                cwd=cwd,
+                global_env=global_env,
+            ):
+                remote_context = client.get_context(config.project)
+        except IncubatorClientError as exc:
+            if is_auto:
+                remote_warning = str(exc)
+                print(
+                    f"Warning: auto-sync skipped remote status ({exc}).",
+                    file=sys.stderr,
+                )
+            else:
+                print(f"Error fetching Incubator status: {exc}", file=sys.stderr)
+                return 1
+
+    snapshot = build_status_snapshot(
+        config,
+        cwd,
+        epic_id=args.epic,
+        recent=max(0, int(args.recent)),
+        remote_context=remote_context,
+        remote_url=settings.url if use_remote else None,
+        remote_warning=remote_warning,
+        locale=active_locale,
+    )
+
+    if args.as_json:
+        print(snapshot.model_dump_json(indent=2))
+        return 0
+
+    color = should_use_color(no_color=bool(args.no_color))
+    unicode_ui = should_use_unicode()
+    if args.board:
+        rendered = render_status_board(snapshot, color=color, unicode_ui=unicode_ui)
+    elif args.graph:
+        rendered = render_status_graph(snapshot, color=color, unicode_ui=unicode_ui)
+    else:
+        rendered = render_status_cockpit(snapshot, color=color, unicode_ui=unicode_ui)
+    print(rendered, end="")
+    return 0
+
+
 def _cmd_decisions(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
     _ = global_env
     config_path = _resolve_config_path(args.config, cwd)
@@ -2608,6 +2684,7 @@ LOCAL_COMMANDS: frozenset[str] = frozenset(
         "secret",
         "security",
         "skills",
+        "status",
         "step",
         "test",
         "verify",
@@ -5655,6 +5732,58 @@ def build_parser() -> argparse.ArgumentParser:
         help="Skip remote test ingest even when SPECHATCH_INCUBATOR_AUTO_SYNC=true.",
     )
 
+    status_parser = subparsers.add_parser(
+        "status",
+        help="Show a morning status cockpit, Kanban board (--board), or dependency graph (--graph).",
+    )
+    status_view_group = status_parser.add_mutually_exclusive_group()
+    status_view_group.add_argument(
+        "--board",
+        action="store_true",
+        help="Render a 3-column terminal Kanban board (OPEN | IN PROGRESS | DONE).",
+    )
+    status_view_group.add_argument(
+        "--graph",
+        action="store_true",
+        help="Render an epic and depends_on dependency tree with ready/blocked badges.",
+    )
+    status_parser.add_argument(
+        "--epic",
+        default=None,
+        metavar="EPIC_ID",
+        help="Filter status view to a single epic and its child specs.",
+    )
+    status_parser.add_argument(
+        "--recent",
+        type=int,
+        default=5,
+        metavar="N",
+        help="Number of recently shipped specs to display (default: 5).",
+    )
+    status_remote_group = status_parser.add_mutually_exclusive_group()
+    status_remote_group.add_argument(
+        "--remote",
+        action="store_true",
+        help="Enrich status with live Incubator claims and regression health.",
+    )
+    status_remote_group.add_argument(
+        "--local",
+        dest="local_only",
+        action="store_true",
+        help="Use local Git state only, even when SPECHATCH_INCUBATOR_AUTO_SYNC=true.",
+    )
+    status_parser.add_argument(
+        "--no-color",
+        action="store_true",
+        help="Disable ANSI colors (also disabled automatically when stdout is not a TTY or NO_COLOR is set).",
+    )
+    status_parser.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Output the structured StatusSnapshot as JSON.",
+    )
+
     decisions_parser = subparsers.add_parser(
         "decisions",
         help="Manage first-class architectural decision memory across specs.",
@@ -6081,6 +6210,8 @@ def run_cli(
         return _cmd_sync(args, work_dir, global_env=global_env)
     if args.command == "test":
         return _cmd_test(args, work_dir, global_env=global_env)
+    if args.command == "status":
+        return _cmd_status(args, work_dir, global_env=global_env)
     if args.command == "decisions":
         return _cmd_decisions(args, work_dir, global_env=global_env)
     if args.command == "roadmap":
