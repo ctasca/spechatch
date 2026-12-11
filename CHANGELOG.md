@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.71.2] - 2026-12-11
+
+### Bug Fixes
+
+- **BUG-0009**: Fix Windows mypy errors on stdlib readline in decisions_wizard.py ([BUG-0009](specs/bugfixes/BUG-0009-fix-windows-mypy-errors-on-stdlib-readline-in-decisions-wiza.md))
+
 ## [0.71.0] - 2026-12-11
 
 ### Features

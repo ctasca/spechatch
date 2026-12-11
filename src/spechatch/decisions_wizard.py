@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -54,7 +55,7 @@ def search_repo_paths(cwd: Path, keyword: str, *, limit: int = 20) -> list[str]:
 @contextmanager
 def _posix_path_readline_completer(cwd: Path, *, enabled: bool) -> Iterator[None]:
     """Enable POSIX readline path Tab-completion while prompting for scope globs."""
-    if not enabled or os.name == "nt":
+    if not enabled or sys.platform == "win32":
         yield
         return
     try:
