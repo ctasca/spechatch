@@ -662,3 +662,144 @@ def test_mcp_all_19_tools_have_rich_descriptions_and_parameter_schemas(tmp_path:
             assert len(param_desc) >= 20, (
                 f"{tool.name}.{param_name} description too terse: {param_desc!r}"
             )
+
+
+def test_mcp_profile_core_vs_full_and_env_precedence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """000077 (AC-1, AC-2, AC-3): core profile registers 5 tools + 3 resources; CLI overrides env."""
+    pytest.importorskip("mcp")
+    from spechatch.mcp_server import MCP_CORE_TOOLS, MCPServerError
+
+    monkeypatch.delenv("SPECHATCH_MCP_PROFILE", raising=False)
+    assert run_cli(["init", "--project", "prof"], cwd=tmp_path) == 0
+
+    # AC-1: default is full (19 tools + 3 resources)
+    full_server = create_mcp_server(tmp_path)
+    full_tools = {t.name for t in asyncio.run(full_server.list_tools())}
+    full_resources = {str(r.uri) for r in asyncio.run(full_server.list_resources())}
+    assert len(full_tools) == 19
+    assert full_resources == {
+        "spechatch://constitution",
+        "spechatch://roadmap",
+        "spechatch://config",
+    }
+
+    # AC-2: explicit profile="core" registers strictly the 5 core tools + 3 resources
+    core_server = create_mcp_server(tmp_path, profile="core")
+    core_tools = {t.name for t in asyncio.run(core_server.list_tools())}
+    core_resources = {str(r.uri) for r in asyncio.run(core_server.list_resources())}
+    assert core_tools == MCP_CORE_TOOLS
+    assert len(core_tools) == 5
+    assert core_resources == full_resources
+
+    # AC-2 via env var SPECHATCH_MCP_PROFILE=core
+    monkeypatch.setenv("SPECHATCH_MCP_PROFILE", "core")
+    env_core_server = create_mcp_server(tmp_path)
+    env_core_tools = {t.name for t in asyncio.run(env_core_server.list_tools())}
+    assert env_core_tools == MCP_CORE_TOOLS
+
+    # AC-3: explicit profile="full" overrides SPECHATCH_MCP_PROFILE=core
+    override_server = create_mcp_server(tmp_path, profile="full")
+    override_tools = {t.name for t in asyncio.run(override_server.list_tools())}
+    assert len(override_tools) == 19
+
+    # Invalid profile raises MCPServerError
+    with pytest.raises(MCPServerError, match="Invalid MCP profile"):
+        create_mcp_server(tmp_path, profile="minimal")  # type: ignore[arg-type]
+
+    # Invalid SPECHATCH_MCP_PROFILE raises MCPServerError
+    monkeypatch.setenv("SPECHATCH_MCP_PROFILE", "bogus")
+    with pytest.raises(MCPServerError, match="SPECHATCH_MCP_PROFILE"):
+        create_mcp_server(tmp_path)
+
+
+def test_mcp_cli_forwards_profile_argument(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """000077 (AC-2, AC-3): `spechatch mcp --profile core|full` forwards profile to run_mcp_server."""
+    captured: dict[str, object] = {}
+
+    def _fake_run_mcp_server(cwd: Path, **kwargs: object) -> None:
+        captured["cwd"] = cwd
+        captured.update(kwargs)
+
+    monkeypatch.setattr("spechatch.cli.run_mcp_server", _fake_run_mcp_server)
+
+    assert run_cli(["mcp", "--profile", "core"], cwd=tmp_path) == 0
+    assert captured["profile"] == "core"
+
+    captured.clear()
+    assert run_cli(["mcp"], cwd=tmp_path) == 0
+    assert captured["profile"] is None
+
+
+def test_mcp_context_touched_files_prioritizes_decisions(tmp_path: Path) -> None:
+    """000077 (AC-4, AC-5): touched_files prioritizes matching active decisions with or without spec_id."""
+    assert run_cli(["init", "--project", "ctxscope"], cwd=tmp_path) == 0
+    assert run_cli(["new", "spec", "Auth Refactor"], cwd=tmp_path) == 0
+
+    # Add files: ["src/auth/login.py"] to spec 000001
+    spec_file = next((tmp_path / "specs").glob("000001-*/specification.md"))
+    spec_text = spec_file.read_text(encoding="utf-8")
+    spec_file.write_text(
+        spec_text.replace("status: draft\n", "status: draft\nfiles:\n  - src/auth/login.py\n", 1),
+        encoding="utf-8",
+    )
+
+    # Create two standalone active decisions with distinct scopes
+    assert (
+        run_cli(
+            [
+                "decisions",
+                "add",
+                "--choice",
+                "Use Argon2id for password hashes",
+                "--reason",
+                "Memory-hard hashing resists GPU cracking",
+                "--scope",
+                "src/auth/**",
+            ],
+            cwd=tmp_path,
+        )
+        == 0
+    )
+    assert (
+        run_cli(
+            [
+                "decisions",
+                "add",
+                "--choice",
+                "Store monetary amounts as integer minor units",
+                "--reason",
+                "Avoid binary floating-point rounding drift",
+                "--scope",
+                "src/billing/**",
+            ],
+            cwd=tmp_path,
+        )
+        == 0
+    )
+
+    toolset = SpechatchMCPToolset(tmp_path)
+
+    # Empty / whitespace-only touched_files without spec_id omits matches_spec_scope
+    ctx_empty = toolset.context(touched_files=["", "   "], remote=False)
+    assert len(ctx_empty["active_decisions"]) == 2
+    assert all("matches_spec_scope" not in d for d in ctx_empty["active_decisions"])
+
+    # AC-4: touched_files without spec_id puts billing decision first with matches_spec_scope=True
+    ctx_billing = toolset.context(touched_files=["src/billing/invoice.py"], remote=False)
+    decisions_billing = ctx_billing["active_decisions"]
+    assert decisions_billing[0]["id"] == "DEC-0002"
+    assert decisions_billing[0]["matches_spec_scope"] is True
+    assert decisions_billing[1]["id"] == "DEC-0001"
+    assert decisions_billing[1]["matches_spec_scope"] is False
+
+    # AC-5: spec_id (src/auth/login.py) + touched_files (src/billing/invoice.py) matches both
+    ctx_merged = toolset.context(
+        spec_id="000001",
+        touched_files=["src/billing/invoice.py", "src/auth/login.py"],
+        remote=False,
+    )
+    decisions_merged = ctx_merged["active_decisions"]
+    assert {d["id"] for d in decisions_merged} == {"DEC-0001", "DEC-0002"}
+    assert all(d["matches_spec_scope"] is True for d in decisions_merged)

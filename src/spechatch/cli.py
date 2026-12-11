@@ -4462,6 +4462,7 @@ def _cmd_mcp(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = N
             transport=args.transport,
             host=args.host,
             port=args.port,
+            profile=args.profile,
         )
     except MCPServerError as exc:
         print(f"Error: {exc}", file=sys.stderr)
@@ -4734,6 +4735,16 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=8788,
         help="Bind port when using --transport streamable-http (default: 8788).",
+    )
+    mcp_parser.add_argument(
+        "--profile",
+        choices=("full", "core"),
+        default=None,
+        help=(
+            "MCP tool exposure profile: 'full' (default, all 19 tools) or 'core' "
+            "(5 essential lifecycle tools: context, new_spec, clarify, verify, roadmap_sync). "
+            "Overrides SPECHATCH_MCP_PROFILE."
+        ),
     )
 
     for hc_name, hc_help in (

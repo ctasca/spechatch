@@ -14,7 +14,7 @@
   <a href="https://github.com/ctasca/spechatch/blob/main/specs/ROADMAP.md"><strong>Live Roadmap</strong></a>
 </p>
 
-![Version](https://img.shields.io/badge/version-0.71.5-6366f1)
+![Version](https://img.shields.io/badge/version-0.72.0-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
@@ -370,13 +370,14 @@ spechatch completion powershell | Out-String | Invoke-Expression
 Start the native Model Context Protocol (MCP) server for AI coding agents (Antigravity, Cursor, Claude Code, Codex). Requires the optional `[mcp]` extra (`uv sync --extra mcp` or `pip install spechatch[mcp]`). Works standalone locally and automatically syncs with the Incubator when `SPECHATCH_INCUBATOR_AUTO_SYNC=true` (falling back gracefully with a warning if the server is unreachable).
 
 - **Resources (3):** `spechatch://constitution`, `spechatch://roadmap`, `spechatch://config`.
-- **Tools (19):** `spechatch_context`, `spechatch_list_specs`, `spechatch_new_spec`, `spechatch_clarify`, `spechatch_inspect`, `spechatch_security_audit`, `spechatch_security_scan`, `spechatch_promote`, `spechatch_step`, `spechatch_verify`, `spechatch_doctor`, `spechatch_version`, `spechatch_roadmap_sync`, `spechatch_claim`, `spechatch_revise`, `spechatch_epic_status`, `spechatch_epic_next`, `spechatch_healthcheck`, `spechatch_test_run`.
+- **Tools (19 in `full` profile; 5 in opt-in `core` profile):** `spechatch_context` *(supports `touched_files` scope prioritization)*, `spechatch_list_specs`, `spechatch_new_spec`, `spechatch_clarify`, `spechatch_inspect`, `spechatch_security_audit`, `spechatch_security_scan`, `spechatch_promote`, `spechatch_step`, `spechatch_verify`, `spechatch_doctor`, `spechatch_version`, `spechatch_roadmap_sync`, `spechatch_claim`, `spechatch_revise`, `spechatch_epic_status`, `spechatch_epic_next`, `spechatch_healthcheck`, `spechatch_test_run`.
 
 | Option | Description |
 | :--- | :--- |
 | `--transport MODE` | Transport mode: `stdio` (default) or `streamable-http`. |
 | `--host HOST` | Bind host for `streamable-http` (default `127.0.0.1`). |
 | `--port PORT` | Bind port for `streamable-http` (default `8788`). |
+| `--profile PROFILE` | Tool profile: `full` (default, all 19 tools) or `core` (5 essential tools: `spechatch_context`, `spechatch_new_spec`, `spechatch_clarify`, `spechatch_verify`, `spechatch_roadmap_sync`; overrides `SPECHATCH_MCP_PROFILE`). |
 
 #### MCP Client Configuration (Project-Local vs. Global)
 
@@ -973,6 +974,7 @@ See [.env.example](https://github.com/ctasca/spechatch/blob/main/.env.example) f
 | `SPECHATCH_AUTHOR` | *(unset)* | Default author handle auto-populated into frontmatter `authors:` by `spechatch new` and `spechatch_new_spec` (overridden by `--author`). |
 | `SPECHATCH_AGENT_TARGETS` | *(unset)* | Personal comma-separated IDE target list (e.g. `cursor,claude,windsurf`) used by `spechatch agents sync` when `agents.compiler.gitignore_targets: true` (overridden by `--targets`). |
 | `SPECHATCH_INCUBATOR_AUTO_SYNC` | `false` | Set `true` so both CLI commands (`new`, `promote`, `roadmap sync`, `step`, `test run`/`ingest`, `version`; pass `--local` to opt out) and MCP tools automatically sync with the Incubator (gracefully warns and continues locally if unreachable). |
+| `SPECHATCH_MCP_PROFILE` | `full` | MCP tool exposure profile for `spechatch mcp`: `full` (default, all 19 tools) or `core` (5 essential lifecycle tools to reduce prompt tool-schema footprint; overridden by `--profile`). |
 | `SPECHATCH_NO_SPINNER` | `false` | Set `true` to disable interactive CLI progress spinners on `stderr` (also auto-disabled in CI, pipes, and non-TTY streams). |
 | `SPECHATCH_API_KEY` | *(unset)* | Bearer API key (`shk_...`) for authenticating against the incubator. |
 | `SPECHATCH_API_TOKEN` | *(unset)* | Legacy alias for `SPECHATCH_API_KEY`. |

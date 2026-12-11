@@ -688,6 +688,10 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
                 "Start the MCP server over stdio (standard mode for editor mcp_config.json).",
             ),
             (
+                "spechatch mcp --profile core",
+                "Start the MCP server exposing only the 5 essential core SDD lifecycle tools.",
+            ),
+            (
                 "spechatch mcp --transport streamable-http --host 127.0.0.1 --port 8788",
                 "Start the MCP server over Streamable HTTP on localhost:8788.",
             ),
