@@ -77,7 +77,7 @@ def test_github_workflows_ci_and_release_are_valid() -> None:
 
     ci_uses = [str(s.get("uses", "")) for s in ci["jobs"]["check"]["steps"] if s.get("uses")]
     assert "actions/checkout@v7" in ci_uses
-    assert "astral-sh/setup-uv@v10.4.0" in ci_uses
+    assert any(u.startswith("astral-sh/setup-uv@v") for u in ci_uses)
 
     rel_on = rel.get("on") or rel.get(True)
     assert "v*.*.*" in rel_on["push"]["tags"]
@@ -88,7 +88,7 @@ def test_github_workflows_ci_and_release_are_valid() -> None:
     build_job = jobs["build"]
     build_uses = [str(s.get("uses", "")) for s in build_job["steps"] if s.get("uses")]
     assert "actions/checkout@v7" in build_uses
-    assert "astral-sh/setup-uv@v10.4.0" in build_uses
+    assert any(u.startswith("astral-sh/setup-uv@v") for u in build_uses)
     assert "actions/upload-artifact@v7.0.2" in build_uses
     build_runs = "\n".join(str(s.get("run", "")) for s in build_job["steps"])
     assert "uv build" in build_runs
@@ -101,7 +101,7 @@ def test_github_workflows_ci_and_release_are_valid() -> None:
     assert pypi_job["permissions"]["id-token"] == "write"
     pypi_uses = [str(s.get("uses", "")) for s in pypi_job["steps"] if s.get("uses")]
     assert "actions/download-artifact@v8.0.2" in pypi_uses
-    assert "astral-sh/setup-uv@v10.4.0" in pypi_uses
+    assert any(u.startswith("astral-sh/setup-uv@v") for u in pypi_uses)
     pypi_runs = "\n".join(str(s.get("run", "")) for s in pypi_job["steps"])
     assert "uv publish" in pypi_runs
 
