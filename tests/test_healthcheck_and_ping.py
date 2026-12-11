@@ -5,6 +5,7 @@ from __future__ import annotations
 import builtins
 import io
 import json
+import sqlite3
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -15,7 +16,7 @@ from fastapi.testclient import TestClient
 
 from spechatch.cli import run_cli
 from spechatch.incubator.app import create_app
-from spechatch.incubator.database import _sanitize_db_error, clear_engine_cache
+from spechatch.incubator.database import _sanitize_db_error, clear_engine_cache, ping_database
 from spechatch.mcp_server import SpechatchMCPToolset
 from spechatch.settings import get_settings
 
@@ -157,6 +158,7 @@ def test_cli_healthcheck_direct_db_and_missing_extra(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     db_file = tmp_path / "direct.db"
+    sqlite3.connect(db_file).close()
     monkeypatch.setenv("SPECHATCH_DATABASE_URL", f"sqlite:///{db_file}")
     clear_engine_cache()
     get_settings.cache_clear()
@@ -192,6 +194,7 @@ def test_mcp_healthcheck_http_and_db_modes(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     db_file = tmp_path / "mcp_hc.db"
+    sqlite3.connect(db_file).close()
     monkeypatch.setenv("SPECHATCH_DATABASE_URL", f"sqlite:///{db_file}")
     monkeypatch.setenv("SPECHATCH_AUTH_ENABLED", "false")
     monkeypatch.setenv("SPECHATCH_URL", "http://127.0.0.1:8787")
@@ -223,3 +226,42 @@ def test_sanitize_db_error_redacts_password() -> None:
     sanitized = _sanitize_db_error(raw)
     assert "supersecret" not in sanitized
     assert "postgresql+psycopg://admin:***@ep-demo.neon.tech/neondb" in sanitized
+
+
+def test_ping_database_sqlite_is_strictly_read_only(tmp_path: Path) -> None:
+    """BUG-0012 (AC-1, AC-2, AC-3): SQLite ping preserves journal_mode, never creates missing files, and supports :memory:."""
+    # AC-1: existing SQLite DB in DELETE journal mode stays DELETE (not mutated to WAL)
+    db_file = tmp_path / "readonly_probe.db"
+    init_conn = sqlite3.connect(db_file)
+    try:
+        init_conn.execute("PRAGMA journal_mode=DELETE").fetchone()
+        init_conn.execute("CREATE TABLE probe_check (id INTEGER PRIMARY KEY)")
+        init_conn.commit()
+    finally:
+        init_conn.close()
+
+    ok, latency_ms, err = ping_database(f"sqlite:///{db_file}")
+    assert ok is True
+    assert latency_ms >= 0.0
+    assert err is None
+
+    verify_conn = sqlite3.connect(db_file)
+    try:
+        mode = verify_conn.execute("PRAGMA journal_mode").fetchone()
+        assert mode is not None and str(mode[0]).lower() == "delete"
+    finally:
+        verify_conn.close()
+
+    # AC-2: non-existent SQLite file returns error and is NOT created on disk
+    missing_db = tmp_path / "does_not_exist.db"
+    assert not missing_db.exists()
+    ok_missing, _lat, err_missing = ping_database(f"sqlite:///{missing_db}")
+    assert ok_missing is False
+    assert err_missing is not None
+    assert not missing_db.exists()
+
+    # AC-3: in-memory SQLite URL succeeds cleanly
+    ok_mem, lat_mem, err_mem = ping_database("sqlite:///:memory:")
+    assert ok_mem is True
+    assert lat_mem >= 0.0
+    assert err_mem is None

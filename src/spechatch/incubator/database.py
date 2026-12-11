@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import sqlite3
 import threading
 import time
 from collections.abc import Generator
@@ -12,6 +13,7 @@ from typing import Any
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import Engine, event, text
+from sqlalchemy.engine import make_url
 from sqlmodel import Session, create_engine
 
 from spechatch.incubator.models import apply_model_table_prefix
@@ -130,12 +132,31 @@ def _sanitize_db_error(message: str) -> str:
 
 
 def ping_database(database_url: str | None = None) -> tuple[bool, float, str | None]:
-    """Execute a live `SELECT 1` probe and return `(ok, latency_ms, sanitized_error)`."""
+    """Execute a live `SELECT 1` probe and return `(ok, latency_ms, sanitized_error)`.
+
+    For SQLite URLs, probes directly in strict read-only URI mode (`mode=ro`) without
+    executing `PRAGMA journal_mode=WAL` or creating a missing database file on disk.
+    """
     start = time.perf_counter()
     try:
-        engine = get_db_engine(database_url)
-        with engine.connect() as conn:
-            conn.execute(text("SELECT 1"))
+        raw_url = database_url or get_settings().effective_database_url
+        url = normalize_database_url(raw_url)
+        parsed = make_url(url)
+        if parsed.drivername.startswith("sqlite"):
+            db_target = parsed.database
+            if db_target in (None, "", ":memory:"):
+                raw_conn = sqlite3.connect(":memory:")
+            else:
+                ro_uri = f"{Path(db_target).resolve().as_uri()}?mode=ro"
+                raw_conn = sqlite3.connect(ro_uri, uri=True)
+            try:
+                raw_conn.execute("SELECT 1").fetchone()
+            finally:
+                raw_conn.close()
+        else:
+            engine = get_db_engine(database_url)
+            with engine.connect() as conn:
+                conn.execute(text("SELECT 1"))
         elapsed_ms = round((time.perf_counter() - start) * 1000.0, 2)
         return True, elapsed_ms, None
     except Exception as exc:
