@@ -14,7 +14,7 @@
   <a href="https://github.com/ctasca/spechatch/blob/main/specs/ROADMAP.md"><strong>Live Roadmap</strong></a>
 </p>
 
-![Version](https://img.shields.io/badge/version-0.71.3-6366f1)
+![Version](https://img.shields.io/badge/version-0.71.4-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
@@ -84,6 +84,8 @@ spechatch decisions deprecate DEC-0003 --reason "Legacy adapter removed"
 - **Auto-synced `ROADMAP.md` ledger & `roadmap summarize`:** `spechatch roadmap sync` renders a localized `## Architectural Decisions` table for active decisions + a collapsible `<details>` block for retired decisions; `spechatch roadmap summarize` includes in-window decisions across Markdown, HTML, JSON, and text reports.
 - **Pre-commit decision & anti-rot guards (`spechatch verify --staged` & `doctor`):** Emits a non-blocking heads-up whenever a staged diff touches a file governed by an active decision, warns if an active decision's `scope:` glob matches 0 repo files (catching zombie decisions after refactors), and enforces strict counter format (`DEC-0001`) + referential integrity.
 - **Optional Incubator atomic counters & webhooks:** Reuses `spec_counters` (`counter_name="decision"`) for conflict-free cross-branch IDs, piggybacks sync on `decisions`, `sync`, and `roadmap sync`, and fires state-transition-only `decision.created`, `decision.superseded`, and `decision.deprecated` Slack/Discord/Teams/JSON webhooks.
+
+> **Read the full guide:** [Architectural Decision Registry (`docs/architectural-decisions.md`)](https://github.com/ctasca/spechatch/blob/main/docs/architectural-decisions.md) · [spechatch.dev/guides/architectural-decisions](https://spechatch.dev/guides/architectural-decisions/)
 
 ### Morning Status Cockpit, Kanban Board & Dependency Graph (`spechatch status`)
 
@@ -174,6 +176,7 @@ Prefer a step-by-step walkthrough with screenshots over the full reference below
 | **[Getting Started (Local SDD)](https://github.com/ctasca/spechatch/blob/main/docs/getting-started.md)** | Install `spechatch`, scan your repo, author & promote specs, sync `ROADMAP.md`, bump versions, and generate `CHANGELOG.md`. |
 | **[`spechatch.project.yml` Config Reference](https://github.com/ctasca/spechatch/blob/main/docs/project-config-reference.md)** | Every top-level and nested option in `spechatch.project.yml` (paths, counters, multi-language `tests.runners` for Python/JS/React/PHP/Rust, statuses, hooks, agents, commands, and security scanners). |
 | **[AI Agents & Native MCP](https://github.com/ctasca/spechatch/blob/main/docs/ai-agents-and-mcp.md)** | Browse & sync the 31-pack catalog across Antigravity, Cursor, Claude Code, Codex & Copilot, build custom packs, and wire up the 19-tool MCP server. |
+| **[Architectural Decision Registry](https://github.com/ctasca/spechatch/blob/main/docs/architectural-decisions.md)** | Standalone `DEC-0001-*.md` registry, interactive `-i` wizard with `?keyword` scope picker, retirement without deletion (`supersede`/`deprecate`), anti-rot stale-scope guards, `ROADMAP.md` ledger, and Incubator atomic counters + `decision.*` webhooks. |
 | **[Universal Agent Compiler](https://github.com/ctasca/spechatch/blob/main/docs/universal-agent-compiler.md)** | Deep dive into the opt-in "USB-C for AI agent rules & skills" compiler: Canonical IR, 9-IDE compilation matrix, zero-clutter `gitignore_targets`, `agents import`, drift guard, and Incubator Org Pack Registry (`push`/`pull`). |
 | **[Incubator Server Setup](https://github.com/ctasca/spechatch/blob/main/docs/incubator-setup.md)** | Deploy the multi-project FastAPI Incubator (Neon PostgreSQL, MySQL/MariaDB, SQLite, or Docker), bootstrap RBAC, manage users/keys/projects via CLI, and ingest test health. |
 | **[Cloud Deployment Guide (Cloud Run / Cloudflare / Fly.io)](https://github.com/ctasca/spechatch/blob/main/docs/cloud-deployment-guide.md)** | Verified step-by-step guide for deploying the stateless Incubator container to Google Cloud Run + Neon (with Secret Manager, scale-to-zero, and troubleshooting), plus Cloudflare Containers and Fly.io recipes. |
