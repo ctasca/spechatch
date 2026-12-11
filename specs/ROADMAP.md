@@ -137,3 +137,4 @@
 | ID | Title | Status | Updated |
 | :--- | :--- | :--- | :--- |
 | `NTH-0001` | [Batched Webhook Digest Mode for Multi-Spec Test Regressions and Recoveries](nice-to-have/NTH-0001-batched-webhook-digest-mode-for-multi-spec-test-regressions.md) | `draft` | 2026-12-04 13:09 |
+| `NTH-0002` | [Defense-in-depth secret redaction and masked previews in security audit and scan outputs](nice-to-have/NTH-0002-defense-in-depth-secret-redaction-and-masked-previews-in-sec.md) | `draft` | 2026-12-11 15:05 |
