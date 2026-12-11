@@ -6,6 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
 from spechatch.secrets import global_secrets_path, local_secrets_path
@@ -21,6 +22,7 @@ class SpechatchSettings(BaseSettings):
     )
 
     url: str = "http://127.0.0.1:8787"
+    timeout: float = Field(default=30.0, gt=0)
     config: Path = Path("spechatch.project.yml")
     locale: str | None = None
     author: str | None = None
@@ -65,6 +67,7 @@ class _OptionalSettingsFields(BaseSettings):
     """Optional mirror of SpechatchSettings fields for per-layer pydantic-settings loading."""
 
     url: str | None = None
+    timeout: float | None = Field(default=None, gt=0)
     config: Path | None = None
     locale: str | None = None
     author: str | None = None

@@ -107,6 +107,7 @@
 | `BUG-0008` | [Print interactive stdio hint and handle Ctrl+C cleanly in spechatch mcp](bugfixes/BUG-0008-print-interactive-stdio-hint-and-handle-ctrl-c-cleanly-in-sp.md) | `done` | `0.53.1` | 2026-12-04 09:51 |
 | `BUG-0009` | [Fix Windows mypy errors on stdlib readline in decisions_wizard.py](bugfixes/BUG-0009-fix-windows-mypy-errors-on-stdlib-readline-in-decisions-wiza.md) | `done` | `0.71.2` | 2026-12-11 12:43 |
 | `BUG-0010` | [Resolve CodeQL alerts for CI permissions, URL parsing in webhook tests, and secret env-var output](bugfixes/BUG-0010-resolve-codeql-alerts-for-ci-permissions-url-parsing-in-webh.md) | `done` | `0.71.5` | 2026-12-11 13:38 |
+| `BUG-0011` | [Catch Incubator HTTP read timeouts and add configurable SPECHATCH_TIMEOUT and --timeout CLI override](bugfixes/BUG-0011-catch-incubator-http-read-timeouts-and-add-configurable-spec.md) | `done` | `0.72.2` | 2026-12-11 16:58 |
 
 ## Hotfixes
 

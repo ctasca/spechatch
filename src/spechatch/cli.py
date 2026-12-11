@@ -42,7 +42,12 @@ from spechatch.changelog import (
     render_changelog_markdown,
     write_changelog,
 )
-from spechatch.client import IncubatorClient, IncubatorClientError, make_idempotency_key
+from spechatch.client import (
+    IncubatorClient,
+    IncubatorClientError,
+    make_idempotency_key,
+    override_client_timeout,
+)
 from spechatch.completion import (
     SUPPORTED_SHELLS,
     CompletionError,
@@ -4581,6 +4586,14 @@ def build_parser() -> argparse.ArgumentParser:
             "overrides SPECHATCH_LOCALE and spechatch.project.yml)."
         ),
     )
+    parser.add_argument(
+        "--timeout",
+        dest="global_timeout",
+        type=float,
+        default=None,
+        metavar="SECONDS",
+        help="HTTP timeout in seconds for Incubator requests (overrides SPECHATCH_TIMEOUT; default: 30).",
+    )
 
     subparsers = parser.add_subparsers(
         dest="command",
@@ -6125,6 +6138,14 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Skip remote test ingest even when SPECHATCH_INCUBATOR_AUTO_SYNC=true.",
     )
+    test_parser.add_argument(
+        "--timeout",
+        dest="test_timeout",
+        type=float,
+        default=None,
+        metavar="SECONDS",
+        help="HTTP timeout in seconds for remote test ingest (overrides SPECHATCH_TIMEOUT; default: 30).",
+    )
 
     status_parser = subparsers.add_parser(
         "status",
@@ -6649,6 +6670,26 @@ def run_cli(
     parser = build_parser()
     args = parser.parse_args(list(argv) if argv is not None else None)
     work_dir = (cwd or Path.cwd()).resolve()
+
+    effective_timeout: float | None = getattr(args, "test_timeout", None)
+    if effective_timeout is None:
+        effective_timeout = getattr(args, "global_timeout", None)
+    if effective_timeout is not None and effective_timeout <= 0:
+        print("Error: --timeout must be a positive number of seconds.", file=sys.stderr)
+        return 1
+
+    with override_client_timeout(effective_timeout):
+        return _dispatch_cli(args, parser, work_dir, global_env=global_env)
+
+
+def _dispatch_cli(
+    args: argparse.Namespace,
+    parser: argparse.ArgumentParser,
+    work_dir: Path,
+    *,
+    global_env: Path | None = None,
+) -> int:
+    """Dispatch parsed CLI arguments to the matching subcommand handler."""
 
     if args.command == "init":
         return _cmd_init(args, work_dir, global_env=global_env)
