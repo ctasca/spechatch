@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
@@ -25,6 +26,7 @@ class SpechatchSettings(BaseSettings):
     author: str | None = None
     agent_targets: str | None = None
     incubator_auto_sync: bool = False
+    mcp_profile: Literal["full", "core"] = "full"
     no_spinner: bool = False
     api_key: str | None = None
     api_token: str | None = None
@@ -68,6 +70,7 @@ class _OptionalSettingsFields(BaseSettings):
     author: str | None = None
     agent_targets: str | None = None
     incubator_auto_sync: bool | None = None
+    mcp_profile: Literal["full", "core"] | None = None
     no_spinner: bool | None = None
     api_key: str | None = None
     api_token: str | None = None

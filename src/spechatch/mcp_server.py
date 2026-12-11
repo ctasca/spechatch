@@ -7,10 +7,11 @@ import os
 import signal
 import sys
 import threading
+from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from pydantic import Field
+from pydantic import Field, ValidationError
 
 from spechatch.client import IncubatorClient, IncubatorClientError, make_idempotency_key
 from spechatch.config import ConfigError, ProjectConfig, load_project_config
@@ -42,6 +43,41 @@ from spechatch.versioning import VersionError, bump_project_version, detect_proj
 
 class MCPServerError(Exception):
     """Raised when MCP dependencies are missing or server configuration fails."""
+
+
+MCPProfile = Literal["full", "core"]
+VALID_MCP_PROFILES: tuple[MCPProfile, ...] = ("full", "core")
+MCP_CORE_TOOLS: frozenset[str] = frozenset(
+    {
+        "spechatch_context",
+        "spechatch_new_spec",
+        "spechatch_clarify",
+        "spechatch_verify",
+        "spechatch_roadmap_sync",
+    }
+)
+
+
+def _resolve_mcp_profile(
+    profile: str | None,
+    *,
+    cwd: Path,
+    global_env: Path | None = None,
+) -> MCPProfile:
+    """Resolve and validate the active MCP profile (explicit arg > SPECHATCH_MCP_PROFILE > 'full')."""
+    if profile is not None:
+        normalized = profile.strip().lower()
+        if normalized not in VALID_MCP_PROFILES:
+            valid = ", ".join(VALID_MCP_PROFILES)
+            raise MCPServerError(f"Invalid MCP profile '{profile}'. Expected one of: {valid}.")
+        return normalized  # type: ignore[return-value]
+    try:
+        return load_settings(cwd=cwd, global_env=global_env).mcp_profile
+    except ValidationError as exc:
+        valid = ", ".join(VALID_MCP_PROFILES)
+        raise MCPServerError(
+            f"Invalid SPECHATCH_MCP_PROFILE setting. Expected one of: {valid}. ({exc})"
+        ) from exc
 
 
 class SpechatchMCPToolset:
@@ -127,6 +163,7 @@ class SpechatchMCPToolset:
         self,
         *,
         spec_id: str | None = None,
+        touched_files: list[str] | None = None,
         remote: bool | None = None,
     ) -> dict[str, Any]:
         """Return local orientation context and optional live Incubator context."""
@@ -155,7 +192,17 @@ class SpechatchMCPToolset:
         ]
 
         matched = next((s for s in specs if s.id == spec_id), None) if spec_id else None
-        target_files = [*matched.files, *matched.contracts] if matched is not None else None
+        cleaned_touched = [p.strip() for p in (touched_files or []) if p and p.strip()]
+        target_files: list[str] | None
+        if matched is not None or cleaned_touched:
+            raw_targets: list[str] = []
+            if matched is not None:
+                raw_targets.extend(matched.files)
+                raw_targets.extend(matched.contracts)
+            raw_targets.extend(cleaned_touched)
+            target_files = list(dict.fromkeys(raw_targets))
+        else:
+            target_files = None
         active_decisions_entries = collect_decisions(
             specs,
             status="active",
@@ -1126,11 +1173,24 @@ def create_mcp_server(
     *,
     config_path: Path | None = None,
     global_env: Path | None = None,
+    profile: MCPProfile | None = None,
 ) -> Any:
     """Create and configure an MCP server exposing spechatch resources and tools."""
+    active_profile = _resolve_mcp_profile(profile, cwd=cwd, global_env=global_env)
     server_cls = _load_mcp_server_class()
     toolset = SpechatchMCPToolset(cwd, config_path=config_path, global_env=global_env)
     mcp = server_cls("spechatch")
+
+    def _tool(
+        *,
+        annotations: Any,
+    ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+        def _decorator(fn: Callable[..., Any]) -> Callable[..., Any]:
+            if active_profile == "full" or fn.__name__ in MCP_CORE_TOOLS:
+                return mcp.tool(annotations=annotations)(fn)  # type: ignore[no-any-return]
+            return fn
+
+        return _decorator
 
     @mcp.resource("spechatch://constitution")
     def resource_constitution() -> str:
@@ -1147,7 +1207,7 @@ def create_mcp_server(
         """Read normalized spechatch.project.yml configuration as JSON."""
         return toolset.read_config()
 
-    @mcp.tool(
+    @_tool(
         annotations=_tool_annotations(
             read_only=True, destructive=False, idempotent=True, open_world=True
         )
@@ -1159,6 +1219,17 @@ def create_mcp_server(
                 description=(
                     "Optional spec or epic ID (e.g. '000042' or 'E-0001') to include detailed "
                     "metadata and prioritize scope-matching active architectural decisions."
+                )
+            ),
+        ] = None,
+        touched_files: Annotated[
+            list[str] | None,
+            Field(
+                description=(
+                    "Optional list of repository-relative file paths the agent is reading or "
+                    "editing (e.g. ['src/auth/login.py']). Merged with any `spec_id` "
+                    "files/contracts to annotate `matches_spec_scope` and sort scope-matching "
+                    "active architectural decisions first."
                 )
             ),
         ] = None,
@@ -1176,14 +1247,15 @@ def create_mcp_server(
 
         Reads local `spechatch.project.yml`, constitution hash, active specs, and active
         architectural decisions (`active_decisions`, excluding superseded/deprecated entries).
-        When `spec_id` is supplied, annotates each active decision with `matches_spec_scope` and
-        sorts relevant decisions first. Read-only; optionally fetches remote Incubator state.
-        Returns JSON with `project`, `mode`, `constitution_file`, `constitution_hash`,
-        `active_specs`, `active_decisions`, `parse_errors`, and optional `spec` / `remote` data.
+        When `spec_id` or `touched_files` is supplied, annotates each active decision with
+        `matches_spec_scope` and sorts relevant decisions first. Read-only; optionally fetches
+        remote Incubator state. Returns JSON with `project`, `mode`, `constitution_file`,
+        `constitution_hash`, `active_specs`, `active_decisions`, `parse_errors`, and optional
+        `spec` / `remote` data.
         """
-        return toolset.context(spec_id=spec_id, remote=remote)
+        return toolset.context(spec_id=spec_id, touched_files=touched_files, remote=remote)
 
-    @mcp.tool(
+    @_tool(
         annotations=_tool_annotations(
             read_only=True, destructive=False, idempotent=True, open_world=False
         )
@@ -1217,7 +1289,7 @@ def create_mcp_server(
         """
         return toolset.list_specs(kind=kind, status=status)
 
-    @mcp.tool(
+    @_tool(
         annotations=_tool_annotations(
             read_only=False, destructive=False, idempotent=False, open_world=True
         )
@@ -1323,7 +1395,7 @@ def create_mcp_server(
             locale=locale,
         )
 
-    @mcp.tool(
+    @_tool(
         annotations=_tool_annotations(
             read_only=False, destructive=False, idempotent=True, open_world=True
         )
@@ -1357,7 +1429,7 @@ def create_mcp_server(
         """
         return toolset.step(spec_id=spec_id, remote=remote)
 
-    @mcp.tool(
+    @_tool(
         annotations=_tool_annotations(
             read_only=True, destructive=False, idempotent=True, open_world=False
         )
@@ -1404,7 +1476,7 @@ def create_mcp_server(
             check_roadmap=check_roadmap,
         )
 
-    @mcp.tool(
+    @_tool(
         annotations=_tool_annotations(
             read_only=False, destructive=True, idempotent=True, open_world=True
         )
@@ -1457,7 +1529,7 @@ def create_mcp_server(
         """
         return toolset.roadmap_sync(dry_run=dry_run, remote=remote, prune=prune, locale=locale)
 
-    @mcp.tool(
+    @_tool(
         annotations=_tool_annotations(
             read_only=False, destructive=False, idempotent=True, open_world=True
         )
@@ -1510,7 +1582,7 @@ def create_mcp_server(
             release=release,
         )
 
-    @mcp.tool(
+    @_tool(
         annotations=_tool_annotations(
             read_only=False, destructive=False, idempotent=False, open_world=True
         )
@@ -1569,7 +1641,7 @@ def create_mcp_server(
             no_local_delta=no_local_delta,
         )
 
-    @mcp.tool(
+    @_tool(
         annotations=_tool_annotations(
             read_only=True, destructive=False, idempotent=True, open_world=True
         )
@@ -1590,7 +1662,7 @@ def create_mcp_server(
         """
         return toolset.epic_status(epic_id=epic_id)
 
-    @mcp.tool(
+    @_tool(
         annotations=_tool_annotations(
             read_only=True, destructive=False, idempotent=True, open_world=True
         )
@@ -1611,7 +1683,7 @@ def create_mcp_server(
         """
         return toolset.epic_next(epic_id=epic_id)
 
-    @mcp.tool(
+    @_tool(
         annotations=_tool_annotations(
             read_only=True, destructive=False, idempotent=True, open_world=True
         )
@@ -1644,7 +1716,7 @@ def create_mcp_server(
         """
         return toolset.healthcheck(db_only=db_only, timeout=timeout)
 
-    @mcp.tool(
+    @_tool(
         annotations=_tool_annotations(
             read_only=False, destructive=False, idempotent=True, open_world=True
         )
@@ -1701,7 +1773,7 @@ def create_mcp_server(
             remote=remote,
         )
 
-    @mcp.tool(
+    @_tool(
         annotations=_tool_annotations(
             read_only=False, destructive=False, idempotent=False, open_world=True
         )
@@ -1792,7 +1864,7 @@ def create_mcp_server(
             remote=remote,
         )
 
-    @mcp.tool(
+    @_tool(
         annotations=_tool_annotations(
             read_only=True, destructive=False, idempotent=True, open_world=True
         )
@@ -1832,7 +1904,7 @@ def create_mcp_server(
         """
         return toolset.doctor(skip_remote=skip_remote, timeout=timeout, strict=strict)
 
-    @mcp.tool(
+    @_tool(
         annotations=_tool_annotations(
             read_only=False, destructive=False, idempotent=False, open_world=True
         )
@@ -1922,7 +1994,7 @@ def create_mcp_server(
             remote=remote,
         )
 
-    @mcp.tool(
+    @_tool(
         annotations=_tool_annotations(
             read_only=False, destructive=False, idempotent=True, open_world=False
         )
@@ -1979,7 +2051,7 @@ def create_mcp_server(
             remote=remote,
         )
 
-    @mcp.tool(
+    @_tool(
         annotations=_tool_annotations(
             read_only=True, destructive=False, idempotent=True, open_world=False
         )
@@ -2013,7 +2085,7 @@ def create_mcp_server(
         """
         return toolset.security_audit(category=category, fail_on=fail_on)
 
-    @mcp.tool(
+    @_tool(
         annotations=_tool_annotations(
             read_only=True, destructive=False, idempotent=True, open_world=False
         )
@@ -2070,7 +2142,7 @@ def create_mcp_server(
             allow_missing=allow_missing,
         )
 
-    @mcp.tool(
+    @_tool(
         annotations=_tool_annotations(
             read_only=True, destructive=False, idempotent=True, open_world=False
         )
@@ -2140,12 +2212,14 @@ def run_mcp_server(
     transport: Literal["stdio", "streamable-http"] = "stdio",
     host: str = "127.0.0.1",
     port: int = 8788,
+    profile: MCPProfile | None = None,
 ) -> None:
     """Start the spechatch MCP server over stdio or streamable-http."""
     mcp = create_mcp_server(
         cwd,
         config_path=config_path,
         global_env=global_env,
+        profile=profile,
     )
     is_tty = sys.stdin is not None and sys.stdin.isatty()
     if transport == "stdio" and is_tty:
