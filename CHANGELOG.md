@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.68.0] - 2026-12-11
+
+### Features
+
+- **000073**: Standalone Decision Registry, Configurable Counters, Templates, and Anti-Rot Verification ([000073](specs/000073-standalone-decision-registry-configurable-counters-templates/specification.md))
+
 ## [0.67.0] - 2026-12-10
 
 ### Features

@@ -160,12 +160,17 @@ class SpechatchMCPToolset:
             specs,
             status="active",
             target_spec_files=target_files,
+            config=config,
+            cwd=self.cwd,
         )
         active_decisions: list[dict[str, Any]] = []
         for entry in active_decisions_entries:
             dec_payload: dict[str, Any] = {
                 "id": entry.id,
+                "source": entry.source,
                 "spec_id": entry.spec_id,
+                "specs": entry.specs,
+                "version": entry.version,
                 "choice": entry.choice,
                 "rejected": entry.rejected,
                 "reason": entry.reason,

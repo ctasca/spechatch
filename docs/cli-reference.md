@@ -911,28 +911,47 @@ spechatch create makefile --dir makefiles --local-only
 
 ## `spechatch decisions`
 
-Manage first-class architectural decision memory stored in spec YAML frontmatter ('decisions:'). Record why an approach was chosen, which alternatives were rejected, and which file globs it governs. Only 'active' decisions are surfaced automatically by 'spechatch_context' (MCP) so fresh AI agent sessions never revert deliberate engineering choices without polluting prompts with superseded history.
+Manage first-class architectural decision memory across standalone Markdown files (paths.decisions_dir, default specs/decisions/DEC-0001-<slug>.md) and legacy inline spec YAML frontmatter ('decisions:'). Record why an approach was chosen, which alternatives were rejected, which specs it affects, and which file globs it governs. Only 'active' decisions are surfaced automatically by 'spechatch_context' (MCP) so fresh AI agent sessions never revert deliberate engineering choices without polluting prompts with superseded or deprecated history.
 
 ```bash
-spechatch decisions <add|list|supersede>
+spechatch decisions <add|deprecate|list|show|supersede>
 ```
 
 ### `spechatch decisions add`
 
-Record a new active architectural decision in a spec's YAML frontmatter.
+Record a new active architectural decision (standalone file by default, or --inline).
 
 ```bash
-spechatch decisions add <SPEC_ID> [--choice CHOICE] [--reason REASON] [--rejected ALT] [--scope GLOB] [--id DEC_ID]
+spechatch decisions add [SPEC_ID] [--choice CHOICE] [--reason REASON] [--rejected ALT] [--scope GLOB] [--specs SPEC_IDS] [--id DEC_ID] [--inline] [--version VERSION] [--author HANDLE] [--json]
 ```
 
 | Argument / Option | Description |
 | :--- | :--- |
-| `SPEC_ID` | Target spec ID (e.g. 000070). |
+| `SPEC_ID` | Optional target spec ID (links to standalone decision, or writes inline with --inline). |
 | `--choice` `CHOICE` | *(required)* The architectural choice made. |
 | `--reason` `REASON` | *(required)* Why this choice was made over alternatives. |
 | `--rejected` `ALT` | Rejected alternative (repeatable). |
 | `--scope` `GLOB` | Repo-relative path or glob governed by this decision (repeatable). |
-| `--id` `DEC_ID` | Explicit decision ID (auto-allocates DEC-NNN when omitted). |
+| `--specs` `SPEC_IDS` | Affected spec ID(s), comma-separated or repeatable (e.g. --specs 000070,000072). |
+| `--id` `DEC_ID` | Explicit decision ID matching counters.decision (auto-allocates DEC-0001 when omitted). |
+| `--inline` | Write into the positional SPEC_ID's YAML frontmatter instead of a standalone file. |
+| `--version` `VERSION` | Override recorded project version (auto-detected when omitted). |
+| `--author` `HANDLE` | Override decision author handle. |
+| `--json` | Output created decision as JSON. |
+
+### `spechatch decisions deprecate`
+
+Mark an existing decision as deprecated without a replacement decision.
+
+```bash
+spechatch decisions deprecate <DEC_ID> [--reason REASON] [--json]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `DEC_ID` | Decision ID to deprecate. |
+| `--reason` `REASON` | Optional reason explaining why the decision is being deprecated. |
+| `--json` | Output updated decision as JSON. |
 
 ### `spechatch decisions list`
 
@@ -949,42 +968,64 @@ spechatch decisions list [--status {active|superseded|deprecated|all}] [--file P
 | `--spec` `SPEC_ID` | Filter decisions belonging to a specific spec ID. |
 | `--json` | Output matching decisions as JSON. |
 
+### `spechatch decisions show`
+
+Display full details, rationale, and live matched repo files for a decision.
+
+```bash
+spechatch decisions show <DEC_ID> [--json]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `DEC_ID` | Decision ID (e.g. DEC-0001). |
+| `--json` | Output decision details and matched files as JSON. |
+
 ### `spechatch decisions supersede`
 
 Mark an existing decision as superseded by a newer decision ID.
 
 ```bash
-spechatch decisions supersede <DEC_ID> [--by NEW_DEC_ID]
+spechatch decisions supersede <DEC_ID> [--by NEW_DEC_ID] [--json]
 ```
 
 | Argument / Option | Description |
 | :--- | :--- |
 | `DEC_ID` | Decision ID to supersede. |
 | `--by` `NEW_DEC_ID` | *(required)* Replacement decision ID. |
+| `--json` | Output updated decision as JSON. |
 
 **Examples:**
 
 ```bash
-# List all active architectural decisions across specs.
+# List all active architectural decisions across standalone files and specs.
 spechatch decisions list
 
-# Show active decisions governing a specific file as JSON.
-spechatch decisions list --file src/payments/idempotency.py --json
+# Inspect full rationale, affected specs, and live matched repo files for DEC-0001.
+spechatch decisions show DEC-0001
 
-# Record a new active decision with an auto-allocated DEC-NNN ID.
-spechatch decisions add 000070 --choice "Use pydantic-settings" --rejected "Direct os.getenv()" --reason "Typed validation and test isolation" --scope "src/spechatch/**"
+# Create a standalone decision file with an auto-allocated DEC-0001 ID.
+spechatch decisions add --choice "Use pydantic-settings" --rejected "Direct os.getenv()" --reason "Typed validation and test isolation" --scope "src/spechatch/**" --specs 000070,000073
 
-# Mark DEC-001 as superseded by DEC-002 so fresh agent sessions stop obeying the obsolete choice.
-spechatch decisions supersede DEC-001 --by DEC-002
+# Record a decision inline inside a spec's YAML frontmatter.
+spechatch decisions add 000070 --inline --choice "Use pydantic-settings" --reason "Inline legacy mode"
+
+# Mark DEC-0001 as superseded by DEC-0002 so fresh agent sessions stop obeying the obsolete choice.
+spechatch decisions supersede DEC-0001 --by DEC-0002
+
+# Mark DEC-0001 as deprecated without a replacement decision.
+spechatch decisions deprecate DEC-0001 --reason "Legacy adapter removed"
 ```
 
 **Relevant Files:**
 
-- `specs/**/specification.md` — YAML frontmatter 'decisions:' list.
+- `specs/decisions/DEC-*.md` — Standalone architectural decision documents (default).
+- `.spechatch/templates/decision.md` — Optional project-specific decision Markdown template.
+- `specs/**/specification.md` — Legacy inline YAML frontmatter 'decisions:' list.
 
-**Exit Codes:** `0` Decision command succeeded. · `1` Unknown spec/decision ID, duplicate decision ID, or validation error.
+**Exit Codes:** `0` Decision command succeeded. · `1` Unknown spec/decision ID, malformed counter ID, duplicate ID, or validation error.
 
-**See also:** [`spechatch context`](#spechatch-context), [`spechatch verify`](#spechatch-verify), [`spechatch roadmap`](#spechatch-roadmap)
+**See also:** [`spechatch context`](#spechatch-context), [`spechatch status`](#spechatch-status), [`spechatch verify`](#spechatch-verify), [`spechatch doctor`](#spechatch-doctor), [`spechatch roadmap`](#spechatch-roadmap)
 
 ---
 

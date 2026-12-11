@@ -179,3 +179,107 @@ def render_spec_artifacts(
             rendered[artifact] = _builtin_generic(ctx, active_locale)
 
     return rendered
+
+
+@dataclass(frozen=True)
+class DecisionTemplateContext:
+    """Metadata passed to template renderers when creating a standalone decision file."""
+
+    id: str
+    status: str
+    choice: str
+    reason: str
+    rejected: list[str] = field(default_factory=list)
+    scope: list[str] = field(default_factory=list)
+    specs: list[str] = field(default_factory=list)
+    version: str | None = None
+    created: str = ""
+    updated: str = ""
+    authors: list[str] = field(default_factory=list)
+    superseded_by: str | None = None
+
+
+def render_decision_frontmatter(ctx: DecisionTemplateContext) -> str:
+    """Serialize normalized YAML frontmatter for a standalone decision document."""
+    data: dict[str, Any] = {
+        "id": ctx.id,
+        "status": ctx.status,
+        "choice": ctx.choice,
+    }
+    if ctx.rejected:
+        data["rejected"] = list(ctx.rejected)
+    data["reason"] = ctx.reason
+    if ctx.scope:
+        data["scope"] = list(ctx.scope)
+    if ctx.specs:
+        data["specs"] = list(ctx.specs)
+    if ctx.version:
+        data["version"] = ctx.version
+    if ctx.created:
+        data["created"] = ctx.created
+    if ctx.updated:
+        data["updated"] = ctx.updated
+    if ctx.authors:
+        data["authors"] = list(ctx.authors)
+    if ctx.superseded_by:
+        data["superseded_by"] = ctx.superseded_by
+
+    dumped = yaml.safe_dump(
+        data, sort_keys=False, default_flow_style=False, allow_unicode=True
+    ).strip()
+    return f"---\n{dumped}\n---\n\n"
+
+
+def render_decision_document(
+    config: ProjectConfig,
+    cwd: Path,
+    ctx: DecisionTemplateContext,
+    *,
+    locale: str | None = None,
+) -> str:
+    """Render a standalone decision Markdown document using project override or localized default."""
+    active_locale = normalize_locale(locale if locale is not None else config.locale)
+    templates_dir = Path(config.paths.templates_dir)
+    if not templates_dir.is_absolute():
+        templates_dir = cwd / templates_dir
+
+    rejected_md = "\n".join(f"- {item}" for item in ctx.rejected) if ctx.rejected else "- None."
+    scope_md = ", ".join(f"`{pat}`" for pat in ctx.scope) if ctx.scope else "*(repository-wide)*"
+    specs_md = ", ".join(f"`{sid}`" for sid in ctx.specs) if ctx.specs else "*(none)*"
+    frontmatter = render_decision_frontmatter(ctx)
+
+    override_path = templates_dir / "decision.md"
+    if override_path.is_file():
+        raw = override_path.read_text(encoding="utf-8")
+        tokens = {
+            "id": ctx.id,
+            "status": ctx.status,
+            "choice": ctx.choice,
+            "reason": ctx.reason,
+            "rejected_md": rejected_md,
+            "scope_md": scope_md,
+            "specs_md": specs_md,
+            "version": ctx.version or "",
+            "created": ctx.created,
+            "updated": ctx.updated,
+            "authors": ", ".join(ctx.authors),
+        }
+        rendered = raw
+        for key, value in tokens.items():
+            rendered = rendered.replace(f"{{{{{key}}}}}", value)
+            rendered = rendered.replace(f"{{{key}}}", value)
+        if not rendered.lstrip().startswith("---"):
+            return frontmatter + rendered.lstrip("\n")
+        return rendered
+
+    body = t(
+        "decision.body",
+        active_locale,
+        id=ctx.id,
+        choice=ctx.choice,
+        reason=ctx.reason,
+        rejected_md=rejected_md,
+        scope_md=scope_md,
+        specs_md=specs_md,
+    )
+    return frontmatter + body

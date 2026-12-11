@@ -14,6 +14,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from spechatch.config import ProjectConfig
+from spechatch.decisions import validate_decisions_integrity
 from spechatch.specs import SpecError, SpecRecord, discover_specs
 
 CLARIFY_MARKER = "[NEEDS CLARIFICATION]"
@@ -345,5 +346,25 @@ def validate_specs(
 
     for spec in specs:
         results.append(validate_spec(spec, config, cwd, run_linked=run_linked))
+
+    decision_issues = validate_decisions_integrity(specs, config=config, cwd=cwd)
+    if decision_issues:
+        results.append(
+            SpecCheckResult(
+                spec_id="<decisions>",
+                kind="decision",
+                status="active",
+                passed=False,
+                issues=[
+                    ValidationIssue(
+                        spec_id=owner_id,
+                        path=Path(path) if path else Path(config.resolved_decisions_dir()),
+                        code=code,
+                        message=message,
+                    )
+                    for code, message, owner_id, path in decision_issues
+                ],
+            )
+        )
 
     return results

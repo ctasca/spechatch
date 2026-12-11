@@ -13,9 +13,15 @@ from spechatch.agents import list_rules, list_skills
 from spechatch.client import IncubatorClient, IncubatorClientError
 from spechatch.completion import default_completion_path
 from spechatch.config import ConfigError, ProjectConfig, load_project_config
+from spechatch.decisions import (
+    check_stale_decision_scopes,
+    collect_decisions,
+    validate_decisions_integrity,
+)
 from spechatch.hooks import MANAGED_GIT_HOOK_MARKER, HookError, resolve_git_dir
 from spechatch.secrets import global_secrets_path, local_secrets_path
 from spechatch.settings import SpechatchSettings, load_settings
+from spechatch.specs import discover_specs
 from spechatch.verify import VerifyError, verify_repository
 
 CheckStatus = Literal["ok", "warn", "error"]
@@ -154,6 +160,36 @@ def _check_git_hooks(cwd: Path) -> DoctorCheck:
         status="warn",
         summary="Custom unmanaged pre-commit hook present",
         hint="Ensure it invokes 'spechatch verify --staged' or run 'spechatch install-hooks --force'.",
+    )
+
+
+def _check_decisions(config: ProjectConfig, cwd: Path) -> DoctorCheck:
+    specs, _ = discover_specs(config, cwd)
+    all_decisions = collect_decisions(specs, status="all", config=config, cwd=cwd)
+    active = [d for d in all_decisions if d.status == "active"]
+    integrity_errors = validate_decisions_integrity(specs, config=config, cwd=cwd)
+    if integrity_errors:
+        return DoctorCheck(
+            name="decisions",
+            status="error",
+            summary=f"{len(integrity_errors)} decision integrity error(s) across {len(all_decisions)} decision(s)",
+            hint=integrity_errors[0][1],
+        )
+    stale_warnings = check_stale_decision_scopes(active, cwd)
+    if stale_warnings:
+        return DoctorCheck(
+            name="decisions",
+            status="warn",
+            summary=(
+                f"{len(active)} active / {len(all_decisions)} total decision(s); "
+                f"{len(stale_warnings)} stale scope glob(s) match 0 files"
+            ),
+            hint=stale_warnings[0][1],
+        )
+    return DoctorCheck(
+        name="decisions",
+        status="ok",
+        summary=f"{len(active)} active / {len(all_decisions)} total decision(s) healthy",
     )
 
 
@@ -342,6 +378,7 @@ def run_doctor(
     if config is not None:
         checks.append(_check_constitution(config, resolved_cwd))
         checks.append(_check_specs(config, resolved_cwd))
+        checks.append(_check_decisions(config, resolved_cwd))
         checks.append(_check_git_hooks(resolved_cwd))
         checks.append(_check_agents(config, resolved_cwd))
     else:

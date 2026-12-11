@@ -253,7 +253,7 @@ def build_status_snapshot(
         reverse=True,
     )[:recent_limit]
 
-    active_decisions = collect_decisions(filtered, status="active")
+    active_decisions = collect_decisions(filtered, status="active", config=config, cwd=cwd)
 
     # Health checks
     try:
@@ -477,7 +477,7 @@ def render_status_cockpit(
         )
     )
     if not snapshot.active_decisions:
-        lines.append("  None recorded yet. Use 'spechatch decisions add <SPEC_ID> ...'.")
+        lines.append("  None recorded yet. Use 'spechatch decisions add --choice ...'.")
     else:
         for dec in snapshot.active_decisions[:6]:
             scope_str = f"scope: {', '.join(dec.scope)}" if dec.scope else "scope: project-wide"

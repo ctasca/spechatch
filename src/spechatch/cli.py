@@ -70,7 +70,11 @@ from spechatch.constitution import ConstitutionError, render_constitution_markdo
 from spechatch.decisions import (
     DecisionError,
     add_decision_to_spec,
+    add_standalone_decision,
     collect_decisions,
+    deprecate_decision,
+    find_matching_repo_files,
+    get_decision_by_id,
     supersede_decision_in_specs,
 )
 from spechatch.doctor import run_doctor
@@ -2270,11 +2274,18 @@ def _cmd_status(args: argparse.Namespace, cwd: Path, *, global_env: Path | None 
 
 
 def _cmd_decisions(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
-    _ = global_env
     config_path = _resolve_config_path(args.config, cwd)
     try:
         config = load_project_config(config_path)
     except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        active_locale = _resolve_active_locale(
+            args, cwd, project_locale=config.locale, global_env=global_env
+        )
+    except LocaleError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
@@ -2288,6 +2299,8 @@ def _cmd_decisions(args: argparse.Namespace, cwd: Path, *, global_env: Path | No
                 status=args.status,
                 scope_file=args.file,
                 spec_id=args.spec,
+                config=config,
+                cwd=cwd,
             )
         except DecisionError as exc:
             print(f"Error: {exc}", file=sys.stderr)
@@ -2303,7 +2316,14 @@ def _cmd_decisions(args: argparse.Namespace, cwd: Path, *, global_env: Path | No
 
         for entry in entries:
             sup = f" -> superseded by {entry.superseded_by}" if entry.superseded_by else ""
-            print(f"{entry.id} [{entry.status}{sup}] (spec {entry.spec_id}: {entry.spec_title})")
+            ver = f" v{entry.version}" if entry.version else ""
+            if entry.specs:
+                origin = f"specs: {', '.join(entry.specs)}"
+            elif entry.file_path:
+                origin = entry.file_path
+            else:
+                origin = entry.source
+            print(f"{entry.id} [{entry.status}{sup}]{ver} ({origin})")
             print(f"  Choice:   {entry.choice}")
             if entry.rejected:
                 print(f"  Rejected: {', '.join(entry.rejected)}")
@@ -2312,21 +2332,122 @@ def _cmd_decisions(args: argparse.Namespace, cwd: Path, *, global_env: Path | No
                 print(f"  Scope:    {', '.join(entry.scope)}")
         return 0
 
+    if sub == "show":
+        shown_entry = get_decision_by_id(args.decision_id, specs, config=config, cwd=cwd)
+        if shown_entry is None:
+            print(f"Error: Decision '{args.decision_id}' not found.", file=sys.stderr)
+            return 1
+        matched_files = (
+            find_matching_repo_files(shown_entry.scope, cwd) if shown_entry.scope else []
+        )
+        if args.as_json:
+            payload = shown_entry.model_dump(mode="json")
+            payload["matched_files"] = matched_files
+            print(json.dumps(payload, indent=2))
+            return 0
+
+        sup = f" -> superseded by {shown_entry.superseded_by}" if shown_entry.superseded_by else ""
+        print(f"{shown_entry.id} [{shown_entry.status}{sup}] ({shown_entry.source})")
+        if shown_entry.file_path:
+            print(f"  File:     {shown_entry.file_path}")
+        if shown_entry.version:
+            print(f"  Version:  {shown_entry.version}")
+        if shown_entry.created:
+            print(f"  Created:  {shown_entry.created}")
+        if shown_entry.updated:
+            print(f"  Updated:  {shown_entry.updated}")
+        if shown_entry.authors:
+            print(f"  Authors:  {', '.join(shown_entry.authors)}")
+        if shown_entry.specs:
+            print(f"  Specs:    {', '.join(shown_entry.specs)}")
+        print(f"  Choice:   {shown_entry.choice}")
+        if shown_entry.rejected:
+            print(f"  Rejected: {', '.join(shown_entry.rejected)}")
+        print(f"  Reason:   {shown_entry.reason}")
+        if shown_entry.scope:
+            print(f"  Scope:    {', '.join(shown_entry.scope)}")
+            if matched_files:
+                print(f"  Matched ({len(matched_files)}):")
+                for rel in matched_files[:20]:
+                    print(f"    - {rel}")
+                if len(matched_files) > 20:
+                    print(f"    ... and {len(matched_files) - 20} more")
+            else:
+                print("  Matched:  0 files (stale scope warning)")
+        if shown_entry.body:
+            print("")
+            print(shown_entry.body)
+        return 0
+
     if sub == "add":
+        linked_specs: list[str] = []
+        if args.spec_id:
+            linked_specs.append(args.spec_id.strip())
+        for raw_specs in args.specs or []:
+            for tok in raw_specs.split(","):
+                cleaned = tok.strip()
+                if cleaned:
+                    linked_specs.append(cleaned)
+        linked_specs = list(dict.fromkeys(linked_specs))
+
+        if args.inline:
+            if not args.spec_id:
+                print(
+                    "Error: --inline requires a positional SPEC_ID (e.g. spechatch decisions add 000070 --inline ...).",
+                    file=sys.stderr,
+                )
+                return 1
+            try:
+                created = add_decision_to_spec(
+                    specs,
+                    spec_id=args.spec_id,
+                    choice=args.choice,
+                    reason=args.reason,
+                    rejected=args.rejected or [],
+                    scope=args.scope or [],
+                    decision_id=args.decision_id,
+                    config=config,
+                    cwd=cwd,
+                )
+            except DecisionError as exc:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+            if args.as_json:
+                print(json.dumps(created.model_dump(mode="json"), indent=2))
+                return 0
+            print(f"Added decision {created.id} to spec {created.spec_id}: {created.choice}")
+            return 0
+
+        authors: list[str] = []
+        if args.author:
+            authors = [args.author.strip()]
+        else:
+            settings = load_settings(cwd=cwd, global_env=global_env)
+            if settings.author:
+                authors = [settings.author]
+
         try:
-            created = add_decision_to_spec(
+            created = add_standalone_decision(
+                config,
+                cwd,
                 specs,
-                spec_id=args.spec_id,
                 choice=args.choice,
                 reason=args.reason,
                 rejected=args.rejected or [],
                 scope=args.scope or [],
+                linked_specs=linked_specs,
                 decision_id=args.decision_id,
+                version=args.version,
+                authors=authors,
+                locale=active_locale,
             )
         except DecisionError as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 1
-        print(f"Added decision {created.id} to spec {created.spec_id}: {created.choice}")
+        if args.as_json:
+            print(json.dumps(created.model_dump(mode="json"), indent=2))
+            return 0
+        print(f"Created decision {created.id} ({created.file_path}): {created.choice}")
         return 0
 
     if sub == "supersede":
@@ -2335,16 +2456,47 @@ def _cmd_decisions(args: argparse.Namespace, cwd: Path, *, global_env: Path | No
                 specs,
                 decision_id=args.decision_id,
                 superseded_by=args.by,
+                config=config,
+                cwd=cwd,
             )
         except DecisionError as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 1
-        print(
-            f"Superseded decision {updated.id} -> {updated.superseded_by} (spec {updated.spec_id})"
+        if args.as_json:
+            print(json.dumps(updated.model_dump(mode="json"), indent=2))
+            return 0
+        origin = (
+            f"spec {updated.spec_id}"
+            if updated.source == "inline"
+            else (updated.file_path or updated.source)
         )
+        print(f"Superseded decision {updated.id} -> {updated.superseded_by} ({origin})")
         return 0
 
-    print("Error: missing subcommand (list, add, supersede).", file=sys.stderr)
+    if sub == "deprecate":
+        try:
+            updated = deprecate_decision(
+                specs,
+                decision_id=args.decision_id,
+                reason=args.reason,
+                config=config,
+                cwd=cwd,
+            )
+        except DecisionError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        if args.as_json:
+            print(json.dumps(updated.model_dump(mode="json"), indent=2))
+            return 0
+        origin = (
+            f"spec {updated.spec_id}"
+            if updated.source == "inline"
+            else (updated.file_path or updated.source)
+        )
+        print(f"Deprecated decision {updated.id} ({origin})")
+        return 0
+
+    print("Error: missing subcommand (list, show, add, supersede, deprecate).", file=sys.stderr)
     return 1
 
 
@@ -5819,11 +5971,29 @@ def build_parser() -> argparse.ArgumentParser:
         help="Output matching decisions as JSON.",
     )
 
+    dec_show = decisions_sub.add_parser(
+        "show",
+        help="Display full details, rationale, and live matched repo files for a decision.",
+    )
+    dec_show.add_argument("decision_id", metavar="DEC_ID", help="Decision ID (e.g. DEC-0001).")
+    dec_show.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Output decision details and matched files as JSON.",
+    )
+
     dec_add = decisions_sub.add_parser(
         "add",
-        help="Record a new active architectural decision in a spec's YAML frontmatter.",
+        help="Record a new active architectural decision (standalone file by default, or --inline).",
     )
-    dec_add.add_argument("spec_id", metavar="SPEC_ID", help="Target spec ID (e.g. 000070).")
+    dec_add.add_argument(
+        "spec_id",
+        nargs="?",
+        default=None,
+        metavar="SPEC_ID",
+        help="Optional target spec ID (links to standalone decision, or writes inline with --inline).",
+    )
     dec_add.add_argument("--choice", required=True, help="The architectural choice made.")
     dec_add.add_argument(
         "--reason", required=True, help="Why this choice was made over alternatives."
@@ -5843,11 +6013,41 @@ def build_parser() -> argparse.ArgumentParser:
         help="Repo-relative path or glob governed by this decision (repeatable).",
     )
     dec_add.add_argument(
+        "--specs",
+        action="append",
+        default=None,
+        metavar="SPEC_IDS",
+        help="Affected spec ID(s), comma-separated or repeatable (e.g. --specs 000070,000072).",
+    )
+    dec_add.add_argument(
         "--id",
         dest="decision_id",
         default=None,
         metavar="DEC_ID",
-        help="Explicit decision ID (auto-allocates DEC-NNN when omitted).",
+        help="Explicit decision ID matching counters.decision (auto-allocates DEC-0001 when omitted).",
+    )
+    dec_add.add_argument(
+        "--inline",
+        action="store_true",
+        help="Write into the positional SPEC_ID's YAML frontmatter instead of a standalone file.",
+    )
+    dec_add.add_argument(
+        "--version",
+        default=None,
+        metavar="VERSION",
+        help="Override recorded project version (auto-detected when omitted).",
+    )
+    dec_add.add_argument(
+        "--author",
+        default=None,
+        metavar="HANDLE",
+        help="Override decision author handle.",
+    )
+    dec_add.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Output created decision as JSON.",
     )
 
     dec_sup = decisions_sub.add_parser(
@@ -5860,6 +6060,29 @@ def build_parser() -> argparse.ArgumentParser:
         required=True,
         metavar="NEW_DEC_ID",
         help="Replacement decision ID.",
+    )
+    dec_sup.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Output updated decision as JSON.",
+    )
+
+    dec_dep = decisions_sub.add_parser(
+        "deprecate",
+        help="Mark an existing decision as deprecated without a replacement decision.",
+    )
+    dec_dep.add_argument("decision_id", metavar="DEC_ID", help="Decision ID to deprecate.")
+    dec_dep.add_argument(
+        "--reason",
+        default=None,
+        help="Optional reason explaining why the decision is being deprecated.",
+    )
+    dec_dep.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Output updated decision as JSON.",
     )
 
     roadmap_parser = subparsers.add_parser(

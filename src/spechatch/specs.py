@@ -277,11 +277,15 @@ def discover_specs(
         (cwd / config.paths.constitution_file).resolve(),
         (cwd / config.paths.roadmap_file).resolve(),
     }
+    decisions_dir = Path(config.resolved_decisions_dir())
+    if not decisions_dir.is_absolute():
+        decisions_dir = cwd / decisions_dir
     kind_subdirs = {
         (specs_root / subdir).resolve()
         for subdir in config.paths.kinds.values()
         if subdir not in ("", ".")
     }
+    kind_subdirs.add(decisions_dir.resolve())
 
     records: list[SpecRecord] = []
     errors: list[str] = []

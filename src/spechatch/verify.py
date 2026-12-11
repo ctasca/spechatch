@@ -11,7 +11,12 @@ from pydantic import BaseModel, Field
 
 from spechatch.agent_compiler import check_agent_compiler_drift
 from spechatch.config import ProjectConfig
-from spechatch.decisions import scope_matches_path, validate_decisions_integrity
+from spechatch.decisions import (
+    check_stale_decision_scopes,
+    collect_decisions,
+    scope_matches_path,
+    validate_decisions_integrity,
+)
 from spechatch.roadmap import diff_roadmap
 from spechatch.runner import validate_specs
 from spechatch.specs import SpecRecord, discover_specs
@@ -117,31 +122,35 @@ def detect_spec_drift(
 def detect_active_decision_scopes(
     specs: list[SpecRecord],
     staged_files: list[str],
+    *,
+    config: ProjectConfig | None = None,
+    cwd: Path | None = None,
 ) -> list[VerifyFinding]:
     """Emit non-blocking warnings when staged files match an active decision's `scope`."""
     if not staged_files:
         return []
+    active_entries = collect_decisions(specs, status="active", config=config, cwd=cwd)
     findings: list[VerifyFinding] = []
     for staged_file in staged_files:
-        for spec in specs:
-            for dec in spec.decisions:
-                if dec.status != "active" or not dec.scope:
-                    continue
-                if scope_matches_path(dec.scope, staged_file, match_empty=False):
-                    rejected_part = f" Rejected: {', '.join(dec.rejected)}." if dec.rejected else ""
-                    findings.append(
-                        VerifyFinding(
-                            code="active_decision_scope",
-                            severity="warning",
-                            spec_id=spec.id,
-                            path=staged_file,
-                            message=(
-                                f"Staged file '{staged_file}' is governed by active decision "
-                                f"{dec.id} (spec {spec.id}): {dec.choice}.{rejected_part} "
-                                f"Reason: {dec.reason}"
-                            ),
-                        )
+        for dec in active_entries:
+            if not dec.scope:
+                continue
+            if scope_matches_path(dec.scope, staged_file, match_empty=False):
+                rejected_part = f" Rejected: {', '.join(dec.rejected)}." if dec.rejected else ""
+                spec_ctx = f" (spec {dec.spec_id})" if dec.spec_id else ""
+                findings.append(
+                    VerifyFinding(
+                        code="active_decision_scope",
+                        severity="warning",
+                        spec_id=dec.spec_id,
+                        path=staged_file,
+                        message=(
+                            f"Staged file '{staged_file}' is governed by active decision "
+                            f"{dec.id}{spec_ctx}: {dec.choice}.{rejected_part} "
+                            f"Reason: {dec.reason}"
+                        ),
                     )
+                )
     return findings
 
 
@@ -190,13 +199,25 @@ def verify_repository(
             )
 
     specs, _ = discover_specs(config, cwd)
-    for code, message, spec_id, path in validate_decisions_integrity(specs):
+    for code, message, spec_id, path in validate_decisions_integrity(specs, config=config, cwd=cwd):
         findings.append(
             VerifyFinding(
                 code=code,
                 message=message,
                 severity=default_severity,
                 spec_id=spec_id,
+                path=path,
+            )
+        )
+
+    active_decisions = collect_decisions(specs, status="active", config=config, cwd=cwd)
+    for code, message, owner_id, path in check_stale_decision_scopes(active_decisions, cwd):
+        findings.append(
+            VerifyFinding(
+                code=code,
+                message=message,
+                severity="warning",
+                spec_id=owner_id,
                 path=path,
             )
         )
@@ -209,7 +230,7 @@ def verify_repository(
 
     if staged_list:
         findings.extend(detect_spec_drift(config, specs, staged_list))
-        findings.extend(detect_active_decision_scopes(specs, staged_list))
+        findings.extend(detect_active_decision_scopes(specs, staged_list, config=config, cwd=cwd))
 
     if config.agents.compiler.enabled and not config.agents.compiler.gitignore_targets:
         drifted_targets = check_agent_compiler_drift(config, cwd)

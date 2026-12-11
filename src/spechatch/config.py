@@ -66,6 +66,7 @@ def _default_counters() -> dict[str, CounterConfig]:
             counter="nice-to-have", prefix="NTH-", start=1, pad=4, step=1
         ),
         "code-review": CounterConfig(counter="code-review", prefix="CR-", start=1, pad=4, step=1),
+        "decision": CounterConfig(counter="decision", prefix="DEC-", start=1, pad=4, step=1),
     }
 
 
@@ -89,6 +90,7 @@ def _default_status_definitions() -> dict[str, StatusDefinition]:
 
 class PathsConfig(BaseModel):
     specs_dir: str = "specs"
+    decisions_dir: str | None = None
     constitution_file: str = "specs/constitution.md"
     roadmap_file: str = "specs/ROADMAP.md"
     templates_dir: str = ".spechatch/templates"
@@ -278,14 +280,47 @@ class ProjectConfig(BaseModel):
                 raise ValueError(f"Counter '{name}' references unknown counter '{cfg.counter}'.")
         return self
 
+    def resolved_decisions_dir(self) -> str:
+        """Return configured `paths.decisions_dir` or `<paths.specs_dir>/decisions`."""
+        if self.paths.decisions_dir and self.paths.decisions_dir.strip():
+            return self.paths.decisions_dir.strip()
+        base = self.paths.specs_dir.rstrip("/") or "specs"
+        return f"{base}/decisions"
+
+    def resolve_decision_counter(self) -> tuple[str, int, int, int]:
+        """Return `(prefix, start, pad, step)` for architectural decisions."""
+        raw = self.counters.get("decision")
+        if raw is None:
+            return ("DEC-", 1, 4, 1)
+        base = self.counters.get(raw.counter) if raw.counter else None
+        prefix = (
+            raw.prefix
+            if raw.prefix is not None
+            else (base.prefix if base and base.prefix is not None else "DEC-")
+        )
+        start = (
+            raw.start
+            if raw.start is not None
+            else (base.start if base and base.start is not None else 1)
+        )
+        pad = raw.pad if raw.pad is not None else (base.pad if base and base.pad is not None else 4)
+        step = (
+            raw.step
+            if raw.step is not None
+            else (base.step if base and base.step is not None else 1)
+        )
+        return (prefix, start, pad, step)
+
 
 def default_project_config(project: str, *, locale: str = DEFAULT_LOCALE) -> ProjectConfig:
     """Create a ProjectConfig populated with built-in defaults."""
-    return ProjectConfig(
+    cfg = ProjectConfig(
         project=project,
         secret_prefix=default_secret_prefix(project),
         locale=normalize_locale(locale),
     )
+    cfg.paths.decisions_dir = "specs/decisions"
+    return cfg
 
 
 def load_project_config(path: Path) -> ProjectConfig:

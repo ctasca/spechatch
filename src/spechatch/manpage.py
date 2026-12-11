@@ -846,36 +846,56 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
     ),
     "decisions": CommandDoc(
         description=(
-            "Manage first-class architectural decision memory stored in spec YAML frontmatter "
-            "('decisions:'). Record why an approach was chosen, which alternatives were rejected, "
-            "and which file globs it governs. Only 'active' decisions are surfaced automatically "
-            "by 'spechatch_context' (MCP) so fresh AI agent sessions never revert deliberate "
-            "engineering choices without polluting prompts with superseded history."
+            "Manage first-class architectural decision memory across standalone Markdown files "
+            "(paths.decisions_dir, default specs/decisions/DEC-0001-<slug>.md) and legacy inline "
+            "spec YAML frontmatter ('decisions:'). Record why an approach was chosen, which "
+            "alternatives were rejected, which specs it affects, and which file globs it governs. "
+            "Only 'active' decisions are surfaced automatically by 'spechatch_context' (MCP) so "
+            "fresh AI agent sessions never revert deliberate engineering choices without polluting "
+            "prompts with superseded or deprecated history."
         ),
         examples=(
             (
                 "spechatch decisions list",
-                "List all active architectural decisions across specs.",
+                "List all active architectural decisions across standalone files and specs.",
             ),
             (
-                "spechatch decisions list --file src/payments/idempotency.py --json",
-                "Show active decisions governing a specific file as JSON.",
+                "spechatch decisions show DEC-0001",
+                "Inspect full rationale, affected specs, and live matched repo files for DEC-0001.",
             ),
             (
-                'spechatch decisions add 000070 --choice "Use pydantic-settings" --rejected "Direct os.getenv()" --reason "Typed validation and test isolation" --scope "src/spechatch/**"',
-                "Record a new active decision with an auto-allocated DEC-NNN ID.",
+                'spechatch decisions add --choice "Use pydantic-settings" --rejected "Direct os.getenv()" --reason "Typed validation and test isolation" --scope "src/spechatch/**" --specs 000070,000073',
+                "Create a standalone decision file with an auto-allocated DEC-0001 ID.",
             ),
             (
-                "spechatch decisions supersede DEC-001 --by DEC-002",
-                "Mark DEC-001 as superseded by DEC-002 so fresh agent sessions stop obeying the obsolete choice.",
+                'spechatch decisions add 000070 --inline --choice "Use pydantic-settings" --reason "Inline legacy mode"',
+                "Record a decision inline inside a spec's YAML frontmatter.",
+            ),
+            (
+                "spechatch decisions supersede DEC-0001 --by DEC-0002",
+                "Mark DEC-0001 as superseded by DEC-0002 so fresh agent sessions stop obeying the obsolete choice.",
+            ),
+            (
+                'spechatch decisions deprecate DEC-0001 --reason "Legacy adapter removed"',
+                "Mark DEC-0001 as deprecated without a replacement decision.",
             ),
         ),
         exit_codes=(
             ("0", "Decision command succeeded."),
-            ("1", "Unknown spec/decision ID, duplicate decision ID, or validation error."),
+            (
+                "1",
+                "Unknown spec/decision ID, malformed counter ID, duplicate ID, or validation error.",
+            ),
         ),
-        files=(("specs/**/specification.md", "YAML frontmatter 'decisions:' list."),),
-        see_also=("context", "verify", "roadmap"),
+        files=(
+            ("specs/decisions/DEC-*.md", "Standalone architectural decision documents (default)."),
+            (
+                ".spechatch/templates/decision.md",
+                "Optional project-specific decision Markdown template.",
+            ),
+            ("specs/**/specification.md", "Legacy inline YAML frontmatter 'decisions:' list."),
+        ),
+        see_also=("context", "status", "verify", "doctor", "roadmap"),
     ),
     "roadmap": CommandDoc(
         description=(
