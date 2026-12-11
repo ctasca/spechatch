@@ -4,6 +4,7 @@ import io
 import json
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -56,7 +57,8 @@ def test_junit_ci_regression_attribution_and_filtered_signed_webhooks(
             url = req.full_url
             headers = {k.lower(): v for k, v in req.header_items()}
             body = req.data if isinstance(req.data, bytes) else b""
-            if url.startswith("http://incubator.test"):
+            parsed_url = urllib.parse.urlparse(url)
+            if parsed_url.scheme == "http" and parsed_url.hostname == "incubator.test":
                 path = "/" + url.split("://", 1)[1].split("/", 1)[1]
                 resp = client.request(
                     req.get_method(),
@@ -316,7 +318,8 @@ def test_webhooks_presets_lifecycle_retries_retention_ssrf_and_cli(
             url = req.full_url
             headers = {k.lower(): v for k, v in req.header_items()}
             body = req.data if isinstance(req.data, bytes) else b""
-            if url.startswith("http://incubator.test"):
+            parsed_url = urllib.parse.urlparse(url)
+            if parsed_url.scheme == "http" and parsed_url.hostname == "incubator.test":
                 path = "/" + url.split("://", 1)[1].split("/", 1)[1]
                 resp = client.request(
                     req.get_method(), path, headers=dict(req.header_items()), content=body or None

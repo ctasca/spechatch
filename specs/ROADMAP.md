@@ -105,6 +105,7 @@
 | `BUG-0007` | [Pin astral-sh/setup-uv to v10.4.0 in GitHub Actions workflows](bugfixes/BUG-0007-pin-astral-sh-setup-uv-to-v10-4-0-in-github-actions-workflow.md) | `done` | `0.39.1` | 2026-12-01 16:24 |
 | `BUG-0008` | [Print interactive stdio hint and handle Ctrl+C cleanly in spechatch mcp](bugfixes/BUG-0008-print-interactive-stdio-hint-and-handle-ctrl-c-cleanly-in-sp.md) | `done` | `0.53.1` | 2026-12-04 09:51 |
 | `BUG-0009` | [Fix Windows mypy errors on stdlib readline in decisions_wizard.py](bugfixes/BUG-0009-fix-windows-mypy-errors-on-stdlib-readline-in-decisions-wiza.md) | `done` | `0.71.2` | 2026-12-11 12:43 |
+| `BUG-0010` | [Resolve CodeQL alerts for CI permissions, URL parsing in webhook tests, and secret env-var output](bugfixes/BUG-0010-resolve-codeql-alerts-for-ci-permissions-url-parsing-in-webh.md) | `done` | `0.71.5` | 2026-12-11 13:38 |
 
 ## Hotfixes
 

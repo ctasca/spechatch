@@ -122,6 +122,7 @@ from spechatch.secrets import (
     list_secrets,
     local_secrets_path,
     mask_secret,
+    normalize_secret_key,
     put_secret,
 )
 from spechatch.settings import SpechatchSettings, get_settings, load_settings
@@ -2919,26 +2920,24 @@ def _cmd_secret(
             value = args.value
             if value is None:
                 value = getpass.getpass(f"Enter value for {args.key}: ")
+            env_var_name = normalize_secret_key(args.key, secret_prefix=secret_prefix)
             if action == "put":
-                norm_key = put_secret(
-                    args.key, value, path=target_path, secret_prefix=secret_prefix
-                )
+                put_secret(args.key, value, path=target_path, secret_prefix=secret_prefix)
             else:
-                norm_key = edit_secret(
-                    args.key, value, path=target_path, secret_prefix=secret_prefix
-                )
+                edit_secret(args.key, value, path=target_path, secret_prefix=secret_prefix)
 
             if args.local and ensure_local_env_gitignored(cwd):
                 print("Added .spechatch/.env to .gitignore")
             scope_label = "local" if args.local else "global"
-            print(f"Saved {norm_key} ({scope_label}: {target_path})")
+            print(f"Saved {env_var_name} ({scope_label}: {target_path})")
             return 0
 
         if action == "delete":
             target_path = local_path if args.local else global_path
-            norm_key = delete_secret(args.key, path=target_path, secret_prefix=secret_prefix)
+            env_var_name = normalize_secret_key(args.key, secret_prefix=secret_prefix)
+            delete_secret(args.key, path=target_path, secret_prefix=secret_prefix)
             scope_label = "local" if args.local else "global"
-            print(f"Deleted {norm_key} ({scope_label}: {target_path})")
+            print(f"Deleted {env_var_name} ({scope_label}: {target_path})")
             return 0
 
         if action == "get":

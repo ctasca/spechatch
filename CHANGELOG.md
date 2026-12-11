@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.71.5] - 2026-12-11
+
+### Bug Fixes
+
+- **BUG-0010**: Resolve CodeQL alerts for CI permissions, URL parsing in webhook tests, and secret env-var output ([BUG-0010](specs/bugfixes/BUG-0010-resolve-codeql-alerts-for-ci-permissions-url-parsing-in-webh.md))
+
 ## [0.71.2] - 2026-12-11
 
 ### Bug Fixes
