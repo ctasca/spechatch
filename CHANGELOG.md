@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.70.0] - 2026-12-11
+
+### Features
+
+- **000075**: ROADMAP.md Architectural Decisions Ledger and Roadmap Summarize Integration ([000075](specs/000075-roadmap-md-architectural-decisions-ledger-and-roadmap-summar/specification.md))
+
 ## [0.69.0] - 2026-12-11
 
 ### Features

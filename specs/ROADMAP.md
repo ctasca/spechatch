@@ -9,7 +9,7 @@
 | `E-0001` | [Multi-Project Incubator Server, Auth, and Local Secrets](epics/E-0001-multi-project-incubator-server-auth-and-local-secrets/EPIC.md) | 4/4 done | `done` | `0.8.0` | 2026-11-27 16:51 |
 | `E-0002` | [Executable Hooks, Staged Verification, Drift Guard, CI Regression Attribution, and Webhooks](epics/E-0002-executable-hooks-staged-verification-drift-guard-ci-regressi/EPIC.md) | 3/3 done | `done` | `0.11.0` | 2026-11-28 10:53 |
 | `E-0003` | [Universal Agent Rules and Skills Compiler](epics/E-0003-universal-agent-rules-and-skills-compiler/EPIC.md) | 4/4 done | `done` | `0.61.0` | 2026-12-06 12:53 |
-| `E-0004` | [First-Class Architectural Decision Registry, Counters, Roadmap Ledger, and Interactive CLI](epics/E-0004-first-class-architectural-decision-registry-counters-roadmap/EPIC.md) | 2/4 done | `in_progress` | - | 2026-12-11 10:45 |
+| `E-0004` | [First-Class Architectural Decision Registry, Counters, Roadmap Ledger, and Interactive CLI](epics/E-0004-first-class-architectural-decision-registry-counters-roadmap/EPIC.md) | 3/4 done | `in_progress` | - | 2026-12-11 10:45 |
 
 ## Specs
 
@@ -89,7 +89,7 @@
 | `000072` | [Interactive CLI status cockpit, Kanban board, and dependency graph (spechatch status)](000072-interactive-cli-status-cockpit-kanban-board-and-dependency-g/specification.md) | `done` | - | `0.67.0` | 5/5 | 2026-12-10 15:14 |
 | `000073` | [Standalone Decision Registry, Configurable Counters, Templates, and Anti-Rot Verification](000073-standalone-decision-registry-configurable-counters-templates/specification.md) | `done` | `E-0004` | `0.68.0` | 6/6 | 2026-12-11 11:06 |
 | `000074` | [Incubator Decision Ledger, Atomic Counters, Auto-Sync, and Webhooks](000074-incubator-decision-ledger-atomic-counters-auto-sync-and-webh/specification.md) | `done` | `E-0004` | `0.69.0` | 6/6 | 2026-12-11 11:26 |
-| `000075` | [ROADMAP.md Architectural Decisions Ledger and Roadmap Summarize Integration](000075-roadmap-md-architectural-decisions-ledger-and-roadmap-summar/specification.md) | `draft` | `E-0004` | `0.70.0` | 0/2 | 2026-12-11 10:45 |
+| `000075` | [ROADMAP.md Architectural Decisions Ledger and Roadmap Summarize Integration](000075-roadmap-md-architectural-decisions-ledger-and-roadmap-summar/specification.md) | `done` | `E-0004` | `0.70.0` | 5/5 | 2026-12-11 11:33 |
 | `000076` | [Interactive Decision Wizard, Scope File Picker, and Shell Autocompletion](000076-interactive-decision-wizard-scope-file-picker-and-shell-auto/specification.md) | `draft` | `E-0004` | `0.71.0` | 0/2 | 2026-12-11 10:45 |
 
 ## Bugfixes

@@ -8,6 +8,7 @@ from pathlib import Path
 
 from spechatch.agents import MANAGED_MARKER
 from spechatch.config import ProjectConfig
+from spechatch.decisions import DecisionEntry, collect_decisions
 from spechatch.i18n import DEFAULT_LOCALE, normalize_locale, t
 from spechatch.specs import SpecRecord, discover_specs
 
@@ -75,6 +76,98 @@ def _table_header(columns: tuple[str, ...], locale: str) -> list[str]:
     return [header, divider]
 
 
+def _escape_md_cell(text: str) -> str:
+    return text.replace("|", "\\|").replace("\n", " ").strip()
+
+
+def _format_decision_row(
+    entry: DecisionEntry,
+    roadmap_path: Path,
+    cwd: Path,
+) -> str:
+    if entry.file_path:
+        target = Path(entry.file_path)
+        if not target.is_absolute():
+            target = cwd / target
+        link = _relative_link(roadmap_path, target)
+        id_col = f"[`{entry.id}`]({link})"
+    else:
+        id_col = f"`{entry.id}`"
+
+    ver_col = f"`v{entry.version}`" if entry.version else "-"
+    date_col = (entry.created or "")[:10] if entry.created else "-"
+    if entry.status == "superseded" and entry.superseded_by:
+        status_col = f"`superseded → {entry.superseded_by}`"
+    else:
+        status_col = f"`{entry.status}`"
+    choice_col = _escape_md_cell(entry.choice)
+    rejected_col = _escape_md_cell(", ".join(entry.rejected)) if entry.rejected else "-"
+    specs_col = ", ".join(f"`{sid}`" for sid in entry.specs) if entry.specs else "-"
+    if entry.scope:
+        shown_scopes = [f"`{s}`" for s in entry.scope[:2]]
+        if len(entry.scope) > 2:
+            shown_scopes.append(f"… (+{len(entry.scope) - 2})")
+        scope_col = ", ".join(shown_scopes)
+    else:
+        scope_col = "-"
+    return (
+        f"| {id_col} | {ver_col} | {date_col} | {status_col} "
+        f"| {choice_col} | {rejected_col} | {specs_col} | {scope_col} |"
+    )
+
+
+def _decisions_table_header(locale: str) -> list[str]:
+    labels = [
+        t("roadmap.col.id", locale),
+        t("roadmap.col.version", locale),
+        t("roadmap.decisions.col.date", locale),
+        t("roadmap.col.status", locale),
+        t("roadmap.decisions.col.choice", locale),
+        t("roadmap.decisions.col.rejected", locale),
+        t("roadmap.decisions.col.specs", locale),
+        t("roadmap.decisions.col.scope", locale),
+    ]
+    header = "| " + " | ".join(labels) + " |"
+    divider = "| " + " | ".join(":---" for _ in labels) + " |"
+    return [header, divider]
+
+
+def _render_decisions_section(
+    config: ProjectConfig,
+    specs: list[SpecRecord],
+    cwd: Path,
+    roadmap_path: Path,
+    locale: str,
+) -> list[str]:
+    all_decisions = collect_decisions(specs, status="all", config=config, cwd=cwd)
+    if not all_decisions:
+        return []
+
+    active = [d for d in all_decisions if d.status == "active"]
+    retired = [d for d in all_decisions if d.status != "active"]
+
+    lines: list[str] = [f"## {t('roadmap.decisions.heading', locale)}", ""]
+    if active:
+        lines.extend(_decisions_table_header(locale))
+        for entry in active:
+            lines.append(_format_decision_row(entry, roadmap_path, cwd))
+        lines.append("")
+
+    if retired:
+        summary_label = t("roadmap.decisions.retired_summary", locale, count=len(retired))
+        lines.append("<details>")
+        lines.append(f"<summary>{summary_label}</summary>")
+        lines.append("")
+        lines.extend(_decisions_table_header(locale))
+        for entry in retired:
+            lines.append(_format_decision_row(entry, roadmap_path, cwd))
+        lines.append("")
+        lines.append("</details>")
+        lines.append("")
+
+    return lines
+
+
 def render_roadmap(
     config: ProjectConfig,
     specs: list[SpecRecord],
@@ -106,6 +199,7 @@ def render_roadmap(
             )
         )
         lines.append("")
+        lines.extend(_render_decisions_section(config, specs, cwd, roadmap_path, active_locale))
         return "\n".join(lines)
 
     ordered_kinds: list[str] = [k for k in _KIND_ORDER if k in grouped]
@@ -182,6 +276,7 @@ def render_roadmap(
 
         lines.append("")
 
+    lines.extend(_render_decisions_section(config, specs, cwd, roadmap_path, active_locale))
     return "\n".join(lines)
 
 

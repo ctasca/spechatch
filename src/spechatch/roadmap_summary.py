@@ -14,6 +14,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from spechatch.config import ProjectConfig
+from spechatch.decisions import collect_decisions
 from spechatch.specs import SpecRecord, discover_specs
 
 SummaryAudience = Literal["engineering", "stakeholders"]
@@ -75,6 +76,20 @@ class SummaryMetrics(BaseModel):
     versions: list[str] = Field(default_factory=list)
 
 
+class SummaryDecision(BaseModel):
+    """Normalized architectural decision entry included in a roadmap summary report."""
+
+    id: str
+    status: str = "active"
+    choice: str
+    rejected: list[str] = Field(default_factory=list)
+    reason: str = ""
+    specs: list[str] = Field(default_factory=list)
+    version: str | None = None
+    date: str | None = None
+    superseded_by: str | None = None
+
+
 class RoadmapSummaryReport(BaseModel):
     """Structured report payload rendered into markdown, html, json, text, or csv."""
 
@@ -88,6 +103,7 @@ class RoadmapSummaryReport(BaseModel):
     shipped: list[SummaryItem] = Field(default_factory=list)
     active: list[SummaryItem] = Field(default_factory=list)
     other: list[SummaryItem] = Field(default_factory=list)
+    decisions: list[SummaryDecision] = Field(default_factory=list)
 
 
 def parse_iso_date(value: str, flag_name: str) -> date:
@@ -319,6 +335,46 @@ def build_roadmap_summary(
 
     metrics.versions = sorted(versions_seen, key=_version_sort_key)
 
+    epic_spec_ids: set[str] | None = None
+    if epic_id:
+        epic_spec_ids = {s.id for s in specs if s.id == epic_id or s.epic_id == epic_id}
+
+    summary_decisions: list[SummaryDecision] = []
+    for dec in collect_decisions(specs, status="all", config=config, cwd=cwd):
+        if epic_spec_ids is not None and not (set(dec.specs) & epic_spec_ids):
+            continue
+        dec_date_obj: date | None = None
+        for raw_dt in (dec.created, dec.updated):
+            if not raw_dt:
+                continue
+            m_dt = _ISO_DATE_RE.match(raw_dt.strip())
+            if m_dt:
+                try:
+                    dec_date_obj = date.fromisoformat(m_dt.group(1))
+                    break
+                except ValueError:
+                    continue
+        if parsed_from or parsed_to:
+            if dec_date_obj is None:
+                continue
+            if parsed_from and dec_date_obj < parsed_from:
+                continue
+            if parsed_to and dec_date_obj > parsed_to:
+                continue
+        summary_decisions.append(
+            SummaryDecision(
+                id=dec.id,
+                status=dec.status,
+                choice=dec.choice,
+                rejected=list(dec.rejected),
+                reason=dec.reason,
+                specs=list(dec.specs),
+                version=dec.version,
+                date=dec_date_obj.isoformat() if dec_date_obj else None,
+                superseded_by=dec.superseded_by,
+            )
+        )
+
     return RoadmapSummaryReport(
         project=config.project,
         audience=audience,
@@ -330,6 +386,7 @@ def build_roadmap_summary(
         shipped=shipped,
         active=active,
         other=other,
+        decisions=summary_decisions,
     )
 
 
@@ -457,6 +514,27 @@ def render_summary_markdown(report: RoadmapSummaryReport) -> str:
             lines.append(f"- `{item.id}` ({item.kind}, `{item.status}`): {item.title}")
         lines.append("")
 
+    if report.decisions:
+        lines.extend(
+            [
+                "## Architectural Decisions",
+                "",
+                "| ID | Version | Status | Choice | Rejected | Affected Specs |",
+                "| :--- | :--- | :--- | :--- | :--- | :--- |",
+            ]
+        )
+        for dec in report.decisions:
+            ver = f"`v{dec.version}`" if dec.version else "—"
+            st = (
+                f"`superseded → {dec.superseded_by}`"
+                if dec.status == "superseded" and dec.superseded_by
+                else f"`{dec.status}`"
+            )
+            rej = ", ".join(dec.rejected) if dec.rejected else "—"
+            sp = ", ".join(f"`{s}`" for s in dec.specs) if dec.specs else "—"
+            lines.append(f"| `{dec.id}` | {ver} | {st} | {dec.choice} | {rej} | {sp} |")
+        lines.append("")
+
     return "\n".join(lines)
 
 
@@ -522,6 +600,15 @@ def render_summary_text(report: RoadmapSummaryReport) -> str:
         for item in report.active:
             tasks = f"{item.tasks_done}/{item.tasks_total}" if item.tasks_total else "-"
             lines.append(f"  - {item.id} [{item.kind}/{item.status}] {item.title} (tasks={tasks})")
+        lines.append("")
+
+    if report.decisions:
+        lines.append("ARCHITECTURAL DECISIONS")
+        lines.append("-----------------------")
+        for dec in report.decisions:
+            ver = f"v{dec.version}" if dec.version else "-"
+            rej = f" | rejected: {', '.join(dec.rejected)}" if dec.rejected else ""
+            lines.append(f"  - {dec.id} [{dec.status}] {dec.choice} ({ver}{rej})")
         lines.append("")
 
     return "\n".join(lines)
@@ -670,6 +757,25 @@ def render_summary_html(report: RoadmapSummaryReport) -> str:
                     f"<td>{_esc(item.title)}</td>"
                     f"<td>{_esc(tasks)}</td>"
                     f"<td>{_esc(item.epic_id or '—')}</td>"
+                    "</tr>"
+                )
+            body_parts.append("</tbody></table>")
+        if report.decisions:
+            body_parts.append(
+                "<h2>Architectural Decisions</h2>"
+                "<table><thead><tr>"
+                "<th>ID</th><th>Version</th><th>Status</th><th>Choice</th><th>Rejected</th><th>Affected Specs</th>"
+                "</tr></thead><tbody>"
+            )
+            for dec in report.decisions:
+                body_parts.append(
+                    "<tr>"
+                    f"<td><code>{_esc(dec.id)}</code></td>"
+                    f"<td>{_esc(f'v{dec.version}' if dec.version else '—')}</td>"
+                    f"<td><span class='badge'>{_esc(dec.status)}</span></td>"
+                    f"<td>{_esc(dec.choice)}</td>"
+                    f"<td>{_esc(', '.join(dec.rejected) or '—')}</td>"
+                    f"<td>{_esc(', '.join(dec.specs) or '—')}</td>"
                     "</tr>"
                 )
             body_parts.append("</tbody></table>")
