@@ -14,7 +14,7 @@
   <a href="https://github.com/ctasca/spechatch/blob/main/specs/ROADMAP.md"><strong>Live Roadmap</strong></a>
 </p>
 
-![Version](https://img.shields.io/badge/version-0.72.1-6366f1)
+![Version](https://img.shields.io/badge/version-0.72.2-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
@@ -328,6 +328,7 @@ spechatch [--version] [--config PATH] [--lang LOCALE] <command> [options]
 | `--version` | Print installed `spechatch` version and exit. |
 | `--config PATH` | Path to `spechatch.project.yml` (overrides `SPECHATCH_CONFIG`). |
 | `--lang LOCALE` | BCP 47 locale for generated templates and roadmap (`en-US`, `es-ES`, `it-IT`, `fr-FR`, `de-DE`; overrides `SPECHATCH_LOCALE` and `spechatch.project.yml`). |
+| `--timeout SECONDS` | HTTP timeout in seconds for Incubator requests (overrides `SPECHATCH_TIMEOUT`; default `30`). |
 
 #### `spechatch man [COMMAND]`
 View, print, or install dynamically generated Unix man pages (`spechatch(1)` and `spechatch-<command>(1)`) derived from the live CLI parser and `SpechatchSettings`.
@@ -969,6 +970,7 @@ See [.env.example](https://github.com/ctasca/spechatch/blob/main/.env.example) f
 | Variable | Default | Description |
 | :--- | :--- | :--- |
 | `SPECHATCH_URL` | `http://127.0.0.1:8787` | Base URL of the incubator server used by CLI commands. |
+| `SPECHATCH_TIMEOUT` | `30.0` | HTTP request timeout in seconds for Incubator calls (increase for scale-to-zero cloud DB wakeups or large test ingests; overridden by `--timeout`). |
 | `SPECHATCH_CONFIG` | `spechatch.project.yml` | Default path to project configuration file. |
 | `SPECHATCH_LOCALE` | *(unset; falls back to project `locale` / `en-US`)* | BCP 47 locale override for generated templates and roadmap (`en-US`, `es-ES`, `it-IT`, `fr-FR`, `de-DE`). |
 | `SPECHATCH_AUTHOR` | *(unset)* | Default author handle auto-populated into frontmatter `authors:` by `spechatch new` and `spechatch_new_spec` (overridden by `--author`). |

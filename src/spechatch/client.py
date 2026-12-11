@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +33,26 @@ def make_idempotency_key(project: str, kind: str, slug: str, actor: str = "") ->
     return hashlib.sha256(raw).hexdigest()[:32]
 
 
+DEFAULT_CLIENT_TIMEOUT: float = 30.0
+_cli_timeout_override: ContextVar[float | None] = ContextVar(
+    "spechatch_cli_timeout_override",
+    default=None,
+)
+
+
+@contextmanager
+def override_client_timeout(timeout: float | None) -> Iterator[None]:
+    """Temporarily override the default IncubatorClient HTTP timeout for the current context."""
+    if timeout is None:
+        yield
+        return
+    token = _cli_timeout_override.set(timeout)
+    try:
+        yield
+    finally:
+        _cli_timeout_override.reset(token)
+
+
 class IncubatorClient:
     """Thin stdlib `urllib.request` client for the spechatch incubator HTTP API."""
 
@@ -37,11 +61,15 @@ class IncubatorClient:
         *,
         base_url: str,
         api_key: str | None = None,
-        timeout: float = 10.0,
+        timeout: float | None = None,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
-        self.timeout = timeout
+        if timeout is not None:
+            self.timeout = timeout
+        else:
+            cli_override = _cli_timeout_override.get()
+            self.timeout = cli_override if cli_override is not None else DEFAULT_CLIENT_TIMEOUT
 
     @classmethod
     def from_project(
@@ -50,7 +78,7 @@ class IncubatorClient:
         *,
         cwd: Path | None = None,
         global_env: Path | None = None,
-        timeout: float = 10.0,
+        timeout: float | None = None,
     ) -> IncubatorClient:
         """Construct an IncubatorClient using project-prefixed > shared settings."""
         settings = load_settings(
@@ -58,10 +86,19 @@ class IncubatorClient:
             global_env=global_env,
             secret_prefix=config.secret_prefix,
         )
+        effective_timeout = (
+            timeout
+            if timeout is not None
+            else (
+                _cli_timeout_override.get()
+                if _cli_timeout_override.get() is not None
+                else settings.timeout
+            )
+        )
         return cls(
             base_url=settings.url,
             api_key=settings.effective_api_key,
-            timeout=timeout,
+            timeout=effective_timeout,
         )
 
     def _request(
@@ -96,8 +133,22 @@ class IncubatorClient:
                 status_code=exc.code,
             ) from exc
         except urllib.error.URLError as exc:
+            if isinstance(exc.reason, TimeoutError):
+                raise IncubatorClientError(
+                    f"Incubator request timed out after {self.timeout:g}s on {method} {path} "
+                    f"({self.base_url}). Try increasing SPECHATCH_TIMEOUT or passing --timeout."
+                ) from exc
             raise IncubatorClientError(
                 f"Could not reach incubator at {self.base_url}: {exc.reason}"
+            ) from exc
+        except TimeoutError as exc:
+            raise IncubatorClientError(
+                f"Incubator request timed out after {self.timeout:g}s on {method} {path} "
+                f"({self.base_url}). Try increasing SPECHATCH_TIMEOUT or passing --timeout."
+            ) from exc
+        except (http.client.HTTPException, OSError) as exc:
+            raise IncubatorClientError(
+                f"Incubator connection failed on {method} {path} ({self.base_url}): {exc}"
             ) from exc
 
     def health(self) -> dict[str, Any]:

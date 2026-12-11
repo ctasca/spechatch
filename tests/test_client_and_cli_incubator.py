@@ -186,3 +186,114 @@ def test_cli_roadmap_sync_remote_and_dry_run(
 
     clear_engine_cache()
     get_settings.cache_clear()
+
+
+def test_incubator_client_catches_read_timeout_and_http_disconnect(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """BUG-0011 (AC-1, AC-2): raw TimeoutError, RemoteDisconnected, and OSError map to IncubatorClientError."""
+    import http.client
+
+    from spechatch.client import IncubatorClient, IncubatorClientError
+
+    client = IncubatorClient(base_url="http://127.0.0.1:8787", timeout=12.5)
+
+    def _raise_timeout(*_args: object, **_kwargs: object) -> object:
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr("urllib.request.urlopen", _raise_timeout)
+    with pytest.raises(IncubatorClientError) as exc_info:
+        client.ingest_tests("demo", results=[])
+    msg = str(exc_info.value)
+    assert "timed out after 12.5s" in msg
+    assert "SPECHATCH_TIMEOUT" in msg
+    assert "--timeout" in msg
+
+    def _raise_disconnect(*_args: object, **_kwargs: object) -> object:
+        raise http.client.RemoteDisconnected("Remote end closed connection")
+
+    monkeypatch.setattr("urllib.request.urlopen", _raise_disconnect)
+    with pytest.raises(IncubatorClientError, match="connection failed"):
+        client._request("GET", "/api/spechatch/v1/health")
+
+    def _raise_oserror(*_args: object, **_kwargs: object) -> object:
+        raise ConnectionResetError("Connection reset by peer")
+
+    monkeypatch.setattr("urllib.request.urlopen", _raise_oserror)
+    with pytest.raises(IncubatorClientError, match="connection failed"):
+        client._request("GET", "/api/spechatch/v1/health")
+
+
+def test_incubator_timeout_env_and_cli_override_precedence(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """BUG-0011 (AC-3, AC-4): SPECHATCH_TIMEOUT defaults to 30s and --timeout overrides it."""
+    from spechatch.client import IncubatorClient, override_client_timeout
+    from spechatch.config import load_project_config
+
+    monkeypatch.delenv("SPECHATCH_TIMEOUT", raising=False)
+    assert run_cli(["init", "--project", "timeoutdemo"], cwd=tmp_path) == 0
+    config = load_project_config(tmp_path / "spechatch.project.yml")
+
+    # AC-3: default 30.0s, overridden by SPECHATCH_TIMEOUT
+    c_default = IncubatorClient.from_project(
+        config, cwd=tmp_path, global_env=tmp_path / "no-global.env"
+    )
+    assert c_default.timeout == 30.0
+
+    monkeypatch.setenv("SPECHATCH_TIMEOUT", "45")
+    c_env = IncubatorClient.from_project(
+        config, cwd=tmp_path, global_env=tmp_path / "no-global.env"
+    )
+    assert c_env.timeout == 45.0
+
+    # AC-4: CLI context override beats SPECHATCH_TIMEOUT; explicit arg beats CLI override
+    with override_client_timeout(60.0):
+        c_cli = IncubatorClient.from_project(
+            config, cwd=tmp_path, global_env=tmp_path / "no-global.env"
+        )
+        assert c_cli.timeout == 60.0
+        c_explicit = IncubatorClient.from_project(
+            config, cwd=tmp_path, global_env=tmp_path / "no-global.env", timeout=5.0
+        )
+        assert c_explicit.timeout == 5.0
+
+    # AC-4: CLI validation rejects non-positive --timeout
+    assert run_cli(["--timeout", "0", "verify"], cwd=tmp_path) == 1
+    assert "--timeout must be a positive number" in capsys.readouterr().err
+
+    assert run_cli(["test", "--timeout", "-5"], cwd=tmp_path) == 1
+    assert "--timeout must be a positive number" in capsys.readouterr().err
+
+    # AC-4: Global --timeout and `test --timeout` both propagate into IncubatorClient
+    seen_timeouts: list[float] = []
+    orig_from_project = IncubatorClient.from_project
+
+    @classmethod  # type: ignore[misc]
+    def _spy_from_project(
+        cls: type[IncubatorClient], *args: object, **kwargs: object
+    ) -> IncubatorClient:
+        inst = orig_from_project(*args, **kwargs)  # type: ignore[arg-type]
+        seen_timeouts.append(inst.timeout)
+        return inst
+
+    def _raise_timeout(*_args: object, **_kwargs: object) -> object:
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr(IncubatorClient, "from_project", _spy_from_project)
+    monkeypatch.setattr("urllib.request.urlopen", _raise_timeout)
+
+    assert run_cli(["--timeout", "65", "context"], cwd=tmp_path) == 1
+    assert seen_timeouts[-1] == 65.0
+    assert "timed out after 65s" in capsys.readouterr().err
+
+    assert (
+        run_cli(
+            ["test", "ingest", "--junit", "missing.xml", "--remote", "--timeout", "75"],
+            cwd=tmp_path,
+        )
+        == 1
+    )
+    capsys.readouterr()
