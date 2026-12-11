@@ -922,14 +922,15 @@ spechatch decisions <add|deprecate|list|show|supersede>
 Record a new active architectural decision (standalone file by default, or --inline).
 
 ```bash
-spechatch decisions add [SPEC_ID] [--choice CHOICE] [--reason REASON] [--rejected ALT] [--scope GLOB] [--specs SPEC_IDS] [--id DEC_ID] [--inline] [--version VERSION] [--author HANDLE] [--json] [--remote] [--local]
+spechatch decisions add [SPEC_ID] [--interactive] [--choice CHOICE] [--reason REASON] [--rejected ALT] [--scope GLOB] [--specs SPEC_IDS] [--id DEC_ID] [--inline] [--version VERSION] [--author HANDLE] [--json] [--remote] [--local]
 ```
 
 | Argument / Option | Description |
 | :--- | :--- |
 | `SPEC_ID` | Optional target spec ID (links to standalone decision, or writes inline with --inline). |
-| `--choice` `CHOICE` | *(required)* The architectural choice made. |
-| `--reason` `REASON` | *(required)* Why this choice was made over alternatives. |
+| `-i`, `--interactive` | Launch interactive decision wizard with ?keyword scope file picker and live match preview. |
+| `--choice` `CHOICE` | The architectural choice made. |
+| `--reason` `REASON` | Why this choice was made over alternatives. |
 | `--rejected` `ALT` | Rejected alternative (repeatable). |
 | `--scope` `GLOB` | Repo-relative path or glob governed by this decision (repeatable). |
 | `--specs` `SPEC_IDS` | Affected spec ID(s), comma-separated or repeatable (e.g. --specs 000070,000072). |
@@ -1009,6 +1010,9 @@ spechatch decisions list
 
 # Inspect full rationale, affected specs, and live matched repo files for DEC-0001.
 spechatch decisions show DEC-0001
+
+# Launch the interactive decision wizard with ?keyword scope file picker and live glob match preview.
+spechatch decisions add -i
 
 # Create a standalone decision file with an auto-allocated DEC-0001 ID.
 spechatch decisions add --choice "Use pydantic-settings" --rejected "Direct os.getenv()" --reason "Typed validation and test isolation" --scope "src/spechatch/**" --specs 000070,000073

@@ -77,6 +77,7 @@ from spechatch.decisions import (
     get_decision_by_id,
     supersede_decision_in_specs,
 )
+from spechatch.decisions_wizard import run_decision_wizard
 from spechatch.doctor import run_doctor
 from spechatch.hooks import (
     HookError,
@@ -2437,6 +2438,46 @@ def _cmd_decisions(args: argparse.Namespace, cwd: Path, *, global_env: Path | No
                     linked_specs.append(cleaned)
         linked_specs = list(dict.fromkeys(linked_specs))
 
+        choice_val: str | None = args.choice
+        reason_val: str | None = args.reason
+        rejected_val: list[str] = list(args.rejected or [])
+        scope_val: list[str] = list(args.scope or [])
+
+        want_interactive = bool(getattr(args, "interactive", False)) or (
+            (not choice_val or not reason_val) and sys.stdin.isatty()
+        )
+        if want_interactive:
+            try:
+                wiz = run_decision_wizard(
+                    cwd,
+                    specs,
+                    initial_choice=choice_val,
+                    initial_reason=reason_val,
+                    initial_rejected=rejected_val,
+                    initial_specs=linked_specs,
+                    initial_scope=scope_val,
+                    enable_readline=sys.stdin.isatty(),
+                )
+            except (KeyboardInterrupt, EOFError):
+                print("\nCancelled.", file=sys.stderr)
+                return 1
+            if not wiz.confirmed:
+                print("Cancelled.")
+                return 0
+            choice_val = wiz.choice
+            reason_val = wiz.reason
+            rejected_val = wiz.rejected
+            linked_specs = wiz.specs
+            scope_val = wiz.scope
+
+        if not choice_val or not reason_val:
+            print(
+                "Error: --choice and --reason are required in non-interactive mode "
+                "(or pass -i / --interactive in a terminal).",
+                file=sys.stderr,
+            )
+            return 1
+
         if args.inline:
             if not args.spec_id:
                 print(
@@ -2482,10 +2523,10 @@ def _cmd_decisions(args: argparse.Namespace, cwd: Path, *, global_env: Path | No
                 created = add_decision_to_spec(
                     specs,
                     spec_id=args.spec_id,
-                    choice=args.choice,
-                    reason=args.reason,
-                    rejected=args.rejected or [],
-                    scope=args.scope or [],
+                    choice=choice_val,
+                    reason=reason_val,
+                    rejected=rejected_val,
+                    scope=scope_val,
                     decision_id=allocated_id,
                     config=config,
                     cwd=cwd,
@@ -2559,10 +2600,10 @@ def _cmd_decisions(args: argparse.Namespace, cwd: Path, *, global_env: Path | No
                 config,
                 cwd,
                 specs,
-                choice=args.choice,
-                reason=args.reason,
-                rejected=args.rejected or [],
-                scope=args.scope or [],
+                choice=choice_val,
+                reason=reason_val,
+                rejected=rejected_val,
+                scope=scope_val,
                 linked_specs=linked_specs,
                 decision_id=allocated_id,
                 version=args.version,
@@ -6185,9 +6226,15 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="SPEC_ID",
         help="Optional target spec ID (links to standalone decision, or writes inline with --inline).",
     )
-    dec_add.add_argument("--choice", required=True, help="The architectural choice made.")
     dec_add.add_argument(
-        "--reason", required=True, help="Why this choice was made over alternatives."
+        "-i",
+        "--interactive",
+        action="store_true",
+        help="Launch interactive decision wizard with ?keyword scope file picker and live match preview.",
+    )
+    dec_add.add_argument("--choice", default=None, help="The architectural choice made.")
+    dec_add.add_argument(
+        "--reason", default=None, help="Why this choice was made over alternatives."
     )
     dec_add.add_argument(
         "--rejected",

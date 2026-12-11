@@ -2,13 +2,19 @@
 id: E-0004
 kind: epic
 title: First-Class Architectural Decision Registry, Counters, Roadmap Ledger, and Interactive CLI
-status: in_progress
+status: done
+version: 0.71.0
 authors:
   - ctasca
 created: '2026-12-11 10:23'
-updated: '2026-12-11 10:45'
+updated: '2026-12-11 12:19'
 tests:
   required: true
+  files:
+    - tests/test_decisions.py
+    - tests/test_incubator_decisions.py
+    - tests/test_roadmap_decisions.py
+    - tests/test_decisions_wizard.py
 ---
 
 # E-0004 — First-Class Architectural Decision Registry, Counters, Roadmap Ledger, and Interactive CLI
@@ -128,9 +134,9 @@ Optional extended rationale, trade-offs, benchmarks, or links.
 
 ## 5. Integration Acceptance Criteria
 
-- [ ] **AC-1:** **GIVEN** a project with `paths.decisions_dir` and `counters.decision` configured (or using defaults), **WHEN** a user runs `spechatch decisions add` locally or with Incubator auto-sync enabled, **THEN** a unique monotonically incremented decision ID is allocated (atomically via Incubator when online, locally when offline) and a valid localized standalone `DEC-*.md` file (respecting `.spechatch/templates/decision.md` if present) is written without breaking existing inline spec-frontmatter decisions.
-- [ ] **AC-2:** **GIVEN** a repository with both standalone `specs/decisions/DEC-*.md` files and inline spec-frontmatter `decisions:`, **WHEN** `spechatch decisions list`, `spechatch decisions show`, `spechatch decisions deprecate`, `spechatch status`, `spechatch verify --staged`, `spechatch doctor`, and MCP `spechatch_context` run, **THEN** all decisions are unified, duplicate IDs and invalid `specs:`/`superseded_by` links fail validation, 0-match active scopes emit a non-blocking warning, and superseded/deprecated decisions are excluded from `active_decisions`.
-- [ ] **AC-3:** **GIVEN** active and superseded/deprecated decisions linked to affected specs and versions, **WHEN** `spechatch roadmap sync` (or MCP `spechatch_roadmap_sync`) and `spechatch roadmap summarize` run, **THEN** `specs/ROADMAP.md` deterministically renders an `## Architectural Decisions` table for active decisions and a collapsible `<details>` section for superseded/deprecated decisions across all 5 supported locales, `roadmap summarize` includes in-window decisions, and zero new MCP tools are added.
-- [ ] **AC-4:** **GIVEN** `spechatch roadmap sync`, `spechatch sync`, or `spechatch decisions add|supersede|deprecate` with Incubator auto-sync active (and not `--local` or `--dry-run`), **WHEN** executed, **THEN** decisions sync alongside specs with clear status output, while `--local` and `--dry-run` perform zero network calls.
-- [ ] **AC-5:** **GIVEN** a developer running `spechatch decisions add -i` in a terminal, **WHEN** they use the interactive wizard and `?keyword` file search for `--scope`, **THEN** the wizard previews matched repo files live, warns on 0-match globs, and writes a valid decision file with zero new third-party TUI dependencies.
-- [ ] **AC-6:** **GIVEN** `spechatch init` and `spechatch config`, **WHEN** run on new or existing repositories, **THEN** `paths.decisions_dir` and `counters.decision` are cleanly configurable and backward-compatible with existing `spechatch.project.yml` files.
+- [x] **AC-1:** **GIVEN** a project with `paths.decisions_dir` and `counters.decision` configured (or using defaults), **WHEN** a user runs `spechatch decisions add` locally or with Incubator auto-sync enabled, **THEN** a unique monotonically incremented decision ID is allocated (atomically via Incubator when online, locally when offline) and a valid localized standalone `DEC-*.md` file (respecting `.spechatch/templates/decision.md` if present) is written without breaking existing inline spec-frontmatter decisions.
+- [x] **AC-2:** **GIVEN** a repository with both standalone `specs/decisions/DEC-*.md` files and inline spec-frontmatter `decisions:`, **WHEN** `spechatch decisions list`, `spechatch decisions show`, `spechatch decisions deprecate`, `spechatch status`, `spechatch verify --staged`, `spechatch doctor`, and MCP `spechatch_context` run, **THEN** all decisions are unified, duplicate IDs and invalid `specs:`/`superseded_by` links fail validation, 0-match active scopes emit a non-blocking warning, and superseded/deprecated decisions are excluded from `active_decisions`.
+- [x] **AC-3:** **GIVEN** active and superseded/deprecated decisions linked to affected specs and versions, **WHEN** `spechatch roadmap sync` (or MCP `spechatch_roadmap_sync`) and `spechatch roadmap summarize` run, **THEN** `specs/ROADMAP.md` deterministically renders an `## Architectural Decisions` table for active decisions and a collapsible `<details>` section for superseded/deprecated decisions across all 5 supported locales, `roadmap summarize` includes in-window decisions, and zero new MCP tools are added.
+- [x] **AC-4:** **GIVEN** `spechatch roadmap sync`, `spechatch sync`, or `spechatch decisions add|supersede|deprecate` with Incubator auto-sync active (and not `--local` or `--dry-run`), **WHEN** executed, **THEN** decisions sync alongside specs with clear status output, while `--local` and `--dry-run` perform zero network calls.
+- [x] **AC-5:** **GIVEN** a developer running `spechatch decisions add -i` in a terminal, **WHEN** they use the interactive wizard and `?keyword` file search for `--scope`, **THEN** the wizard previews matched repo files live, warns on 0-match globs, and writes a valid decision file with zero new third-party TUI dependencies.
+- [x] **AC-6:** **GIVEN** `spechatch init` and `spechatch config`, **WHEN** run on new or existing repositories, **THEN** `paths.decisions_dir` and `counters.decision` are cleanly configurable and backward-compatible with existing `spechatch.project.yml` files.

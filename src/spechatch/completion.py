@@ -21,11 +21,12 @@ _DEFAULT_SPEC_KINDS: tuple[str, ...] = (
 )
 
 _FILE_OPTIONS: frozenset[str] = frozenset(
-    {"--config", "--template", "--output", "--junit", "--file"}
+    {"--config", "--template", "--output", "--junit", "--file", "--scope"}
 )
 _DIR_OPTIONS: frozenset[str] = frozenset({"--dir"})
-_SPEC_ID_OPTIONS: frozenset[str] = frozenset({"--spec"})
+_SPEC_ID_OPTIONS: frozenset[str] = frozenset({"--spec", "--specs"})
 _EPIC_ID_OPTIONS: frozenset[str] = frozenset({"--epic"})
+_DECISION_ID_OPTIONS: frozenset[str] = frozenset({"--by"})
 _SPEC_ID_COMMANDS: frozenset[str] = frozenset(
     {"approve", "claim", "clarify", "inspect", "promote", "revise", "step"}
 )
@@ -102,6 +103,8 @@ def _extract_options(parser: argparse.ArgumentParser) -> tuple[OptionSpec, ...]:
             value_kind = "spec_id"
         elif any(f in _EPIC_ID_OPTIONS for f in flags):
             value_kind = "epic_id"
+        elif any(f in _DECISION_ID_OPTIONS for f in flags):
+            value_kind = "decision_id"
 
         options.append(
             OptionSpec(
@@ -133,6 +136,10 @@ def _extract_subcommands(
 
                 if parent_name == "epic" and name in ("status", "next"):
                     pos_kind = "epic_id"
+                elif parent_name == "decisions" and name in ("show", "supersede", "deprecate"):
+                    pos_kind = "decision_id"
+                elif parent_name == "decisions" and name == "add":
+                    pos_kind = "spec_id"
                 elif not parent_name:
                     if name == "man":
                         pos_kind = "command"
@@ -211,6 +218,8 @@ def _zsh_option_spec(opt: OptionSpec) -> str:
         return f"'{flag}[{desc}]:spec_id:_spechatch_spec_ids'"
     if opt.value_kind == "epic_id":
         return f"'{flag}[{desc}]:epic_id:_spechatch_epic_ids'"
+    if opt.value_kind == "decision_id":
+        return f"'{flag}[{desc}]:decision_id:_spechatch_decision_ids'"
     return f"'{flag}[{desc}]:value:'"
 
 
@@ -248,6 +257,21 @@ def _render_zsh(tree: _ParserTree) -> str:
         "    fi",
         "    ids=(${(ou)ids})",
         "    (( ${#ids} )) && _describe 'epic id' ids",
+        "}",
+        "",
+        "_spechatch_decision_ids() {",
+        "    local -a ids",
+        "    if [[ -d specs/decisions ]]; then",
+        "        local entry base",
+        "        for entry in specs/decisions/*.md(N); do",
+        "            base=${entry:t}",
+        "            if [[ $base =~ '^([A-Z]+-[0-9]{4,6})' ]]; then",
+        '                ids+=("${match[1]}")',
+        "            fi",
+        "        done",
+        "    fi",
+        "    ids=(${(ou)ids})",
+        "    (( ${#ids} )) && _describe 'decision id' ids",
         "}",
         "",
         "_spechatch() {",
@@ -356,6 +380,10 @@ def _render_zsh(tree: _ParserTree) -> str:
                     arg_specs = [_zsh_option_spec(o) for o in sub.options]
                     if sub.positional_kind == "epic_id":
                         arg_specs.append("'1:epic_id:_spechatch_epic_ids'")
+                    elif sub.positional_kind == "decision_id":
+                        arg_specs.append("'1:decision_id:_spechatch_decision_ids'")
+                    elif sub.positional_kind == "spec_id":
+                        arg_specs.append("'1:spec_id:_spechatch_spec_ids'")
                     if arg_specs:
                         lines.append("                                    _arguments \\")
                         for idx, spec in enumerate(arg_specs):
@@ -446,13 +474,26 @@ def _render_bash(tree: _ParserTree) -> str:
         "    fi",
         "}",
         "",
+        "_spechatch_decision_ids() {",
+        "    if [[ -d specs/decisions ]]; then",
+        "        local entry base",
+        "        for entry in specs/decisions/*.md; do",
+        '            [[ -e "$entry" ]] || continue',
+        '            base="${entry##*/}"',
+        "            if [[ $base =~ ^([A-Z]+-[0-9]{4,6}) ]]; then",
+        '                printf "%s\\n" "${BASH_REMATCH[1]}"',
+        "            fi",
+        "        done | sort -u",
+        "    fi",
+        "}",
+        "",
         "_spechatch() {",
         "    local cur prev words cword",
         '    cur="${COMP_WORDS[COMP_CWORD]}"',
         '    prev="${COMP_WORDS[COMP_CWORD-1]}"',
         "",
         '    case "$prev" in',
-        "        --config|--template|--output|--junit)",
+        "        --config|--template|--output|--junit|--file|--scope)",
         '            COMPREPLY=( $(compgen -f -- "$cur") )',
         "            return 0",
         "            ;;",
@@ -472,12 +513,16 @@ def _render_bash(tree: _ParserTree) -> str:
         '            COMPREPLY=( $(compgen -W "stdio streamable-http" -- "$cur") )',
         "            return 0",
         "            ;;",
-        "        --spec)",
+        "        --spec|--specs)",
         '            COMPREPLY=( $(compgen -W "$(_spechatch_spec_ids)" -- "$cur") )',
         "            return 0",
         "            ;;",
         "        --epic)",
         '            COMPREPLY=( $(compgen -W "$(_spechatch_epic_ids)" -- "$cur") )',
+        "            return 0",
+        "            ;;",
+        "        --by)",
+        '            COMPREPLY=( $(compgen -W "$(_spechatch_decision_ids)" -- "$cur") )',
         "            return 0",
         "            ;;",
         "    esac",
@@ -532,6 +577,26 @@ def _render_bash(tree: _ParserTree) -> str:
                     lines.append("                    else")
                     lines.append(
                         '                        COMPREPLY=( $(compgen -W "$(_spechatch_epic_ids)" -- "$cur") )'
+                    )
+                    lines.append("                    fi")
+                elif sub.positional_kind == "decision_id":
+                    lines.append('                    if [[ "$cur" == -* ]]; then')
+                    lines.append(
+                        f'                        COMPREPLY=( $(compgen -W "{sflags} --help" -- "$cur") )'
+                    )
+                    lines.append("                    else")
+                    lines.append(
+                        '                        COMPREPLY=( $(compgen -W "$(_spechatch_decision_ids)" -- "$cur") )'
+                    )
+                    lines.append("                    fi")
+                elif sub.positional_kind == "spec_id":
+                    lines.append('                    if [[ "$cur" == -* ]]; then')
+                    lines.append(
+                        f'                        COMPREPLY=( $(compgen -W "{sflags} --help" -- "$cur") )'
+                    )
+                    lines.append("                    else")
+                    lines.append(
+                        '                        COMPREPLY=( $(compgen -W "$(_spechatch_spec_ids)" -- "$cur") )'
                     )
                     lines.append("                    fi")
                 else:
@@ -623,6 +688,8 @@ def _fish_option_line(opt: OptionSpec, condition: str) -> str:
         parts.append("-a '(__spechatch_spec_ids)'")
     elif opt.value_kind == "epic_id":
         parts.append("-a '(__spechatch_epic_ids)'")
+    elif opt.value_kind == "decision_id":
+        parts.append("-a '(__spechatch_decision_ids)'")
     parts.append(f"-d '{desc}'")
     return " ".join(parts)
 
@@ -645,6 +712,15 @@ def _render_fish(tree: _ParserTree) -> str:
         "        for entry in specs/epics/*",
         "            set -l base (basename $entry)",
         "            string match -r '^(E-[0-9]{4,6})' -- $base | head -n 1",
+        "        end | sort -u",
+        "    end",
+        "end",
+        "",
+        "function __spechatch_decision_ids",
+        "    if test -d specs/decisions",
+        "        for entry in specs/decisions/*.md",
+        "            set -l base (basename $entry)",
+        "            string match -r '^([A-Z]+-[0-9]{4,6})' -- $base | head -n 1",
         "        end | sort -u",
         "    end",
         "end",
@@ -678,6 +754,12 @@ def _render_fish(tree: _ParserTree) -> str:
                     lines.append(_fish_option_line(opt, cond))
                 if sub.positional_kind == "epic_id":
                     lines.append(f"complete -c spechatch -n '{cond}' -a '(__spechatch_epic_ids)'")
+                elif sub.positional_kind == "decision_id":
+                    lines.append(
+                        f"complete -c spechatch -n '{cond}' -a '(__spechatch_decision_ids)'"
+                    )
+                elif sub.positional_kind == "spec_id":
+                    lines.append(f"complete -c spechatch -n '{cond}' -a '(__spechatch_spec_ids)'")
         else:
             cond = f"__fish_seen_subcommand_from {cmd.name}"
             for opt in cmd.options:
@@ -730,6 +812,15 @@ def _render_powershell(tree: _ParserTree) -> str:
         "    return (_Get-SpechatchSpecIds | Where-Object { $_ -like 'E-*' })",
         "}",
         "",
+        "function _Get-SpechatchDecisionIds {",
+        "    if (-not (Test-Path -LiteralPath 'specs/decisions' -PathType Container)) { return @() }",
+        "    $ids = [System.Collections.Generic.HashSet[string]]::new()",
+        "    Get-ChildItem -LiteralPath 'specs/decisions' -Filter '*.md' -ErrorAction SilentlyContinue | ForEach-Object {",
+        "        if ($_.BaseName -match '^([A-Z]+-[0-9]{4,6})') { [void]$ids.Add($Matches[1]) }",
+        "    }",
+        "    return ($ids | Sort-Object)",
+        "}",
+        "",
         "Register-ArgumentCompleter -Native -CommandName spechatch -ScriptBlock {",
         "    param($wordToComplete, $commandAst, $cursorPosition)",
         "    $tokens = @($commandAst.CommandElements | ForEach-Object { $_.Extent.Text })",
@@ -749,10 +840,12 @@ def _render_powershell(tree: _ParserTree) -> str:
         "    }",
         "",
         "    $candidates = @()",
-        "    if ($prev -eq '--spec') {",
+        "    if ($prev -eq '--spec' -or $prev -eq '--specs') {",
         "        $candidates = _Get-SpechatchSpecIds",
         "    } elseif ($prev -eq '--epic') {",
         "        $candidates = _Get-SpechatchEpicIds",
+        "    } elseif ($prev -eq '--by') {",
+        "        $candidates = _Get-SpechatchDecisionIds",
         "    } elseif ($prev -eq '--locale') {",
         f"        $candidates = {_ps_string_array(SUPPORTED_LOCALES)}",
     ]
@@ -836,6 +929,10 @@ def _render_powershell(tree: _ParserTree) -> str:
             elif sub.positional_kind == "epic_id":
                 lines.append(
                     f"                $candidates = @(_Get-SpechatchEpicIds) + {_ps_string_array(sub_flags)}"
+                )
+            elif sub.positional_kind == "decision_id":
+                lines.append(
+                    f"                $candidates = @(_Get-SpechatchDecisionIds) + {_ps_string_array(sub_flags)}"
                 )
             else:
                 lines.append(f"                $candidates = {_ps_string_array(sub_flags)}")

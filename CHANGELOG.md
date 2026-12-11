@@ -4,6 +4,13 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.71.0] - 2026-12-11
+
+### Features
+
+- **000076**: Interactive Decision Wizard, Scope File Picker, and Shell Autocompletion ([000076](specs/000076-interactive-decision-wizard-scope-file-picker-and-shell-auto/specification.md))
+- **E-0004**: First-Class Architectural Decision Registry, Counters, Roadmap Ledger, and Interactive CLI ([E-0004](specs/epics/E-0004-first-class-architectural-decision-registry-counters-roadmap/EPIC.md))
+
 ## [0.70.0] - 2026-12-11
 
 ### Features

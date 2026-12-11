@@ -864,6 +864,10 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
                 "Inspect full rationale, affected specs, and live matched repo files for DEC-0001.",
             ),
             (
+                "spechatch decisions add -i",
+                "Launch the interactive decision wizard with ?keyword scope file picker and live glob match preview.",
+            ),
+            (
                 'spechatch decisions add --choice "Use pydantic-settings" --rejected "Direct os.getenv()" --reason "Typed validation and test isolation" --scope "src/spechatch/**" --specs 000070,000073',
                 "Create a standalone decision file with an auto-allocated DEC-0001 ID.",
             ),
