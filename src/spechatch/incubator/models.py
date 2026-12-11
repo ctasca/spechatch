@@ -391,6 +391,46 @@ class OrgAgentPack(SQLModel, table=True):
     )
 
 
+class DecisionLedgerRow(SQLModel, table=True):
+    """Synced architectural decision record stored per project in the Incubator."""
+
+    __tablename__: ClassVar[Any] = prefixed_table_name("decisions")
+    __logical_name__: ClassVar[str] = "decisions"
+    __table_args__ = (
+        UniqueConstraint("project_id", "decision_id", name="uq_decisions_project_decision_id"),
+    )
+
+    id: str = Field(primary_key=True, max_length=64)
+    project_id: str = Field(
+        foreign_key=f"{prefixed_table_name('projects')}.id",
+        index=True,
+        max_length=64,
+        nullable=False,
+    )
+    decision_id: str = Field(index=True, max_length=64, nullable=False)
+    status: str = Field(default="active", index=True, max_length=32, nullable=False)
+    choice: str = Field(max_length=1024, nullable=False)
+    rejected_json: str = Field(default="[]", nullable=False)
+    reason: str = Field(default="", nullable=False)
+    scope_json: str = Field(default="[]", nullable=False)
+    specs_json: str = Field(default="[]", nullable=False)
+    version: str | None = Field(default=None, max_length=64, nullable=True)
+    authors_json: str = Field(default="[]", nullable=False)
+    superseded_by: str | None = Field(default=None, max_length=64, nullable=True)
+    source: str = Field(default="standalone", max_length=32, nullable=False)
+    file_path: str | None = Field(default=None, max_length=512, nullable=True)
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(UTC),
+        sa_type=DateTime(timezone=True),
+        nullable=False,
+    )
+    updated_at: datetime = Field(
+        default_factory=lambda: datetime.now(UTC),
+        sa_type=DateTime(timezone=True),
+        nullable=False,
+    )
+
+
 _PREFIXED_MODELS: tuple[tuple[type[SQLModel], str], ...] = (
     (User, "users"),
     (ApiKey, "api_keys"),
@@ -407,6 +447,7 @@ _PREFIXED_MODELS: tuple[tuple[type[SQLModel], str], ...] = (
     (WebhookDelivery, "webhook_deliveries"),
     (ProjectSettings, "project_settings"),
     (OrgAgentPack, "org_agent_packs"),
+    (DecisionLedgerRow, "decisions"),
 )
 
 
@@ -711,12 +752,73 @@ class EpicNextResponse(BaseModel):
     ready: list[RoadmapRowView] = PydanticField(default_factory=list)
 
 
+class DecisionLedgerView(BaseModel):
+    decision_id: str
+    status: str = "active"
+    choice: str
+    rejected: list[str] = PydanticField(default_factory=list)
+    reason: str = ""
+    scope: list[str] = PydanticField(default_factory=list)
+    specs: list[str] = PydanticField(default_factory=list)
+    version: str | None = None
+    authors: list[str] = PydanticField(default_factory=list)
+    superseded_by: str | None = None
+    source: str = "standalone"
+    file_path: str | None = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+
+
+class AllocateDecisionRequest(BaseModel):
+    prefix: str = PydanticField(default="DEC-", max_length=32)
+    start: int = PydanticField(default=1, ge=0)
+    pad: int = PydanticField(default=4, ge=1, le=12)
+    step: int = PydanticField(default=1, ge=1)
+    local_floor: int = PydanticField(default=0, ge=0)
+
+
+class AllocateDecisionResponse(BaseModel):
+    decision_id: str
+    counter_value: int
+    reused: bool = False
+
+
+class SyncDecisionItem(BaseModel):
+    decision_id: str = PydanticField(min_length=1, max_length=64)
+    status: Literal["active", "superseded", "deprecated"] = "active"
+    choice: str = PydanticField(min_length=1, max_length=1024)
+    rejected: list[str] = PydanticField(default_factory=list)
+    reason: str = ""
+    scope: list[str] = PydanticField(default_factory=list)
+    specs: list[str] = PydanticField(default_factory=list)
+    version: str | None = None
+    authors: list[str] = PydanticField(default_factory=list)
+    superseded_by: str | None = None
+    source: Literal["standalone", "inline"] = "standalone"
+    file_path: str | None = None
+
+
+class SyncDecisionsRequest(BaseModel):
+    decisions: list[SyncDecisionItem] = PydanticField(default_factory=list)
+    prefix: str = PydanticField(default="DEC-", max_length=32)
+    pad: int = PydanticField(default=4, ge=1, le=12)
+    step: int = PydanticField(default=1, ge=1)
+
+
+class SyncDecisionsResponse(BaseModel):
+    project_slug: str
+    created: int = 0
+    updated: int = 0
+    unchanged: int = 0
+
+
 class ContextResponse(BaseModel):
     project_slug: str
     project_name: str
     active_specs: list[RoadmapRowView] = PydanticField(default_factory=list)
     active_leases: list[ClaimView] = PydanticField(default_factory=list)
     regressed_specs: list[RoadmapRowView] = PydanticField(default_factory=list)
+    active_decisions: list[DecisionLedgerView] = PydanticField(default_factory=list)
     focus_spec: RoadmapRowView | None = None
     parent_epic: EpicProgressView | None = None
     upstream_dependencies: list[RoadmapRowView] = PydanticField(default_factory=list)

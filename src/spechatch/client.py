@@ -819,3 +819,66 @@ class IncubatorClient:
             "DELETE", f"/api/spechatch/v1/orgs/packs/{name}/{version}"
         )
         return result
+
+    # ------------------------------------------------------------------
+    # Architectural Decisions Ledger & Atomic Counters (E-0004 / 000074)
+    # ------------------------------------------------------------------
+
+    def allocate_decision_id(
+        self,
+        project_slug: str,
+        *,
+        prefix: str = "DEC-",
+        start: int = 1,
+        pad: int = 4,
+        step: int = 1,
+        local_floor: int = 0,
+        idempotency_key: str | None = None,
+    ) -> dict[str, Any]:
+        extra_headers = {"Idempotency-Key": idempotency_key} if idempotency_key else None
+        result: dict[str, Any] = self._request(
+            "POST",
+            f"/api/spechatch/v1/projects/{project_slug}/decisions/allocate",
+            payload={
+                "prefix": prefix,
+                "start": start,
+                "pad": pad,
+                "step": step,
+                "local_floor": local_floor,
+            },
+            extra_headers=extra_headers,
+        )
+        return result
+
+    def sync_decisions(
+        self,
+        project_slug: str,
+        *,
+        decisions: list[dict[str, Any]],
+        prefix: str = "DEC-",
+        pad: int = 4,
+        step: int = 1,
+    ) -> dict[str, Any]:
+        result: dict[str, Any] = self._request(
+            "POST",
+            f"/api/spechatch/v1/projects/{project_slug}/decisions/sync",
+            payload={
+                "decisions": decisions,
+                "prefix": prefix,
+                "pad": pad,
+                "step": step,
+            },
+        )
+        return result
+
+    def list_decisions(
+        self,
+        project_slug: str,
+        *,
+        status: str = "active",
+    ) -> list[dict[str, Any]]:
+        result: list[dict[str, Any]] = self._request(
+            "GET",
+            f"/api/spechatch/v1/projects/{project_slug}/decisions?status={status}",
+        )
+        return result

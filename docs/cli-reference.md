@@ -922,7 +922,7 @@ spechatch decisions <add|deprecate|list|show|supersede>
 Record a new active architectural decision (standalone file by default, or --inline).
 
 ```bash
-spechatch decisions add [SPEC_ID] [--choice CHOICE] [--reason REASON] [--rejected ALT] [--scope GLOB] [--specs SPEC_IDS] [--id DEC_ID] [--inline] [--version VERSION] [--author HANDLE] [--json]
+spechatch decisions add [SPEC_ID] [--choice CHOICE] [--reason REASON] [--rejected ALT] [--scope GLOB] [--specs SPEC_IDS] [--id DEC_ID] [--inline] [--version VERSION] [--author HANDLE] [--json] [--remote] [--local]
 ```
 
 | Argument / Option | Description |
@@ -938,13 +938,15 @@ spechatch decisions add [SPEC_ID] [--choice CHOICE] [--reason REASON] [--rejecte
 | `--version` `VERSION` | Override recorded project version (auto-detected when omitted). |
 | `--author` `HANDLE` | Override decision author handle. |
 | `--json` | Output created decision as JSON. |
+| `--remote` | Allocate decision ID atomically and sync to the Incubator server. |
+| `--local` | Force strictly local mode even when SPECHATCH_INCUBATOR_AUTO_SYNC=true. |
 
 ### `spechatch decisions deprecate`
 
 Mark an existing decision as deprecated without a replacement decision.
 
 ```bash
-spechatch decisions deprecate <DEC_ID> [--reason REASON] [--json]
+spechatch decisions deprecate <DEC_ID> [--reason REASON] [--json] [--remote] [--local]
 ```
 
 | Argument / Option | Description |
@@ -952,6 +954,8 @@ spechatch decisions deprecate <DEC_ID> [--reason REASON] [--json]
 | `DEC_ID` | Decision ID to deprecate. |
 | `--reason` `REASON` | Optional reason explaining why the decision is being deprecated. |
 | `--json` | Output updated decision as JSON. |
+| `--remote` | Sync updated decision status to the Incubator server. |
+| `--local` | Force strictly local mode even when SPECHATCH_INCUBATOR_AUTO_SYNC=true. |
 
 ### `spechatch decisions list`
 
@@ -986,7 +990,7 @@ spechatch decisions show <DEC_ID> [--json]
 Mark an existing decision as superseded by a newer decision ID.
 
 ```bash
-spechatch decisions supersede <DEC_ID> [--by NEW_DEC_ID] [--json]
+spechatch decisions supersede <DEC_ID> [--by NEW_DEC_ID] [--json] [--remote] [--local]
 ```
 
 | Argument / Option | Description |
@@ -994,6 +998,8 @@ spechatch decisions supersede <DEC_ID> [--by NEW_DEC_ID] [--json]
 | `DEC_ID` | Decision ID to supersede. |
 | `--by` `NEW_DEC_ID` | *(required)* Replacement decision ID. |
 | `--json` | Output updated decision as JSON. |
+| `--remote` | Sync updated decision status to the Incubator server. |
+| `--local` | Force strictly local mode even when SPECHATCH_INCUBATOR_AUTO_SYNC=true. |
 
 **Examples:**
 

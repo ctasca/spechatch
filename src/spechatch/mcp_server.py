@@ -209,7 +209,26 @@ class SpechatchMCPToolset:
         if use_remote:
             try:
                 client = self._client(config)
-                result["remote"] = client.get_context(config.project, spec_id=spec_id)
+                remote_ctx = client.get_context(config.project, spec_id=spec_id)
+                result["remote"] = remote_ctx
+                local_dec_ids = {d["id"] for d in active_decisions}
+                for rdec in remote_ctx.get("active_decisions") or []:
+                    did = str(rdec.get("decision_id") or "")
+                    if did and did not in local_dec_ids:
+                        active_decisions.append(
+                            {
+                                "id": did,
+                                "source": "remote",
+                                "spec_id": (rdec.get("specs") or [None])[0],
+                                "specs": list(rdec.get("specs") or []),
+                                "version": rdec.get("version"),
+                                "choice": rdec.get("choice", ""),
+                                "rejected": list(rdec.get("rejected") or []),
+                                "reason": rdec.get("reason", ""),
+                                "scope": list(rdec.get("scope") or []),
+                            }
+                        )
+                        local_dec_ids.add(did)
                 if is_auto:
                     result["auto_synced"] = True
             except IncubatorClientError as exc:

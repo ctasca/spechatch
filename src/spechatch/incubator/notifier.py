@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fnmatch
 import hashlib
 import hmac
 import ipaddress
@@ -166,8 +167,20 @@ def _format_human_summary(event: IncubatorEvent) -> str:
         meta_bits.append(f"by {ctx['actor']}")
     header = f"[spechatch:{event.project_slug}] **{event.event}**{spec_part}{title_part}"
     details = " | ".join(meta_bits)
-    next_part = f"\nNext: {event.next_action}" if event.next_action else ""
-    return f"{header}\n{details}{next_part}" if details else f"{header}{next_part}"
+    extra_lines: list[str] = []
+    rejected_list = (event.data or {}).get("rejected")
+    if isinstance(rejected_list, list) and rejected_list:
+        extra_lines.append(f"Rejected: {', '.join(str(x) for x in rejected_list)}")
+    sup_by = (event.data or {}).get("superseded_by")
+    if sup_by:
+        extra_lines.append(f"Superseded by: {sup_by}")
+    if event.next_action:
+        extra_lines.append(f"Next: {event.next_action}")
+    out_lines = [header]
+    if details:
+        out_lines.append(details)
+    out_lines.extend(extra_lines)
+    return "\n".join(out_lines)
 
 
 def _build_teams_adaptive_card(
@@ -207,6 +220,12 @@ def _build_teams_adaptive_card(
             facts.append({"title": "Version", "value": f"v{ctx['version']}"})
         if ctx["actor"]:
             facts.append({"title": "Actor", "value": ctx["actor"]})
+        rejected_list = (event.data or {}).get("rejected")
+        if isinstance(rejected_list, list) and rejected_list:
+            facts.append({"title": "Rejected", "value": ", ".join(str(x) for x in rejected_list)})
+        sup_by = (event.data or {}).get("superseded_by")
+        if sup_by:
+            facts.append({"title": "Superseded By", "value": str(sup_by)})
         if ctx["next_action"]:
             facts.append({"title": "Next", "value": ctx["next_action"]})
 
@@ -390,7 +409,10 @@ def dispatch_webhooks(
     delivered = 0
     for hook in webhooks:
         allowed_events = _parse_events(hook.events_json)
-        if allowed_events and "*" not in allowed_events and event.event not in allowed_events:
+        if allowed_events and not any(
+            pat == "*" or pat == event.event or fnmatch.fnmatch(event.event, pat)
+            for pat in allowed_events
+        ):
             continue
         rec = deliver_single_webhook(
             session,

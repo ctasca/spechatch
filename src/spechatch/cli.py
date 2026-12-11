@@ -127,6 +127,7 @@ from spechatch.settings import SpechatchSettings, get_settings, load_settings
 from spechatch.specs import (
     PROMOTE_TARGET_KINDS,
     SpecError,
+    SpecRecord,
     _resolve_effective_counter,
     append_revision_delta,
     compute_constitution_hash,
@@ -2005,6 +2006,17 @@ def _cmd_sync(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = 
         print(f"Reconciled {draft.id} -> {new_id} ({new_path.relative_to(cwd)})")
 
     sync_roadmap(config, cwd)
+    all_decs = collect_decisions(all_current, status="all", config=config, cwd=cwd)
+    if all_decs:
+        try:
+            d_res = _sync_decisions_to_incubator(client, config, cwd, all_current)
+            print(
+                f"Synced {len(all_decs)} decision(s) to Incubator "
+                f"({d_res.get('created', 0)} created, {d_res.get('updated', 0)} updated, "
+                f"{d_res.get('unchanged', 0)} unchanged)."
+            )
+        except IncubatorClientError as exc:
+            print(f"Warning: decision sync skipped ({exc}).", file=sys.stderr)
     print(f"Reconciled {reconciled} offline draft(s) and synced {config.paths.roadmap_file}.")
     return 0
 
@@ -2273,6 +2285,41 @@ def _cmd_status(args: argparse.Namespace, cwd: Path, *, global_env: Path | None 
     return 0
 
 
+def _sync_decisions_to_incubator(
+    client: IncubatorClient,
+    config: ProjectConfig,
+    cwd: Path,
+    specs: list[SpecRecord],
+) -> dict[str, Any]:
+    """Push all local decisions (standalone + inline) to the Incubator ledger."""
+    entries = collect_decisions(specs, status="all", config=config, cwd=cwd)
+    prefix, _, pad, step = config.resolve_decision_counter()
+    payload = [
+        {
+            "decision_id": e.id,
+            "status": e.status,
+            "choice": e.choice,
+            "rejected": list(e.rejected),
+            "reason": e.reason,
+            "scope": list(e.scope),
+            "specs": list(e.specs),
+            "version": e.version,
+            "authors": list(e.authors),
+            "superseded_by": e.superseded_by,
+            "source": e.source,
+            "file_path": e.file_path,
+        }
+        for e in entries
+    ]
+    return client.sync_decisions(
+        config.project,
+        decisions=payload,
+        prefix=prefix,
+        pad=pad,
+        step=step,
+    )
+
+
 def _cmd_decisions(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
     config_path = _resolve_config_path(args.config, cwd)
     try:
@@ -2397,6 +2444,40 @@ def _cmd_decisions(args: argparse.Namespace, cwd: Path, *, global_env: Path | No
                     file=sys.stderr,
                 )
                 return 1
+            settings = load_settings(cwd=cwd, global_env=global_env)
+            use_remote, is_auto = _resolve_cli_remote(args, settings)
+            allocated_id = args.decision_id
+            if use_remote and not allocated_id:
+                prefix, start, pad, step = config.resolve_decision_counter()
+                existing_all = collect_decisions(specs, status="all", config=config, cwd=cwd)
+                local_floor = max(
+                    (
+                        int(e.id[len(prefix) :])
+                        for e in existing_all
+                        if e.id.startswith(prefix) and e.id[len(prefix) :].isdigit()
+                    ),
+                    default=0,
+                )
+                try:
+                    client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+                    alloc = client.allocate_decision_id(
+                        config.project,
+                        prefix=prefix,
+                        start=start,
+                        pad=pad,
+                        step=step,
+                        local_floor=local_floor,
+                    )
+                    allocated_id = str(alloc["decision_id"])
+                except IncubatorClientError as exc:
+                    if is_auto:
+                        print(
+                            f"Warning: auto-sync skipped remote decision ID allocation ({exc}); using local counter.",
+                            file=sys.stderr,
+                        )
+                    else:
+                        print(f"Error allocating remote decision ID: {exc}", file=sys.stderr)
+                        return 1
             try:
                 created = add_decision_to_spec(
                     specs,
@@ -2405,26 +2486,73 @@ def _cmd_decisions(args: argparse.Namespace, cwd: Path, *, global_env: Path | No
                     reason=args.reason,
                     rejected=args.rejected or [],
                     scope=args.scope or [],
-                    decision_id=args.decision_id,
+                    decision_id=allocated_id,
                     config=config,
                     cwd=cwd,
                 )
             except DecisionError as exc:
                 print(f"Error: {exc}", file=sys.stderr)
                 return 1
+            if use_remote:
+                try:
+                    client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+                    refreshed, _ = discover_specs(config, cwd)
+                    _sync_decisions_to_incubator(client, config, cwd, refreshed)
+                except IncubatorClientError as exc:
+                    if is_auto:
+                        print(
+                            f"Warning: auto-sync skipped remote decision sync ({exc}).",
+                            file=sys.stderr,
+                        )
+                    else:
+                        print(f"Error syncing decision to incubator: {exc}", file=sys.stderr)
+                        return 1
             if args.as_json:
                 print(json.dumps(created.model_dump(mode="json"), indent=2))
                 return 0
             print(f"Added decision {created.id} to spec {created.spec_id}: {created.choice}")
             return 0
 
+        settings = load_settings(cwd=cwd, global_env=global_env)
+        use_remote, is_auto = _resolve_cli_remote(args, settings)
         authors: list[str] = []
         if args.author:
             authors = [args.author.strip()]
-        else:
-            settings = load_settings(cwd=cwd, global_env=global_env)
-            if settings.author:
-                authors = [settings.author]
+        elif settings.author:
+            authors = [settings.author]
+
+        allocated_id = args.decision_id
+        if use_remote and not allocated_id:
+            prefix, start, pad, step = config.resolve_decision_counter()
+            existing_all = collect_decisions(specs, status="all", config=config, cwd=cwd)
+            local_floor = max(
+                (
+                    int(e.id[len(prefix) :])
+                    for e in existing_all
+                    if e.id.startswith(prefix) and e.id[len(prefix) :].isdigit()
+                ),
+                default=0,
+            )
+            try:
+                client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+                alloc = client.allocate_decision_id(
+                    config.project,
+                    prefix=prefix,
+                    start=start,
+                    pad=pad,
+                    step=step,
+                    local_floor=local_floor,
+                )
+                allocated_id = str(alloc["decision_id"])
+            except IncubatorClientError as exc:
+                if is_auto:
+                    print(
+                        f"Warning: auto-sync skipped remote decision ID allocation ({exc}); using local counter.",
+                        file=sys.stderr,
+                    )
+                else:
+                    print(f"Error allocating remote decision ID: {exc}", file=sys.stderr)
+                    return 1
 
         try:
             created = add_standalone_decision(
@@ -2436,7 +2564,7 @@ def _cmd_decisions(args: argparse.Namespace, cwd: Path, *, global_env: Path | No
                 rejected=args.rejected or [],
                 scope=args.scope or [],
                 linked_specs=linked_specs,
-                decision_id=args.decision_id,
+                decision_id=allocated_id,
                 version=args.version,
                 authors=authors,
                 locale=active_locale,
@@ -2444,6 +2572,19 @@ def _cmd_decisions(args: argparse.Namespace, cwd: Path, *, global_env: Path | No
         except DecisionError as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 1
+        if use_remote:
+            try:
+                client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+                _sync_decisions_to_incubator(client, config, cwd, specs)
+            except IncubatorClientError as exc:
+                if is_auto:
+                    print(
+                        f"Warning: auto-sync skipped remote decision sync ({exc}).",
+                        file=sys.stderr,
+                    )
+                else:
+                    print(f"Error syncing decision to incubator: {exc}", file=sys.stderr)
+                    return 1
         if args.as_json:
             print(json.dumps(created.model_dump(mode="json"), indent=2))
             return 0
@@ -2451,6 +2592,8 @@ def _cmd_decisions(args: argparse.Namespace, cwd: Path, *, global_env: Path | No
         return 0
 
     if sub == "supersede":
+        settings = load_settings(cwd=cwd, global_env=global_env)
+        use_remote, is_auto = _resolve_cli_remote(args, settings)
         try:
             updated = supersede_decision_in_specs(
                 specs,
@@ -2462,6 +2605,20 @@ def _cmd_decisions(args: argparse.Namespace, cwd: Path, *, global_env: Path | No
         except DecisionError as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 1
+        if use_remote:
+            try:
+                client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+                refreshed, _ = discover_specs(config, cwd)
+                _sync_decisions_to_incubator(client, config, cwd, refreshed)
+            except IncubatorClientError as exc:
+                if is_auto:
+                    print(
+                        f"Warning: auto-sync skipped remote decision sync ({exc}).",
+                        file=sys.stderr,
+                    )
+                else:
+                    print(f"Error syncing decision to incubator: {exc}", file=sys.stderr)
+                    return 1
         if args.as_json:
             print(json.dumps(updated.model_dump(mode="json"), indent=2))
             return 0
@@ -2474,6 +2631,8 @@ def _cmd_decisions(args: argparse.Namespace, cwd: Path, *, global_env: Path | No
         return 0
 
     if sub == "deprecate":
+        settings = load_settings(cwd=cwd, global_env=global_env)
+        use_remote, is_auto = _resolve_cli_remote(args, settings)
         try:
             updated = deprecate_decision(
                 specs,
@@ -2485,6 +2644,20 @@ def _cmd_decisions(args: argparse.Namespace, cwd: Path, *, global_env: Path | No
         except DecisionError as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 1
+        if use_remote:
+            try:
+                client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+                refreshed, _ = discover_specs(config, cwd)
+                _sync_decisions_to_incubator(client, config, cwd, refreshed)
+            except IncubatorClientError as exc:
+                if is_auto:
+                    print(
+                        f"Warning: auto-sync skipped remote decision sync ({exc}).",
+                        file=sys.stderr,
+                    )
+                else:
+                    print(f"Error syncing decision to incubator: {exc}", file=sys.stderr)
+                    return 1
         if args.as_json:
             print(json.dumps(updated.model_dump(mode="json"), indent=2))
             return 0
@@ -2590,6 +2763,24 @@ def _cmd_roadmap(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
                     f"'{config.project}'. ({bulk_res.get('created', 0)} created, "
                     f"{bulk_res.get('updated', 0)} updated, {bulk_res.get('unchanged', 0)} unchanged)"
                 )
+            all_decs = collect_decisions(specs, status="all", config=config, cwd=cwd)
+            if all_decs:
+                try:
+                    d_res = _sync_decisions_to_incubator(client, config, cwd, specs)
+                    print(
+                        f"Synced {len(all_decs)} decision(s) to Incubator "
+                        f"({d_res.get('created', 0)} created, {d_res.get('updated', 0)} updated, "
+                        f"{d_res.get('unchanged', 0)} unchanged)."
+                    )
+                except IncubatorClientError as exc:
+                    if is_auto:
+                        print(
+                            f"Warning: auto-sync skipped decision sync ({exc}).",
+                            file=sys.stderr,
+                        )
+                    else:
+                        print(f"Error syncing decisions to incubator: {exc}", file=sys.stderr)
+                        return 1
             if do_prune:
                 try:
                     rec = client.reconcile(config, specs, dry_run=False)
@@ -6049,6 +6240,17 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Output created decision as JSON.",
     )
+    dec_add.add_argument(
+        "--remote",
+        action="store_true",
+        help="Allocate decision ID atomically and sync to the Incubator server.",
+    )
+    dec_add.add_argument(
+        "--local",
+        dest="local_only",
+        action="store_true",
+        help="Force strictly local mode even when SPECHATCH_INCUBATOR_AUTO_SYNC=true.",
+    )
 
     dec_sup = decisions_sub.add_parser(
         "supersede",
@@ -6067,6 +6269,17 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Output updated decision as JSON.",
     )
+    dec_sup.add_argument(
+        "--remote",
+        action="store_true",
+        help="Sync updated decision status to the Incubator server.",
+    )
+    dec_sup.add_argument(
+        "--local",
+        dest="local_only",
+        action="store_true",
+        help="Force strictly local mode even when SPECHATCH_INCUBATOR_AUTO_SYNC=true.",
+    )
 
     dec_dep = decisions_sub.add_parser(
         "deprecate",
@@ -6083,6 +6296,17 @@ def build_parser() -> argparse.ArgumentParser:
         dest="as_json",
         action="store_true",
         help="Output updated decision as JSON.",
+    )
+    dec_dep.add_argument(
+        "--remote",
+        action="store_true",
+        help="Sync updated decision status to the Incubator server.",
+    )
+    dec_dep.add_argument(
+        "--local",
+        dest="local_only",
+        action="store_true",
+        help="Force strictly local mode even when SPECHATCH_INCUBATOR_AUTO_SYNC=true.",
     )
 
     roadmap_parser = subparsers.add_parser(

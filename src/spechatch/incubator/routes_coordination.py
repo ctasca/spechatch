@@ -25,6 +25,8 @@ from spechatch.incubator.models import (
     ClaimRequest,
     ClaimView,
     ContextResponse,
+    DecisionLedgerRow,
+    DecisionLedgerView,
     EpicNextResponse,
     EpicProgressView,
     IngestTestsRequest,
@@ -585,12 +587,43 @@ def get_project_context(
                 and _status_category(r.status) == "active"
             ]
 
+    decision_rows = list(
+        session.exec(
+            select(DecisionLedgerRow)
+            .where(
+                DecisionLedgerRow.project_id == project.id,
+                DecisionLedgerRow.status == "active",
+            )
+            .order_by(col(DecisionLedgerRow.decision_id))
+        ).all()
+    )
+    active_decision_views = [
+        DecisionLedgerView(
+            decision_id=d.decision_id,
+            status=d.status,
+            choice=d.choice,
+            rejected=parse_json_list(d.rejected_json),
+            reason=d.reason,
+            scope=parse_json_list(d.scope_json),
+            specs=parse_json_list(d.specs_json),
+            version=d.version,
+            authors=parse_json_list(d.authors_json),
+            superseded_by=d.superseded_by,
+            source=d.source,
+            file_path=d.file_path,
+            created_at=d.created_at,
+            updated_at=d.updated_at,
+        )
+        for d in decision_rows
+    ]
+
     return ContextResponse(
         project_slug=project.slug,
         project_name=project.name,
         active_specs=active_specs,
         active_leases=active_leases,
         regressed_specs=regressed_specs,
+        active_decisions=active_decision_views,
         focus_spec=focus_view,
         parent_epic=parent_epic_view,
         upstream_dependencies=upstream_views,

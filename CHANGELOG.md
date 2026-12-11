@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.69.0] - 2026-12-11
+
+### Features
+
+- **000074**: Incubator Decision Ledger, Atomic Counters, Auto-Sync, and Webhooks ([000074](specs/000074-incubator-decision-ledger-atomic-counters-auto-sync-and-webh/specification.md))
+
 ## [0.68.0] - 2026-12-11
 
 ### Features

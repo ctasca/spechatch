@@ -6,7 +6,7 @@ import json
 import threading
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Query, status
 from pydantic import BaseModel
 from pydantic import Field as PydanticField
 from sqlmodel import col, select
@@ -20,12 +20,16 @@ from spechatch.incubator.dependencies import (
 )
 from spechatch.incubator.events import get_event_bus
 from spechatch.incubator.models import (
+    AllocateDecisionRequest,
+    AllocateDecisionResponse,
     AllocateIdRequest,
     AllocateIdResponse,
     BootstrapRequest,
     BootstrapResponse,
     BumpVersionRequest,
     BumpVersionResponse,
+    DecisionLedgerRow,
+    DecisionLedgerView,
     IdempotencyRecord,
     Project,
     ProjectVersionView,
@@ -36,6 +40,8 @@ from spechatch.incubator.models import (
     SpecLedgerRow,
     SpecRevision,
     SpecTestRun,
+    SyncDecisionsRequest,
+    SyncDecisionsResponse,
     TestRunView,
     UpsertRoadmapRequest,
 )
@@ -1048,3 +1054,288 @@ def reconcile_project(
         pruned_spec_ids=pruned_ids,
         counters_updated=sorted(counters_updated),
     )
+
+
+def _to_decision_view(row: DecisionLedgerRow) -> DecisionLedgerView:
+    def _loads_list(raw: str) -> list[str]:
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, list):
+                return [str(x) for x in parsed]
+        except json.JSONDecodeError:
+            pass
+        return []
+
+    return DecisionLedgerView(
+        decision_id=row.decision_id,
+        status=row.status,
+        choice=row.choice,
+        rejected=_loads_list(row.rejected_json),
+        reason=row.reason,
+        scope=_loads_list(row.scope_json),
+        specs=_loads_list(row.specs_json),
+        version=row.version,
+        authors=_loads_list(row.authors_json),
+        superseded_by=row.superseded_by,
+        source=row.source,
+        file_path=row.file_path,
+        created_at=row.created_at,
+        updated_at=row.updated_at,
+    )
+
+
+@router.post("/decisions/allocate", response_model=AllocateDecisionResponse)
+def allocate_decision_id_route(
+    slug: str,
+    payload: AllocateDecisionRequest,
+    session: SessionDep,
+    principal: PrincipalDep,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+) -> AllocateDecisionResponse:
+    """Atomically allocate the next decision ID using `spec_counters` (`counter_name='decision'`)."""
+    project = assert_project_access(session, principal, slug, min_role="member")
+    clean_key = idempotency_key.strip() if idempotency_key and idempotency_key.strip() else None
+
+    with _ALLOCATION_LOCK:
+        if clean_key is not None:
+            existing_idem = session.exec(
+                select(IdempotencyRecord).where(
+                    IdempotencyRecord.project_id == project.id,
+                    IdempotencyRecord.idempotency_key == clean_key,
+                    IdempotencyRecord.counter_name == "decision",
+                )
+            ).first()
+            if existing_idem is not None:
+                suffix = existing_idem.allocated_id[len(payload.prefix) :]
+                val = int(suffix) if suffix.isdigit() else 0
+                return AllocateDecisionResponse(
+                    decision_id=existing_idem.allocated_id,
+                    counter_value=val,
+                    reused=True,
+                )
+
+        counter = session.exec(
+            select(SpecCounter).where(
+                SpecCounter.project_id == project.id,
+                SpecCounter.counter_name == "decision",
+            )
+        ).first()
+        now = datetime.now(UTC)
+        floor_next = (
+            payload.local_floor + payload.step if payload.local_floor > 0 else payload.start
+        )
+        if counter is None:
+            allocated_num = max(payload.start, floor_next)
+            counter = SpecCounter(
+                id=new_id("cnt"),
+                project_id=project.id,
+                counter_name="decision",
+                prefix=payload.prefix,
+                pad=payload.pad,
+                step=payload.step,
+                next_value=allocated_num + payload.step,
+                updated_at=now,
+            )
+            session.add(counter)
+        else:
+            allocated_num = max(counter.next_value, payload.start, floor_next)
+            counter.prefix = payload.prefix
+            counter.pad = payload.pad
+            counter.step = payload.step
+            counter.next_value = allocated_num + payload.step
+            counter.updated_at = now
+            session.add(counter)
+
+        formatted_id = f"{payload.prefix}{allocated_num:0{payload.pad}d}"
+        if clean_key is not None:
+            session.add(
+                IdempotencyRecord(
+                    id=new_id("idm"),
+                    project_id=project.id,
+                    idempotency_key=clean_key,
+                    counter_name="decision",
+                    allocated_id=formatted_id,
+                    created_at=now,
+                )
+            )
+        session.commit()
+
+    return AllocateDecisionResponse(
+        decision_id=formatted_id,
+        counter_value=allocated_num,
+        reused=False,
+    )
+
+
+@router.post("/decisions/sync", response_model=SyncDecisionsResponse)
+def sync_decisions_route(
+    slug: str,
+    payload: SyncDecisionsRequest,
+    background_tasks: BackgroundTasks,
+    session: SessionDep,
+    principal: PrincipalDep,
+) -> SyncDecisionsResponse:
+    """Bulk upsert local decisions into the Incubator ledger and emit state-transition webhooks."""
+    project = assert_project_access(session, principal, slug, min_role="member")
+    created_count = 0
+    updated_count = 0
+    unchanged_count = 0
+    events_to_emit: list[tuple[str, DecisionLedgerRow, str | None]] = []
+    highest_num: int | None = None
+
+    with _ALLOCATION_LOCK:
+        existing_rows = {
+            r.decision_id: r
+            for r in session.exec(
+                select(DecisionLedgerRow).where(DecisionLedgerRow.project_id == project.id)
+            ).all()
+        }
+        now = datetime.now(UTC)
+
+        for item in payload.decisions:
+            if item.decision_id.startswith(payload.prefix):
+                suffix = item.decision_id[len(payload.prefix) :]
+                if suffix.isdigit():
+                    num = int(suffix)
+                    highest_num = num if highest_num is None else max(highest_num, num)
+
+            rejected_json = json.dumps(item.rejected)
+            scope_json = json.dumps(item.scope)
+            specs_json = json.dumps(item.specs)
+            authors_json = json.dumps(item.authors)
+
+            existing = existing_rows.get(item.decision_id)
+            if existing is None:
+                row = DecisionLedgerRow(
+                    id=new_id("dec"),
+                    project_id=project.id,
+                    decision_id=item.decision_id,
+                    status=item.status,
+                    choice=item.choice,
+                    rejected_json=rejected_json,
+                    reason=item.reason,
+                    scope_json=scope_json,
+                    specs_json=specs_json,
+                    version=item.version,
+                    authors_json=authors_json,
+                    superseded_by=item.superseded_by,
+                    source=item.source,
+                    file_path=item.file_path,
+                    created_at=now,
+                    updated_at=now,
+                )
+                session.add(row)
+                existing_rows[item.decision_id] = row
+                created_count += 1
+                events_to_emit.append(("decision.created", row, None))
+            else:
+                changed = (
+                    existing.status != item.status
+                    or existing.choice != item.choice
+                    or existing.rejected_json != rejected_json
+                    or existing.reason != item.reason
+                    or existing.scope_json != scope_json
+                    or existing.specs_json != specs_json
+                    or existing.version != item.version
+                    or existing.authors_json != authors_json
+                    or existing.superseded_by != item.superseded_by
+                    or existing.source != item.source
+                    or existing.file_path != item.file_path
+                )
+                if not changed:
+                    unchanged_count += 1
+                    continue
+
+                prev_status = existing.status
+                existing.status = item.status
+                existing.choice = item.choice
+                existing.rejected_json = rejected_json
+                existing.reason = item.reason
+                existing.scope_json = scope_json
+                existing.specs_json = specs_json
+                existing.version = item.version
+                existing.authors_json = authors_json
+                existing.superseded_by = item.superseded_by
+                existing.source = item.source
+                existing.file_path = item.file_path
+                existing.updated_at = now
+                session.add(existing)
+                updated_count += 1
+
+                if prev_status != item.status:
+                    if item.status == "superseded":
+                        events_to_emit.append(("decision.superseded", existing, prev_status))
+                    elif item.status == "deprecated":
+                        events_to_emit.append(("decision.deprecated", existing, prev_status))
+
+        if highest_num is not None:
+            counter = session.exec(
+                select(SpecCounter).where(
+                    SpecCounter.project_id == project.id,
+                    SpecCounter.counter_name == "decision",
+                )
+            ).first()
+            desired_next = highest_num + payload.step
+            if counter is None:
+                session.add(
+                    SpecCounter(
+                        id=new_id("cnt"),
+                        project_id=project.id,
+                        counter_name="decision",
+                        prefix=payload.prefix,
+                        pad=payload.pad,
+                        step=payload.step,
+                        next_value=desired_next,
+                        updated_at=now,
+                    )
+                )
+            elif counter.next_value < desired_next:
+                counter.next_value = desired_next
+                counter.updated_at = now
+                session.add(counter)
+
+        session.commit()
+
+    for event_name, row, ev_prev_status in events_to_emit:
+        ev = get_event_bus().publish(
+            event=event_name,
+            project_slug=project.slug,
+            spec_id=row.decision_id,
+            actor=principal.username,
+            data={
+                "title": row.choice,
+                "kind": "decision",
+                "status": row.status,
+                "previous_status": ev_prev_status or "",
+                "version": row.version or "",
+                "rejected": json.loads(row.rejected_json),
+                "reason": row.reason,
+                "specs": json.loads(row.specs_json),
+                "superseded_by": row.superseded_by,
+            },
+        )
+        schedule_webhook_dispatch(background_tasks, session, project.id, ev)
+
+    return SyncDecisionsResponse(
+        project_slug=project.slug,
+        created=created_count,
+        updated=updated_count,
+        unchanged=unchanged_count,
+    )
+
+
+@router.get("/decisions", response_model=list[DecisionLedgerView])
+def list_decisions_route(
+    slug: str,
+    session: SessionDep,
+    principal: PrincipalDep,
+    status_filter: str = Query(default="active", alias="status"),
+) -> list[DecisionLedgerView]:
+    """List synced architectural decisions for a project."""
+    project = assert_project_access(session, principal, slug, min_role="viewer")
+    stmt = select(DecisionLedgerRow).where(DecisionLedgerRow.project_id == project.id)
+    cleaned = status_filter.strip().lower()
+    if cleaned and cleaned != "all":
+        stmt = stmt.where(DecisionLedgerRow.status == cleaned)
+    rows = list(session.exec(stmt.order_by(col(DecisionLedgerRow.decision_id))).all())
+    return [_to_decision_view(r) for r in rows]
