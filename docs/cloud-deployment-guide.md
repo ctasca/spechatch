@@ -247,6 +247,49 @@ fly secrets set \
 fly deploy
 ```
 
+### Option D — Dockhold (Managed Postgres)
+
+> Community-maintained recipe. Last tested on 2026-12-13 with `spechatch` 0.72.5.
+
+Uses Dockhold's managed Postgres, so no external database is needed. That database is private to the app, so the superuser is created on first start with the headless bootstrap variables instead of [`spechatch admin init`](./cli-reference.md#spechatch-admin-init).
+
+```bash
+cd ~/spechatch-incubator-deploy
+spechatch incubator init
+
+# Dockhold sets PORT at runtime: listen on it instead of the fixed 8787
+sed -i.bak 's|^CMD \["spechatch", "serve".*|CMD exec spechatch serve --host 0.0.0.0 --port ${PORT:-8787}|' Dockerfile && rm Dockerfile.bak
+
+# Deploy the folder with a managed Postgres database (injected as DATABASE_URL)
+npx dockhold login
+npx dockhold deploy --name spechatch-incubator --db
+
+# Generate the superuser's first shk_* API key
+python3 -c "import secrets; print('shk_' + secrets.token_urlsafe(32))"
+```
+
+Then open the app's **Variables** page in the [Dockhold dashboard](https://app.dockhold.eu), add these values and press **Save & restart**:
+
+| Name | Type | Value |
+| :--- | :--- | :--- |
+| `SPECHATCH_DATABASE_URL` | variable | `$(DATABASE_URL)` (maps the injected managed database URL, so the connection string is never copied out) |
+| `SPECHATCH_AUTH_ENABLED` | variable | `true` |
+| `SPECHATCH_ADMIN_USERNAME` | secret | `admin` |
+| `SPECHATCH_ADMIN_PASSWORD` | secret | a strong password |
+| `SPECHATCH_BOOTSTRAP_API_KEY` | secret | the `shk_*` key generated above |
+
+Using an existing Neon database instead? Leave out `--db` and add `SPECHATCH_DATABASE_URL` as a secret with the Neon URL.
+
+Verify and save the URL as in Step 6:
+
+```bash
+spechatch secret put API_KEY --shared   # paste the same shk_* key
+SPECHATCH_URL="https://spechatch-incubator-<id>.dockhold.app" spechatch healthcheck
+spechatch secret put URL https://spechatch-incubator-<id>.dockhold.app --shared
+```
+
+Once that works, remove `SPECHATCH_ADMIN_PASSWORD` and `SPECHATCH_BOOTSTRAP_API_KEY` from the app's **Variables** page and delete them under **Secrets**. The superuser and its key are already stored in the database, so the next restart keeps them.
+
 ---
 
 ## Upgrading & Troubleshooting
