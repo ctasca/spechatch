@@ -11,6 +11,7 @@
 | `E-0003` | [Universal Agent Rules and Skills Compiler](epics/E-0003-universal-agent-rules-and-skills-compiler/EPIC.md) | 4/4 done | `done` | `0.61.0` | 2026-12-06 12:53 |
 | `E-0004` | [First-Class Architectural Decision Registry, Counters, Roadmap Ledger, and Interactive CLI](epics/E-0004-first-class-architectural-decision-registry-counters-roadmap/EPIC.md) | 4/4 done | `done` | `0.71.0` | 2026-12-11 12:19 |
 | `E-0005` | [Guided Setup, Onboarding Summary, and Safe Self-Update (spechatch setup)](epics/E-0005-guided-setup-onboarding-summary-and-safe-self-update-spechat/EPIC.md) | 3/3 done | `done` | `0.76.0` | 2026-12-14 09:55 |
+| `E-0006` | [Brownfield Spec Bootstrapping (spechatch extract)](epics/E-0006-brownfield-spec-bootstrapping-spechatch-extract/EPIC.md) | 0/0 done | `draft` | `0.81.0` | 2026-12-14 15:41 |
 
 ## Specs
 
