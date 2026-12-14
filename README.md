@@ -16,7 +16,7 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-0.76.0-6366f1)
+![Version](https://img.shields.io/badge/version-0.77.0-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
@@ -257,32 +257,32 @@ spechatch create justfile
 
 ```bash
 # 1. Scan repository and generate spechatch.project.yml
-uv run spechatch init --scan
+spechatch init --scan
 
 # 2. Generate starter specs/constitution.md from your repo stack
-uv run spechatch constitute --scan
+spechatch constitute --scan
 
 # 3. Sync bundled SDD skills & rules (Antigravity, Cursor, Claude Code, Codex)
-uv run spechatch agents sync
+spechatch agents sync
 
 # 4. Optional: set a default author handle and add low-typing `make sh-*` shortcuts
-uv run spechatch secret put AUTHOR your-handle
-uv run spechatch create makefile --append
+spechatch secret put AUTHOR your-handle
+spechatch create makefile --append
 
 # 5. Scaffold an epic and a child spec
-uv run spechatch new epic "User Authentication"
-uv run spechatch new spec "JWT Login Flow" --epic E-0001 --version 0.2.0
+spechatch new epic "User Authentication"
+spechatch new spec "JWT Login Flow" --epic E-0001 --version 0.2.0
 
 # 6. Validate specs, sync specs/ROADMAP.md, and audit workspace health
-uv run spechatch test
-uv run spechatch roadmap sync
-uv run spechatch verify
-uv run spechatch doctor --skip-remote
+spechatch test
+spechatch roadmap sync
+spechatch verify
+spechatch doctor --skip-remote
 
 # 7. Optional: install pre-commit hook, shell autocompletion, and Unix man pages
-uv run spechatch install-hooks
-uv run spechatch completion zsh --install
-uv run spechatch man --install
+spechatch install-hooks
+spechatch completion zsh --install
+spechatch man --install
 ```
 
 ### 2. Multi-Project Incubator (Neon PostgreSQL / MySQL / SQLite)
@@ -294,31 +294,31 @@ No local database Docker container is needed — connect directly to [Neon](http
 ```bash
 # Saves SPECHATCH_<PREFIX>_DATABASE_URL into ~/.config/spechatch/.env (0600)
 # (or pass --shared to share one database across all projects)
-uv run --all-extras spechatch secret put DATABASE_URL
+spechatch secret put DATABASE_URL
 
 # Optional: wake/verify the database directly before starting the server
-uv run --all-extras spechatch ping --db
+spechatch ping --db
 
 # Starts FastAPI + uvicorn on 127.0.0.1:8787 and runs Alembic migrations (0001-0008) automatically
-uv run --all-extras spechatch serve
+spechatch serve
 ```
 
 **Terminal 2 — Register the project and bootstrap existing specs:**
 
 ```bash
 # Verify server health & live DB latency
-uv run --all-extras spechatch healthcheck
+spechatch healthcheck
 
 # Create the project row (SPECHATCH_AUTH_ENABLED defaults to false for local dev;
 # for authenticated deployments, first run `spechatch admin init` to mint a superuser key)
-uv run --all-extras spechatch incubator project create my-project --name "My Project"
+spechatch incubator project create my-project --name "My Project"
 
 # Seed monotonic counters (highest + 1) and import existing local specs into the ledger
-uv run --all-extras spechatch bootstrap
+spechatch bootstrap
 
 # Query live epic progress and agent orientation context
-uv run --all-extras spechatch epic status E-0001
-uv run --all-extras spechatch context
+spechatch epic status E-0001
+spechatch context
 ```
 
 ---
@@ -666,7 +666,7 @@ Validate specs locally, run configured test runners with automatic JUnit attribu
 - **One-Command Run & Health Sync (Language-Agnostic):** `spechatch test run [--runner NAME] [--commit SHA] [--branch NAME] [--remote]`
   - Executes all configured `tests.runners` from `spechatch.project.yml` (Python, Vitest, Playwright, Go, Rust, etc.) into temporary JUnit XML file(s), auto-detects Git commit & branch, attributes results to linked specs, and with `--remote` updates live spec `health` (`untested` → `healthy` | `regressed`) in the incubator DB in one step:
   ```bash
-  uv run --all-extras spechatch test run --remote
+  spechatch test run --remote
   ```
 - **CI JUnit Regression Attribution:** `spechatch test ingest --junit <path_or_glob> [--junit ...] [--commit SHA] [--branch NAME] [--remote]`
   - Parses standard JUnit XML reports (`pytest`, `vitest`, `jest`, `playwright`, `go test`, `cargo nextest`) and maps passing/failing test cases back to linked specs.
@@ -674,8 +674,8 @@ Validate specs locally, run configured test runners with automatic JUnit attribu
 
   Example — run pytest and update spec `health` in the incubator database:
   ```bash
-  uv run --all-extras pytest --junitxml=/tmp/junit.xml
-  uv run --all-extras spechatch test ingest --junit /tmp/junit.xml \
+  pytest --junitxml=/tmp/junit.xml
+  spechatch test ingest --junit /tmp/junit.xml \
     --commit $(git rev-parse --short HEAD) \
     --branch $(git branch --show-current) \
     --remote

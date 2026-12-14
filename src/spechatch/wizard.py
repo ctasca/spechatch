@@ -26,6 +26,7 @@ from spechatch.agents import (
     sync_rules,
     sync_skills,
 )
+from spechatch.blueprint import create_blueprint
 from spechatch.config import (
     ProjectConfig,
     load_project_config,
@@ -38,6 +39,7 @@ from spechatch.i18n import SUPPORTED_LOCALES, normalize_locale
 from spechatch.roadmap import sync_roadmap
 from spechatch.scanner import build_config_from_scan, scan_repository
 from spechatch.secrets import local_secrets_path, put_secret
+from spechatch.specs import slugify
 
 _LOCALE_OPTIONS: tuple[tuple[str, str], ...] = tuple((loc, loc) for loc in SUPPORTED_LOCALES)
 
@@ -470,8 +472,8 @@ def run_setup_wizard(
         config.mode = chosen_mode  # type: ignore[assignment]
         config_changed = True
 
-    # ── Step 2: Project Constitution ─────────────────────────────────────────
-    _emit("\n[2/7] Project Constitution")
+    # ── Step 2: Project Constitution & Architecture Blueprint ───────────────
+    _emit("\n[2/7] Project Constitution & Architecture Blueprint")
     constitution_path = resolved_cwd / config.paths.constitution_file
     write_constitution = False
     if constitution_path.is_file():
@@ -485,6 +487,33 @@ def run_setup_wizard(
             f"Generate {config.paths.constitution_file} from repository scan?",
             default=True,
         )
+
+    scaffold_blueprint = prompter.confirm(
+        "Scaffold an Architecture Blueprint Markdown document?",
+        default=False,
+    )
+    blueprint_name: str | None = None
+    blueprint_output: str | None = None
+    blueprint_overwrite = False
+    if scaffold_blueprint:
+        entered_bp_name = prompter.text("Blueprint name", default=config.project).strip()
+        blueprint_name = entered_bp_name or config.project
+        default_bp_out = f"{slugify(blueprint_name)}-blueprint.md"
+        entered_bp_out = prompter.text("Blueprint output path", default=default_bp_out).strip()
+        blueprint_output = entered_bp_out or default_bp_out
+        bp_target = (
+            Path(blueprint_output)
+            if Path(blueprint_output).is_absolute()
+            else (resolved_cwd / blueprint_output)
+        )
+        if bp_target.exists():
+            _emit(f"  Found existing {blueprint_output}.")
+            blueprint_overwrite = prompter.confirm(
+                f"Overwrite existing {blueprint_output}?",
+                default=False,
+            )
+            if not blueprint_overwrite:
+                scaffold_blueprint = False
 
     # ── Step 3: AI IDEs, Compiler & Brownfield Import ────────────────────────
     _emit("\n[3/7] AI IDEs & Universal Agent Compiler")
@@ -585,6 +614,32 @@ def run_setup_wizard(
                 step=2,
                 action="write_constitution",
                 detail=config.paths.constitution_file,
+                applied=not dry_run,
+            )
+        )
+
+    if scaffold_blueprint and blueprint_name and blueprint_output:
+        if not dry_run:
+            bp_written = create_blueprint(
+                resolved_cwd,
+                name=blueprint_name,
+                output_path=blueprint_output,
+                project_name=config.project,
+                templates_dir=config.paths.templates_dir,
+                force=blueprint_overwrite,
+                locale=config.locale,
+            )
+            try:
+                bp_detail = bp_written.resolve().relative_to(resolved_cwd).as_posix()
+            except ValueError:
+                bp_detail = bp_written.as_posix()
+        else:
+            bp_detail = blueprint_output
+        actions.append(
+            WizardAction(
+                step=2,
+                action="create_blueprint",
+                detail=bp_detail,
                 applied=not dry_run,
             )
         )

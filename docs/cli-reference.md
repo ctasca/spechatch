@@ -2257,7 +2257,7 @@ spechatch serve --auth --host 0.0.0.0 --port 8787
 
 ## `spechatch setup`
 
-Guided 0-to-hero repository onboarding and setup command group. Running bare `spechatch setup` or `spechatch setup wizard` orchestrates repository scanning, `spechatch.project.yml`, `specs/constitution.md`, AI IDE target sync / Universal Agent Compiler, optional skill/rule packs, managed Git pre-commit hooks, copy-paste MCP config, optional Incubator URL/database secrets & superuser bootstrap, and a final local `spechatch doctor` health summary.
+Guided 0-to-hero repository onboarding and setup command group. Running bare `spechatch setup` or `spechatch setup wizard` orchestrates repository scanning, `spechatch.project.yml`, `specs/constitution.md`, optional Architecture Blueprint, AI IDE target sync / Universal Agent Compiler, optional skill/rule packs, managed Git pre-commit hooks, copy-paste MCP config, optional Incubator URL/database secrets & superuser bootstrap, and a final local `spechatch doctor` health summary.
 
 ```bash
 spechatch setup [--defaults] [--dry-run] <self-update|summarize|wizard>
