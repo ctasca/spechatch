@@ -106,6 +106,7 @@
 | `000087` | [Defense-in-depth secret redaction and masked previews in security audit and scan outputs](000087-defense-in-depth-secret-redaction-and-masked-previews-in-sec/specification.md) | `done` | - | `0.79.0` | 5/5 | 2026-12-14 14:32 |
 | `000088` | [Batched Webhook Digest Mode for Multi-Spec Test Regressions and Recoveries](000088-batched-webhook-digest-mode-for-multi-spec-test-regressions/specification.md) | `done` | - | `0.80.0` | 5/5 | 2026-12-14 15:01 |
 | `000089` | [Deterministic Brownfield Surface Discovery Engine (spechatch hatch)](000089-deterministic-brownfield-surface-discovery-engine-spechatch/specification.md) | `done` | - | `0.81.0` | 4/4 | 2026-12-14 15:49 |
+| `000090` | [Brownfield Draft Spec Scaffolding (spechatch hatch)](000090-brownfield-draft-spec-scaffolding-spechatch-hatch/specification.md) | `done` | - | `0.82.0` | 4/4 | 2026-12-14 16:05 |
 
 ## Bugfixes
 
