@@ -406,3 +406,57 @@ def test_setup_wizard_scaffolds_blueprint_and_respects_dry_run_and_overwrite(
     )
     assert bp_file.read_text(encoding="utf-8") == "# Custom Architecture Notes\n"
     assert not any(a.action == "create_blueprint" for a in keep_res.actions)
+
+
+def test_setup_wizard_brownfield_hatch_tip_and_interactive_confirm(tmp_path: Path) -> None:
+    repo = _init_sample_git_repo(tmp_path)
+    src = repo / "src" / "demo"
+    src.mkdir(parents=True)
+    (src / "orders.py").write_text(
+        "@router.post('/orders')\ndef create_order():\n    return {}\n",
+        encoding="utf-8",
+    )
+    global_env = tmp_path / "global.env"
+
+    # AC-2: --yes detects brownfield candidates, does NOT auto-hatch, and prints tip
+    from spechatch.wizard import DefaultsPrompter
+
+    out_yes = io.StringIO()
+    res_yes = run_setup_wizard(
+        repo,
+        prompter=DefaultsPrompter(),
+        yes=True,
+        dry_run=False,
+        global_env=global_env,
+        output=out_yes,
+    )
+    assert res_yes.brownfield_candidates_found == 1
+    assert res_yes.hatched_specs_count == 0
+    assert "spechatch hatch --dry-run" in out_yes.getvalue()
+
+    # AC-1: Interactive confirmation hatches starter draft spec
+    prompter = _ScriptedPrompter(
+        confirms=[
+            True,  # keep existing config
+            False,  # overwrite constitution
+            False,  # scaffold blueprint
+            False,  # enable compiler
+            False,  # install git hooks
+            False,  # configure incubator
+            True,  # hatch brownfield starter specs
+        ],
+        selects=["full"],
+        multi_selects=[["antigravity"], []],
+    )
+    res_int = run_setup_wizard(
+        repo,
+        prompter=prompter,
+        yes=False,
+        dry_run=False,
+        global_env=global_env,
+        output=io.StringIO(),
+    )
+    assert res_int.brownfield_candidates_found == 1
+    assert res_int.hatched_specs_count == 1
+    assert any(a.action == "hatch_brownfield" and a.applied for a in res_int.actions)
+    assert len(list((repo / "specs").glob("0000*"))) == 1

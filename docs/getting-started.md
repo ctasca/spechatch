@@ -176,6 +176,25 @@ spechatch doctor --skip-remote
 
 ---
 
+## Brownfield Onboarding (`spechatch hatch`)
+
+Adopting SpecHatch on an existing codebase with zero specs? Use `spechatch hatch` to deterministically discover HTTP routes, CLI commands, models, and linked test files across **Python, TypeScript/JavaScript, Go, Rust, and PHP** — with zero LLM calls:
+
+```bash
+# Preview ranked starter-spec candidates (read-only)
+spechatch hatch --dry-run
+
+# Interactively choose which modules to hatch into draft specs
+spechatch hatch -i
+
+# Or scaffold draft specs for a specific directory directly
+spechatch hatch src/payments --write
+```
+
+Each hatched `draft` spec pre-links discovered `tests.paths` and inserts targeted `[NEEDS CLARIFICATION]` markers so you can immediately refine it with `spechatch clarify <id>`.
+
+---
+
 ## Where to Go Next
 
 - **[AI Agents & Native MCP](./ai-agents-and-mcp.md)** — Sync the 29-pack catalog across Antigravity, Cursor, Claude Code, Codex, and Copilot, and connect the 15-tool native MCP server.

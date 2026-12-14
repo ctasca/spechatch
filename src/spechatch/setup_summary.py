@@ -52,6 +52,7 @@ class SetupSummary(BaseModel):
     specs_total: int = 0
     specs_active: int = 0
     specs_done: int = 0
+    brownfield_candidates_count: int = 0
     active_decisions_count: int = 0
     incubator_configured: bool = False
     incubator_url_host: str | None = None
@@ -169,6 +170,14 @@ def collect_setup_summary(
     specs_done = sum(1 for sp in specs if sp.status in done_statuses)
     specs_active = len(specs) - specs_done
 
+    brownfield_candidates_count = 0
+    if len(specs) == 0:
+        from spechatch.hatch import discover_brownfield_surfaces
+
+        brownfield_candidates_count = len(
+            discover_brownfield_surfaces(resolved_cwd, project_name=config.project).candidates
+        )
+
     active_decisions = collect_decisions(specs, status="active", config=config, cwd=resolved_cwd)
 
     return SetupSummary(
@@ -195,6 +204,7 @@ def collect_setup_summary(
         specs_total=len(specs),
         specs_active=specs_active,
         specs_done=specs_done,
+        brownfield_candidates_count=brownfield_candidates_count,
         active_decisions_count=len(active_decisions),
         incubator_configured=incubator_configured,
         incubator_url_host=sanitized_host,
@@ -265,6 +275,11 @@ def render_setup_summary_text(summary: SetupSummary) -> str:
         f"Specs & ADRs:  {summary.specs_total} specs ({summary.specs_done} done, "
         f"{summary.specs_active} active) | {summary.active_decisions_count} active decision(s)"
     )
+    if summary.specs_total == 0 and summary.brownfield_candidates_count > 0:
+        lines.append(
+            f"Brownfield:    {summary.brownfield_candidates_count} candidate module(s) detected — "
+            "run 'spechatch hatch --dry-run' or 'spechatch hatch -i' to bootstrap starter specs"
+        )
     inc_str = (
         f"configured (host={summary.incubator_url_host or 'unset'}, "
         f"auto_sync={summary.incubator_auto_sync}, "
@@ -315,6 +330,13 @@ def render_setup_summary_markdown(summary: SetupSummary) -> str:
             f"| **Universal Compiler** | {'enabled (`' + summary.compiler_source_dir + '`)' if summary.compiler_enabled else 'disabled'} |",
             f"| **Git Pre-Commit Hook** | {'installed' if summary.git_hook_installed else 'not installed'} |",
             f"| **Specs / Active Decisions** | {summary.specs_total} specs ({summary.specs_done} done, {summary.specs_active} active) · {summary.active_decisions_count} active decision(s) |",
+            *(
+                [
+                    f"| **Brownfield Candidates** | {summary.brownfield_candidates_count} module(s) — run `spechatch hatch --dry-run` or `spechatch hatch -i` |"
+                ]
+                if summary.specs_total == 0 and summary.brownfield_candidates_count > 0
+                else []
+            ),
             f"| **Incubator** | {'configured (`' + (summary.incubator_url_host or 'unset') + '`, auto_sync=`' + str(summary.incubator_auto_sync).lower() + '`, api_key=`' + ('set' if summary.api_key_configured else 'unset') + '`, db=`' + ('set' if summary.database_url_configured else 'unset') + '`)' if summary.incubator_configured else 'local-only'} |",
             "",
             f"## MCP Configuration (`--profile {summary.mcp_profile}`)",

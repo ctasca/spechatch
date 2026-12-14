@@ -231,6 +231,7 @@ def test_modernized_core_skills_and_roadmap_rule() -> None:
         "**Decisions Directory:** `docs/adrs`",
         "spechatch_context",
         "spechatch new",
+        "spechatch hatch --dry-run",
         "spechatch clarify",
         "spechatch inspect",
         "spechatch verify --staged",

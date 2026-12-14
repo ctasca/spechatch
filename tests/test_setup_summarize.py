@@ -179,3 +179,30 @@ def test_setup_summarize_mcp_profile_core(
         sanitize_url_host("https://user:pw@example.com:8787/v1?x=1") == "https://example.com:8787"
     )
     assert sanitize_url_host("") is None
+
+
+def test_setup_summarize_brownfield_hatch_hint_when_zero_specs(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo, global_env = _init_repo_with_wizard(tmp_path)
+    src = repo / "src" / "acme"
+    src.mkdir(parents=True)
+    (src / "billing.py").write_text(
+        "@router.get('/billing')\ndef get_billing():\n    return {}\n",
+        encoding="utf-8",
+    )
+    capsys.readouterr()
+
+    assert run_cli(["setup", "summarize", "--format", "json"], cwd=repo, global_env=global_env) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["specs_total"] == 0
+    assert payload["brownfield_candidates_count"] == 1
+
+    assert run_cli(["setup", "summarize", "--format", "text"], cwd=repo, global_env=global_env) == 0
+    assert "spechatch hatch --dry-run" in capsys.readouterr().out
+
+    assert (
+        run_cli(["setup", "summarize", "--format", "markdown"], cwd=repo, global_env=global_env)
+        == 0
+    )
+    assert "spechatch hatch --dry-run" in capsys.readouterr().out

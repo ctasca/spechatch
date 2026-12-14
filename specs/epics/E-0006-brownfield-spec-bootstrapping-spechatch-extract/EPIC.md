@@ -2,12 +2,17 @@
 id: E-0006
 kind: epic
 title: Brownfield Spec Bootstrapping (spechatch hatch)
-status: in_progress
-version: 0.81.0
+status: done
+version: 0.83.0
 created: 2026-12-14 15:40
-updated: 2026-12-14 15:41
+updated: 2026-12-14 16:20
 tests:
   required: true
+  paths:
+    - tests/test_hatch_discovery.py
+    - tests/test_hatch_scaffolding.py
+    - tests/test_setup_wizard.py
+    - tests/test_setup_summarize.py
 ---
 
 # E-0006 — Brownfield Spec Bootstrapping (`spechatch hatch`)
@@ -55,8 +60,8 @@ Introduce a **100% deterministic, zero-LLM** `spechatch hatch` command (and plug
 
 ## 4. Integration Acceptance Criteria
 
-- [ ] **IAC-1:** **GIVEN** an existing Python, TS/JS, Go, Rust, or PHP repository with zero specs, **WHEN** a user runs `spechatch hatch --dry-run` or `spechatch hatch --json`, **THEN** SpecHatch deterministically discovers candidate modules, routes/commands/models, and matching test files without writing any files or making network calls.
-- [ ] **IAC-2:** **GIVEN** a target path or `--all` selection, **WHEN** a user runs `spechatch hatch <path>`, **THEN** SpecHatch scaffolds valid `draft` specs with pre-linked `tests.paths`, discovered surface summaries, starter `GIVEN / WHEN / THEN` ACs, and `[NEEDS CLARIFICATION]` markers that pass `spechatch inspect` and are immediately actionable via `spechatch clarify`.
-- [ ] **IAC-3:** **GIVEN** a PHP (Laravel/Symfony) repository with routes, controllers, and `*Test.php` files, **WHEN** `spechatch hatch --json` executes, **THEN** routes, Artisan/Console commands, and matching `*Test.php` test paths are discovered accurately.
-- [ ] **IAC-4:** **GIVEN** a brownfield repository with existing source files and `0` specs, **WHEN** a user runs `spechatch setup wizard` or `spechatch setup summarize`, **THEN** SpecHatch surfaces the brownfield `spechatch hatch` onboarding path cleanly.
-- [ ] **IAC-5:** **GIVEN** all child specs of `E-0006` are complete, **WHEN** `make check` and `spechatch verify` execute, **THEN** all linters, type checks, tests, and strict spec verifications pass with zero errors.
+- [x] **IAC-1:** **GIVEN** an existing Python, TS/JS, Go, Rust, or PHP repository with zero specs, **WHEN** a user runs `spechatch hatch --dry-run` or `spechatch hatch --json`, **THEN** SpecHatch deterministically discovers candidate modules, routes/commands/models, and matching test files without writing any files or making network calls.
+- [x] **IAC-2:** **GIVEN** a target path or `--all` selection, **WHEN** a user runs `spechatch hatch <path>`, **THEN** SpecHatch scaffolds valid `draft` specs with pre-linked `tests.paths`, discovered surface summaries, starter `GIVEN / WHEN / THEN` ACs, and `[NEEDS CLARIFICATION]` markers that pass `spechatch inspect` and are immediately actionable via `spechatch clarify`.
+- [x] **IAC-3:** **GIVEN** a PHP (Laravel/Symfony) repository with routes, controllers, and `*Test.php` files, **WHEN** `spechatch hatch --json` executes, **THEN** routes, Artisan/Console commands, and matching `*Test.php` test paths are discovered accurately.
+- [x] **IAC-4:** **GIVEN** a brownfield repository with existing source files and `0` specs, **WHEN** a user runs `spechatch setup wizard` or `spechatch setup summarize`, **THEN** SpecHatch surfaces the brownfield `spechatch hatch` onboarding path cleanly.
+- [x] **IAC-5:** **GIVEN** all child specs of `E-0006` are complete, **WHEN** `make check` and `spechatch verify` execute, **THEN** all linters, type checks, tests, and strict spec verifications pass with zero errors.
