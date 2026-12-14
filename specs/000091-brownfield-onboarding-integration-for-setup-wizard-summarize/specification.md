@@ -3,7 +3,7 @@ id: 000091
 kind: spec
 title: Brownfield Onboarding Integration for Setup Wizard, Summarize, and Docs
 status: done
-epic: E-0006
+epic_id: E-0006
 depends_on:
   - "000090"
 version: 0.83.0
