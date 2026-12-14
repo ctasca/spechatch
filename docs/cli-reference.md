@@ -2260,13 +2260,28 @@ spechatch serve --auth --host 0.0.0.0 --port 8787
 Guided 0-to-hero repository onboarding and setup command group. Running bare `spechatch setup` or `spechatch setup wizard` orchestrates repository scanning, `spechatch.project.yml`, `specs/constitution.md`, AI IDE target sync / Universal Agent Compiler, optional skill/rule packs, managed Git pre-commit hooks, copy-paste MCP config, optional Incubator URL/database secrets & superuser bootstrap, and a final local `spechatch doctor` health summary.
 
 ```bash
-spechatch setup [--defaults] [--dry-run] <summarize|wizard>
+spechatch setup [--defaults] [--dry-run] <self-update|summarize|wizard>
 ```
 
 | Argument / Option | Description |
 | :--- | :--- |
 | `-y`, `--yes`, `--defaults` | Run non-interactively using detected repository defaults. |
 | `--dry-run` | Preview planned setup actions without creating or modifying any files. |
+
+### `spechatch setup self-update`
+
+Check PyPI for a newer spechatch release and safely upgrade the installed CLI.
+
+```bash
+spechatch setup self-update [--dry-run] [--yes] [--check] [--json]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `--dry-run` | Show detected install method and upgrade command without executing it. |
+| `-y`, `--yes` | Execute the upgrade command without prompting for confirmation. |
+| `--check` | Check if a newer release is available (exit 0 if up to date, 2 if update available). |
+| `--json` | Emit machine-readable JSON output. |
 
 ### `spechatch setup summarize`
 
@@ -2309,6 +2324,9 @@ spechatch setup wizard --dry-run --yes
 
 # Export a secret-free Markdown onboarding summary of the repository setup.
 spechatch setup summarize --format markdown -o ONBOARDING.md
+
+# Check PyPI for a newer spechatch release and preview the upgrade command safely.
+spechatch setup self-update --dry-run
 ```
 
 **Relevant Files:**

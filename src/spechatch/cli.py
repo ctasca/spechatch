@@ -4282,9 +4282,99 @@ def _cmd_setup(
             print(rendered, end="")
         return 0
 
+    if sub == "self-update":
+        from spechatch.self_update import (
+            SelfUpdateError,
+            build_self_update_plan,
+            execute_self_update,
+            render_self_update_plan_text,
+        )
+
+        settings = load_settings(cwd=cwd, global_env=global_env)
+        cli_timeout = getattr(args, "timeout", None)
+        eff_timeout = float(cli_timeout) if cli_timeout is not None else float(settings.timeout)
+        dry_run = bool(getattr(args, "dry_run", False))
+        use_yes = bool(getattr(args, "yes", False))
+        check_only = bool(getattr(args, "check", False))
+        as_json = bool(getattr(args, "as_json", False))
+
+        try:
+            plan = build_self_update_plan(
+                current_version=_get_version(),
+                timeout=eff_timeout,
+                dry_run=dry_run,
+            )
+        except SelfUpdateError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+        if check_only:
+            if as_json:
+                print(json.dumps(plan.model_dump(mode="json"), indent=2))
+            else:
+                print(render_self_update_plan_text(plan), end="")
+            return 2 if plan.update_available else 0
+
+        if not plan.update_available or dry_run:
+            if as_json:
+                print(json.dumps(plan.model_dump(mode="json"), indent=2))
+            else:
+                print(render_self_update_plan_text(plan), end="")
+            return 0
+
+        if plan.editable_checkout:
+            if as_json:
+                print(json.dumps(plan.model_dump(mode="json"), indent=2))
+            else:
+                print(render_self_update_plan_text(plan), end="", file=sys.stderr)
+            return 1
+
+        if not use_yes:
+            if not bool(getattr(sys.stdin, "isatty", lambda: False)()):
+                print(
+                    "Error: 'spechatch setup self-update' requires an interactive terminal "
+                    "(pass --yes to execute or --dry-run to preview).",
+                    file=sys.stderr,
+                )
+                return 1
+            cmd_preview = " ".join(plan.upgrade_command or [])
+            confirm_prompter = StdlibAnsiPrompter()
+            try:
+                approved = confirm_prompter.confirm(
+                    f"Upgrade spechatch {plan.current_version} -> {plan.latest_version} "
+                    f"via '{cmd_preview}'?",
+                    default=True,
+                )
+            except (KeyboardInterrupt, EOFError):
+                print("\nSelf-update cancelled.", file=sys.stderr)
+                return 130
+            if not approved:
+                print("Self-update cancelled.")
+                return 0
+
+        try:
+            rc = execute_self_update(plan)
+        except SelfUpdateError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+        if rc != 0:
+            print(
+                f"Error: upgrade command exited with code {rc}.",
+                file=sys.stderr,
+            )
+            return 1
+
+        plan.executed = True
+        if as_json:
+            print(json.dumps(plan.model_dump(mode="json"), indent=2))
+        else:
+            print(render_self_update_plan_text(plan), end="")
+        return 0
+
     if sub != "wizard":
         print(
-            f"Error: unknown setup subcommand '{sub}'. Available: summarize, wizard.",
+            f"Error: unknown setup subcommand '{sub}'. Available: self-update, summarize, wizard.",
             file=sys.stderr,
         )
         return 1
@@ -6791,6 +6881,35 @@ def build_parser() -> argparse.ArgumentParser:
         choices=("full", "core"),
         default="full",
         help="MCP tool profile to show in the embedded config snippet (default: full).",
+    )
+    setup_self_update = setup_sub.add_parser(
+        "self-update",
+        help="Check PyPI for a newer spechatch release and safely upgrade the installed CLI.",
+    )
+    setup_self_update.add_argument(
+        "--dry-run",
+        dest="dry_run",
+        action="store_true",
+        help="Show detected install method and upgrade command without executing it.",
+    )
+    setup_self_update.add_argument(
+        "-y",
+        "--yes",
+        dest="yes",
+        action="store_true",
+        help="Execute the upgrade command without prompting for confirmation.",
+    )
+    setup_self_update.add_argument(
+        "--check",
+        dest="check",
+        action="store_true",
+        help="Check if a newer release is available (exit 0 if up to date, 2 if update available).",
+    )
+    setup_self_update.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit machine-readable JSON output.",
     )
 
     _attach_command_descriptions(parser)

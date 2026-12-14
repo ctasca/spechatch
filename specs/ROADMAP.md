@@ -10,7 +10,7 @@
 | `E-0002` | [Executable Hooks, Staged Verification, Drift Guard, CI Regression Attribution, and Webhooks](epics/E-0002-executable-hooks-staged-verification-drift-guard-ci-regressi/EPIC.md) | 3/3 done | `done` | `0.11.0` | 2026-11-28 10:53 |
 | `E-0003` | [Universal Agent Rules and Skills Compiler](epics/E-0003-universal-agent-rules-and-skills-compiler/EPIC.md) | 4/4 done | `done` | `0.61.0` | 2026-12-06 12:53 |
 | `E-0004` | [First-Class Architectural Decision Registry, Counters, Roadmap Ledger, and Interactive CLI](epics/E-0004-first-class-architectural-decision-registry-counters-roadmap/EPIC.md) | 4/4 done | `done` | `0.71.0` | 2026-12-11 12:19 |
-| `E-0005` | [Guided Setup, Onboarding Summary, and Safe Self-Update (spechatch setup)](epics/E-0005-guided-setup-onboarding-summary-and-safe-self-update-spechat/EPIC.md) | 2/2 done | `clarified` | - | 2026-12-14 08:37 |
+| `E-0005` | [Guided Setup, Onboarding Summary, and Safe Self-Update (spechatch setup)](epics/E-0005-guided-setup-onboarding-summary-and-safe-self-update-spechat/EPIC.md) | 3/3 done | `done` | `0.76.0` | 2026-12-14 09:55 |
 
 ## Specs
 
@@ -98,6 +98,7 @@
 | `000080` | [Modernize Core Bundled Skills and Rules for MCP, Decisions, and Verification](000080-modernize-core-bundled-skills-and-rules-for-mcp-decisions-an/specification.md) | `done` | - | `0.73.0` | 4/4 | 2026-12-13 14:52 |
 | `000081` | [Interactive Setup Wizard and Pluggable Prompter (spechatch setup wizard)](000081-interactive-setup-wizard-and-pluggable-prompter-spechatch-se/specification.md) | `done` | `E-0005` | `0.74.0` | 4/4 | 2026-12-14 09:12 |
 | `000082` | [Read-Only Setup and Onboarding Summary (spechatch setup summarize)](000082-read-only-setup-and-onboarding-summary-spechatch-setup-summa/specification.md) | `done` | `E-0005` | `0.75.0` | 4/4 | 2026-12-14 09:32 |
+| `000083` | [Safe Self-Update Command with Dry-Run and Install Detection (spechatch setup self-update)](000083-safe-self-update-command-with-dry-run-and-install-detection/specification.md) | `done` | `E-0005` | `0.76.0` | 4/4 | 2026-12-14 09:55 |
 
 ## Bugfixes
 

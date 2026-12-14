@@ -2,13 +2,18 @@
 id: E-0005
 kind: epic
 title: Guided Setup, Onboarding Summary, and Safe Self-Update (spechatch setup)
-status: clarified
+status: done
+version: 0.76.0
 authors:
   - ctasca
 created: '2026-12-14 08:36'
-updated: '2026-12-14 08:37'
+updated: '2026-12-14 09:55'
 tests:
   required: true
+  files:
+    - tests/test_setup_wizard.py
+    - tests/test_setup_summarize.py
+    - tests/test_setup_self_update.py
 ---
 
 # E-0005 — Guided Setup, Onboarding Summary, and Safe Self-Update (spechatch setup)
@@ -73,7 +78,7 @@ Onboarding a repository to `spechatch` currently requires chaining 6–8 separat
 
 ## 4. Integration Acceptance Criteria
 
-- [ ] **AC-1:** **GIVEN** an uninitialized Git repository, **WHEN** a user runs `spechatch setup wizard` (or `spechatch setup --yes`), **THEN** `spechatch.project.yml`, `specs/constitution.md`, configured AI IDE rules/skills, and optional Git hooks are scaffolded idempotently with zero new core dependencies, and `spechatch doctor --skip-remote` passes with 0 errors.
-- [ ] **AC-2:** **GIVEN** a `spechatch`-initialized repository, **WHEN** a user runs `spechatch setup wizard --dry-run`, **THEN** the planned steps and target files are displayed and zero files on disk are created or modified.
-- [ ] **AC-3:** **GIVEN** a `spechatch`-initialized repository (including one with secrets configured), **WHEN** a user runs `spechatch setup summarize --format text|markdown|json`, **THEN** a complete onboarding summary including stack, IDE targets, hooks, and MCP snippet is produced with zero secret values leaked.
-- [ ] **AC-4:** **GIVEN** a `spechatch` installation (mocked PyPI response in tests), **WHEN** a user runs `spechatch setup self-update --dry-run`, **THEN** the command detects the installation method, reports installed vs. latest version and the exact upgrade command without executing it, refuses to clobber editable dev checkouts, and prints post-upgrade `spechatch agents sync` / MCP restart guidance.
+- [x] **AC-1:** **GIVEN** an uninitialized Git repository, **WHEN** a user runs `spechatch setup wizard` (or `spechatch setup --yes`), **THEN** `spechatch.project.yml`, `specs/constitution.md`, configured AI IDE rules/skills, and optional Git hooks are scaffolded idempotently with zero new core dependencies, and `spechatch doctor --skip-remote` passes with 0 errors.
+- [x] **AC-2:** **GIVEN** a `spechatch`-initialized repository, **WHEN** a user runs `spechatch setup wizard --dry-run`, **THEN** the planned steps and target files are displayed and zero files on disk are created or modified.
+- [x] **AC-3:** **GIVEN** a `spechatch`-initialized repository (including one with secrets configured), **WHEN** a user runs `spechatch setup summarize --format text|markdown|json`, **THEN** a complete onboarding summary including stack, IDE targets, hooks, and MCP snippet is produced with zero secret values leaked.
+- [x] **AC-4:** **GIVEN** a `spechatch` installation (mocked PyPI response in tests), **WHEN** a user runs `spechatch setup self-update --dry-run`, **THEN** the command detects the installation method, reports installed vs. latest version and the exact upgrade command without executing it, refuses to clobber editable dev checkouts, and prints post-upgrade `spechatch agents sync` / MCP restart guidance.

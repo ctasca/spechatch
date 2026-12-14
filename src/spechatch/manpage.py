@@ -1305,6 +1305,10 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
                 "spechatch setup summarize --format markdown -o ONBOARDING.md",
                 "Export a secret-free Markdown onboarding summary of the repository setup.",
             ),
+            (
+                "spechatch setup self-update --dry-run",
+                "Check PyPI for a newer spechatch release and preview the upgrade command safely.",
+            ),
         ),
         exit_codes=(
             ("0", "Setup wizard completed cleanly (or dry-run preview succeeded)."),
