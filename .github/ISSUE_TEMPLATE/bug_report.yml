@@ -1,0 +1,73 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in SpecHatch
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug in **SpecHatch**! Please fill out the details below so we can reproduce and fix it quickly.
+        If this is a **security vulnerability**, do not open a public issue — use [GitHub Private Vulnerability Reporting](https://github.com/ctasca/spechatch/security/advisories/new) instead.
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected component
+      options:
+        - CLI (general)
+        - Setup Wizard / Summarize / Self-Update
+        - MCP Server (`spechatch mcp`)
+        - Agent Compiler / Skills & Rules Packs
+        - Architectural Decisions (`spechatch decisions`)
+        - Security Audit / Scan (`spechatch security`)
+        - Incubator Server / API / Webhooks
+        - Accessibility (CLI / Web UI / Docs)
+        - Documentation / Packaging
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: SpecHatch version
+      description: Output of `spechatch --version`
+      placeholder: "e.g. 0.78.0"
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Python version, install method (`uv tool`, `pip`, editable), and AI client if relevant
+      placeholder: "e.g. macOS 15, Python 3.11.9, uv tool, Cursor"
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Minimal commands or steps to trigger the issue
+      placeholder: |
+        1. Run `spechatch ...`
+        2. Observe ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected_vs_actual
+    attributes:
+      label: Expected vs. actual behavior
+      description: What did you expect to happen, and what happened instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant output / traceback
+      description: Paste any CLI output or stack trace (redact secrets/API keys).
+      render: shell
+    validations:
+      required: false

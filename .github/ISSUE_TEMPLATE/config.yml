@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability (Private Report)
+    url: https://github.com/ctasca/spechatch/security/advisories/new
+    about: Report a security issue privately instead of opening a public issue.
+  - name: Documentation (spechatch.dev)
+    url: https://spechatch.dev
+    about: Guides, CLI reference, MCP setup, and cloud deployment docs.
+  - name: Live Roadmap
+    url: https://github.com/ctasca/spechatch/blob/main/specs/ROADMAP.md
+    about: Check active, planned, and completed specifications before opening a duplicate request.
