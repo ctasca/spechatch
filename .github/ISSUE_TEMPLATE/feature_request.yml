@@ -1,0 +1,58 @@
+name: Feature Request
+description: Propose a new feature, command, MCP tool, or workflow improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea for **SpecHatch**? Share the problem you're solving and what success looks like.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - CLI / Spec Lifecycle
+        - Setup & Onboarding (`spechatch setup`)
+        - MCP Server (`spechatch mcp`)
+        - Agent Compiler / Bundled Skills & Rules
+        - Architectural Decisions (`spechatch decisions`)
+        - Security Audit / Scan
+        - Incubator Server / Web UI / Webhooks
+        - Documentation / Localization
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem statement
+      description: What friction or gap are you hitting today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Describe the desired CLI command, MCP tool, config option, or workflow.
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance_criteria
+    attributes:
+      label: Acceptance criteria (optional, GIVEN / WHEN / THEN)
+      placeholder: |
+        - GIVEN ..., WHEN ..., THEN ...
+    validations:
+      required: false
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered (optional)
+      description: Any workarounds or alternative designs you considered.
+    validations:
+      required: false
