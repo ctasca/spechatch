@@ -1124,18 +1124,24 @@ spechatch epic next E-0001
 
 ## `spechatch hatch`
 
-Deterministic, zero-LLM brownfield surface discovery for existing codebases. Inspects Python (stdlib AST), TypeScript/JavaScript, Go, Rust, and PHP modules for HTTP routes, CLI commands, data models, public symbols, and correlated test files to produce ranked starter-spec candidates.
+Deterministic, zero-LLM brownfield surface discovery and starter draft spec scaffolding for existing codebases. Inspects Python (stdlib AST), TypeScript/JavaScript, Go, Rust, and PHP modules for HTTP routes, CLI commands, data models, public symbols, and correlated test files. Runs read-only by default; pass --write, --all, or -i to scaffold draft specs with pre-linked tests.paths and targeted [NEEDS CLARIFICATION] markers.
 
 ```bash
-spechatch hatch [paths] [--dry-run] [--json] [--limit LIMIT] [--lang-filter LANG_FILTER]
+spechatch hatch [paths] [--write] [--all] [--interactive] [--dry-run] [--force] [--epic EPIC_ID] [--lang LANG] [--json] [--limit LIMIT] [--lang-filter LANG_FILTER]
 ```
 
 | Argument / Option | Description |
 | :--- | :--- |
 | `paths` | Optional file or directory paths within the repository to inspect. |
-| `--dry-run` | Preview discovered candidates without writing any spec files (read-only). |
-| `--json` | Emit machine-readable JSON discovery report. |
-| `--limit` `LIMIT` | Maximum number of ranked candidates to return. |
+| `--write` | Scaffold draft specs on disk for discovered candidates. |
+| `--all` | Scaffold draft specs for all discovered candidates (respects --limit and --dry-run). |
+| `-i`, `--interactive` | Interactively choose which discovered candidates to hatch into draft specs. |
+| `--dry-run` | Preview discovered candidates or planned spec creations without writing files. |
+| `--force` | Re-hatch candidates even if an existing spec already records them in hatched_from. |
+| `--epic` `EPIC_ID` | Optional parent epic ID (e.g. E-0001) to attach hatched specs under. |
+| `--lang` `LANG` | Optional BCP 47 locale override for hatched specs. |
+| `--json` | Emit machine-readable JSON discovery or hatch summary report. |
+| `--limit` `LIMIT` | Maximum number of ranked candidates to return or hatch. |
 | `--lang-filter` `LANG_FILTER` | Filter discovery to a single language (python, typescript, go, rust, php). |
 
 **Examples:**
@@ -1144,14 +1150,17 @@ spechatch hatch [paths] [--dry-run] [--json] [--limit LIMIT] [--lang-filter LANG
 # Preview ranked starter-spec candidates across the current repository.
 spechatch hatch --dry-run
 
-# Inspect a single directory and emit machine-readable JSON discovery output.
-spechatch hatch src/payments --json
+# Scaffold draft specs for discovered modules under src/payments and sync ROADMAP.md.
+spechatch hatch src/payments --write
 
-# Discover top 10 PHP (Laravel/Symfony) route/controller candidates and PHPUnit tests.
-spechatch hatch --lang-filter php --limit 10
+# Interactively select from the top 10 discovered candidates to hatch into draft specs.
+spechatch hatch -i --limit 10
+
+# Preview all PHP (Laravel/Symfony) draft specs that would be created without writing.
+spechatch hatch --lang-filter php --all --dry-run
 ```
 
-**Exit Codes:** `0` Discovery completed cleanly (including empty candidate sets). · `1` Invalid target path, unsupported language filter, or invalid --limit value.
+**Exit Codes:** `0` Discovery or scaffolding completed cleanly. · `1` Invalid target path, uninitialized repo in write mode, or invalid flag value.
 
 **See also:** [`spechatch setup`](#spechatch-setup), [`spechatch new`](#spechatch-new), [`spechatch clarify`](#spechatch-clarify), [`spechatch inspect`](#spechatch-inspect)
 

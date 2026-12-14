@@ -1281,10 +1281,12 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
     ),
     "hatch": CommandDoc(
         description=(
-            "Deterministic, zero-LLM brownfield surface discovery for existing codebases. "
-            "Inspects Python (stdlib AST), TypeScript/JavaScript, Go, Rust, and PHP modules "
-            "for HTTP routes, CLI commands, data models, public symbols, and correlated test "
-            "files to produce ranked starter-spec candidates."
+            "Deterministic, zero-LLM brownfield surface discovery and starter draft spec "
+            "scaffolding for existing codebases. Inspects Python (stdlib AST), "
+            "TypeScript/JavaScript, Go, Rust, and PHP modules for HTTP routes, CLI commands, "
+            "data models, public symbols, and correlated test files. Runs read-only by default; "
+            "pass --write, --all, or -i to scaffold draft specs with pre-linked tests.paths "
+            "and targeted [NEEDS CLARIFICATION] markers."
         ),
         examples=(
             (
@@ -1292,17 +1294,21 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
                 "Preview ranked starter-spec candidates across the current repository.",
             ),
             (
-                "spechatch hatch src/payments --json",
-                "Inspect a single directory and emit machine-readable JSON discovery output.",
+                "spechatch hatch src/payments --write",
+                "Scaffold draft specs for discovered modules under src/payments and sync ROADMAP.md.",
             ),
             (
-                "spechatch hatch --lang-filter php --limit 10",
-                "Discover top 10 PHP (Laravel/Symfony) route/controller candidates and PHPUnit tests.",
+                "spechatch hatch -i --limit 10",
+                "Interactively select from the top 10 discovered candidates to hatch into draft specs.",
+            ),
+            (
+                "spechatch hatch --lang-filter php --all --dry-run",
+                "Preview all PHP (Laravel/Symfony) draft specs that would be created without writing.",
             ),
         ),
         exit_codes=(
-            ("0", "Discovery completed cleanly (including empty candidate sets)."),
-            ("1", "Invalid target path, unsupported language filter, or invalid --limit value."),
+            ("0", "Discovery or scaffolding completed cleanly."),
+            ("1", "Invalid target path, uninitialized repo in write mode, or invalid flag value."),
         ),
         see_also=("setup", "new", "clarify", "inspect"),
     ),

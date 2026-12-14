@@ -7,9 +7,15 @@ import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Protocol
+from typing import Literal, Protocol
 
+import yaml
 from pydantic import BaseModel, Field
+
+from spechatch.config import ProjectConfig
+from spechatch.roadmap import sync_roadmap
+from spechatch.specs import create_spec, discover_specs
+from spechatch.wizard import WizardPrompter
 
 _SKIP_DIRS: frozenset[str] = frozenset(
     {
@@ -92,6 +98,30 @@ class HatchDiscoveryReport(BaseModel):
     scanned_files: int = 0
     languages: list[str] = Field(default_factory=list)
     candidates: list[ModuleCandidate] = Field(default_factory=list)
+
+
+HatchItemStatus = Literal["created", "skipped_existing", "dry_run"]
+
+
+class HatchedSpecResult(BaseModel):
+    """Outcome for a single candidate processed by `hatch_candidates()`."""
+
+    spec_id: str | None = None
+    title: str
+    path: str | None = None
+    source_files: list[str] = Field(default_factory=list)
+    linked_tests: list[str] = Field(default_factory=list)
+    status: HatchItemStatus
+
+
+class HatchRunReport(BaseModel):
+    """Structured report returned by `hatch_candidates()`."""
+
+    project: str
+    dry_run: bool = False
+    created_count: int = 0
+    skipped_count: int = 0
+    results: list[HatchedSpecResult] = Field(default_factory=list)
 
 
 @dataclass
@@ -840,4 +870,333 @@ def render_hatch_discovery_text(report: HatchDiscoveryReport) -> str:
             lines.append(f"      linked tests: {preview_tests}{extra}")
     lines.append("")
     lines.append("Preview only (--dry-run): no spec files were written.")
+    return "\n".join(lines) + "\n"
+
+
+def _parse_frontmatter_dict(raw_text: str) -> dict[str, object]:
+    if not raw_text.startswith("---\n"):
+        return {}
+    end_idx = raw_text.find("\n---\n", 4)
+    if end_idx == -1:
+        return {}
+    try:
+        loaded = yaml.safe_load(raw_text[4:end_idx])
+    except yaml.YAMLError:
+        return {}
+    return loaded if isinstance(loaded, dict) else {}
+
+
+def _existing_hatched_sources(config: ProjectConfig, cwd: Path) -> set[str]:
+    """Return set of normalized source file paths already recorded in `hatched_from:` frontmatter."""
+    covered: set[str] = set()
+    existing, _ = discover_specs(config, cwd)
+    for rec in existing:
+        text = _read_text_safe(rec.primary_file)
+        if not text:
+            continue
+        fm = _parse_frontmatter_dict(text)
+        hatched = fm.get("hatched_from")
+        if isinstance(hatched, list):
+            for item in hatched:
+                if isinstance(item, str) and item.strip():
+                    covered.add(item.strip())
+    return covered
+
+
+def _enrich_frontmatter(
+    raw_primary_text: str,
+    *,
+    linked_tests: list[str],
+    source_files: list[str],
+) -> str:
+    fm = _parse_frontmatter_dict(raw_primary_text)
+    if linked_tests:
+        tests_block = fm.get("tests")
+        tests_dict: dict[str, object] = (
+            dict(tests_block) if isinstance(tests_block, dict) else {"required": True}
+        )
+        tests_dict["paths"] = list(linked_tests)
+        fm["tests"] = tests_dict
+    fm["hatched_from"] = list(source_files)
+    dumped = yaml.safe_dump(fm, sort_keys=False, allow_unicode=True).strip()
+    return f"---\n{dumped}\n---\n\n"
+
+
+def _render_hatched_spec_body(spec_id: str, cand: ModuleCandidate) -> str:
+    src_list = ", ".join(f"`{p}`" for p in cand.source_files)
+    surface_lines: list[str] = [f"- **Language:** `{cand.language}`", f"- **Source:** {src_list}"]
+    if cand.endpoints:
+        ep_items = ", ".join(f"`{ep.method} {ep.path}`" for ep in cand.endpoints[:10])
+        surface_lines.append(f"- **Endpoints ({len(cand.endpoints)}):** {ep_items}")
+    if cand.commands:
+        cmd_items = ", ".join(f"`{c.name}`" for c in cand.commands[:10])
+        surface_lines.append(f"- **CLI Commands ({len(cand.commands)}):** {cmd_items}")
+    if cand.models:
+        model_items = ", ".join(f"`{m.name}` ({m.kind})" for m in cand.models[:10])
+        surface_lines.append(f"- **Models / Classes ({len(cand.models)}):** {model_items}")
+    if cand.public_symbols:
+        sym_items = ", ".join(f"`{s}`" for s in cand.public_symbols[:10])
+        surface_lines.append(f"- **Public Symbols ({len(cand.public_symbols)}):** {sym_items}")
+
+    ac_lines: list[str] = []
+    ac_num = 1
+    for ep in cand.endpoints[:5]:
+        ac_lines.append(
+            f"- [ ] **AC-{ac_num}:** **GIVEN** a valid request to `{ep.method} {ep.path}`, "
+            f"**WHEN** the `{cand.title}` handler executes, **THEN** it returns the expected "
+            f"response contract. [NEEDS CLARIFICATION: Confirm exact status codes, auth rules, and payload schema for `{ep.method} {ep.path}`]"
+        )
+        ac_num += 1
+    for cmd in cand.commands[:5]:
+        ac_lines.append(
+            f"- [ ] **AC-{ac_num}:** **GIVEN** valid arguments for `{cmd.name}`, "
+            f"**WHEN** the command executes, **THEN** it completes cleanly with exit code `0`. "
+            f"[NEEDS CLARIFICATION: Confirm flags, side effects, and error exit codes for `{cmd.name}`]"
+        )
+        ac_num += 1
+    if not ac_lines:
+        sym_label = f"`{cand.public_symbols[0]}`" if cand.public_symbols else f"`{cand.title}`"
+        ac_lines.append(
+            f"- [ ] **AC-1:** **GIVEN** valid inputs to {sym_label}, "
+            f"**WHEN** invoked, **THEN** it produces the expected observable behavior. "
+            f"[NEEDS CLARIFICATION: Define concrete observable outputs and invariants for `{cand.title}`]"
+        )
+
+    return "\n".join(
+        [
+            f"# {spec_id} — {cand.title}",
+            "",
+            "## 1. Intent & Problem",
+            "",
+            f"Brownfield baseline specification hatched from existing `{cand.language}` module {src_list}.",
+            "",
+            "[NEEDS CLARIFICATION: Summarize the business purpose and user-facing intent of this module.]",
+            "",
+            "## 2. Scope & Non-Goals",
+            "",
+            "### In Scope",
+            *surface_lines,
+            "",
+            "### Out of Scope",
+            "- [NEEDS CLARIFICATION: List explicit non-goals and excluded responsibilities.]",
+            "",
+            "## 3. Acceptance Criteria",
+            "",
+            *ac_lines,
+            "",
+            "## 4. Edge Cases, Empty States & Error Handling",
+            "",
+            "- Invalid / empty input: [NEEDS CLARIFICATION: Specify validation and error responses.]",
+            "- Failure / auth boundaries: [NEEDS CLARIFICATION: Specify authorization, timeout, and failure behavior.]",
+            "",
+            "## 5. Clarifications / Open Questions",
+            "",
+            "- Run `spechatch clarify "
+            + spec_id
+            + "` to resolve the markers above before promoting this draft.",
+            "",
+        ]
+    )
+
+
+def _render_hatched_plan_body(spec_id: str, cand: ModuleCandidate) -> str:
+    src_bullets = "\n".join(f"- `{p}` (`{cand.language}`)" for p in cand.source_files)
+    contract_lines: list[str] = []
+    for ep in cand.endpoints:
+        handler_part = f" (`{ep.handler}`)" if ep.handler else ""
+        contract_lines.append(f"- HTTP `{ep.method} {ep.path}`{handler_part}")
+    for cmd in cand.commands:
+        summary_part = f" — {cmd.summary}" if cmd.summary else ""
+        contract_lines.append(f"- CLI `{cmd.name}`{summary_part}")
+    for model in cand.models:
+        contract_lines.append(f"- Model `{model.name}` (`{model.kind}`)")
+    contracts_md = (
+        "\n".join(contract_lines)
+        if contract_lines
+        else "- No explicit routes/CLI commands/models detected; review public symbols in source."
+    )
+
+    if cand.linked_tests:
+        test_lines = "\n".join(f"- `{t}`" for t in cand.linked_tests)
+    else:
+        test_lines = "- [NEEDS CLARIFICATION: No matching test files were discovered; add automated test coverage.]"
+
+    return "\n".join(
+        [
+            f"# {spec_id} — Technical Plan",
+            "",
+            "## 1. Architecture & Modules",
+            "",
+            src_bullets,
+            "",
+            "## 2. Data Contracts & Dependencies",
+            "",
+            contracts_md,
+            "",
+            "## 3. Test Strategy",
+            "",
+            test_lines,
+            "",
+        ]
+    )
+
+
+def select_candidates_interactively(
+    candidates: list[ModuleCandidate],
+    prompter: WizardPrompter,
+) -> list[ModuleCandidate]:
+    """Prompt the user to pick which discovered candidates to hatch into draft specs."""
+    if not candidates:
+        return []
+    options: list[tuple[str, str]] = []
+    by_key: dict[str, ModuleCandidate] = {}
+    for idx, cand in enumerate(candidates, start=1):
+        key = cand.source_files[0] if cand.source_files else f"{cand.slug}-{idx}"
+        label = (
+            f"[{cand.language}] {cand.title} ({key}) — "
+            f"endpoints={len(cand.endpoints)}, commands={len(cand.commands)}, "
+            f"models={len(cand.models)}, tests={len(cand.linked_tests)}"
+        )
+        options.append((key, label))
+        by_key[key] = cand
+    selected_keys = prompter.multi_select(
+        "Select brownfield modules to hatch into draft specs",
+        options,
+        defaults=[k for k, _ in options],
+    )
+    return [by_key[k] for k in selected_keys if k in by_key]
+
+
+def hatch_candidates(
+    config: ProjectConfig,
+    cwd: Path,
+    candidates: list[ModuleCandidate],
+    *,
+    dry_run: bool = False,
+    force: bool = False,
+    epic_id: str | None = None,
+    authors: list[str] | None = None,
+    locale: str | None = None,
+) -> HatchRunReport:
+    """Scaffold `draft` specs on disk for the selected brownfield `candidates`."""
+    resolved_cwd = cwd.resolve()
+    already_hatched = set() if force else _existing_hatched_sources(config, resolved_cwd)
+    results: list[HatchedSpecResult] = []
+    created_count = 0
+    skipped_count = 0
+
+    for cand in candidates:
+        primary_src = cand.source_files[0] if cand.source_files else ""
+        if primary_src and primary_src in already_hatched:
+            skipped_count += 1
+            results.append(
+                HatchedSpecResult(
+                    spec_id=None,
+                    title=cand.title,
+                    path=None,
+                    source_files=list(cand.source_files),
+                    linked_tests=list(cand.linked_tests),
+                    status="skipped_existing",
+                )
+            )
+            continue
+
+        if dry_run:
+            results.append(
+                HatchedSpecResult(
+                    spec_id=None,
+                    title=cand.title,
+                    path=None,
+                    source_files=list(cand.source_files),
+                    linked_tests=list(cand.linked_tests),
+                    status="dry_run",
+                )
+            )
+            continue
+
+        record = create_spec(
+            config,
+            resolved_cwd,
+            kind="spec",
+            title=cand.title,
+            epic_id=epic_id,
+            authors=authors,
+            locale=locale,
+        )
+        raw_primary = record.primary_file.read_text(encoding="utf-8")
+        fm_header = _enrich_frontmatter(
+            raw_primary,
+            linked_tests=cand.linked_tests,
+            source_files=cand.source_files,
+        )
+        record.primary_file.write_text(
+            fm_header + _render_hatched_spec_body(record.id, cand),
+            encoding="utf-8",
+            newline="\n",
+        )
+        plan_file = record.path / "plan.md" if record.path.is_dir() else None
+        if plan_file is not None and plan_file.is_file():
+            plan_file.write_text(
+                _render_hatched_plan_body(record.id, cand),
+                encoding="utf-8",
+                newline="\n",
+            )
+        if primary_src:
+            already_hatched.add(primary_src)
+        created_count += 1
+        rel_spec = record.path.relative_to(resolved_cwd).as_posix()
+        results.append(
+            HatchedSpecResult(
+                spec_id=record.id,
+                title=cand.title,
+                path=rel_spec,
+                source_files=list(cand.source_files),
+                linked_tests=list(cand.linked_tests),
+                status="created",
+            )
+        )
+
+    if created_count > 0 and not dry_run:
+        sync_roadmap(config, resolved_cwd, locale=locale)
+
+    return HatchRunReport(
+        project=config.project,
+        dry_run=dry_run,
+        created_count=created_count,
+        skipped_count=skipped_count,
+        results=results,
+    )
+
+
+def render_hatch_run_text(report: HatchRunReport) -> str:
+    """Render human-readable summary of a `hatch_candidates()` run."""
+    header = (
+        f"SpecHatch Hatch Dry-Run — {report.project}"
+        if report.dry_run
+        else f"SpecHatch Hatch Summary — {report.project}"
+    )
+    lines = [
+        header,
+        f"Created: {report.created_count} | Skipped (already hatched): {report.skipped_count} | Total: {len(report.results)}",
+    ]
+    if not report.results:
+        lines.append("")
+        lines.append("No candidate modules selected.")
+        return "\n".join(lines) + "\n"
+    lines.append("")
+    for item in report.results:
+        src = ", ".join(item.source_files)
+        if item.status == "created":
+            lines.append(f"  [CREATED]  {item.spec_id} — {item.title} ({src}) -> {item.path}")
+        elif item.status == "skipped_existing":
+            lines.append(
+                f"  [SKIPPED]  {item.title} ({src}) — already hatched (use --force to re-hatch)"
+            )
+        else:
+            lines.append(f"  [DRY-RUN]  {item.title} ({src}) — would scaffold draft spec")
+    if report.created_count > 0 and not report.dry_run:
+        lines.append("")
+        lines.append(
+            "Updated specs/ROADMAP.md. Run `spechatch clarify <id>` to refine hatched drafts."
+        )
     return "\n".join(lines) + "\n"

@@ -4239,17 +4239,22 @@ def _cmd_hatch(
     from spechatch.hatch import (
         HatchDiscoveryError,
         discover_brownfield_surfaces,
+        hatch_candidates,
         render_hatch_discovery_text,
+        render_hatch_run_text,
+        select_candidates_interactively,
     )
+    from spechatch.wizard import StdlibAnsiPrompter
 
-    project_name: str | None = None
-    try:
-        settings = load_settings(cwd=cwd, global_env=global_env)
-        cfg_path = settings.config if settings.config.is_absolute() else cwd / settings.config
-        if cfg_path.is_file():
-            project_name = load_project_config(cfg_path).project
-    except Exception:
-        project_name = None
+    settings = load_settings(cwd=cwd, global_env=global_env)
+    cfg_path = settings.config if settings.config.is_absolute() else cwd / settings.config
+    config: ProjectConfig | None = None
+    if cfg_path.is_file():
+        try:
+            config = load_project_config(cfg_path)
+        except ConfigError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
 
     try:
         report = discover_brownfield_surfaces(
@@ -4257,16 +4262,53 @@ def _cmd_hatch(
             paths=list(getattr(args, "paths", None) or []) or None,
             limit=getattr(args, "limit", None),
             lang_filter=getattr(args, "lang_filter", None),
-            project_name=project_name,
+            project_name=config.project if config is not None else None,
         )
     except HatchDiscoveryError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
-    if bool(getattr(args, "as_json", False)):
-        print(json.dumps(report.model_dump(mode="json"), indent=2))
+    write_mode = bool(
+        getattr(args, "write", False)
+        or getattr(args, "hatch_all", False)
+        or getattr(args, "interactive", False)
+    )
+    as_json = bool(getattr(args, "as_json", False))
+    dry_run = bool(getattr(args, "dry_run", False))
+
+    if not write_mode:
+        if as_json:
+            print(json.dumps(report.model_dump(mode="json"), indent=2))
+        else:
+            print(render_hatch_discovery_text(report), end="")
+        return 0
+
+    if config is None:
+        print(
+            "Error: spechatch.project.yml not found. Run 'spechatch setup wizard' or 'spechatch init' first.",
+            file=sys.stderr,
+        )
+        return 1
+
+    selected = list(report.candidates)
+    if bool(getattr(args, "interactive", False)) and selected:
+        selected = select_candidates_interactively(selected, StdlibAnsiPrompter())
+
+    authors = [settings.author] if settings.author else None
+    run_report = hatch_candidates(
+        config,
+        cwd,
+        selected,
+        dry_run=dry_run,
+        force=bool(getattr(args, "force", False)),
+        epic_id=getattr(args, "epic_id", None),
+        authors=authors,
+        locale=getattr(args, "lang", None),
+    )
+    if as_json:
+        print(json.dumps(run_report.model_dump(mode="json"), indent=2))
     else:
-        print(render_hatch_discovery_text(report), end="")
+        print(render_hatch_run_text(run_report), end="")
     return 0
 
 
@@ -6868,7 +6910,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     hatch_parser = subparsers.add_parser(
         "hatch",
-        help="Discover brownfield code surfaces and preview starter draft spec candidates.",
+        help="Discover brownfield code surfaces and scaffold starter draft specs.",
     )
     hatch_parser.add_argument(
         "paths",
@@ -6876,22 +6918,59 @@ def build_parser() -> argparse.ArgumentParser:
         help="Optional file or directory paths within the repository to inspect.",
     )
     hatch_parser.add_argument(
+        "--write",
+        dest="write",
+        action="store_true",
+        help="Scaffold draft specs on disk for discovered candidates.",
+    )
+    hatch_parser.add_argument(
+        "--all",
+        dest="hatch_all",
+        action="store_true",
+        help="Scaffold draft specs for all discovered candidates (respects --limit and --dry-run).",
+    )
+    hatch_parser.add_argument(
+        "-i",
+        "--interactive",
+        dest="interactive",
+        action="store_true",
+        help="Interactively choose which discovered candidates to hatch into draft specs.",
+    )
+    hatch_parser.add_argument(
         "--dry-run",
         dest="dry_run",
         action="store_true",
-        help="Preview discovered candidates without writing any spec files (read-only).",
+        help="Preview discovered candidates or planned spec creations without writing files.",
+    )
+    hatch_parser.add_argument(
+        "--force",
+        dest="force",
+        action="store_true",
+        help="Re-hatch candidates even if an existing spec already records them in hatched_from.",
+    )
+    hatch_parser.add_argument(
+        "--epic",
+        dest="epic_id",
+        default=None,
+        help="Optional parent epic ID (e.g. E-0001) to attach hatched specs under.",
+    )
+    hatch_parser.add_argument(
+        "--lang",
+        dest="lang",
+        default=None,
+        help="Optional BCP 47 locale override for hatched specs.",
     )
     hatch_parser.add_argument(
         "--json",
         dest="as_json",
         action="store_true",
-        help="Emit machine-readable JSON discovery report.",
+        help="Emit machine-readable JSON discovery or hatch summary report.",
     )
     hatch_parser.add_argument(
         "--limit",
         type=int,
         default=None,
-        help="Maximum number of ranked candidates to return.",
+        help="Maximum number of ranked candidates to return or hatch.",
     )
     hatch_parser.add_argument(
         "--lang-filter",
