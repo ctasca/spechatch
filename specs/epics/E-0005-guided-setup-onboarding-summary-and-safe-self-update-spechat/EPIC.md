@@ -37,8 +37,8 @@ Onboarding a repository to `spechatch` currently requires chaining 6–8 separat
     3. AI IDE target selection (`Antigravity`, `Cursor`, `Claude Code`, `Copilot`, `Codex`, `Windsurf`, `Cline`, `Roo Code`, `Continue`), optional Universal Agent Compiler (`agents.compiler.enabled` + `gitignore_targets`), and automatic brownfield import offer when legacy IDE rule files are detected.
     4. Optional methodology/tooling skill & rule packs selection + `agents sync`.
     5. Local guardrails & ergonomics: managed Git pre-commit hook (`install-hooks`), optional shell autocompletion hint/install, and copy-paste MCP server JSON snippet (`spechatch mcp`, `--profile core` vs. `full`).
-    6. Optional first spec or architectural decision kickoff (plus a lightweight pointer for teams who later want the optional Incubator server).
-    7. Final local health summary (`doctor --skip-remote`) and next-step daily commands (`spechatch status`, `spechatch new spec`, `spechatch verify --staged`).
+    6. Optional Incubator connection & secrets (`[y/N]`): prompt for `URL` (default `http://127.0.0.1:8787`), optional masked `DATABASE_URL` (default local SQLite or Postgres/Neon/MySQL), optional masked `API_KEY`, and `INCUBATOR_AUTO_SYNC`, persisted safely via `secrets.py` (`0600` + `.gitignore`, never written to `spechatch.project.yml` or echoed in `--dry-run`). When `spechatch[incubator]` is installed and no existing `API_KEY` was entered, optionally offer to run migrations and create the Incubator superuser idempotently (auto-saving the generated `shk_*` key via `secrets.py`).
+    7. Optional first spec or architectural decision kickoff, followed by a local health summary (`doctor --skip-remote`) and next-step daily commands (`spechatch status`, `spechatch new spec`, `spechatch verify --staged`).
   - Support `--yes` / `--defaults` (non-interactive 0-to-hero with detected defaults) and `--dry-run` (preview all planned actions without modifying disk), and fail fast with a clear message on non-TTY streams when `--yes` is not passed.
 - **Phase B (Spec 2, depends on Phase A) — `spechatch setup summarize`:**
   - Read-only onboarding & setup audit command supporting `--format text|markdown|json` (plus optional `--output <path>`).
@@ -54,7 +54,7 @@ Onboarding a repository to `spechatch` currently requires chaining 6–8 separat
 
 - Adding third-party TUI dependencies (`questionary`, `rich`, `textual`, `prompt_toolkit`) to core `pyproject.toml` dependencies.
 - Adding new MCP tools (the MCP surface remains strictly at 19 tools; `spechatch setup` is a local developer CLI workflow).
-- Provisioning cloud infrastructure or remote Incubator servers inside `spechatch setup wizard` (covered by `spechatch incubator init` and `docs/cloud-deployment-guide.md`).
+- Provisioning cloud infrastructure (`gcloud run deploy`, `fly deploy`, Neon project creation) inside `spechatch setup wizard` (covered by `spechatch incubator init` and `docs/cloud-deployment-guide.md`).
 - Breaking existing standalone commands (`spechatch init`, `spechatch constitute`, `spechatch config`, `spechatch agents sync`, `spechatch doctor`).
 
 ## 3. Shared Architecture & Contracts
