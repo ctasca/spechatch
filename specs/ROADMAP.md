@@ -10,6 +10,7 @@
 | `E-0002` | [Executable Hooks, Staged Verification, Drift Guard, CI Regression Attribution, and Webhooks](epics/E-0002-executable-hooks-staged-verification-drift-guard-ci-regressi/EPIC.md) | 3/3 done | `done` | `0.11.0` | 2026-11-28 10:53 |
 | `E-0003` | [Universal Agent Rules and Skills Compiler](epics/E-0003-universal-agent-rules-and-skills-compiler/EPIC.md) | 4/4 done | `done` | `0.61.0` | 2026-12-06 12:53 |
 | `E-0004` | [First-Class Architectural Decision Registry, Counters, Roadmap Ledger, and Interactive CLI](epics/E-0004-first-class-architectural-decision-registry-counters-roadmap/EPIC.md) | 4/4 done | `done` | `0.71.0` | 2026-12-11 12:19 |
+| `E-0005` | [Guided Setup, Onboarding Summary, and Safe Self-Update (spechatch setup)](epics/E-0005-guided-setup-onboarding-summary-and-safe-self-update-spechat/EPIC.md) | 0/0 done | `clarified` | - | 2026-12-14 08:37 |
 
 ## Specs
 
