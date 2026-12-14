@@ -35,6 +35,8 @@ def _parse_events(raw: str | None) -> list[str]:
 
 VALID_WEBHOOK_FORMATS: frozenset[str] = frozenset({"json", "slack", "discord", "teams"})
 MAX_DELIVERIES_PER_WEBHOOK: int = 50
+MAX_DIGEST_SPEC_IDS_DISPLAY: int = 15
+_BATCHABLE_TEST_EVENTS: frozenset[str] = frozenset({"spec.regressed", "spec.recovered"})
 _BLOCKED_METADATA_HOSTS: frozenset[str] = frozenset(
     {
         "169.254.169.254",
@@ -111,6 +113,93 @@ _SAMPLE_TEMPLATE_CTX: dict[str, str] = {
 }
 
 
+def _format_spec_ids_preview(
+    spec_ids: list[str],
+    limit: int = MAX_DIGEST_SPEC_IDS_DISPLAY,
+) -> str:
+    if len(spec_ids) <= limit:
+        return ", ".join(spec_ids)
+    shown = ", ".join(spec_ids[:limit])
+    return f"{shown} (+{len(spec_ids) - limit} more)"
+
+
+def batch_webhook_events(
+    events: list[IncubatorEvent],
+    *,
+    threshold: int = 3,
+) -> list[IncubatorEvent]:
+    """Collapse bursts of > `threshold` test regression/recovery events into one digest per type.
+
+    Setting `threshold <= 0` disables batching and returns all events individually.
+    """
+    if threshold <= 0 or not events:
+        return list(events)
+
+    grouped: dict[str, list[IncubatorEvent]] = {name: [] for name in _BATCHABLE_TEST_EVENTS}
+    for ev in events:
+        if ev.event in grouped:
+            grouped[ev.event].append(ev)
+
+    batched_by_event: dict[str, IncubatorEvent] = {}
+    for event_name, group in grouped.items():
+        if len(group) <= threshold:
+            continue
+        first = group[0]
+        last = group[-1]
+        spec_ids = [ev.spec_id for ev in group if ev.spec_id]
+        commit_sha = next(
+            (
+                (ev.data or {}).get("commit_sha")
+                for ev in group
+                if (ev.data or {}).get("commit_sha")
+            ),
+            None,
+        )
+        branch = next(
+            ((ev.data or {}).get("branch") for ev in group if (ev.data or {}).get("branch")),
+            None,
+        )
+        digest_data: dict[str, object] = {
+            "batched": True,
+            "count": len(group),
+            "spec_ids": spec_ids,
+            "commit_sha": commit_sha,
+            "branch": branch,
+        }
+        if event_name == "spec.regressed":
+            total_failed = sum(int((ev.data or {}).get("failed_count") or 0) for ev in group)
+            digest_data["total_failed_count"] = total_failed
+            next_action = (
+                f"Investigate {len(group)} regressed specs on branch '{branch or 'unknown'}'"
+            )
+        else:
+            next_action = f"{len(group)} specs recovered and are green again"
+
+        batched_by_event[event_name] = IncubatorEvent(
+            event=event_name,
+            project_slug=first.project_slug,
+            spec_id=None,
+            actor=first.actor,
+            next_action=next_action,
+            data=digest_data,
+            timestamp=last.timestamp,
+        )
+
+    if not batched_by_event:
+        return list(events)
+
+    emitted_batches: set[str] = set()
+    result: list[IncubatorEvent] = []
+    for ev in events:
+        if ev.event in batched_by_event:
+            if ev.event not in emitted_batches:
+                result.append(batched_by_event[ev.event])
+                emitted_batches.add(ev.event)
+        else:
+            result.append(ev)
+    return result
+
+
 def _build_template_context(event: IncubatorEvent) -> dict[str, str]:
     data = event.data or {}
     status_val = str(data.get("status") or "")
@@ -119,10 +208,13 @@ def _build_template_context(event: IncubatorEvent) -> dict[str, str]:
         transition = f"{prev_status} -> {status_val}"
     else:
         transition = status_val
+    spec_id_val = event.spec_id or ""
+    if not spec_id_val and data.get("batched") and isinstance(data.get("spec_ids"), list):
+        spec_id_val = _format_spec_ids_preview([str(s) for s in data["spec_ids"]])
     return {
         "event": event.event,
         "project": event.project_slug,
-        "spec_id": event.spec_id or "",
+        "spec_id": spec_id_val,
         "title": str(data.get("title") or ""),
         "kind": str(data.get("kind") or ""),
         "status": status_val,
@@ -148,6 +240,29 @@ def _substitute_tokens(template: str, ctx: dict[str, str], *, json_escape: bool)
 
 
 def _format_human_summary(event: IncubatorEvent) -> str:
+    data = event.data or {}
+    if data.get("batched") and isinstance(data.get("spec_ids"), list):
+        spec_ids = [str(s) for s in data["spec_ids"]]
+        count = int(data.get("count") or len(spec_ids))
+        header = f"[spechatch:{event.project_slug}] **{event.event}** — {count} specs"
+        digest_meta: list[str] = []
+        branch = data.get("branch")
+        if branch:
+            digest_meta.append(f"branch: {branch}")
+        commit_sha = data.get("commit_sha")
+        if commit_sha:
+            digest_meta.append(f"commit: {str(commit_sha)[:7]}")
+        if event.actor:
+            digest_meta.append(f"by {event.actor}")
+        digest_lines = [header]
+        if digest_meta:
+            digest_lines.append(" | ".join(digest_meta))
+        if spec_ids:
+            digest_lines.append(f"Specs ({count}): {_format_spec_ids_preview(spec_ids)}")
+        if event.next_action:
+            digest_lines.append(f"Next: {event.next_action}")
+        return "\n".join(digest_lines)
+
     ctx = _build_template_context(event)
     title_part = f" — {ctx['title']}" if ctx["title"] else ""
     spec_part = f" `{ctx['spec_id']}`" if ctx["spec_id"] else ""
@@ -198,50 +313,87 @@ def _build_teams_adaptive_card(
             }
         ]
     else:
-        ctx = _build_template_context(event)
-        if ctx["spec_id"] and ctx["title"]:
-            heading = f"[{event.project_slug}] {ctx['spec_id']} — {ctx['title']}"
-        elif ctx["spec_id"]:
-            heading = f"[{event.project_slug}] {event.event} ({ctx['spec_id']})"
+        data = event.data or {}
+        if data.get("batched") and isinstance(data.get("spec_ids"), list):
+            spec_ids = [str(s) for s in data["spec_ids"]]
+            count = int(data.get("count") or len(spec_ids))
+            heading = f"[{event.project_slug}] {event.event} — {count} specs"
+            facts: list[dict[str, str]] = [
+                {"title": "Event", "value": event.event},
+                {"title": "Count", "value": str(count)},
+            ]
+            if data.get("branch"):
+                facts.append({"title": "Branch", "value": str(data["branch"])})
+            if data.get("commit_sha"):
+                facts.append({"title": "Commit", "value": str(data["commit_sha"])[:7]})
+            if spec_ids:
+                facts.append({"title": "Specs", "value": _format_spec_ids_preview(spec_ids)})
+            if event.actor:
+                facts.append({"title": "Actor", "value": event.actor})
+            if event.next_action:
+                facts.append({"title": "Next", "value": event.next_action})
+            body_blocks = [
+                {
+                    "type": "TextBlock",
+                    "text": heading,
+                    "weight": "Bolder",
+                    "size": "Medium",
+                    "wrap": True,
+                },
+                {
+                    "type": "FactSet",
+                    "facts": facts,
+                },
+            ]
         else:
-            heading = f"[{event.project_slug}] {event.event}"
+            ctx = _build_template_context(event)
+            if ctx["spec_id"] and ctx["title"]:
+                heading = f"[{event.project_slug}] {ctx['spec_id']} — {ctx['title']}"
+            elif ctx["spec_id"]:
+                heading = f"[{event.project_slug}] {event.event} ({ctx['spec_id']})"
+            else:
+                heading = f"[{event.project_slug}] {event.event}"
 
-        status_display = (
-            f"{ctx['previous_status']} → {ctx['status']}"
-            if ctx["previous_status"] and ctx["status"] and ctx["previous_status"] != ctx["status"]
-            else ctx["status"]
-        )
-        facts: list[dict[str, str]] = [{"title": "Event", "value": event.event}]
-        if ctx["kind"]:
-            facts.append({"title": "Kind", "value": ctx["kind"]})
-        if status_display:
-            facts.append({"title": "Status", "value": status_display})
-        if ctx["version"]:
-            facts.append({"title": "Version", "value": f"v{ctx['version']}"})
-        if ctx["actor"]:
-            facts.append({"title": "Actor", "value": ctx["actor"]})
-        rejected_list = (event.data or {}).get("rejected")
-        if isinstance(rejected_list, list) and rejected_list:
-            facts.append({"title": "Rejected", "value": ", ".join(str(x) for x in rejected_list)})
-        sup_by = (event.data or {}).get("superseded_by")
-        if sup_by:
-            facts.append({"title": "Superseded By", "value": str(sup_by)})
-        if ctx["next_action"]:
-            facts.append({"title": "Next", "value": ctx["next_action"]})
+            status_display = (
+                f"{ctx['previous_status']} → {ctx['status']}"
+                if ctx["previous_status"]
+                and ctx["status"]
+                and ctx["previous_status"] != ctx["status"]
+                else ctx["status"]
+            )
+            facts = [{"title": "Event", "value": event.event}]
+            if ctx["kind"]:
+                facts.append({"title": "Kind", "value": ctx["kind"]})
+            if status_display:
+                facts.append({"title": "Status", "value": status_display})
+            if ctx["version"]:
+                facts.append({"title": "Version", "value": f"v{ctx['version']}"})
+            if ctx["actor"]:
+                facts.append({"title": "Actor", "value": ctx["actor"]})
+            rejected_list = data.get("rejected")
+            if isinstance(rejected_list, list) and rejected_list:
+                facts.append(
+                    {"title": "Rejected", "value": ", ".join(str(x) for x in rejected_list)}
+                )
+            sup_by = data.get("superseded_by")
+            if sup_by:
+                facts.append({"title": "Superseded By", "value": str(sup_by)})
+            if ctx["next_action"]:
+                facts.append({"title": "Next", "value": ctx["next_action"]})
 
-        body_blocks = [
-            {
-                "type": "TextBlock",
-                "text": heading,
-                "weight": "Bolder",
-                "size": "Medium",
-                "wrap": True,
-            },
-            {
-                "type": "FactSet",
-                "facts": facts,
-            },
-        ]
+            body_blocks = [
+                {
+                    "type": "TextBlock",
+                    "text": heading,
+                    "weight": "Bolder",
+                    "size": "Medium",
+                    "wrap": True,
+                },
+                {
+                    "type": "FactSet",
+                    "facts": facts,
+                },
+            ]
 
     return json.dumps(
         {

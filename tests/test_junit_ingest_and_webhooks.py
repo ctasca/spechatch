@@ -682,3 +682,247 @@ def test_webhooks_presets_lifecycle_retries_retention_ssrf_and_cli(
     clear_engine_cache()
     get_settings.cache_clear()
     get_event_bus().clear()
+
+
+def test_batched_webhook_digest_unit_and_formats() -> None:
+    from datetime import UTC, datetime
+
+    from spechatch.incubator.models import IncubatorEvent
+    from spechatch.incubator.notifier import batch_webhook_events, format_webhook_payload
+
+    now = datetime.now(UTC)
+    # Build 17 regressed events + 2 recovered events to verify independent batching and >15 truncation
+    reg_events = [
+        IncubatorEvent(
+            event="spec.regressed",
+            project_slug="acme",
+            spec_id=f"{i:06d}",
+            actor="ci-bot",
+            next_action="Investigate failing test",
+            data={"commit_sha": "abcdef1234567890", "branch": "develop", "failed_count": 2},
+            timestamp=now,
+        )
+        for i in range(1, 18)
+    ]
+    rec_events = [
+        IncubatorEvent(
+            event="spec.recovered",
+            project_slug="acme",
+            spec_id=f"{i:06d}",
+            actor="ci-bot",
+            next_action="Spec tests are green again",
+            data={"commit_sha": "abcdef1234567890", "branch": "develop", "executed_count": 3},
+            timestamp=now,
+        )
+        for i in range(20, 22)
+    ]
+
+    # threshold=3: 17 regressions -> 1 digest; 2 recoveries -> 2 individual events
+    batched = batch_webhook_events(reg_events + rec_events, threshold=3)
+    assert len(batched) == 3
+    digest = batched[0]
+    assert digest.event == "spec.regressed"
+    assert digest.spec_id is None
+    assert digest.data["batched"] is True
+    assert digest.data["count"] == 17
+    assert len(digest.data["spec_ids"]) == 17
+    assert digest.data["total_failed_count"] == 34
+    assert [e.event for e in batched[1:]] == ["spec.recovered", "spec.recovered"]
+    assert [e.spec_id for e in batched[1:]] == ["000020", "000021"]
+
+    # threshold=0 disables batching
+    unbatched = batch_webhook_events(reg_events, threshold=0)
+    assert len(unbatched) == 17
+
+    # Format across json, slack, discord, teams
+    json_body = json.loads(format_webhook_payload(digest, "json").decode("utf-8"))
+    assert json_body["data"]["batched"] is True
+    assert len(json_body["data"]["spec_ids"]) == 17
+
+    slack_body = json.loads(format_webhook_payload(digest, "slack").decode("utf-8"))
+    assert "17 specs" in slack_body["text"]
+    assert "branch: develop" in slack_body["text"]
+    assert "commit: abcdef1" in slack_body["text"]
+    assert "(+2 more)" in slack_body["text"]
+
+    discord_body = json.loads(format_webhook_payload(digest, "discord").decode("utf-8"))
+    assert "17 specs" in discord_body["content"]
+    assert "(+2 more)" in discord_body["content"]
+
+    teams_body = json.loads(format_webhook_payload(digest, "teams").decode("utf-8"))
+    card_body = teams_body["attachments"][0]["content"]["body"]
+    assert "spec.regressed — 17 specs" in card_body[0]["text"]
+    facts = {f["title"]: f["value"] for f in card_body[1]["facts"]}
+    assert facts["Count"] == "17"
+    assert facts["Branch"] == "develop"
+    assert facts["Commit"] == "abcdef1"
+    assert "(+2 more)" in facts["Specs"]
+
+
+def test_junit_ingest_batched_webhook_digest_threshold_end_to_end(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db_url = f"sqlite:///{tmp_path / 'batch_ingest.db'}"
+    monkeypatch.setenv("SPECHATCH_DATABASE_URL", db_url)
+    monkeypatch.setenv("SPECHATCH_TABLE_PREFIX", "spechatch_")
+    monkeypatch.setenv("SPECHATCH_AUTH_ENABLED", "false")
+    monkeypatch.setenv("SPECHATCH_WEBHOOK_BATCH_THRESHOLD", "3")
+    get_settings.cache_clear()
+    clear_engine_cache()
+    get_event_bus().clear()
+
+    delivered: list[tuple[str, dict[str, str], bytes]] = []
+
+    with TestClient(create_app(run_startup=True)) as client:
+
+        def _fake_urlopen(req: urllib.request.Request, timeout: float = 10.0) -> _FakeHTTPResponse:
+            headers = {k.lower(): v for k, v in req.header_items()}
+            body = req.data if isinstance(req.data, bytes) else b""
+            delivered.append((req.full_url, headers, body))
+            return _FakeHTTPResponse(b'{"ok":true}', status=200)
+
+        monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen)
+
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects", json={"slug": "acme", "name": "Acme"}
+            ).status_code
+            == 201
+        )
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects/acme/webhooks",
+                json={
+                    "url": "https://hooks.example.test/digest",
+                    "events": ["spec.regressed", "spec.recovered"],
+                    "payload_format": "json",
+                },
+            ).status_code
+            == 201
+        )
+
+        # Register 5 specs in the ledger
+        for i in range(1, 6):
+            assert (
+                client.post(
+                    "/api/spechatch/v1/projects/acme/roadmap",
+                    json={
+                        "spec_id": f"{i:06d}",
+                        "kind": "spec",
+                        "title": f"Spec {i}",
+                        "status": "done",
+                        "version": "0.1.0",
+                    },
+                ).status_code
+                == 200
+            )
+        delivered.clear()
+
+        # 1. AC-2: <= threshold (3 specs regress) -> 3 individual webhooks
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects/acme/tests/ingest",
+                json={
+                    "commit_sha": "1111111abcdef",
+                    "branch": "develop",
+                    "results": [
+                        {
+                            "spec_id": f"{i:06d}",
+                            "executed_count": 2,
+                            "failed_count": 1,
+                            "failed_tests": ["t1"],
+                        }
+                        for i in range(1, 4)
+                    ],
+                },
+            ).status_code
+            == 200
+        )
+        assert len(delivered) == 3
+        assert all(json.loads(b.decode("utf-8"))["spec_id"] is not None for _, _, b in delivered)
+        delivered.clear()
+
+        # 2. AC-1: > threshold (4 specs regress) -> 1 batched digest webhook
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects/acme/tests/ingest",
+                json={
+                    "commit_sha": "2222222abcdef",
+                    "branch": "develop",
+                    "results": [
+                        {
+                            "spec_id": f"{i:06d}",
+                            "executed_count": 2,
+                            "failed_count": 1,
+                            "failed_tests": ["t1"],
+                        }
+                        for i in range(1, 5)
+                    ],
+                },
+            ).status_code
+            == 200
+        )
+        assert len(delivered) == 1
+        batch_payload = json.loads(delivered[0][2].decode("utf-8"))
+        assert batch_payload["event"] == "spec.regressed"
+        assert batch_payload["spec_id"] is None
+        assert batch_payload["data"]["batched"] is True
+        assert batch_payload["data"]["count"] == 4
+        assert batch_payload["data"]["spec_ids"] == ["000001", "000002", "000003", "000004"]
+        delivered.clear()
+
+        # 3. AC-1 (recovery): all 4 recover -> 1 batched spec.recovered digest webhook
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects/acme/tests/ingest",
+                json={
+                    "commit_sha": "3333333abcdef",
+                    "branch": "develop",
+                    "results": [
+                        {
+                            "spec_id": f"{i:06d}",
+                            "executed_count": 2,
+                            "failed_count": 0,
+                            "failed_tests": [],
+                        }
+                        for i in range(1, 5)
+                    ],
+                },
+            ).status_code
+            == 200
+        )
+        assert len(delivered) == 1
+        rec_payload = json.loads(delivered[0][2].decode("utf-8"))
+        assert rec_payload["event"] == "spec.recovered"
+        assert rec_payload["data"]["batched"] is True
+        assert rec_payload["data"]["count"] == 4
+        delivered.clear()
+
+        # 4. AC-3: threshold=0 disables batching -> 5 individual webhooks
+        monkeypatch.setenv("SPECHATCH_WEBHOOK_BATCH_THRESHOLD", "0")
+        get_settings.cache_clear()
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects/acme/tests/ingest",
+                json={
+                    "commit_sha": "4444444abcdef",
+                    "branch": "develop",
+                    "results": [
+                        {
+                            "spec_id": f"{i:06d}",
+                            "executed_count": 2,
+                            "failed_count": 1,
+                            "failed_tests": ["t1"],
+                        }
+                        for i in range(1, 6)
+                    ],
+                },
+            ).status_code
+            == 200
+        )
+        assert len(delivered) == 5
+
+    clear_engine_cache()
+    get_settings.cache_clear()
+    get_event_bus().clear()

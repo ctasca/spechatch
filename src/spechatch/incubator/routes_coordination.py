@@ -50,6 +50,7 @@ from spechatch.incubator.models import (
 )
 from spechatch.incubator.notifier import (
     WebhookValidationError,
+    batch_webhook_events,
     deliver_single_webhook,
     schedule_webhook_dispatch,
     validate_webhook_template,
@@ -773,7 +774,11 @@ def ingest_test_results(
 
     session.commit()
 
-    for ev in events_to_dispatch:
+    webhook_events = batch_webhook_events(
+        events_to_dispatch,
+        threshold=get_settings().webhook_batch_threshold,
+    )
+    for ev in webhook_events:
         schedule_webhook_dispatch(background_tasks, session, project.id, ev)
 
     return IngestTestsResponse(

@@ -2,15 +2,15 @@
 id: NTH-0001
 kind: nice-to-have
 title: Batched Webhook Digest Mode for Multi-Spec Test Regressions and Recoveries
-status: draft
+status: done
 authors:
 - ctasca
-created: '2026-12-04 13:05'
-updated: '2026-12-04 13:09'
+created: 2026-12-04 13:05
+updated: 2026-12-14 15:00
 tests:
   required: false
+promoted_to: 000088
 ---
-
 # NTH-0001 — Batched Webhook Digest Mode for Multi-Spec Test Regressions and Recoveries
 
 ## 1. Desire
@@ -33,3 +33,5 @@ Promote via `spechatch promote NTH-0001 --to spec` once repeated multi-spec webh
 
 - [ ] **AC-1:** **GIVEN** a test-run ingest where more than `SPECHATCH_WEBHOOK_BATCH_THRESHOLD` (default `3`) specs transition to `regressed` or `recovered`, **WHEN** the Incubator dispatches webhooks, **THEN** it delivers a single batched summary notification listing all affected spec IDs instead of one notification per spec.
 - [ ] **AC-2:** **GIVEN** a test-run ingest where `<= SPECHATCH_WEBHOOK_BATCH_THRESHOLD` specs transition, **WHEN** the Incubator dispatches webhooks, **THEN** existing per-spec `spec.regressed` / `spec.recovered` payloads continue to fire unchanged.
+
+> Promoted to `000088` ([specs/000088-batched-webhook-digest-mode-for-multi-spec-test-regressions/specification.md](specs/000088-batched-webhook-digest-mode-for-multi-spec-test-regressions/specification.md)) on 2026-12-14 15:00.

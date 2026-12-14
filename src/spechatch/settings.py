@@ -38,6 +38,7 @@ class SpechatchSettings(BaseSettings):
     admin_username: str | None = None
     admin_password: str | None = None
     bootstrap_api_key: str | None = None
+    webhook_batch_threshold: int = Field(default=3, ge=0)
 
     @property
     def effective_api_key(self) -> str | None:
@@ -83,6 +84,7 @@ class _OptionalSettingsFields(BaseSettings):
     admin_username: str | None = None
     admin_password: str | None = None
     bootstrap_api_key: str | None = None
+    webhook_batch_threshold: int | None = Field(default=None, ge=0)
 
 
 def _load_dotenv_layer(env_prefix: str, env_file: Path) -> dict[str, object]:

@@ -103,6 +103,7 @@
 | `000085` | [Reproducible VHS Demo Clip for Guided Setup Wizard](000085-reproducible-vhs-demo-clip-for-guided-setup-wizard/specification.md) | `done` | - | `0.77.2` | 4/4 | 2026-12-14 11:04 |
 | `000086` | [Modernize bundled skills and rule packs across core and all locales](000086-modernize-bundled-skills-and-rule-packs-across-core-and-all/specification.md) | `done` | - | `0.78.0` | 5/5 | 2026-12-14 14:00 |
 | `000087` | [Defense-in-depth secret redaction and masked previews in security audit and scan outputs](000087-defense-in-depth-secret-redaction-and-masked-previews-in-sec/specification.md) | `done` | - | `0.79.0` | 5/5 | 2026-12-14 14:32 |
+| `000088` | [Batched Webhook Digest Mode for Multi-Spec Test Regressions and Recoveries](000088-batched-webhook-digest-mode-for-multi-spec-test-regressions/specification.md) | `done` | - | `0.80.0` | 5/5 | 2026-12-14 15:01 |
 
 ## Bugfixes
 
@@ -153,5 +154,5 @@
 
 | ID | Title | Status | Updated |
 | :--- | :--- | :--- | :--- |
-| `NTH-0001` | [Batched Webhook Digest Mode for Multi-Spec Test Regressions and Recoveries](nice-to-have/NTH-0001-batched-webhook-digest-mode-for-multi-spec-test-regressions.md) | `draft` | 2026-12-04 13:09 |
+| `NTH-0001` | [Batched Webhook Digest Mode for Multi-Spec Test Regressions and Recoveries](nice-to-have/NTH-0001-batched-webhook-digest-mode-for-multi-spec-test-regressions.md) | `done` | 2026-12-14 15:00 |
 | `NTH-0002` | [Defense-in-depth secret redaction and masked previews in security audit and scan outputs](nice-to-have/NTH-0002-defense-in-depth-secret-redaction-and-masked-previews-in-sec.md) | `done` | 2026-12-14 14:28 |

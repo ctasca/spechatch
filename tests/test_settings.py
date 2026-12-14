@@ -18,6 +18,7 @@ def test_settings_defaults(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
         "SPECHATCH_DATABASE_URL",
         "SPECHATCH_TABLE_PREFIX",
         "SPECHATCH_AUTH_ENABLED",
+        "SPECHATCH_WEBHOOK_BATCH_THRESHOLD",
     ):
         monkeypatch.delenv(var, raising=False)
 
@@ -33,6 +34,7 @@ def test_settings_defaults(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
     assert settings.database_url is None
     assert settings.table_prefix == "spechatch_"
     assert settings.auth_enabled is False
+    assert settings.webhook_batch_threshold == 3
 
 
 def test_settings_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -44,6 +46,7 @@ def test_settings_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SPECHATCH_DATABASE_URL", "postgresql://localhost/spechatch")
     monkeypatch.setenv("SPECHATCH_TABLE_PREFIX", "custom_")
     monkeypatch.setenv("SPECHATCH_AUTH_ENABLED", "true")
+    monkeypatch.setenv("SPECHATCH_WEBHOOK_BATCH_THRESHOLD", "5")
     get_settings.cache_clear()
 
     settings = get_settings()
@@ -55,6 +58,18 @@ def test_settings_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.database_url == "postgresql://localhost/spechatch"
     assert settings.table_prefix == "custom_"
     assert settings.auth_enabled is True
+    assert settings.webhook_batch_threshold == 5
+    get_settings.cache_clear()
+
+    # 0 disables batching; negative values are rejected
+    from pydantic import ValidationError
+
+    monkeypatch.setenv("SPECHATCH_WEBHOOK_BATCH_THRESHOLD", "0")
+    assert get_settings().webhook_batch_threshold == 0
+    get_settings.cache_clear()
+    monkeypatch.setenv("SPECHATCH_WEBHOOK_BATCH_THRESHOLD", "-1")
+    with pytest.raises(ValidationError):
+        get_settings()
     get_settings.cache_clear()
 
 
