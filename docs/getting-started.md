@@ -2,6 +2,8 @@
 
 This step-by-step guide walks you through adopting **Spec-Driven Development (SDD)** in any repository using `spechatch` locally — no database or server required.
 
+![Guided 0-to-Hero Setup Wizard](../media/clips/setup-wizard/clip8-setup-wizard.gif)
+
 > **Other guides:** [Complete Step-by-Step Guide](./step-by-step-guide.md) · [Methodology & Philosophy](./methodology-and-philosophy.md) · [Universal Agent Compiler](./universal-agent-compiler.md) · [`spechatch.project.yml` Reference](./project-config-reference.md) · [AI Agents & Native MCP](./ai-agents-and-mcp.md) · [Incubator Server Setup](./incubator-setup.md) · [Webhooks & Notifications](./webhooks-and-notifications.md) · [CLI Reference](./cli-reference.md)
 
 ---

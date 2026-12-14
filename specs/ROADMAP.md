@@ -100,6 +100,7 @@
 | `000082` | [Read-Only Setup and Onboarding Summary (spechatch setup summarize)](000082-read-only-setup-and-onboarding-summary-spechatch-setup-summa/specification.md) | `done` | `E-0005` | `0.75.0` | 4/4 | 2026-12-14 09:32 |
 | `000083` | [Safe Self-Update Command with Dry-Run and Install Detection (spechatch setup self-update)](000083-safe-self-update-command-with-dry-run-and-install-detection/specification.md) | `done` | `E-0005` | `0.76.0` | 4/4 | 2026-12-14 09:55 |
 | `000084` | [Optional Architecture Blueprint Scaffolding in Setup Wizard](000084-optional-architecture-blueprint-scaffolding-in-setup-wizard/specification.md) | `done` | - | `0.77.0` | 4/4 | 2026-12-14 10:17 |
+| `000085` | [Reproducible VHS Demo Clip for Guided Setup Wizard](000085-reproducible-vhs-demo-clip-for-guided-setup-wizard/specification.md) | `done` | - | `0.77.2` | 4/4 | 2026-12-14 11:04 |
 
 ## Bugfixes
 
