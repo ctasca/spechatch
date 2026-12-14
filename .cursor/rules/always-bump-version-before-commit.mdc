@@ -21,3 +21,7 @@ Always bump the application version number before making any git commit.
 - Ensure all checks pass with the new version:
   - Always ask the user for confirmation before running `make check` (executes `lint`, `typecheck`, `test` with 0 issues).
 - Stage all updated version files (`pyproject.toml`, `uv.lock`, `README.md`) as part of the commit.
+- Always include the bumped SemVer version in commit and merge subjects:
+  - Feature/bugfix/hotfix commits: end with `(spec <id>, v<new_version>)` or `(<id>, v<new_version>)` (e.g. `feat(security): ... (spec 000087, v0.79.0)`, `fix(tests): ... (HF-0011, v0.79.1)`).
+  - Non-spec chore/docs commits: end with `(v<new_version>)` (e.g. `chore(community): ... (v0.78.1)`).
+  - `--no-ff` merge commits into `develop`: end with `(v<new_version>)` (e.g. `Merge hotfix/HF-0011-... into develop (v0.79.1)`).

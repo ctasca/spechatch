@@ -137,6 +137,7 @@
 | `HF-0008` | [Add --auth flag to spechatch serve](hotfixes/HF-0008-add-auth-flag-to-spechatch-serve.md) | `done` | `0.61.3` | 2026-12-07 11:11 |
 | `HF-0009` | [Improve MCP tool docstrings and parameter JSON Schema descriptions (Glama TDQS)](hotfixes/HF-0009-improve-mcp-tool-docstrings-and-parameter-json-schema-descri.md) | `done` | `0.66.2` | 2026-12-10 11:47 |
 | `HF-0010` | [Resolve CodeQL alert 16 incomplete URL substring sanitization in test_setup_summarize](hotfixes/HF-0010-resolve-codeql-alert-16-incomplete-url-substring-sanitizatio.md) | `done` | `0.77.3` | 2026-12-14 11:16 |
+| `HF-0011` | [Require SemVer version suffix in commit and merge messages](hotfixes/HF-0011-require-semver-version-suffix-in-commit-and-merge-messages.md) | `done` | `0.79.1` | 2026-12-14 14:50 |
 
 ## Brainstorms
 
