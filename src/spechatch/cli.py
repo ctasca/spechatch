@@ -4239,8 +4239,54 @@ def _cmd_setup(
     )
 
     sub = getattr(args, "setup_command", None) or "wizard"
+    if sub == "summarize":
+        from spechatch.setup_summary import (
+            collect_setup_summary,
+            render_setup_summary_json,
+            render_setup_summary_markdown,
+            render_setup_summary_text,
+        )
+
+        config_path = _resolve_config_path(args.config, cwd)
+        try:
+            summary = collect_setup_summary(
+                cwd,
+                config_path=config_path,
+                global_env=global_env,
+                mcp_profile=str(getattr(args, "profile", "full") or "full"),
+            )
+        except ConfigError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+        fmt = str(getattr(args, "format", "text") or "text")
+        if fmt == "json":
+            rendered = render_setup_summary_json(summary)
+        elif fmt == "markdown":
+            rendered = render_setup_summary_markdown(summary)
+        else:
+            rendered = render_setup_summary_text(summary)
+
+        out_path = getattr(args, "output", None)
+        if out_path:
+            raw_out = Path(out_path)
+            target = raw_out if raw_out.is_absolute() else (cwd / raw_out)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(rendered, encoding="utf-8", newline="\n")
+            try:
+                rel = target.resolve().relative_to(cwd.resolve()).as_posix()
+            except ValueError:
+                rel = target.as_posix()
+            print(f"Wrote setup summary ({fmt}) to {rel}.")
+        else:
+            print(rendered, end="")
+        return 0
+
     if sub != "wizard":
-        print(f"Error: unknown setup subcommand '{sub}'. Available: wizard.", file=sys.stderr)
+        print(
+            f"Error: unknown setup subcommand '{sub}'. Available: summarize, wizard.",
+            file=sys.stderr,
+        )
         return 1
 
     use_yes = bool(getattr(args, "yes", False))
@@ -6721,6 +6767,30 @@ def build_parser() -> argparse.ArgumentParser:
         dest="dry_run",
         action="store_true",
         help="Preview planned setup actions without creating or modifying any files.",
+    )
+    setup_summarize = setup_sub.add_parser(
+        "summarize",
+        help="Print a read-only, secret-free onboarding summary of the repository's SpecHatch setup.",
+    )
+    setup_summarize.add_argument(
+        "--format",
+        choices=("text", "markdown", "json"),
+        default="text",
+        help="Output format (default: text).",
+    )
+    setup_summarize.add_argument(
+        "-o",
+        "--output",
+        dest="output",
+        default=None,
+        metavar="PATH",
+        help="Write the rendered summary to PATH instead of stdout.",
+    )
+    setup_summarize.add_argument(
+        "--profile",
+        choices=("full", "core"),
+        default="full",
+        help="MCP tool profile to show in the embedded config snippet (default: full).",
     )
 
     _attach_command_descriptions(parser)
