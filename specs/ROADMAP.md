@@ -99,6 +99,7 @@
 | `000081` | [Interactive Setup Wizard and Pluggable Prompter (spechatch setup wizard)](000081-interactive-setup-wizard-and-pluggable-prompter-spechatch-se/specification.md) | `done` | `E-0005` | `0.74.0` | 4/4 | 2026-12-14 09:12 |
 | `000082` | [Read-Only Setup and Onboarding Summary (spechatch setup summarize)](000082-read-only-setup-and-onboarding-summary-spechatch-setup-summa/specification.md) | `done` | `E-0005` | `0.75.0` | 4/4 | 2026-12-14 09:32 |
 | `000083` | [Safe Self-Update Command with Dry-Run and Install Detection (spechatch setup self-update)](000083-safe-self-update-command-with-dry-run-and-install-detection/specification.md) | `done` | `E-0005` | `0.76.0` | 4/4 | 2026-12-14 09:55 |
+| `000084` | [Optional Architecture Blueprint Scaffolding in Setup Wizard](000084-optional-architecture-blueprint-scaffolding-in-setup-wizard/specification.md) | `done` | - | `0.77.0` | 4/4 | 2026-12-14 10:17 |
 
 ## Bugfixes
 

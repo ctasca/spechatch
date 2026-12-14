@@ -124,6 +124,7 @@ def test_setup_wizard_incubator_secrets_stored_and_redacted(tmp_path: Path) -> N
         secrets=[db_secret, api_secret],
         confirms=[
             True,  # generate constitution
+            False,  # scaffold blueprint
             False,  # enable compiler
             False,  # install git hooks
             True,  # configure incubator
@@ -201,6 +202,7 @@ def test_setup_wizard_compiler_and_brownfield_import(tmp_path: Path) -> None:
         texts=["demo-service"],
         confirms=[
             True,  # generate constitution
+            False,  # scaffold blueprint
             True,  # enable compiler
             False,  # gitignore_targets
             True,  # import brownfield IDE files
@@ -236,6 +238,7 @@ def test_setup_wizard_incubator_superuser_bootstrap_idempotent(tmp_path: Path) -
         secrets=[sqlite_url, "", "SuperSecretPass123!", "SuperSecretPass123!"],
         confirms=[
             True,  # generate constitution
+            False,  # scaffold blueprint
             False,  # enable compiler
             False,  # install git hooks
             True,  # configure incubator
@@ -264,6 +267,7 @@ def test_setup_wizard_incubator_superuser_bootstrap_idempotent(tmp_path: Path) -
         confirms=[
             True,  # keep existing config
             False,  # overwrite constitution
+            False,  # scaffold blueprint
             False,  # enable compiler
             False,  # install git hooks
             True,  # configure incubator
@@ -313,3 +317,92 @@ def test_stdlib_prompter_select_multiselect_and_validation() -> None:
 
     assert '"command": "spechatch"' in render_mcp_snippet("full")
     assert '"core"' in render_mcp_snippet("core")
+
+
+def test_setup_wizard_scaffolds_blueprint_and_respects_dry_run_and_overwrite(
+    tmp_path: Path,
+) -> None:
+    repo = _init_sample_git_repo(tmp_path)
+    global_env = tmp_path / "global.env"
+
+    # AC-2: --dry-run records planned create_blueprint without writing to disk
+    dry_prompter = _ScriptedPrompter(
+        texts=["demo-service", "Core Architecture", "docs/core-architecture-blueprint.md"],
+        confirms=[
+            True,  # generate constitution
+            True,  # scaffold blueprint
+            False,  # enable compiler
+            False,  # install git hooks
+            False,  # configure incubator
+        ],
+        selects=["en-US", "strict", "full"],
+        multi_selects=[["antigravity"], []],
+    )
+    dry_res = run_setup_wizard(
+        repo,
+        prompter=dry_prompter,
+        dry_run=True,
+        yes=False,
+        global_env=global_env,
+        output=io.StringIO(),
+    )
+    assert any(
+        a.action == "create_blueprint"
+        and not a.applied
+        and a.detail == "docs/core-architecture-blueprint.md"
+        for a in dry_res.actions
+    )
+    assert not (repo / "docs" / "core-architecture-blueprint.md").exists()
+
+    # AC-1: Real run writes blueprint at custom path honoring locale
+    real_prompter = _ScriptedPrompter(
+        texts=["demo-service", "Core Architecture", "docs/core-architecture-blueprint.md"],
+        confirms=[
+            True,  # generate constitution
+            True,  # scaffold blueprint
+            False,  # enable compiler
+            False,  # install git hooks
+            False,  # configure incubator
+        ],
+        selects=["en-US", "strict", "full"],
+        multi_selects=[["antigravity"], []],
+    )
+    real_res = run_setup_wizard(
+        repo,
+        prompter=real_prompter,
+        dry_run=False,
+        yes=False,
+        global_env=global_env,
+        output=io.StringIO(),
+    )
+    bp_file = repo / "docs" / "core-architecture-blueprint.md"
+    assert bp_file.is_file()
+    assert "Core Architecture" in bp_file.read_text(encoding="utf-8")
+    assert any(a.action == "create_blueprint" and a.applied for a in real_res.actions)
+
+    # AC-3: Existing blueprint preserved untouched when user declines overwrite
+    bp_file.write_text("# Custom Architecture Notes\n", encoding="utf-8")
+    keep_prompter = _ScriptedPrompter(
+        texts=["Core Architecture", "docs/core-architecture-blueprint.md"],
+        confirms=[
+            True,  # keep existing config
+            False,  # overwrite constitution
+            True,  # scaffold blueprint
+            False,  # overwrite existing blueprint -> decline
+            False,  # enable compiler
+            False,  # install git hooks
+            False,  # configure incubator
+        ],
+        selects=["full"],
+        multi_selects=[["antigravity"], []],
+    )
+    keep_res = run_setup_wizard(
+        repo,
+        prompter=keep_prompter,
+        dry_run=False,
+        yes=False,
+        global_env=global_env,
+        output=io.StringIO(),
+    )
+    assert bp_file.read_text(encoding="utf-8") == "# Custom Architecture Notes\n"
+    assert not any(a.action == "create_blueprint" for a in keep_res.actions)
