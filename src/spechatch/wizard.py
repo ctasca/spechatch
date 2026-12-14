@@ -294,6 +294,8 @@ class WizardResult(BaseModel):
     doctor_passed: bool | None = None
     doctor_errors: int = 0
     doctor_warnings: int = 0
+    brownfield_candidates_found: int = 0
+    hatched_specs_count: int = 0
 
 
 def render_mcp_snippet(profile: str = "full") -> str:
@@ -863,6 +865,44 @@ def run_setup_wizard(
                     "if you plan to host an Incubator server locally."
                 )
 
+    # ── Optional Brownfield Hatch Prompt (when 0 specs exist) ───────────────
+    brownfield_candidates_found = 0
+    hatched_specs_count = 0
+    from spechatch.hatch import discover_brownfield_surfaces, hatch_candidates
+    from spechatch.specs import discover_specs
+
+    existing_specs, _ = discover_specs(config, resolved_cwd)
+    if len(existing_specs) == 0:
+        bf_report = discover_brownfield_surfaces(resolved_cwd, project_name=config.project)
+        brownfield_candidates_found = len(bf_report.candidates)
+        if brownfield_candidates_found > 0:
+            batch_limit = min(brownfield_candidates_found, 5)
+            hatch_now = prompter.confirm(
+                f"Discovered {brownfield_candidates_found} brownfield source module(s). "
+                f"Hatch starter draft specs for top {batch_limit} now?",
+                default=False,
+            )
+            if hatch_now:
+                hatch_report = hatch_candidates(
+                    config,
+                    resolved_cwd,
+                    bf_report.candidates[:batch_limit],
+                    dry_run=dry_run,
+                )
+                hatched_specs_count = hatch_report.created_count
+                actions.append(
+                    WizardAction(
+                        step=6,
+                        action="hatch_brownfield",
+                        detail=(
+                            f"Would hatch {len(hatch_report.results)} starter draft spec(s)"
+                            if dry_run
+                            else f"Hatched {hatched_specs_count} starter draft spec(s)"
+                        ),
+                        applied=not dry_run,
+                    )
+                )
+
     # ── Step 7: Summary & Local Health Check ─────────────────────────────────
     _emit("\n[7/7] Summary & Local Health Check")
     doctor_passed: bool | None = None
@@ -891,6 +931,10 @@ def run_setup_wizard(
     _emit("  1. spechatch status                  # Check repo health & active specs")
     _emit('  2. spechatch new spec "First Feature" # Create your first specification')
     _emit("  3. spechatch verify --staged         # Catch drift before committing")
+    if brownfield_candidates_found > 0 and hatched_specs_count == 0:
+        _emit(
+            f"  4. spechatch hatch --dry-run         # Preview {brownfield_candidates_found} brownfield starter-spec candidate(s) (or -i to hatch)"
+        )
 
     return WizardResult(
         project=config.project,
@@ -901,4 +945,6 @@ def run_setup_wizard(
         doctor_passed=doctor_passed,
         doctor_errors=doctor_errors,
         doctor_warnings=doctor_warnings,
+        brownfield_candidates_found=brownfield_candidates_found,
+        hatched_specs_count=hatched_specs_count,
     )
