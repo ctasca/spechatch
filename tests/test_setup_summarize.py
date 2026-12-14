@@ -90,7 +90,22 @@ def test_setup_summarize_never_leaks_secrets_or_db_credentials(
             "token=leak",
         ):
             assert forbidden not in out, f"Secret '{forbidden}' leaked in {fmt} output!"
-        assert "https://incubator.example.com:8443" in out
+
+        if fmt == "text":
+            inc_lines = [line for line in out.splitlines() if line.startswith("Incubator:")]
+            assert inc_lines == [
+                "Incubator:     configured (host=https://incubator.example.com:8443, "
+                "auto_sync=True, api_key=set, database_url=set)"
+            ]
+        elif fmt == "markdown":
+            inc_rows = [line for line in out.splitlines() if line.startswith("| **Incubator** |")]
+            assert inc_rows == [
+                "| **Incubator** | configured (`https://incubator.example.com:8443`, "
+                "auto_sync=`true`, api_key=`set`, db=`set`) |"
+            ]
+        else:
+            parsed = json.loads(out)
+            assert parsed["incubator_url_host"] == "https://incubator.example.com:8443"
 
     assert run_cli(["setup", "summarize", "--format", "json"], cwd=repo, global_env=global_env) == 0
     payload = json.loads(capsys.readouterr().out)
