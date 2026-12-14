@@ -90,6 +90,7 @@ _PLACEHOLDER_SECRETS = {
     "your_password",
     "xxx",
     "xxxx",
+    "****",
 }
 
 _SECRET_PATTERNS: tuple[tuple[str, Severity, re.Pattern[str], str, str], ...] = (
@@ -147,6 +148,11 @@ _DB_URL_RE = re.compile(
     re.IGNORECASE,
 )
 
+_CREDENTIALED_HTTP_URL_RE = re.compile(
+    r"\b(?P<scheme>https?)://(?P<user>[^:\s/@\"'`<>]+):(?P<pw>[^@\s/\"'`<>]+)@(?P<host>[^:\s/\"'`<>]+)",
+    re.IGNORECASE,
+)
+
 _PIPE_TO_SHELL_RE = re.compile(
     r"\b(?:curl|wget)\b[^\n|]*\|\s*(?:sudo\s+)?(?:ba|z|da)?sh\b",
     re.IGNORECASE,
@@ -183,6 +189,34 @@ class SecurityFinding(BaseModel):
     file: str
     line: int | None = None
     remediation: str
+    redacted_preview: str | None = None
+
+
+def mask_secret_value(raw: str) -> str:
+    """Return a safe masked preview (`prefix****suffix`, or `****` for values shorter than 10 chars)."""
+    cleaned = raw.strip()
+    if len(cleaned) < 10:
+        return "****"
+    return f"{cleaned[:4]}****{cleaned[-4:]}"
+
+
+def _mask_uri_password(match: re.Match[str]) -> str:
+    full = match.group(0)
+    pw_start = match.start("pw") - match.start(0)
+    pw_end = match.end("pw") - match.start(0)
+    return f"{full[:pw_start]}{mask_secret_value(match.group('pw'))}{full[pw_end:]}"
+
+
+def redact_secrets_in_text(text: str) -> str:
+    """Mask any known secret tokens or credentialed URI passwords occurring in `text`."""
+    if not text:
+        return text
+    redacted = text
+    for _code, _severity, pattern, _message, _remediation in _SECRET_PATTERNS:
+        redacted = pattern.sub(lambda m: mask_secret_value(m.group(0)), redacted)
+    redacted = _DB_URL_RE.sub(_mask_uri_password, redacted)
+    redacted = _CREDENTIALED_HTTP_URL_RE.sub(_mask_uri_password, redacted)
+    return redacted
 
 
 class SecurityAuditReport(BaseModel):
@@ -264,7 +298,7 @@ def _scan_secrets(cwd: Path, files: list[Path]) -> list[SecurityFinding]:
             if _IGNORE_MARKER in line:
                 continue
             for code, severity, pattern, message, remediation in _SECRET_PATTERNS:
-                if pattern.search(line):
+                for secret_match in pattern.finditer(line):
                     findings.append(
                         SecurityFinding(
                             code=code,
@@ -274,6 +308,7 @@ def _scan_secrets(cwd: Path, files: list[Path]) -> list[SecurityFinding]:
                             file=rel,
                             line=lineno,
                             remediation=remediation,
+                            redacted_preview=mask_secret_value(secret_match.group(0)),
                         )
                     )
             for db_match in _DB_URL_RE.finditer(line):
@@ -297,6 +332,7 @@ def _scan_secrets(cwd: Path, files: list[Path]) -> list[SecurityFinding]:
                         file=rel,
                         line=lineno,
                         remediation="Move the database URL into a gitignored `.env` or secret store.",
+                        redacted_preview=_mask_uri_password(db_match),
                     )
                 )
     return findings
@@ -459,12 +495,13 @@ def _scan_workspace(
                 url = m.group(1)
                 host = url.split("://", 1)[1].split("/", 1)[0].split(":", 1)[0]
                 if not _is_localhost(host):
+                    safe_url = redact_secrets_in_text(url)
                     findings.append(
                         SecurityFinding(
                             code="insecure_incubator_url",
                             category="workspace",
                             severity="high",
-                            message=f"Non-TLS remote Incubator URL (`{url}`) configured in `.env`.",
+                            message=f"Non-TLS remote Incubator URL (`{safe_url}`) configured in `.env`.",
                             file=".env",
                             line=lineno,
                             remediation="Use `https://` for all non-localhost Incubator endpoints.",
@@ -517,7 +554,8 @@ def _scan_workspace(
         for lineno, line in enumerate(cfg_text.splitlines(), start=1):
             if _IGNORE_MARKER in line or line.lstrip().startswith("#"):
                 continue
-            if _PLAINTEXT_CONFIG_SECRET_RE.match(line):
+            m_secret = _PLAINTEXT_CONFIG_SECRET_RE.match(line)
+            if m_secret:
                 findings.append(
                     SecurityFinding(
                         code="plaintext_config_secret",
@@ -527,6 +565,7 @@ def _scan_workspace(
                         file="spechatch.project.yml",
                         line=lineno,
                         remediation="Store secrets via `spechatch secret set` or `${ENV_VAR}` interpolation instead of literal values.",
+                        redacted_preview=mask_secret_value(m_secret.group(1)),
                     )
                 )
             m = _CONFIG_HTTP_URL_RE.match(line)
@@ -534,12 +573,13 @@ def _scan_workspace(
                 url = m.group(1)
                 host = url.split("://", 1)[1].split("/", 1)[0].split(":", 1)[0]
                 if not _is_localhost(host):
+                    safe_url = redact_secrets_in_text(url)
                     findings.append(
                         SecurityFinding(
                             code="insecure_incubator_url",
                             category="workspace",
                             severity="high",
-                            message=f"Non-TLS remote Incubator URL (`{url}`) in `spechatch.project.yml`.",
+                            message=f"Non-TLS remote Incubator URL (`{safe_url}`) in `spechatch.project.yml`.",
                             file="spechatch.project.yml",
                             line=lineno,
                             remediation="Use `https://` for all non-localhost Incubator endpoints.",

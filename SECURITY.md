@@ -49,6 +49,7 @@ When running `spechatch` in team or production environments, follow these built-
 5. **Built-in Layer 1 & Layer 2 security gates:**
    - Run `spechatch security audit` (Layer 1, pure Python, zero subprocesses) to detect hardcoded secrets, hidden Unicode / prompt-injection payloads in AI agent rules and skills, insecure workspace permissions, and unpinned GitHub Actions.
    - Configure `spechatch security scan` (Layer 2) to orchestrate external scanners (e.g. Bandit, Semgrep, TruffleHog, Trivy) with normalized severity thresholds and SARIF export.
+   - **Defense-in-depth secret redaction:** Both Layer 1 and Layer 2 apply deterministic redaction so raw matched secrets and embedded URI passwords are never echoed into CLI stdout, JSON, SARIF, or MCP tool responses — findings instead expose safe masked previews (`prefix****suffix`, or `****` for tokens shorter than 10 characters).
    - Keep `agents.compiler.security_gate: true` enabled when using the Universal Agent Compiler so rules and skills are scanned before compilation across IDE targets.
 6. **MCP Server least-privilege controls:**
    - Use `spechatch mcp --profile core` (or `SPECHATCH_MCP_PROFILE=core`) on smaller models or restricted environments to expose only the 5 essential lifecycle tools instead of the full 19-tool surface.

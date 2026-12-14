@@ -3,13 +3,13 @@ id: NTH-0002
 kind: nice-to-have
 title: Defense-in-depth secret redaction and masked previews in security audit and
   scan outputs
-status: draft
+status: done
 created: 2026-12-11 15:05
-updated: 2026-12-11 15:05
+updated: 2026-12-14 14:28
 tests:
   required: false
+promoted_to: 000087
 ---
-
 # NTH-0002 — Defense-in-depth secret redaction and masked previews in security audit and scan outputs
 
 ## 1. Desire
@@ -38,3 +38,5 @@ Promote to a full `spec` (`spechatch promote NTH-0002 --to spec`) when:
 - [ ] **AC-1:** **GIVEN** a file containing a matched secret token (e.g. `shk_...`, `sk-...`, `ghp_...`, or a database URI with embedded password), **WHEN** `spechatch security audit --json` or `spechatch_security_audit` runs, **THEN** the finding includes a masked `redacted_preview` (`prefix****suffix`) and the raw secret substring never appears anywhere in the serialized output.
 - [ ] **AC-2:** **GIVEN** a Layer 2 external scanner emits a finding whose `message` or snippet contains a raw secret matching known secret patterns, **WHEN** `spechatch security scan` or `spechatch_security_scan` normalizes the output (CLI, JSON, or SARIF), **THEN** the raw secret is masked (`prefix****suffix`) before leaving SpecHatch.
 - [ ] **AC-3:** **GIVEN** a short or malformed secret match (fewer than 10 characters), **WHEN** `mask_secret_value()` runs, **THEN** it returns `"****"` without revealing any characters of the token.
+
+> Promoted to `000087` ([specs/000087-defense-in-depth-secret-redaction-and-masked-previews-in-sec/specification.md](specs/000087-defense-in-depth-secret-redaction-and-masked-previews-in-sec/specification.md)) on 2026-12-14 14:28.

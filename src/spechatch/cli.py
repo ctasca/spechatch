@@ -4153,6 +4153,8 @@ def _cmd_security(
                 loc = f"{f.file}:{f.line}" if f.line is not None else f.file
                 print(f"  [{f.severity.upper()}] ({f.category}) {f.code} at {loc}")
                 print(f"    {f.message}")
+                if f.redacted_preview:
+                    print(f"    Preview: {f.redacted_preview}")
                 print(f"    Remediation: {f.remediation}")
         else:
             print("No security findings detected.")
@@ -4219,6 +4221,8 @@ def _cmd_security(
             loc = f"{f.file}:{f.line}" if f.line is not None else f.file
             print(f"  [{f.severity.upper()}] ({f.category}) {f.code} at {loc}")
             print(f"    {f.message}")
+            if f.redacted_preview:
+                print(f"    Preview: {f.redacted_preview}")
             print(f"    Remediation: {f.remediation}")
     else:
         print("No security findings detected.")
