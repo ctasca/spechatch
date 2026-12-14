@@ -3,7 +3,7 @@ id: 000090
 kind: spec
 title: Brownfield Draft Spec Scaffolding (spechatch hatch)
 status: done
-epic: E-0006
+epic_id: E-0006
 depends_on:
   - "000089"
 version: 0.82.0

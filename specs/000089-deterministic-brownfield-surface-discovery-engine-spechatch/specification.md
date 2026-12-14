@@ -3,7 +3,7 @@ id: 000089
 kind: spec
 title: Deterministic Brownfield Surface Discovery Engine (spechatch hatch)
 status: done
-epic: E-0006
+epic_id: E-0006
 version: 0.81.0
 created: 2026-12-14 15:48
 updated: 2026-12-14 15:49

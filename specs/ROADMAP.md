@@ -11,7 +11,7 @@
 | `E-0003` | [Universal Agent Rules and Skills Compiler](epics/E-0003-universal-agent-rules-and-skills-compiler/EPIC.md) | 4/4 done | `done` | `0.61.0` | 2026-12-06 12:53 |
 | `E-0004` | [First-Class Architectural Decision Registry, Counters, Roadmap Ledger, and Interactive CLI](epics/E-0004-first-class-architectural-decision-registry-counters-roadmap/EPIC.md) | 4/4 done | `done` | `0.71.0` | 2026-12-11 12:19 |
 | `E-0005` | [Guided Setup, Onboarding Summary, and Safe Self-Update (spechatch setup)](epics/E-0005-guided-setup-onboarding-summary-and-safe-self-update-spechat/EPIC.md) | 3/3 done | `done` | `0.76.0` | 2026-12-14 09:55 |
-| `E-0006` | [Brownfield Spec Bootstrapping (spechatch hatch)](epics/E-0006-brownfield-spec-bootstrapping-spechatch-extract/EPIC.md) | 0/0 done | `done` | `0.83.0` | 2026-12-14 16:20 |
+| `E-0006` | [Brownfield Spec Bootstrapping (spechatch hatch)](epics/E-0006-brownfield-spec-bootstrapping-spechatch-extract/EPIC.md) | 3/3 done | `done` | `0.83.0` | 2026-12-14 16:20 |
 
 ## Specs
 
@@ -105,9 +105,9 @@
 | `000086` | [Modernize bundled skills and rule packs across core and all locales](000086-modernize-bundled-skills-and-rule-packs-across-core-and-all/specification.md) | `done` | - | `0.78.0` | 5/5 | 2026-12-14 14:00 |
 | `000087` | [Defense-in-depth secret redaction and masked previews in security audit and scan outputs](000087-defense-in-depth-secret-redaction-and-masked-previews-in-sec/specification.md) | `done` | - | `0.79.0` | 5/5 | 2026-12-14 14:32 |
 | `000088` | [Batched Webhook Digest Mode for Multi-Spec Test Regressions and Recoveries](000088-batched-webhook-digest-mode-for-multi-spec-test-regressions/specification.md) | `done` | - | `0.80.0` | 5/5 | 2026-12-14 15:01 |
-| `000089` | [Deterministic Brownfield Surface Discovery Engine (spechatch hatch)](000089-deterministic-brownfield-surface-discovery-engine-spechatch/specification.md) | `done` | - | `0.81.0` | 4/4 | 2026-12-14 15:49 |
-| `000090` | [Brownfield Draft Spec Scaffolding (spechatch hatch)](000090-brownfield-draft-spec-scaffolding-spechatch-hatch/specification.md) | `done` | - | `0.82.0` | 4/4 | 2026-12-14 16:05 |
-| `000091` | [Brownfield Onboarding Integration for Setup Wizard, Summarize, and Docs](000091-brownfield-onboarding-integration-for-setup-wizard-summarize/specification.md) | `done` | - | `0.83.0` | 5/5 | 2026-12-14 16:16 |
+| `000089` | [Deterministic Brownfield Surface Discovery Engine (spechatch hatch)](000089-deterministic-brownfield-surface-discovery-engine-spechatch/specification.md) | `done` | `E-0006` | `0.81.0` | 4/4 | 2026-12-14 15:49 |
+| `000090` | [Brownfield Draft Spec Scaffolding (spechatch hatch)](000090-brownfield-draft-spec-scaffolding-spechatch-hatch/specification.md) | `done` | `E-0006` | `0.82.0` | 4/4 | 2026-12-14 16:05 |
+| `000091` | [Brownfield Onboarding Integration for Setup Wizard, Summarize, and Docs](000091-brownfield-onboarding-integration-for-setup-wizard-summarize/specification.md) | `done` | `E-0006` | `0.83.0` | 5/5 | 2026-12-14 16:16 |
 
 ## Bugfixes
 
