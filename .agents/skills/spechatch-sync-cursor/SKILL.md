@@ -1,6 +1,6 @@
 ---
 name: spechatch-sync-cursor
-description: "Use when creating, modifying, updating, or deleting rule files in .agents/rules to synchronize them into .cursor/rules/*.mdc (via spechatch rules sync or direct mirroring)."
+description: "Use when creating, modifying, updating, or deleting rule files in .agents/rules to synchronize them into .cursor/rules/*.mdc (via spechatch rules sync, spechatch agents compile, or direct mirroring)."
 ---
 <!-- managed-by: spechatch -->
 
@@ -12,7 +12,7 @@ Keep Antigravity rules (`.agents/rules/*.md`) and Cursor rules (`.cursor/rules/*
 Run the deterministic `spechatch` CLI sync command after creating, updating, or deleting any rule in `.agents/rules/`:
 
 ```bash
-uv run spechatch rules sync
+spechatch rules sync
 ```
 
 This mirrors every `.agents/rules/<name>.md` file (including project-owned custom rules) to `.cursor/rules/<name>.mdc` with identical frontmatter and content, and prunes `.cursor/rules/*.mdc` mirrors for deleted rules.
