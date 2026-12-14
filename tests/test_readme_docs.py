@@ -267,3 +267,32 @@ def test_architectural_decisions_clip_assets_and_guide_link() -> None:
         "spechatch status",
     ):
         assert snippet in tape, f"Expected snippet missing from clip7 tape: {snippet}"
+
+
+def test_setup_wizard_clip_assets_and_guide_link() -> None:
+    guide_path = REPO_ROOT / "docs/getting-started.md"
+    assert guide_path.is_file(), "docs/getting-started.md must exist"
+    guide = guide_path.read_text(encoding="utf-8")
+
+    gif_link = "../media/clips/setup-wizard/clip8-setup-wizard.gif"
+    assert gif_link in guide, f"Missing clip8 GIF link in docs/getting-started.md: {gif_link}"
+
+    clip_dir = REPO_ROOT / "media/clips/setup-wizard"
+    for filename in (
+        "clip8-setup-wizard.tape",
+        "clip8-setup-wizard.gif",
+        "clip8-setup-wizard.mp4",
+    ):
+        asset = clip_dir / filename
+        assert asset.is_file(), f"Missing setup wizard clip asset: {asset}"
+        assert asset.stat().st_size > 0, f"Empty setup wizard clip asset: {asset}"
+
+    tape = (clip_dir / "clip8-setup-wizard.tape").read_text(encoding="utf-8")
+    for snippet in (
+        'Output "media/clips/setup-wizard/clip8-setup-wizard.gif"',
+        'Output "media/clips/setup-wizard/clip8-setup-wizard.mp4"',
+        "spechatch setup",
+        "spechatch setup summarize",
+        "spechatch status",
+    ):
+        assert snippet in tape, f"Expected snippet missing from clip8 tape: {snippet}"
