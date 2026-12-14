@@ -118,6 +118,7 @@
 | `BUG-0011` | [Catch Incubator HTTP read timeouts and add configurable SPECHATCH_TIMEOUT and --timeout CLI override](bugfixes/BUG-0011-catch-incubator-http-read-timeouts-and-add-configurable-spec.md) | `done` | `0.72.2` | 2026-12-11 16:58 |
 | `BUG-0012` | [Make ping_database strictly read-only for SQLite without WAL mutation or file creation](bugfixes/BUG-0012-make-ping-database-strictly-read-only-for-sqlite-without-wal.md) | `done` | `0.72.3` | 2026-12-11 17:49 |
 | `BUG-0013` | [Escape Markdown pipes, brackets, and newlines in ROADMAP.md table link titles](bugfixes/BUG-0013-escape-markdown-pipes-brackets-and-newlines-in-roadmap-md-ta.md) | `done` | `0.72.4` | 2026-12-13 08:39 |
+| `BUG-0014` | [Fix Windows path separator assertion in test_setup_self_update.py](bugfixes/BUG-0014-fix-windows-path-separator-assertion-in-test-setup-self-upda.md) | `done` | `0.77.1` | 2026-12-14 10:32 |
 
 ## Hotfixes
 

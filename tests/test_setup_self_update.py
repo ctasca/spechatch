@@ -26,12 +26,13 @@ def test_detect_install_method_variants() -> None:
     assert method == "pipx"
     assert cmd == ["pipx", "upgrade", "spechatch"]
 
+    pip_exe = Path("/opt/venv/bin/python")
     method, cmd = su.detect_install_method(
-        executable=Path("/opt/venv/bin/python"),
+        executable=pip_exe,
         _use_metadata=False,
     )
     assert method == "pip"
-    assert cmd == ["/opt/venv/bin/python", "-m", "pip", "install", "--upgrade", "spechatch"]
+    assert cmd == [str(pip_exe), "-m", "pip", "install", "--upgrade", "spechatch"]
 
     method, cmd = su.detect_install_method(
         executable=Path("/Users/dev/spechatch/.venv/bin/python"),
