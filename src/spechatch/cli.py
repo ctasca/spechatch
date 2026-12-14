@@ -3071,6 +3071,7 @@ LOCAL_COMMANDS: frozenset[str] = frozenset(
         "rules",
         "secret",
         "security",
+        "setup",
         "skills",
         "status",
         "step",
@@ -4222,6 +4223,59 @@ def _cmd_security(
     else:
         print("No security findings detected.")
     return 0 if scan_report.passed else 1
+
+
+def _cmd_setup(
+    args: argparse.Namespace,
+    cwd: Path,
+    *,
+    global_env: Path | None = None,
+) -> int:
+    from spechatch.wizard import (
+        DefaultsPrompter,
+        StdlibAnsiPrompter,
+        WizardPrompter,
+        run_setup_wizard,
+    )
+
+    sub = getattr(args, "setup_command", None) or "wizard"
+    if sub != "wizard":
+        print(f"Error: unknown setup subcommand '{sub}'. Available: wizard.", file=sys.stderr)
+        return 1
+
+    use_yes = bool(getattr(args, "yes", False))
+    dry_run = bool(getattr(args, "dry_run", False))
+    lang = getattr(args, "lang", None)
+
+    if use_yes:
+        prompter: WizardPrompter = DefaultsPrompter()
+    else:
+        if not bool(getattr(sys.stdin, "isatty", lambda: False)()):
+            print(
+                "Error: 'spechatch setup wizard' requires an interactive terminal "
+                "(pass --yes for non-interactive defaults).",
+                file=sys.stderr,
+            )
+            return 1
+        prompter = StdlibAnsiPrompter()
+
+    try:
+        run_setup_wizard(
+            cwd,
+            prompter=prompter,
+            dry_run=dry_run,
+            yes=use_yes,
+            lang=lang,
+            global_env=global_env,
+        )
+    except (KeyboardInterrupt, EOFError):
+        print("\nSetup cancelled.", file=sys.stderr)
+        return 130
+    except (ConfigError, LocaleError, SecretError, OSError, ValueError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    return 0
 
 
 def _cmd_ci(
@@ -6631,6 +6685,44 @@ def build_parser() -> argparse.ArgumentParser:
         help="Write JSON or SARIF output to PATH instead of stdout.",
     )
 
+    setup_parser = subparsers.add_parser(
+        "setup",
+        help="Guided 0-to-hero setup wizard for onboarding a repository to SpecHatch.",
+    )
+    setup_parser.add_argument(
+        "-y",
+        "--yes",
+        "--defaults",
+        dest="yes",
+        action="store_true",
+        help="Run non-interactively using detected repository defaults.",
+    )
+    setup_parser.add_argument(
+        "--dry-run",
+        dest="dry_run",
+        action="store_true",
+        help="Preview planned setup actions without creating or modifying any files.",
+    )
+    setup_sub = setup_parser.add_subparsers(dest="setup_command")
+    setup_wizard = setup_sub.add_parser(
+        "wizard",
+        help="Run the interactive 7-step setup wizard (default when running 'spechatch setup').",
+    )
+    setup_wizard.add_argument(
+        "-y",
+        "--yes",
+        "--defaults",
+        dest="yes",
+        action="store_true",
+        help="Run non-interactively using detected repository defaults.",
+    )
+    setup_wizard.add_argument(
+        "--dry-run",
+        dest="dry_run",
+        action="store_true",
+        help="Preview planned setup actions without creating or modifying any files.",
+    )
+
     _attach_command_descriptions(parser)
     _sort_subparsers_alphabetically(parser)
     return parser
@@ -6765,6 +6857,8 @@ def _dispatch_cli(
         return _cmd_secret(args, work_dir, global_env=global_env)
     if args.command == "security":
         return _cmd_security(args, work_dir, global_env=global_env)
+    if args.command == "setup":
+        return _cmd_setup(args, work_dir, global_env=global_env)
     if args.command == "webhook":
         return _cmd_webhook(args, work_dir, global_env=global_env)
 

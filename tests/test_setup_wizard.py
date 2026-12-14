@@ -1,0 +1,315 @@
+from __future__ import annotations
+
+import io
+import subprocess
+from collections.abc import Sequence
+from pathlib import Path
+
+import pytest
+
+from spechatch.cli import run_cli
+from spechatch.wizard import (
+    StdlibAnsiPrompter,
+    render_mcp_snippet,
+    run_setup_wizard,
+)
+
+
+def _init_sample_git_repo(tmp_path: Path) -> Path:
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nname = "demo-service"\nversion = "0.1.0"\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "Makefile").write_text("test:\n\tpytest\n", encoding="utf-8")
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    return tmp_path
+
+
+class _ScriptedPrompter:
+    """Deterministic test implementation of WizardPrompter."""
+
+    def __init__(
+        self,
+        *,
+        texts: list[str] | None = None,
+        secrets: list[str] | None = None,
+        confirms: list[bool] | None = None,
+        selects: list[str] | None = None,
+        multi_selects: list[list[str]] | None = None,
+    ) -> None:
+        self._texts = list(texts or [])
+        self._secrets = list(secrets or [])
+        self._confirms = list(confirms or [])
+        self._selects = list(selects or [])
+        self._multi_selects = list(multi_selects or [])
+
+    def text(self, prompt: str, *, default: str = "") -> str:
+        return self._texts.pop(0) if self._texts else default
+
+    def secret(self, prompt: str, *, default: str = "") -> str:
+        return self._secrets.pop(0) if self._secrets else default
+
+    def confirm(self, prompt: str, *, default: bool = False) -> bool:
+        return self._confirms.pop(0) if self._confirms else default
+
+    def select(
+        self,
+        prompt: str,
+        options: Sequence[tuple[str, str]],
+        *,
+        default: str | None = None,
+    ) -> str:
+        if self._selects:
+            return self._selects.pop(0)
+        return default if default is not None else options[0][0]
+
+    def multi_select(
+        self,
+        prompt: str,
+        options: Sequence[tuple[str, str]],
+        *,
+        defaults: Sequence[str] = (),
+    ) -> list[str]:
+        if self._multi_selects:
+            return self._multi_selects.pop(0)
+        return list(defaults)
+
+
+def test_setup_wizard_yes_scaffolds_repo_and_passes_doctor(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = _init_sample_git_repo(tmp_path)
+    global_env = tmp_path / "global.env"
+
+    rc = run_cli(["setup", "--yes"], cwd=repo, global_env=global_env)
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "SpecHatch Setup Wizard" in out
+    assert '"spechatch"' in out
+    assert "Doctor (local): PASSED" in out
+
+    assert (repo / "spechatch.project.yml").is_file()
+    assert (repo / "specs" / "constitution.md").is_file()
+    assert (repo / ".agents" / "skills" / "spechatch-context" / "SKILL.md").is_file()
+    assert (repo / ".git" / "hooks" / "pre-commit").is_file()
+
+
+def test_setup_wizard_dry_run_writes_zero_files(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = _init_sample_git_repo(tmp_path)
+    before = sorted(
+        p.relative_to(repo).as_posix() for p in repo.rglob("*") if ".git" not in p.parts
+    )
+
+    rc = run_cli(["setup", "wizard", "--dry-run", "--yes"], cwd=repo)
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "[DRY RUN]" in out
+    assert "no files were created or modified" in out
+
+    after = sorted(p.relative_to(repo).as_posix() for p in repo.rglob("*") if ".git" not in p.parts)
+    assert after == before
+    assert not (repo / "spechatch.project.yml").exists()
+    assert not (repo / "specs").exists()
+    assert not (repo / ".git" / "hooks" / "pre-commit").exists()
+
+
+def test_setup_wizard_incubator_secrets_stored_and_redacted(tmp_path: Path) -> None:
+    repo = _init_sample_git_repo(tmp_path)
+    db_secret = "postgresql://user:super-secret-pass@db.example.com/spechatch"
+    api_secret = "shk_test_secret_token_1234567890"
+    prompter = _ScriptedPrompter(
+        texts=["demo-service", "https://incubator.example.com"],
+        secrets=[db_secret, api_secret],
+        confirms=[
+            True,  # generate constitution
+            False,  # enable compiler
+            False,  # install git hooks
+            True,  # configure incubator
+            True,  # enable auto_sync
+        ],
+        selects=["en-US", "strict", "core"],
+        multi_selects=[["antigravity", "cursor"], []],
+    )
+    buf = io.StringIO()
+
+    result = run_setup_wizard(
+        repo,
+        prompter=prompter,
+        dry_run=False,
+        yes=False,
+        global_env=tmp_path / "global.env",
+        output=buf,
+    )
+    rendered = buf.getvalue()
+    assert "--profile" in result.mcp_snippet
+    assert "core" in result.mcp_snippet
+
+    # Secrets must never appear in stdout summary or spechatch.project.yml
+    assert db_secret not in rendered
+    assert api_secret not in rendered
+    assert "(set, hidden)" in rendered
+
+    cfg_text = (repo / "spechatch.project.yml").read_text(encoding="utf-8")
+    assert db_secret not in cfg_text
+    assert api_secret not in cfg_text
+
+    # Secrets must be persisted in .spechatch/.env
+    env_file = repo / ".spechatch" / ".env"
+    assert env_file.is_file()
+    env_text = env_file.read_text(encoding="utf-8")
+    assert "SPECHATCH_URL=https://incubator.example.com" in env_text
+    assert db_secret in env_text
+    assert api_secret in env_text
+    assert "SPECHATCH_INCUBATOR_AUTO_SYNC=true" in env_text
+
+
+def test_setup_wizard_non_tty_fails_fast(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = _init_sample_git_repo(tmp_path)
+    fake_stdin = io.StringIO("")
+    monkeypatch.setattr("sys.stdin", fake_stdin)
+
+    rc = run_cli(["setup", "wizard"], cwd=repo)
+    assert rc == 1
+    err = capsys.readouterr().err
+    assert "requires an interactive terminal" in err
+    assert "--yes" in err
+
+
+def test_setup_wizard_idempotent_rerun(tmp_path: Path) -> None:
+    repo = _init_sample_git_repo(tmp_path)
+    global_env = tmp_path / "global.env"
+
+    assert run_cli(["setup", "wizard", "--yes"], cwd=repo, global_env=global_env) == 0
+    first_cfg = (repo / "spechatch.project.yml").read_text(encoding="utf-8")
+    first_const = (repo / "specs" / "constitution.md").read_text(encoding="utf-8")
+
+    # Re-run must preserve existing config & constitution without error
+    assert run_cli(["setup", "wizard", "--yes"], cwd=repo, global_env=global_env) == 0
+    assert (repo / "spechatch.project.yml").read_text(encoding="utf-8") == first_cfg
+    assert (repo / "specs" / "constitution.md").read_text(encoding="utf-8") == first_const
+
+
+def test_setup_wizard_compiler_and_brownfield_import(tmp_path: Path) -> None:
+    repo = _init_sample_git_repo(tmp_path)
+    (repo / "CLAUDE.md").write_text("# Team Rules\nAlways write typed Python.\n", encoding="utf-8")
+
+    prompter = _ScriptedPrompter(
+        texts=["demo-service"],
+        confirms=[
+            True,  # generate constitution
+            True,  # enable compiler
+            False,  # gitignore_targets
+            True,  # import brownfield IDE files
+            False,  # install git hooks
+            False,  # configure incubator
+        ],
+        selects=["en-US", "strict", "full"],
+        multi_selects=[["cursor", "claude"], []],
+    )
+    buf = io.StringIO()
+    result = run_setup_wizard(
+        repo,
+        prompter=prompter,
+        dry_run=False,
+        yes=False,
+        global_env=tmp_path / "global.env",
+        output=buf,
+    )
+    assert any(a.action == "import_brownfield" and a.applied for a in result.actions)
+    assert (repo / ".spechatch" / "agents" / "rules").is_dir()
+
+
+def test_setup_wizard_incubator_superuser_bootstrap_idempotent(tmp_path: Path) -> None:
+    pytest.importorskip("sqlmodel")
+    pytest.importorskip("argon2")
+
+    repo = _init_sample_git_repo(tmp_path)
+    sqlite_url = f"sqlite:///{(tmp_path / 'wizard_inc.db').as_posix()}"
+
+    # First run creates superuser and saves generated shk_* API_KEY
+    first_prompter = _ScriptedPrompter(
+        texts=["demo-service", "http://127.0.0.1:8787", "admin"],
+        secrets=[sqlite_url, "", "SuperSecretPass123!", "SuperSecretPass123!"],
+        confirms=[
+            True,  # generate constitution
+            False,  # enable compiler
+            False,  # install git hooks
+            True,  # configure incubator
+            False,  # auto_sync
+            True,  # create superuser
+        ],
+        selects=["en-US", "strict", "full"],
+        multi_selects=[["antigravity"], []],
+    )
+    first = run_setup_wizard(
+        repo,
+        prompter=first_prompter,
+        dry_run=False,
+        yes=False,
+        global_env=tmp_path / "global.env",
+        output=io.StringIO(),
+    )
+    assert any(a.action == "admin_init" and a.applied for a in first.actions)
+    env_text = (repo / ".spechatch" / ".env").read_text(encoding="utf-8")
+    assert "SPECHATCH_API_KEY=shk_" in env_text
+
+    # Second run against the same DB skips superuser creation idempotently
+    second_prompter = _ScriptedPrompter(
+        texts=["http://127.0.0.1:8787", "admin"],
+        secrets=[sqlite_url, "", "SuperSecretPass123!", "SuperSecretPass123!"],
+        confirms=[
+            True,  # keep existing config
+            False,  # overwrite constitution
+            False,  # enable compiler
+            False,  # install git hooks
+            True,  # configure incubator
+            False,  # auto_sync
+            True,  # create superuser -> exists, skipped cleanly
+        ],
+        selects=["full"],
+        multi_selects=[["antigravity"], []],
+    )
+    second = run_setup_wizard(
+        repo,
+        prompter=second_prompter,
+        dry_run=False,
+        yes=False,
+        global_env=tmp_path / "global.env",
+        output=io.StringIO(),
+    )
+    assert any(a.action == "admin_init" and not a.applied for a in second.actions)
+
+
+def test_stdlib_prompter_select_multiselect_and_validation() -> None:
+    scripted = "\n".join(
+        [
+            "",  # text default
+            "maybe",  # invalid confirm -> retry
+            "y",  # valid confirm
+            "99",  # invalid select -> retry
+            "2",  # valid select
+            "bad",  # invalid multi_select -> retry
+            "1,3",  # valid multi_select
+            "all",  # multi_select all
+            "none",  # multi_select none
+        ]
+    )
+    out = io.StringIO()
+    p = StdlibAnsiPrompter(
+        input_stream=io.StringIO(scripted + "\n"), output_stream=out, use_color=False
+    )
+
+    assert p.text("Name", default="acme") == "acme"
+    assert p.confirm("Proceed?", default=False) is True
+    assert p.select("Mode", [("a", "Alpha"), ("b", "Beta")], default="a") == "b"
+    opts = [("one", "One"), ("two", "Two"), ("three", "Three")]
+    assert p.multi_select("Pick", opts, defaults=["two"]) == ["one", "three"]
+    assert p.multi_select("Pick all", opts) == ["one", "two", "three"]
+    assert p.multi_select("Pick none", opts, defaults=["one"]) == []
+
+    assert '"command": "spechatch"' in render_mcp_snippet("full")
+    assert '"core"' in render_mcp_snippet("core")

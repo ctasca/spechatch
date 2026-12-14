@@ -16,7 +16,7 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-0.73.1-6366f1)
+![Version](https://img.shields.io/badge/version-0.74.0-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
@@ -47,8 +47,7 @@ AI coding agents (**Cursor, Claude Code, Codex, Copilot, Antigravity**) love jum
 
 ```bash
 uv tool install "spechatch[mcp]"              # or: pip install "spechatch[mcp]"
-spechatch init --scan                         # Detect stack & test runners -> spechatch.project.yml
-spechatch constitute --scan                   # Generate specs/constitution.md guardrails
+spechatch setup                               # Interactive 0-to-hero setup wizard (or --yes for defaults)
 spechatch new spec "Add OAuth Login"          # Allocate 000001 + specification.md / plan.md / tasks.md
 spechatch clarify 000001                      # Fail fast on [NEEDS CLARIFICATION] / TBD markers
 spechatch verify --staged                     # Catch spec-to-code drift before committing

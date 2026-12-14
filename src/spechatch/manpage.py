@@ -1279,6 +1279,44 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
         ),
         see_also=("secret", "verify", "doctor", "ci"),
     ),
+    "setup": CommandDoc(
+        description=(
+            "Guided 0-to-hero repository onboarding and setup command group. Running bare "
+            "`spechatch setup` or `spechatch setup wizard` orchestrates repository scanning, "
+            "`spechatch.project.yml`, `specs/constitution.md`, AI IDE target sync / Universal "
+            "Agent Compiler, optional skill/rule packs, managed Git pre-commit hooks, copy-paste "
+            "MCP config, optional Incubator URL/database secrets & superuser bootstrap, and a "
+            "final local `spechatch doctor` health summary."
+        ),
+        examples=(
+            (
+                "spechatch setup",
+                "Launch the interactive 7-step setup wizard in the current repository.",
+            ),
+            (
+                "spechatch setup wizard --yes",
+                "Run non-interactively using detected repository defaults.",
+            ),
+            (
+                "spechatch setup wizard --dry-run --yes",
+                "Preview all planned setup actions without creating or modifying files.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "Setup wizard completed cleanly (or dry-run preview succeeded)."),
+            ("1", "Non-interactive stdin without --yes, invalid locale, or setup error."),
+            ("130", "Interactive setup cancelled by user (Ctrl+C)."),
+        ),
+        files=(
+            (
+                "spechatch.project.yml",
+                "Created or updated from repository scan and wizard answers.",
+            ),
+            ("specs/constitution.md", "Generated from repository scan when selected."),
+            (".spechatch/.env", "Optional Incubator secrets stored with mode 0600."),
+        ),
+        see_also=("init", "constitute", "agents", "doctor"),
+    ),
 }
 
 
