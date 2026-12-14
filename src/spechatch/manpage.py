@@ -1301,6 +1301,10 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
                 "spechatch setup wizard --dry-run --yes",
                 "Preview all planned setup actions without creating or modifying files.",
             ),
+            (
+                "spechatch setup summarize --format markdown -o ONBOARDING.md",
+                "Export a secret-free Markdown onboarding summary of the repository setup.",
+            ),
         ),
         exit_codes=(
             ("0", "Setup wizard completed cleanly (or dry-run preview succeeded)."),

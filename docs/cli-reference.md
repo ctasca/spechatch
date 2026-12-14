@@ -2260,13 +2260,27 @@ spechatch serve --auth --host 0.0.0.0 --port 8787
 Guided 0-to-hero repository onboarding and setup command group. Running bare `spechatch setup` or `spechatch setup wizard` orchestrates repository scanning, `spechatch.project.yml`, `specs/constitution.md`, AI IDE target sync / Universal Agent Compiler, optional skill/rule packs, managed Git pre-commit hooks, copy-paste MCP config, optional Incubator URL/database secrets & superuser bootstrap, and a final local `spechatch doctor` health summary.
 
 ```bash
-spechatch setup [--defaults] [--dry-run] <wizard>
+spechatch setup [--defaults] [--dry-run] <summarize|wizard>
 ```
 
 | Argument / Option | Description |
 | :--- | :--- |
 | `-y`, `--yes`, `--defaults` | Run non-interactively using detected repository defaults. |
 | `--dry-run` | Preview planned setup actions without creating or modifying any files. |
+
+### `spechatch setup summarize`
+
+Print a read-only, secret-free onboarding summary of the repository's SpecHatch setup.
+
+```bash
+spechatch setup summarize [--format {text|markdown|json}] [--output PATH] [--profile {full|core}]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `--format` `text`/`markdown`/`json` | Output format (default: text). |
+| `-o`, `--output` `PATH` | Write the rendered summary to PATH instead of stdout. |
+| `--profile` `full`/`core` | MCP tool profile to show in the embedded config snippet (default: full). |
 
 ### `spechatch setup wizard`
 
@@ -2292,6 +2306,9 @@ spechatch setup wizard --yes
 
 # Preview all planned setup actions without creating or modifying files.
 spechatch setup wizard --dry-run --yes
+
+# Export a secret-free Markdown onboarding summary of the repository setup.
+spechatch setup summarize --format markdown -o ONBOARDING.md
 ```
 
 **Relevant Files:**
