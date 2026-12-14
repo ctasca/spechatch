@@ -269,3 +269,38 @@ def test_clean_code_design_patterns_and_architecture_design_across_locales(
         assert (ws / ".cursor" / "rules" / "spechatch-design-patterns.mdc").is_file()
         assert (ws / ".cursor" / "rules" / "spechatch-accessibility.mdc").is_file()
         assert (ws / ".cursor" / "rules" / "spechatch-domain-driven-design.mdc").is_file()
+
+
+def test_modernized_methodology_skills_across_all_locales() -> None:
+    from spechatch.i18n import SUPPORTED_LOCALES
+
+    cfg = default_project_config("demo")
+    expected_tokens: dict[str, tuple[str, ...]] = {
+        "spechatch-architecture-design": ("spechatch decisions add", "DEC-XXXX"),
+        "spechatch-security-review": (
+            "spechatch security audit",
+            "spechatch_security_audit",
+            "spechatch security scan",
+            "spechatch_security_scan",
+        ),
+        "spechatch-code-review": (
+            "spechatch_context(touched_files=...)",
+            "spechatch verify",
+            "spechatch inspect",
+            "spechatch new code-review",
+        ),
+        "spechatch-bug-triage": (
+            "spechatch new bugfix",
+            "spechatch new hotfix",
+            "tests.paths",
+            "spechatch test run",
+            "spechatch_test_run",
+        ),
+        "spechatch-semver": ('spechatch_version(action="bump")', "Cargo.toml"),
+    }
+
+    for locale in SUPPORTED_LOCALES:
+        for skill_name, tokens in expected_tokens.items():
+            rendered = render_skill(skill_name, cfg, locale=locale)
+            for token in tokens:
+                assert token in rendered, f"Missing '{token}' in {skill_name} ({locale})"

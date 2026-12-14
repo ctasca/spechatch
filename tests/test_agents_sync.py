@@ -298,3 +298,37 @@ def test_upgrade_safety_managed_vs_unmanaged_and_doctor_hint(tmp_path: Path) -> 
     forced_actions = {item.path.name: item.action for item in forced_report.items}
     assert forced_actions["spechatch-roadmap.md"] == "update"
     assert "spechatch roadmap sync" in custom_roadmap.read_text(encoding="utf-8")
+
+
+def test_modernized_sync_cursor_release_and_spec_first() -> None:
+    cfg = default_project_config("polyglot-app")
+
+    # AC-1: spechatch-sync-cursor without compiler enabled
+    sync_cursor = render_skill("spechatch-sync-cursor", cfg)
+    assert "spechatch rules sync" in sync_cursor
+    assert "uv run spechatch rules sync" not in sync_cursor
+    assert "Universal Agent Compiler Mode (Active)" not in sync_cursor
+    assert ".cursor/rules/<name>.mdc" in sync_cursor
+
+    # AC-2: spechatch-sync-cursor with Universal Agent Compiler enabled
+    cfg.agents.compiler.enabled = True
+    cfg.agents.compiler.source_dir = ".spechatch/agents"
+    sync_cursor_compiled = render_skill("spechatch-sync-cursor", cfg)
+    assert "Universal Agent Compiler Mode (Active)" in sync_cursor_compiled
+    assert "spechatch agents compile" in sync_cursor_compiled
+    assert ".spechatch/agents/rules/" in sync_cursor_compiled
+
+    # AC-3: release rule is language-agnostic and references spechatch_version MCP tool
+    release_rule = render_rule_pack("release", cfg)["spechatch-release.md"]
+    assert 'spechatch_version(action="bump")' in release_rule
+    assert "package.json" in release_rule
+    assert "Cargo.toml" in release_rule
+    assert "lockfiles" in release_rule
+
+    # AC-4: spechatch-spec-first normalizes specs/. -> specs/ and references decisions
+    cfg.paths.decisions_dir = "specs/decisions"
+    spec_first = render_rule_pack("spechatch-core", cfg)["spechatch-spec-first.md"]
+    assert "`spec` → `specs/`" in spec_first
+    assert "specs/." not in spec_first
+    assert "specs/decisions" in spec_first
+    assert "spechatch decisions list" in spec_first

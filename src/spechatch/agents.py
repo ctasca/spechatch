@@ -506,21 +506,32 @@ Run this quick orientation checklist at the start of any work session:
 
 
 def _render_skill_sync_cursor(config: ProjectConfig) -> str:
+    compiler_note = ""
+    if config.agents.compiler.enabled:
+        source_rules = f"{config.agents.compiler.source_dir.rstrip('/')}/rules/"
+        compiler_note = f"""
+## Universal Agent Compiler Mode (Active)
+This repository has `agents.compiler.enabled: true`. Edit source rules under `{source_rules}` (not `.agents/rules/` directly) and recompile all configured IDE targets (including `.cursor/rules/*.mdc`) with:
+
+```bash
+spechatch agents compile
+```
+"""
     return f"""---
 name: spechatch-sync-cursor
-description: "Use when creating, modifying, updating, or deleting rule files in .agents/rules to synchronize them into .cursor/rules/*.mdc (via spechatch rules sync or direct mirroring)."
+description: "Use when creating, modifying, updating, or deleting rule files in .agents/rules to synchronize them into .cursor/rules/*.mdc (via spechatch rules sync, spechatch agents compile, or direct mirroring)."
 ---
 {MANAGED_MARKER}
 
 # Sync Rules to Cursor (`{config.project}`)
 
 Keep Antigravity rules (`.agents/rules/*.md`) and Cursor rules (`.cursor/rules/*.mdc`) in lockstep.
-
+{compiler_note}
 ## Preferred Method
 Run the deterministic `spechatch` CLI sync command after creating, updating, or deleting any rule in `.agents/rules/`:
 
 ```bash
-uv run spechatch rules sync
+spechatch rules sync
 ```
 
 This mirrors every `.agents/rules/<name>.md` file (including project-owned custom rules) to `.cursor/rules/<name>.mdc` with identical frontmatter and content, and prunes `.cursor/rules/*.mdc` mirrors for deleted rules.
@@ -578,8 +589,15 @@ description: {description}
 
 
 def _render_rule_spec_first(config: ProjectConfig) -> str:
+    def _format_kind_path(subdir: str) -> str:
+        clean = subdir.strip().strip("/")
+        if not clean or clean == ".":
+            return f"{config.paths.specs_dir}/"
+        return f"{config.paths.specs_dir}/{clean}"
+
+    decisions_dir = config.resolved_decisions_dir()
     kinds_lines = "\n".join(
-        f"- `{kind}` → `{config.paths.specs_dir}/{subdir}` (artifacts: {', '.join(config.artifacts.get(kind, ['single']))})"
+        f"- `{kind}` → `{_format_kind_path(subdir)}` (artifacts: {', '.join(config.artifacts.get(kind, ['single']))})"
         for kind, subdir in config.paths.kinds.items()
     )
     return f"""---
@@ -590,7 +608,7 @@ trigger: always_on
 Author and revise specifications under `{config.paths.specs_dir}` before implementing code changes in `{config.project}`.
 
 ## Rules:
-- Always read `{config.paths.constitution_file}` before drafting a new spec or architectural plan.
+- Always read `{config.paths.constitution_file}` and review active Architectural Decisions (`{decisions_dir}` / `spechatch decisions list`) before drafting a new spec or architectural plan.
 - Place each spec in its configured folder under `{config.paths.specs_dir}`:
 {kinds_lines}
 - Resolve ambiguities, edge cases, and error handling before starting implementation.
@@ -684,8 +702,8 @@ trigger: always_on
 Keep the application SemVer version synchronized across manifests before committing releases in `{config.project}`.
 
 ## Rules:
-- Determine the SemVer bump (`patch`, `minor`, or `major`) and run `{bump_cmd}` before committing.
-- Stage all updated version manifests (`pyproject.toml`, `uv.lock`, `README.md`) together in the commit.
+- Determine the SemVer bump (`patch`, `minor`, or `major`) and prefer `spechatch_version(action="bump")` via MCP when available (or run `{bump_cmd}`) before committing.
+- Stage all updated version manifests (e.g., `pyproject.toml`, `package.json`, `Cargo.toml`, lockfiles, `README.md`) together in the commit.
 """
 
 
