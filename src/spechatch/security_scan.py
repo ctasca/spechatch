@@ -18,6 +18,7 @@ from spechatch.security_audit import (
     SecurityAuditReport,
     SecurityFinding,
     Severity,
+    redact_secrets_in_text,
     run_security_audit,
 )
 
@@ -52,6 +53,20 @@ class SecurityScanReport(BaseModel):
     scanners_run: list[ScannerRunResult] = Field(default_factory=list)
     summary_by_severity: dict[str, int] = Field(default_factory=dict)
     findings: list[SecurityFinding] = Field(default_factory=list)
+
+
+def _redact_finding(finding: SecurityFinding) -> SecurityFinding:
+    return finding.model_copy(
+        update={
+            "message": redact_secrets_in_text(finding.message),
+            "remediation": redact_secrets_in_text(finding.remediation),
+            "redacted_preview": (
+                redact_secrets_in_text(finding.redacted_preview)
+                if finding.redacted_preview is not None
+                else None
+            ),
+        }
+    )
 
 
 def _normalize_severity(raw: str | None, fallback: Severity) -> Severity:
@@ -364,7 +379,9 @@ def _execute_single_scanner(
                 exit_code=127,
                 status="missing",
                 findings_count=0,
-                error=proc.stderr.strip() or "Command not found (exit 127).",
+                error=redact_secrets_in_text(
+                    proc.stderr.strip() or "Command not found (exit 127)."
+                ),
             ),
             [],
         )
@@ -396,12 +413,13 @@ def _execute_single_scanner(
                     exit_code=proc.returncode,
                     status="error",
                     findings_count=0,
-                    error=f"Failed to parse {cfg.format} output: {exc}",
+                    error=redact_secrets_in_text(f"Failed to parse {cfg.format} output: {exc}"),
                 ),
                 [],
             )
 
-    status: ScannerStatus = "passed" if not findings and proc.returncode == 0 else "failed"
+    redacted_findings = [_redact_finding(f) for f in findings]
+    status: ScannerStatus = "passed" if not redacted_findings and proc.returncode == 0 else "failed"
     return (
         ScannerRunResult(
             name=name,
@@ -409,9 +427,9 @@ def _execute_single_scanner(
             format=cfg.format,
             exit_code=proc.returncode,
             status=status,
-            findings_count=len(findings),
+            findings_count=len(redacted_findings),
         ),
-        findings,
+        redacted_findings,
     )
 
 
@@ -496,11 +514,13 @@ def render_sarif(report: SecurityAuditReport | SecurityScanReport) -> dict[str, 
     results: list[dict[str, Any]] = []
 
     for finding in report.findings:
+        safe_message = redact_secrets_in_text(finding.message)
+        safe_remediation = redact_secrets_in_text(finding.remediation)
         if finding.code not in rules_by_id:
             rules_by_id[finding.code] = {
                 "id": finding.code,
-                "shortDescription": {"text": finding.message},
-                "help": {"text": finding.remediation},
+                "shortDescription": {"text": safe_message},
+                "help": {"text": safe_remediation},
                 "properties": {
                     "category": finding.category,
                     "severity": finding.severity,
@@ -509,17 +529,20 @@ def render_sarif(report: SecurityAuditReport | SecurityScanReport) -> dict[str, 
         phys: dict[str, Any] = {"artifactLocation": {"uri": finding.file}}
         if finding.line is not None and finding.line > 0:
             phys["region"] = {"startLine": finding.line}
+        result_props: dict[str, Any] = {
+            "category": finding.category,
+            "severity": finding.severity,
+            "remediation": safe_remediation,
+        }
+        if finding.redacted_preview is not None:
+            result_props["redacted_preview"] = redact_secrets_in_text(finding.redacted_preview)
         results.append(
             {
                 "ruleId": finding.code,
                 "level": _sarif_level(finding.severity),
-                "message": {"text": finding.message},
+                "message": {"text": safe_message},
                 "locations": [{"physicalLocation": phys}],
-                "properties": {
-                    "category": finding.category,
-                    "severity": finding.severity,
-                    "remediation": finding.remediation,
-                },
+                "properties": result_props,
             }
         )
 

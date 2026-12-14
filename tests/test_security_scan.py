@@ -191,3 +191,77 @@ def test_security_scan_missing_binary_and_unknown_scanner_and_mcp(
     mcp_res = toolset.security_scan(allow_missing=True)
     assert mcp_res["passed"] is True
     assert mcp_res["scanners_run"][0]["status"] == "missing"
+
+
+def test_security_scan_redacts_raw_secrets_across_cli_json_sarif_and_mcp(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    fake_shk = "shk_" + "LeakyScannerToken0123456789"
+    fake_llm = "sk-ant-" + "LeakyAnthropicKey9876543210"
+    fake_db_pw = "ScannerLeakedDbPass77"
+
+    (tmp_path / "leaky_sarif.py").write_text(
+        "import json, sys\n"
+        f'tok = "{fake_shk}"\n'
+        'print(json.dumps({"version": "2.1.0", "runs": [{"results": [{"ruleId": "TRUFFLE01", '
+        '"level": "error", "message": {"text": f"Found secret {tok} in config.py"}, '
+        '"locations": [{"physicalLocation": {"artifactLocation": {"uri": "config.py"}, '
+        '"region": {"startLine": 3}}}]}]}]}))\n'
+        "sys.exit(1)\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "leaky_exit.py").write_text(
+        "import sys\n"
+        f'print("Leaked {fake_llm} and postgres://ops:{fake_db_pw}@db.prod.example.com/app", file=sys.stderr)\n'
+        "sys.exit(2)\n",
+        encoding="utf-8",
+    )
+
+    _write_scanner_config(
+        tmp_path,
+        f"""security:
+  fail_on: high
+  scanners:
+    leaky-sarif:
+      command: '{_py_cmd("leaky_sarif.py")}'
+      format: sarif
+      severity: critical
+    leaky-exit:
+      command: '{_py_cmd("leaky_exit.py")}'
+      format: exit-code
+      severity: high
+""",
+    )
+    capsys.readouterr()
+
+    # 1. CLI text output
+    assert run_cli(["security", "scan"], cwd=tmp_path) == 1
+    text_out = capsys.readouterr().out
+    for secret in (fake_shk, fake_llm, fake_db_pw):
+        assert secret not in text_out
+    assert "shk_****6789" in text_out
+    assert "sk-a****3210" in text_out
+    assert "postgres://ops:Scan****ss77@db.prod.example.com" in text_out
+
+    # 2. CLI --json output
+    assert run_cli(["security", "scan", "--json"], cwd=tmp_path) == 1
+    json_raw = capsys.readouterr().out
+    for secret in (fake_shk, fake_llm, fake_db_pw):
+        assert secret not in json_raw
+    assert "shk_****6789" in json_raw
+
+    # 3. CLI --sarif output
+    assert run_cli(["security", "scan", "--sarif"], cwd=tmp_path) == 1
+    sarif_raw = capsys.readouterr().out
+    for secret in (fake_shk, fake_llm, fake_db_pw):
+        assert secret not in sarif_raw
+    assert "shk_****6789" in sarif_raw
+
+    # 4. MCP tool output
+    toolset = SpechatchMCPToolset(tmp_path)
+    mcp_res = toolset.security_scan()
+    mcp_raw = json.dumps(mcp_res)
+    for secret in (fake_shk, fake_llm, fake_db_pw):
+        assert secret not in mcp_raw
+    assert "shk_****6789" in mcp_raw

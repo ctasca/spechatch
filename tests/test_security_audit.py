@@ -170,3 +170,92 @@ def test_security_audit_dogfood_passes_on_spechatch_repo() -> None:
     toolset = SpechatchMCPToolset(REPO_ROOT)
     res = toolset.security_audit(fail_on="high")
     assert res["passed"] is True, f"Unexpected high/critical findings on repo: {res['findings']}"
+
+
+def test_mask_secret_value_and_redact_secrets_in_text() -> None:
+    from spechatch.security_audit import mask_secret_value, redact_secrets_in_text
+
+    # AC-3: short or empty tokens return "****" without revealing characters
+    assert mask_secret_value("") == "****"
+    assert mask_secret_value("   ") == "****"
+    assert mask_secret_value("short") == "****"
+    assert mask_secret_value("123456789") == "****"
+    # >= 10 chars reveals only 4-char prefix and 4-char suffix
+    assert mask_secret_value("1234567890") == "1234****7890"
+    assert mask_secret_value("  sk-ant-abcdef1234567890wxyz  ") == "sk-a****wxyz"
+
+    fake_shk = "shk_" + "AbCdEf0123456789GhIjKlMnOp"
+    fake_ghp = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"
+    fake_db = "postgresql://dbuser:RealProdPass99@db.prod.example.com:5432/app"
+    fake_short_db = "postgresql://dbuser:shortpw@db.prod.example.com:5432/app"
+    fake_http = "http://admin:HttpSecretPass123@incubator.prod.example.com:8000/api"
+
+    raw = f"keys={fake_shk} {fake_ghp} db={fake_db} short={fake_short_db} http={fake_http}"
+    redacted = redact_secrets_in_text(raw)
+    for secret in (fake_shk, fake_ghp, "RealProdPass99", "shortpw", "HttpSecretPass123"):
+        assert secret not in redacted
+    assert "shk_****MnOp" in redacted
+    assert "ghp_****Q7r8" in redacted
+    assert "postgresql://dbuser:Real****ss99@db.prod.example.com" in redacted
+    assert "postgresql://dbuser:****@db.prod.example.com" in redacted
+    assert "http://admin:Http****s123@incubator.prod.example.com" in redacted
+    assert redact_secrets_in_text("") == ""
+
+
+def test_security_audit_redacted_preview_and_zero_raw_leak_across_outputs(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _init_clean_workspace(tmp_path)
+    (tmp_path / "specs").mkdir(parents=True, exist_ok=True)
+    fake_shk = "shk_" + "ZyXwVu9876543210AbCdEfGhIj"
+    fake_llm = "sk-" + "1234567890abcdefghijklmnopqrstuvwxyz"
+    fake_db_pw = "UltraSecretDbPass88"
+    (tmp_path / "specs" / "leaks.md").write_text(
+        f"token={fake_shk}\n"
+        f"llm={fake_llm}\n"
+        f"db=postgresql://svc:{fake_db_pw}@db.prod.example.com:5432/prod\n",
+        encoding="utf-8",
+    )
+    capsys.readouterr()
+
+    # 1. CLI text output
+    assert run_cli(["security", "audit", "--category", "secrets"], cwd=tmp_path) == 1
+    text_out = capsys.readouterr().out
+    assert "Preview: shk_****GhIj" in text_out
+    assert "Preview: sk-1****wxyz" in text_out
+    assert "Preview: postgresql://svc:Ultr****ss88@db.prod.example.com" in text_out
+    for raw_secret in (fake_shk, fake_llm, fake_db_pw):
+        assert raw_secret not in text_out
+
+    # 2. CLI --json output
+    assert run_cli(["security", "audit", "--category", "secrets", "--json"], cwd=tmp_path) == 1
+    json_raw = capsys.readouterr().out
+    for raw_secret in (fake_shk, fake_llm, fake_db_pw):
+        assert raw_secret not in json_raw
+    payload = json.loads(json_raw)
+    previews = {f["code"]: f["redacted_preview"] for f in payload["findings"]}
+    assert previews["spechatch_api_key"] == "shk_****GhIj"
+    assert previews["llm_api_key"] == "sk-1****wxyz"
+    assert (
+        previews["database_url_credentials"] == "postgresql://svc:Ultr****ss88@db.prod.example.com"
+    )
+
+    # 3. CLI --sarif output
+    assert run_cli(["security", "audit", "--category", "secrets", "--sarif"], cwd=tmp_path) == 1
+    sarif_raw = capsys.readouterr().out
+    for raw_secret in (fake_shk, fake_llm, fake_db_pw):
+        assert raw_secret not in sarif_raw
+    sarif = json.loads(sarif_raw)
+    sarif_previews = {
+        r["ruleId"]: r["properties"].get("redacted_preview") for r in sarif["runs"][0]["results"]
+    }
+    assert sarif_previews["spechatch_api_key"] == "shk_****GhIj"
+
+    # 4. MCP tool output
+    toolset = SpechatchMCPToolset(tmp_path)
+    mcp_res = toolset.security_audit(category="secrets")
+    mcp_raw = json.dumps(mcp_res)
+    for raw_secret in (fake_shk, fake_llm, fake_db_pw):
+        assert raw_secret not in mcp_raw
+    assert any(f["redacted_preview"] == "shk_****GhIj" for f in mcp_res["findings"])
