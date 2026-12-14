@@ -1279,6 +1279,33 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
         ),
         see_also=("secret", "verify", "doctor", "ci"),
     ),
+    "hatch": CommandDoc(
+        description=(
+            "Deterministic, zero-LLM brownfield surface discovery for existing codebases. "
+            "Inspects Python (stdlib AST), TypeScript/JavaScript, Go, Rust, and PHP modules "
+            "for HTTP routes, CLI commands, data models, public symbols, and correlated test "
+            "files to produce ranked starter-spec candidates."
+        ),
+        examples=(
+            (
+                "spechatch hatch --dry-run",
+                "Preview ranked starter-spec candidates across the current repository.",
+            ),
+            (
+                "spechatch hatch src/payments --json",
+                "Inspect a single directory and emit machine-readable JSON discovery output.",
+            ),
+            (
+                "spechatch hatch --lang-filter php --limit 10",
+                "Discover top 10 PHP (Laravel/Symfony) route/controller candidates and PHPUnit tests.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "Discovery completed cleanly (including empty candidate sets)."),
+            ("1", "Invalid target path, unsupported language filter, or invalid --limit value."),
+        ),
+        see_also=("setup", "new", "clarify", "inspect"),
+    ),
     "setup": CommandDoc(
         description=(
             "Guided 0-to-hero repository onboarding and setup command group. Running bare "

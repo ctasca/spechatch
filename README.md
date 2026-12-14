@@ -16,13 +16,13 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-0.80.3-6366f1)
+![Version](https://img.shields.io/badge/version-0.81.0-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
 <br/>
-![Tests](https://img.shields.io/badge/tests-359%20passed-22c55e)
-[![SpecHatch Specs](https://img.shields.io/badge/spechatch%20specs-128%20verified-10b981?logoWidth=16&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjI2IDEyIDc2IDEwMCI%2BPGRlZnM%2BPGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCUiIHkxPSIwJSIgeDI9IjEwMCUiIHkyPSIxMDAlIj48c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjYTViNGZjIi8%2BPHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjNjM2NmYxIi8%2BPC9saW5lYXJHcmFkaWVudD48L2RlZnM%2BPHBhdGggZD0iTTM5IDQ2QzQyIDI1IDUzIDE2IDY0IDE2czIyIDkgMjUgMzBsLTEzLTYtMTIgOC0xMi04eiIgZmlsbD0idXJsKCNnKSIvPjxyZWN0IHg9IjQ0IiB5PSI0MiIgd2lkdGg9IjQwIiBoZWlnaHQ9IjMwIiByeD0iNiIgZmlsbD0iIzBmMTcyYSIgc3Ryb2tlPSIjMjJkM2VlIiBzdHJva2Utd2lkdGg9IjUiLz48cGF0aCBkPSJNNTEgNTZsNiA2IDEyLTEyIiBmaWxsPSJub25lIiBzdHJva2U9IiMyMmQzZWUiIHN0cm9rZS13aWR0aD0iNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8%2BPHBhdGggZD0iTTMzIDY0bDEzIDggMTAtOCA4IDggOC04IDEwIDggMTMtOGMxIDI2LTEzIDQ0LTMxIDQ0UzMyIDkwIDMzIDY0eiIgZmlsbD0idXJsKCNnKSIvPjwvc3ZnPg%3D%3D)](https://github.com/ctasca/spechatch/blob/main/specs/ROADMAP.md)
+![Tests](https://img.shields.io/badge/tests-363%20passed-22c55e)
+[![SpecHatch Specs](https://img.shields.io/badge/spechatch%20specs-129%20verified-10b981?logoWidth=16&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjI2IDEyIDc2IDEwMCI%2BPGRlZnM%2BPGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCUiIHkxPSIwJSIgeDI9IjEwMCUiIHkyPSIxMDAlIj48c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjYTViNGZjIi8%2BPHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjNjM2NmYxIi8%2BPC9saW5lYXJHcmFkaWVudD48L2RlZnM%2BPHBhdGggZD0iTTM5IDQ2QzQyIDI1IDUzIDE2IDY0IDE2czIyIDkgMjUgMzBsLTEzLTYtMTIgOC0xMi04eiIgZmlsbD0idXJsKCNnKSIvPjxyZWN0IHg9IjQ0IiB5PSI0MiIgd2lkdGg9IjQwIiBoZWlnaHQ9IjMwIiByeD0iNiIgZmlsbD0iIzBmMTcyYSIgc3Ryb2tlPSIjMjJkM2VlIiBzdHJva2Utd2lkdGg9IjUiLz48cGF0aCBkPSJNNTEgNTZsNiA2IDEyLTEyIiBmaWxsPSJub25lIiBzdHJva2U9IiMyMmQzZWUiIHN0cm9rZS13aWR0aD0iNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8%2BPHBhdGggZD0iTTMzIDY0bDEzIDggMTAtOCA4IDggOC04IDEwIDggMTMtOGMxIDI2LTEzIDQ0LTMxIDQ0UzMyIDkwIDMzIDY0eiIgZmlsbD0idXJsKCNnKSIvPjwvc3ZnPg%3D%3D)](https://github.com/ctasca/spechatch/blob/main/specs/ROADMAP.md)
 [![Code style: ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Type checked: mypy](https://img.shields.io/badge/type--checked-mypy-blue?logo=python&logoColor=white)](https://mypy-lang.org/)
 <br/>
@@ -717,6 +717,17 @@ Run a read-only, single-command diagnostic audit of your workspace (`config`, `c
 | `--timeout SECONDS` | HTTP timeout in seconds for the Incubator probe (default `5.0`). |
 | `--strict` | Treat warnings as failures (exit code `1`). |
 | `--json` | Emit a machine-readable JSON diagnostic report. |
+
+#### `spechatch hatch`
+Deterministically discover brownfield code surfaces (HTTP routes, CLI commands, models/classes, public symbols, and correlated test files) across **Python (AST), TypeScript/JavaScript, Go, Rust, and PHP** without calling external LLMs.
+
+| Option | Description |
+| :--- | :--- |
+| `[PATH ...]` | Optional file or directory paths within the repository to inspect. |
+| `--dry-run` | Preview discovered starter-spec candidates without writing any files. |
+| `--json` | Emit a machine-readable JSON discovery report (`HatchDiscoveryReport`). |
+| `--limit N` | Cap the number of ranked candidates returned. |
+| `--lang-filter LANG` | Restrict discovery to a single language (`python`, `typescript`, `go`, `rust`, `php`). |
 
 #### `spechatch roadmap`
 - `spechatch roadmap sync [--dry-run] [--remote] [--prune]` — Deterministically render `specs/ROADMAP.md` grouped by kind (`Epics`, `Specs`, `Bugfixes`, `Hotfixes`, etc.) with `Version` and `YYYY-MM-DD HH:MM` timestamps. Pass `--remote` to also upsert all local specs to the incubator database (`developer+` role), and combine with `--prune` (`maintainer+` role) to remove orphaned remote ledger rows not in Git and reconcile per-kind Incubator counter prefixes, padding, and `next_value` floors (supports `--dry-run` preview).

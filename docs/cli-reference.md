@@ -21,7 +21,7 @@ spechatch [--version] [--config PATH] [--lang LOCALE] <command> [options]
 
 ## Commands Index
 
-- **Local SDD Commands:** [`agents`](#spechatch-agents) · [`changelog`](#spechatch-changelog) · [`ci`](#spechatch-ci) · [`clarify`](#spechatch-clarify) · [`completion`](#spechatch-completion) · [`config`](#spechatch-config) · [`constitute`](#spechatch-constitute) · [`create`](#spechatch-create) · [`decisions`](#spechatch-decisions) · [`doctor`](#spechatch-doctor) · [`init`](#spechatch-init) · [`inspect`](#spechatch-inspect) · [`install-hooks`](#spechatch-install-hooks) · [`man`](#spechatch-man) · [`mcp`](#spechatch-mcp) · [`new`](#spechatch-new) · [`promote`](#spechatch-promote) · [`resolve`](#spechatch-resolve) · [`roadmap`](#spechatch-roadmap) · [`rules`](#spechatch-rules) · [`secret`](#spechatch-secret) · [`security`](#spechatch-security) · [`setup`](#spechatch-setup) · [`skills`](#spechatch-skills) · [`status`](#spechatch-status) · [`step`](#spechatch-step) · [`test`](#spechatch-test) · [`verify`](#spechatch-verify) · [`version`](#spechatch-version)
+- **Local SDD Commands:** [`agents`](#spechatch-agents) · [`changelog`](#spechatch-changelog) · [`ci`](#spechatch-ci) · [`clarify`](#spechatch-clarify) · [`completion`](#spechatch-completion) · [`config`](#spechatch-config) · [`constitute`](#spechatch-constitute) · [`create`](#spechatch-create) · [`decisions`](#spechatch-decisions) · [`doctor`](#spechatch-doctor) · [`hatch`](#spechatch-hatch) · [`init`](#spechatch-init) · [`inspect`](#spechatch-inspect) · [`install-hooks`](#spechatch-install-hooks) · [`man`](#spechatch-man) · [`mcp`](#spechatch-mcp) · [`new`](#spechatch-new) · [`promote`](#spechatch-promote) · [`resolve`](#spechatch-resolve) · [`roadmap`](#spechatch-roadmap) · [`rules`](#spechatch-rules) · [`secret`](#spechatch-secret) · [`security`](#spechatch-security) · [`setup`](#spechatch-setup) · [`skills`](#spechatch-skills) · [`status`](#spechatch-status) · [`step`](#spechatch-step) · [`test`](#spechatch-test) · [`verify`](#spechatch-verify) · [`version`](#spechatch-version)
 - **Incubator & Team Commands (optional):** [`admin`](#spechatch-admin) · [`approve`](#spechatch-approve) · [`bootstrap`](#spechatch-bootstrap) · [`claim`](#spechatch-claim) · [`context`](#spechatch-context) · [`epic`](#spechatch-epic) · [`healthcheck`](#spechatch-healthcheck) · [`incubator`](#spechatch-incubator) · [`ping`](#spechatch-ping) · [`revise`](#spechatch-revise) · [`serve`](#spechatch-serve) · [`sync`](#spechatch-sync) · [`webhook`](#spechatch-webhook)
 
 ---
@@ -1119,6 +1119,41 @@ spechatch epic next E-0001
 **Exit Codes:** `0` Command succeeded. · `1` Configuration error, validation failure, or runtime error.
 
 **See also:** [`spechatch context`](#spechatch-context), [`spechatch claim`](#spechatch-claim), [`spechatch new`](#spechatch-new)
+
+---
+
+## `spechatch hatch`
+
+Deterministic, zero-LLM brownfield surface discovery for existing codebases. Inspects Python (stdlib AST), TypeScript/JavaScript, Go, Rust, and PHP modules for HTTP routes, CLI commands, data models, public symbols, and correlated test files to produce ranked starter-spec candidates.
+
+```bash
+spechatch hatch [paths] [--dry-run] [--json] [--limit LIMIT] [--lang-filter LANG_FILTER]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `paths` | Optional file or directory paths within the repository to inspect. |
+| `--dry-run` | Preview discovered candidates without writing any spec files (read-only). |
+| `--json` | Emit machine-readable JSON discovery report. |
+| `--limit` `LIMIT` | Maximum number of ranked candidates to return. |
+| `--lang-filter` `LANG_FILTER` | Filter discovery to a single language (python, typescript, go, rust, php). |
+
+**Examples:**
+
+```bash
+# Preview ranked starter-spec candidates across the current repository.
+spechatch hatch --dry-run
+
+# Inspect a single directory and emit machine-readable JSON discovery output.
+spechatch hatch src/payments --json
+
+# Discover top 10 PHP (Laravel/Symfony) route/controller candidates and PHPUnit tests.
+spechatch hatch --lang-filter php --limit 10
+```
+
+**Exit Codes:** `0` Discovery completed cleanly (including empty candidate sets). · `1` Invalid target path, unsupported language filter, or invalid --limit value.
+
+**See also:** [`spechatch setup`](#spechatch-setup), [`spechatch new`](#spechatch-new), [`spechatch clarify`](#spechatch-clarify), [`spechatch inspect`](#spechatch-inspect)
 
 ---
 

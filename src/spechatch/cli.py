@@ -3059,6 +3059,7 @@ LOCAL_COMMANDS: frozenset[str] = frozenset(
         "create",
         "decisions",
         "doctor",
+        "hatch",
         "init",
         "inspect",
         "install-hooks",
@@ -4227,6 +4228,46 @@ def _cmd_security(
     else:
         print("No security findings detected.")
     return 0 if scan_report.passed else 1
+
+
+def _cmd_hatch(
+    args: argparse.Namespace,
+    cwd: Path,
+    *,
+    global_env: Path | None = None,
+) -> int:
+    from spechatch.hatch import (
+        HatchDiscoveryError,
+        discover_brownfield_surfaces,
+        render_hatch_discovery_text,
+    )
+
+    project_name: str | None = None
+    try:
+        settings = load_settings(cwd=cwd, global_env=global_env)
+        cfg_path = settings.config if settings.config.is_absolute() else cwd / settings.config
+        if cfg_path.is_file():
+            project_name = load_project_config(cfg_path).project
+    except Exception:
+        project_name = None
+
+    try:
+        report = discover_brownfield_surfaces(
+            cwd,
+            paths=list(getattr(args, "paths", None) or []) or None,
+            limit=getattr(args, "limit", None),
+            lang_filter=getattr(args, "lang_filter", None),
+            project_name=project_name,
+        )
+    except HatchDiscoveryError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if bool(getattr(args, "as_json", False)):
+        print(json.dumps(report.model_dump(mode="json"), indent=2))
+    else:
+        print(render_hatch_discovery_text(report), end="")
+    return 0
 
 
 def _cmd_setup(
@@ -6825,6 +6866,40 @@ def build_parser() -> argparse.ArgumentParser:
         help="Write JSON or SARIF output to PATH instead of stdout.",
     )
 
+    hatch_parser = subparsers.add_parser(
+        "hatch",
+        help="Discover brownfield code surfaces and preview starter draft spec candidates.",
+    )
+    hatch_parser.add_argument(
+        "paths",
+        nargs="*",
+        help="Optional file or directory paths within the repository to inspect.",
+    )
+    hatch_parser.add_argument(
+        "--dry-run",
+        dest="dry_run",
+        action="store_true",
+        help="Preview discovered candidates without writing any spec files (read-only).",
+    )
+    hatch_parser.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit machine-readable JSON discovery report.",
+    )
+    hatch_parser.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="Maximum number of ranked candidates to return.",
+    )
+    hatch_parser.add_argument(
+        "--lang-filter",
+        dest="lang_filter",
+        default=None,
+        help="Filter discovery to a single language (python, typescript, go, rust, php).",
+    )
+
     setup_parser = subparsers.add_parser(
         "setup",
         help="Guided 0-to-hero setup wizard for onboarding a repository to SpecHatch.",
@@ -7050,6 +7125,8 @@ def _dispatch_cli(
         return _cmd_secret(args, work_dir, global_env=global_env)
     if args.command == "security":
         return _cmd_security(args, work_dir, global_env=global_env)
+    if args.command == "hatch":
+        return _cmd_hatch(args, work_dir, global_env=global_env)
     if args.command == "setup":
         return _cmd_setup(args, work_dir, global_env=global_env)
     if args.command == "webhook":
