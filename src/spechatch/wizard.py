@@ -51,7 +51,7 @@ _MODE_OPTIONS: tuple[tuple[str, str], ...] = (
 _IDE_OPTIONS: tuple[tuple[str, str], ...] = tuple((target, target) for target in ADAPTER_REGISTRY)
 
 _MCP_PROFILE_OPTIONS: tuple[tuple[str, str], ...] = (
-    ("full", "full (all 19 MCP tools — recommended for local IDE workflows)"),
+    ("full", "full (all 11 MCP tools — recommended for local IDE workflows)"),
     ("core", "core (5 essential read/clarify/verify tools — least-privilege)"),
 )
 

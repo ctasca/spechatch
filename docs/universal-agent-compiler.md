@@ -312,6 +312,6 @@ When `agents.compiler.security_gate: true` (the default), **every** canonical ru
 
 ## Next Steps
 
-- **[AI Agents & Native MCP](./ai-agents-and-mcp.md)** — Browse the 31-pack catalog, search public marketplaces, and wire up the 19-tool MCP server.
+- **[AI Agents & Native MCP](./ai-agents-and-mcp.md)** — Browse the 31-pack catalog, search public marketplaces, and wire up the 11-tool MCP server.
 - **[`spechatch.project.yml` Config Reference](./project-config-reference.md)** — Full schema reference for every project setting.
 - **[Complete CLI Reference](./cli-reference.md)** — Exhaustive flag reference for `spechatch agents {sync,check,import,push,pull,registry,market}`.

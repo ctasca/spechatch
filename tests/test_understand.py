@@ -202,14 +202,14 @@ def test_core_spechatch_understand_skill_synced_across_all_locales(tmp_path: Pat
         assert "spechatch understand <ID> --format json" in rendered
 
 
-def test_mcp_server_remains_at_19_tools(tmp_path: Path) -> None:
-    """AC-7: Adding spechatch understand CLI does not expand the 19-tool MCP surface."""
+def test_mcp_server_remains_at_11_tools(tmp_path: Path) -> None:
+    """AC-7 + 000094: Adding spechatch understand CLI does not expand the 11-tool MCP surface."""
     pytest.importorskip("mcp")
     from spechatch.mcp_server import create_mcp_server
 
     server = create_mcp_server(tmp_path)
     tools = server._tool_manager.list_tools()  # type: ignore[attr-defined]
-    assert len(tools) == 19
+    assert len(tools) == 11
 
 
 def test_understand_has_shell_autocompletion_for_spec_ids() -> None:

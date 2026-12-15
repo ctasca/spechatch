@@ -256,14 +256,14 @@ def test_cli_auto_sync_offline_fallback_and_mcp_context_merge(
         },
     )
 
-    # AC-4: MCP spechatch_context merges remote-only DEC-0009 and keeps strictly 19 MCP tools
+    # AC-4: MCP spechatch_context merges remote-only DEC-0009 and keeps strictly 11 MCP tools
     toolset = SpechatchMCPToolset(cwd=repo)
     ctx = toolset.context(remote=True)
     ids = [d["id"] for d in ctx["active_decisions"]]
     assert "DEC-0001" in ids
     assert "DEC-0009" in ids
     mcp_server = create_mcp_server(cwd=repo)
-    assert len(mcp_server._tool_manager.list_tools()) == 19
+    assert len(mcp_server._tool_manager.list_tools()) == 11
 
     # Roadmap sync piggybacks decision sync; --dry-run skips network calls
     rc_dry = run_cli(["roadmap", "sync", "--dry-run"], cwd=repo)

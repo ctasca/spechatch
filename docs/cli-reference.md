@@ -1713,7 +1713,7 @@ spechatch mcp [--transport {stdio|streamable-http}] [--host HOST] [--port PORT] 
 | `--transport` `stdio`/`streamable-http` | MCP transport mode (default: stdio). |
 | `--host` `HOST` | Bind host when using --transport streamable-http (default: 127.0.0.1). |
 | `--port` `PORT` | Bind port when using --transport streamable-http (default: 8788). |
-| `--profile` `full`/`core` | MCP tool exposure profile: 'full' (default, all 19 tools) or 'core' (5 essential lifecycle tools: context, new_spec, clarify, verify, roadmap_sync). Overrides SPECHATCH_MCP_PROFILE. |
+| `--profile` `full`/`core` | MCP tool exposure profile: 'full' (default, all 11 tools) or 'core' (5 essential lifecycle tools: context, new_spec, clarify, verify, roadmap_sync). Overrides SPECHATCH_MCP_PROFILE. |
 
 **Examples:**
 
