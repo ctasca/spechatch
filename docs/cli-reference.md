@@ -1045,7 +1045,7 @@ spechatch decisions deprecate DEC-0001 --reason "Legacy adapter removed"
 Run a read-only, single-command diagnostic audit of this spechatch workspace. Checks spechatch.project.yml validity, constitution.md presence, spec & roadmap verification, managed git pre-commit hook status, agent skills/rules sync drift, secret file permissions (0600) and environment summary (without ever printing secret values), installed shell completions and man pages, and live Incubator HTTP/DB health.
 
 ```bash
-spechatch doctor [--skip-remote] [--timeout TIMEOUT] [--strict] [--json]
+spechatch doctor [--skip-remote] [--timeout TIMEOUT] [--strict] [--tokens] [--token-budget N] [--json]
 ```
 
 | Argument / Option | Description |
@@ -1053,6 +1053,8 @@ spechatch doctor [--skip-remote] [--timeout TIMEOUT] [--strict] [--json]
 | `--skip-remote` | Skip the Incubator HTTP/DB health probe (for offline workspaces). |
 | `--timeout` `TIMEOUT` | HTTP timeout in seconds for the Incubator probe (default: 5.0). |
 | `--strict` | Treat warnings as failures (exit code 1). |
+| `--tokens` | Measure static per-session AI context token footprint (rules, skill frontmatter, global decisions, MCP schemas). |
+| `--token-budget` `N` | Warn when always-on workspace context exceeds N estimated tokens (implies --tokens; default: 4000). |
 | `--json` | Print diagnostic report as machine-readable JSON. |
 
 **Examples:**
@@ -1066,6 +1068,9 @@ spechatch doctor --skip-remote --json
 
 # Fail with exit code 1 on any warning as well as any error (ideal for CI checks).
 spechatch doctor --strict
+
+# Measure static per-session AI context token footprint (rules, skills, decisions, MCP schemas).
+spechatch doctor --tokens --skip-remote
 ```
 
 **Exit Codes:** `0` No errors detected (and no warnings when --strict is set). · `1` One or more errors detected (or warnings when --strict is set).

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 from pathlib import Path
@@ -21,8 +22,10 @@ from spechatch.decisions import (
 from spechatch.hooks import MANAGED_GIT_HOOK_MARKER, HookError, resolve_git_dir
 from spechatch.secrets import global_secrets_path, local_secrets_path
 from spechatch.settings import SpechatchSettings, load_settings
-from spechatch.specs import discover_specs
+from spechatch.specs import discover_specs, parse_frontmatter
 from spechatch.verify import VerifyError, verify_repository
+
+DEFAULT_TOKEN_BUDGET: int = 4000
 
 CheckStatus = Literal["ok", "warn", "error"]
 
@@ -43,6 +46,30 @@ class DoctorCheck(BaseModel):
     hint: str | None = None
 
 
+class TokenBreakdownItem(BaseModel):
+    """Estimated static context token footprint for a single workspace layer."""
+
+    layer: str
+    count: int = 0
+    chars: int = 0
+    est_tokens: int = 0
+    note: str = ""
+
+
+class TokenBudgetReport(BaseModel):
+    """Deterministic static per-session AI context token footprint report."""
+
+    items: list[TokenBreakdownItem] = Field(default_factory=list)
+    always_on_tokens: int = 0
+    mcp_profile: str = "full"
+    mcp_tokens: int = 0
+    total_session_tokens: int = 0
+    core_mcp_tokens: int | None = None
+    full_mcp_tokens: int | None = None
+    budget_limit: int = DEFAULT_TOKEN_BUDGET
+    exceeded: bool = False
+
+
 class DoctorReport(BaseModel):
     """Aggregated diagnostic report produced by `run_doctor()`."""
 
@@ -50,6 +77,7 @@ class DoctorReport(BaseModel):
     passed: bool = True
     error_count: int = 0
     warn_count: int = 0
+    token_budget: TokenBudgetReport | None = None
 
 
 def _check_config(config_path: Path) -> tuple[DoctorCheck, ProjectConfig | None]:
@@ -402,6 +430,222 @@ def _check_incubator(
     )
 
 
+def _estimate_tokens(chars: int) -> int:
+    """Estimate token count deterministically (~4 chars per token, zero external deps)."""
+    if chars <= 0:
+        return 0
+    return max(1, round(chars / 4))
+
+
+def _measure_mcp_profile_chars(
+    cwd: Path,
+    profile: Literal["full", "core"],
+) -> tuple[int, int] | None:
+    """Return `(tool_count, serialized_schema_chars)` for an MCP profile, or `None` if unavailable."""
+    try:
+        from spechatch.mcp_server import MCPServerError, create_mcp_server
+
+        server = create_mcp_server(cwd, profile=profile)
+        tools = server._tool_manager.list_tools()  # type: ignore[attr-defined]
+        payload = [
+            {
+                "name": getattr(tool, "name", ""),
+                "description": getattr(tool, "description", ""),
+                "parameters": getattr(tool, "parameters", {}),
+            }
+            for tool in tools
+        ]
+        return len(tools), len(json.dumps(payload))
+    except (ImportError, MCPServerError, Exception):
+        return None
+
+
+def compute_token_budget(
+    cwd: Path,
+    *,
+    config: ProjectConfig | None,
+    settings: SpechatchSettings,
+    budget_limit: int = DEFAULT_TOKEN_BUDGET,
+) -> TokenBudgetReport:
+    """Compute the deterministic static per-session token footprint for `cwd`."""
+    items: list[TokenBreakdownItem] = []
+
+    # 1. Always-on rules (.agents/rules/*.md)
+    rules_dir = cwd / ".agents" / "rules"
+    rule_count = 0
+    rule_chars = 0
+    if rules_dir.is_dir():
+        for rule_file in sorted(rules_dir.glob("*.md")):
+            if not _safe_is_file(rule_file):
+                continue
+            text = rule_file.read_text(encoding="utf-8", errors="replace")
+            fm, _ = parse_frontmatter(text)
+            trigger = str(fm.get("trigger", "always_on")).strip().lower() if fm else "always_on"
+            if trigger in ("manual", "glob", "model_decision"):
+                continue
+            rule_count += 1
+            rule_chars += len(text)
+    rule_tokens = _estimate_tokens(rule_chars)
+    items.append(
+        TokenBreakdownItem(
+            layer="Always-on rules (.agents/rules/*.md)",
+            count=rule_count,
+            chars=rule_chars,
+            est_tokens=rule_tokens,
+        )
+    )
+
+    # 2. Skill frontmatter summaries (.agents/skills/*/SKILL.md) — bodies load on demand
+    skills_dir = cwd / ".agents" / "skills"
+    skill_count = 0
+    skill_chars = 0
+    if skills_dir.is_dir():
+        for skill_file in sorted(skills_dir.glob("*/SKILL.md")):
+            if not _safe_is_file(skill_file):
+                continue
+            text = skill_file.read_text(encoding="utf-8", errors="replace")
+            end_idx = text.find("\n---\n", 4)
+            header = (
+                text[: end_idx + 5] if text.startswith("---\n") and end_idx != -1 else text[:200]
+            )
+            skill_count += 1
+            skill_chars += len(header)
+    skill_tokens = _estimate_tokens(skill_chars)
+    items.append(
+        TokenBreakdownItem(
+            layer="Skill frontmatter (.agents/skills/*/SKILL.md)",
+            count=skill_count,
+            chars=skill_chars,
+            est_tokens=skill_tokens,
+            note="bodies load on demand",
+        )
+    )
+
+    # 3. Global active architectural decisions (DEC-* without scope globs)
+    global_dec_count = 0
+    global_dec_chars = 0
+    if config is not None:
+        specs, _ = discover_specs(config, cwd)
+        active_decisions = collect_decisions(specs, status="active", config=config, cwd=cwd)
+        for dec in active_decisions:
+            if not dec.scope:
+                global_dec_count += 1
+                global_dec_chars += len(dec.id) + len(dec.choice) + len(dec.reason or "")
+                global_dec_chars += sum(len(r) for r in dec.rejected)
+    global_dec_tokens = _estimate_tokens(global_dec_chars)
+    items.append(
+        TokenBreakdownItem(
+            layer="Global active decisions (DEC-* without scope)",
+            count=global_dec_count,
+            chars=global_dec_chars,
+            est_tokens=global_dec_tokens,
+            note="scoped decisions load only on matching files",
+        )
+    )
+
+    # 4. MCP server tool schemas (active profile + core/full comparison)
+    active_profile: Literal["full", "core"] = settings.mcp_profile
+    full_metrics = _measure_mcp_profile_chars(cwd, "full")
+    core_metrics = _measure_mcp_profile_chars(cwd, "core")
+    full_tokens = _estimate_tokens(full_metrics[1]) if full_metrics is not None else None
+    core_tokens = _estimate_tokens(core_metrics[1]) if core_metrics is not None else None
+
+    active_metrics = core_metrics if active_profile == "core" else full_metrics
+    if active_metrics is not None:
+        mcp_tool_count, mcp_chars = active_metrics
+        mcp_tokens = _estimate_tokens(mcp_chars)
+        mcp_note = f"profile={active_profile} (cached after turn 1)"
+    else:
+        mcp_tool_count, mcp_chars, mcp_tokens = 0, 0, 0
+        mcp_note = "mcp extra not installed"
+
+    items.append(
+        TokenBreakdownItem(
+            layer=f"MCP tool schemas ({active_profile} profile)",
+            count=mcp_tool_count,
+            chars=mcp_chars,
+            est_tokens=mcp_tokens,
+            note=mcp_note,
+        )
+    )
+
+    always_on_tokens = rule_tokens + skill_tokens + global_dec_tokens
+    total_session_tokens = always_on_tokens + mcp_tokens
+    exceeded = always_on_tokens > budget_limit
+
+    return TokenBudgetReport(
+        items=items,
+        always_on_tokens=always_on_tokens,
+        mcp_profile=active_profile,
+        mcp_tokens=mcp_tokens,
+        total_session_tokens=total_session_tokens,
+        core_mcp_tokens=core_tokens,
+        full_mcp_tokens=full_tokens,
+        budget_limit=budget_limit,
+        exceeded=exceeded,
+    )
+
+
+def _check_tokens(budget: TokenBudgetReport) -> DoctorCheck:
+    summary = (
+        f"always_on=~{budget.always_on_tokens:,} tok (budget {budget.budget_limit:,}), "
+        f"mcp({budget.mcp_profile})=~{budget.mcp_tokens:,} tok, "
+        f"total=~{budget.total_session_tokens:,} tok/session"
+    )
+    if budget.exceeded:
+        return DoctorCheck(
+            name="tokens",
+            status="warn",
+            summary=f"Always-on context exceeds budget ({summary})",
+            hint=(
+                "Trim or glob-scope always-on rules in .agents/rules/, convert procedural rules to "
+                "on-demand skills, or switch to SPECHATCH_MCP_PROFILE=core."
+            ),
+        )
+    return DoctorCheck(
+        name="tokens",
+        status="ok",
+        summary=summary,
+    )
+
+
+def render_token_budget_table(budget: TokenBudgetReport) -> str:
+    """Render a concise, human-readable static token footprint table."""
+    lines: list[str] = [
+        "",
+        "Static AI Context Token Footprint (fixed per session, not per spec; ~4 chars/token):",
+        f"  {'Layer':<48} {'Items':>5}  {'Chars':>7}  {'Est. Tokens':>11}",
+        f"  {'-' * 48} {'-' * 5}  {'-' * 7}  {'-' * 11}",
+    ]
+    for item in budget.items:
+        note_part = f"  ({item.note})" if item.note else ""
+        lines.append(
+            f"  {item.layer:<48} {item.count:>5}  {item.chars:>7,}  "
+            f"~{item.est_tokens:>9,}{note_part}"
+        )
+    lines.append(f"  {'-' * 48} {'-' * 5}  {'-' * 7}  {'-' * 11}")
+    lines.append(
+        f"  {'Always-on workspace subtotal':<48} {'':>5}  {'':>7}  "
+        f"~{budget.always_on_tokens:>9,}  (budget: {budget.budget_limit:,})"
+    )
+    lines.append(
+        f"  {'Total static session prefix':<48} {'':>5}  {'':>7}  "
+        f"~{budget.total_session_tokens:>9,}"
+    )
+    if (
+        budget.full_mcp_tokens is not None
+        and budget.core_mcp_tokens is not None
+        and budget.full_mcp_tokens > budget.core_mcp_tokens
+    ):
+        saved = budget.full_mcp_tokens - budget.core_mcp_tokens
+        pct = round((saved / budget.full_mcp_tokens) * 100)
+        lines.append(
+            f"  Tip: --profile core uses ~{budget.core_mcp_tokens:,} MCP tokens vs "
+            f"~{budget.full_mcp_tokens:,} for full (~{pct}% less MCP schema overhead)."
+        )
+    return "\n".join(lines)
+
+
 def run_doctor(
     cwd: Path,
     *,
@@ -410,6 +654,8 @@ def run_doctor(
     skip_remote: bool = False,
     timeout: float = 5.0,
     strict: bool = False,
+    include_tokens: bool = False,
+    token_budget: int = DEFAULT_TOKEN_BUDGET,
     is_windows: bool | None = None,
     stdout_encoding: str | None = None,
 ) -> DoctorReport:
@@ -447,6 +693,16 @@ def run_doctor(
             )
         )
 
+    budget_report: TokenBudgetReport | None = None
+    if include_tokens:
+        budget_report = compute_token_budget(
+            resolved_cwd,
+            config=config,
+            settings=settings,
+            budget_limit=token_budget,
+        )
+        checks.append(_check_tokens(budget_report))
+
     error_count = sum(1 for c in checks if c.status == "error")
     warn_count = sum(1 for c in checks if c.status == "warn")
     passed = error_count == 0 and (not strict or warn_count == 0)
@@ -455,4 +711,5 @@ def run_doctor(
         passed=passed,
         error_count=error_count,
         warn_count=warn_count,
+        token_budget=budget_report,
     )

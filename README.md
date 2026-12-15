@@ -16,7 +16,7 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-0.84.0-6366f1)
+![Version](https://img.shields.io/badge/version-0.85.0-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
@@ -716,6 +716,8 @@ Run a read-only, single-command diagnostic audit of your workspace (`config`, `c
 | `--skip-remote` | Skip the Incubator HTTP/DB health probe (for standalone offline workspaces). |
 | `--timeout SECONDS` | HTTP timeout in seconds for the Incubator probe (default `5.0`). |
 | `--strict` | Treat warnings as failures (exit code `1`). |
+| `--tokens` | Measure static per-session AI context token footprint (rules, skill frontmatter, global decisions, MCP schemas). |
+| `--token-budget N` | Warn when always-on workspace context exceeds `N` estimated tokens (default `4000`, used with `--tokens`). |
 | `--json` | Emit a machine-readable JSON diagnostic report. |
 
 #### `spechatch hatch`

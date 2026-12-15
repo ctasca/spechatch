@@ -4754,6 +4754,15 @@ def _cmd_resolve(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
 
 
 def _cmd_doctor(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    from spechatch.doctor import DEFAULT_TOKEN_BUDGET, render_token_budget_table
+
+    raw_budget = getattr(args, "token_budget", None)
+    include_tokens = bool(getattr(args, "tokens", False)) or raw_budget is not None
+    token_budget = DEFAULT_TOKEN_BUDGET if raw_budget is None else int(raw_budget)
+    if token_budget < 1:
+        print("Error: --token-budget must be a positive integer (>= 1).", file=sys.stderr)
+        return 1
+
     cfg_path = _resolve_config_path(args.config, cwd) if args.config else None
     with cli_spinner(
         "Running workspace & Incubator diagnostics...",
@@ -4768,6 +4777,8 @@ def _cmd_doctor(args: argparse.Namespace, cwd: Path, *, global_env: Path | None 
             skip_remote=bool(args.skip_remote),
             timeout=float(args.timeout),
             strict=bool(args.strict),
+            include_tokens=include_tokens,
+            token_budget=token_budget,
             stdout_encoding=_ORIGINAL_STDOUT_ENCODING,
         )
     if args.as_json:
@@ -4779,6 +4790,9 @@ def _cmd_doctor(args: argparse.Namespace, cwd: Path, *, global_env: Path | None 
         print(f"[{tag}] {check.name:13s} {check.summary}")
         if check.hint:
             print(f"       -> {check.hint}")
+
+    if report.token_budget is not None:
+        print(render_token_budget_table(report.token_budget))
 
     verdict = "PASSED" if report.passed else "FAILED"
     print(
@@ -5051,6 +5065,19 @@ def build_parser() -> argparse.ArgumentParser:
         "--strict",
         action="store_true",
         help="Treat warnings as failures (exit code 1).",
+    )
+    doctor_parser.add_argument(
+        "--tokens",
+        action="store_true",
+        help="Measure static per-session AI context token footprint (rules, skill frontmatter, global decisions, MCP schemas).",
+    )
+    doctor_parser.add_argument(
+        "--token-budget",
+        dest="token_budget",
+        type=int,
+        default=None,
+        metavar="N",
+        help="Warn when always-on workspace context exceeds N estimated tokens (implies --tokens; default: 4000).",
     )
     doctor_parser.add_argument(
         "--json",

@@ -239,3 +239,75 @@ def test_doctor_incubator_auth_probe_detects_401_missing_valid_and_disabled(
     assert report_off.passed
     inc_off = next(c for c in report_off.checks if c.name == "incubator")
     assert inc_off.status == "ok"
+
+
+def test_doctor_tokens_flag_reports_table_json_budget_warning_and_no_mcp_fallback(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Spec 000093 AC-1..AC-5: doctor --tokens reports static footprint, warns on budget, degrades cleanly."""
+    from spechatch import doctor as doctor_mod
+    from spechatch.doctor import TokenBudgetReport, compute_token_budget
+    from spechatch.settings import load_settings
+
+    repo = _setup_repo(tmp_path)
+    assert run_cli(["agents", "sync"], cwd=repo) == 0
+    capsys.readouterr()
+
+    # AC-4: without --tokens, token_budget is None and no `tokens` check is emitted
+    base_report = run_doctor(repo, global_env=tmp_path / "missing.env", skip_remote=True)
+    assert base_report.token_budget is None
+    assert all(c.name != "tokens" for c in base_report.checks)
+
+    # AC-1: --tokens prints table and includes `tokens` check
+    rc = run_cli(
+        ["doctor", "--tokens", "--skip-remote"], cwd=repo, global_env=tmp_path / "missing.env"
+    )
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "Static AI Context Token Footprint" in out
+    assert "Always-on rules (.agents/rules/*.md)" in out
+    assert "Skill frontmatter (.agents/skills/*/SKILL.md)" in out
+
+    # AC-2: --tokens --json emits valid TokenBudgetReport
+    rc_json = run_cli(
+        ["doctor", "--tokens", "--skip-remote", "--json"],
+        cwd=repo,
+        global_env=tmp_path / "missing.env",
+    )
+    assert rc_json == 0
+    payload = json.loads(capsys.readouterr().out)
+    parsed_budget = TokenBudgetReport.model_validate(payload["token_budget"])
+    assert parsed_budget.always_on_tokens > 0
+    assert parsed_budget.total_session_tokens >= parsed_budget.always_on_tokens
+
+    # AC-3: exceeding --token-budget implies --tokens, emits warn, and fails under --strict
+    rc_strict = run_cli(
+        ["doctor", "--token-budget", "10", "--skip-remote", "--strict"],
+        cwd=repo,
+        global_env=tmp_path / "missing.env",
+    )
+    assert rc_strict == 1
+    out_warn = capsys.readouterr().out
+    assert "[WARN] tokens" in out_warn
+    assert "exceeds budget" in out_warn
+
+    # Non-positive --token-budget exits 1 with clear error
+    rc_bad = run_cli(
+        ["doctor", "--tokens", "--token-budget", "0", "--skip-remote"],
+        cwd=repo,
+        global_env=tmp_path / "missing.env",
+    )
+    assert rc_bad == 1
+    assert "--token-budget" in capsys.readouterr().err
+
+    # AC-5: missing [mcp] extra degrades cleanly with mcp_tokens == 0
+    monkeypatch.setattr(doctor_mod, "_measure_mcp_profile_chars", lambda _cwd, _p: None)
+    budget_no_mcp = compute_token_budget(
+        repo,
+        config=None,
+        settings=load_settings(cwd=repo, global_env=tmp_path / "missing.env"),
+    )
+    assert budget_no_mcp.mcp_tokens == 0
+    assert any("mcp extra not installed" in item.note for item in budget_no_mcp.items)

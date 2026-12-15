@@ -109,6 +109,7 @@
 | `000090` | [Brownfield Draft Spec Scaffolding (spechatch hatch)](000090-brownfield-draft-spec-scaffolding-spechatch-hatch/specification.md) | `done` | `E-0006` | `0.82.0` | 4/4 | 2026-12-14 16:05 |
 | `000091` | [Brownfield Onboarding Integration for Setup Wizard, Summarize, and Docs](000091-brownfield-onboarding-integration-for-setup-wizard-summarize/specification.md) | `done` | `E-0006` | `0.83.0` | 5/5 | 2026-12-14 16:16 |
 | `000092` | [Spec comprehension CLI command (spechatch understand) and core spechatch-understand skill](000092-spec-comprehension-cli-command-spechatch-understand-and-core/specification.md) | `done` | - | `0.84.0` | 5/5 | 2026-12-15 11:37 |
+| `000093` | [Context token budget and overhead diagnostics (spechatch doctor --tokens)](000093-context-token-budget-and-overhead-diagnostics-spechatch-doct/specification.md) | `done` | - | `0.85.0` | 5/5 | 2026-12-15 16:23 |
 
 ## Bugfixes
 
