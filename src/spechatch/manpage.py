@@ -499,6 +499,10 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
                 "spechatch doctor --strict",
                 "Fail with exit code 1 on any warning as well as any error (ideal for CI checks).",
             ),
+            (
+                "spechatch doctor --tokens --skip-remote",
+                "Measure static per-session AI context token footprint (rules, skills, decisions, MCP schemas).",
+            ),
         ),
         exit_codes=(
             ("0", "No errors detected (and no warnings when --strict is set)."),
