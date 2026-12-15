@@ -314,7 +314,12 @@ def _check_windows_console(*, stdout_encoding: str | None) -> DoctorCheck:
     )
 
 
-def _check_incubator(settings: SpechatchSettings, *, timeout: float) -> DoctorCheck:
+def _check_incubator(
+    settings: SpechatchSettings,
+    *,
+    timeout: float,
+    secret_prefix: str | None = None,
+) -> DoctorCheck:
     client = IncubatorClient(
         base_url=settings.url,
         api_key=settings.effective_api_key,
@@ -331,24 +336,69 @@ def _check_incubator(settings: SpechatchSettings, *, timeout: float) -> DoctorCh
         )
 
     is_ok = data.get("status") == "ok" and data.get("db_status", "ok") == "ok"
-    if is_ok:
+    if not is_ok:
+        return DoctorCheck(
+            name="incubator",
+            status="error",
+            summary=(
+                f"Degraded at {settings.url} "
+                f"(db={data.get('db_status', 'error')}: {data.get('db_error') or 'probe failed'})"
+            ),
+            hint="Run 'spechatch ping --db' to diagnose database connectivity.",
+        )
+
+    base_summary = (
+        f"Reachable at {settings.url} "
+        f"(v{data.get('version', '?')}, http={data.get('http_latency_ms', 0):.1f}ms, "
+        f"db={data.get('db_latency_ms', 0):.1f}ms)"
+    )
+    auth_enabled = bool(data.get("auth_enabled", False))
+    if not auth_enabled:
         return DoctorCheck(
             name="incubator",
             status="ok",
-            summary=(
-                f"Reachable at {settings.url} "
-                f"(v{data.get('version', '?')}, http={data.get('http_latency_ms', 0):.1f}ms, "
-                f"db={data.get('db_latency_ms', 0):.1f}ms)"
+            summary=base_summary,
+        )
+
+    key_var = f"SPECHATCH_{secret_prefix}_API_KEY" if secret_prefix else "SPECHATCH_API_KEY"
+    if not settings.effective_api_key:
+        return DoctorCheck(
+            name="incubator",
+            status="error",
+            summary=f"{base_summary} — authentication required but no API key is configured",
+            hint=(
+                "Configure an Incubator API key with "
+                f"'spechatch secret put API_KEY <shk_...> --global --shared' (or '{key_var}')."
             ),
         )
+
+    try:
+        principal = client.auth_me()
+    except IncubatorClientError as exc:
+        if exc.status_code == 401:
+            return DoctorCheck(
+                name="incubator",
+                status="error",
+                summary=f"{base_summary} — API key rejected (HTTP 401: Invalid API key)",
+                hint=(
+                    f"The active API key ({key_var} or SPECHATCH_API_KEY) is not valid for {settings.url}. "
+                    "One Incubator serves all projects — reuse your working key via "
+                    "'spechatch secret delete API_KEY --global && "
+                    "spechatch secret put API_KEY <working_shk_key> --global --shared'."
+                ),
+            )
+        return DoctorCheck(
+            name="incubator",
+            status="warn",
+            summary=f"{base_summary} — auth check failed ({exc})",
+            hint="Verify Incubator connectivity and credentials.",
+        )
+
+    username = str(principal.get("username") or "authenticated")
     return DoctorCheck(
         name="incubator",
-        status="error",
-        summary=(
-            f"Degraded at {settings.url} "
-            f"(db={data.get('db_status', 'error')}: {data.get('db_error') or 'probe failed'})"
-        ),
-        hint="Run 'spechatch ping --db' to diagnose database connectivity.",
+        status="ok",
+        summary=f"{base_summary}, auth={username}",
     )
 
 
@@ -389,7 +439,13 @@ def run_doctor(
     if windows:
         checks.append(_check_windows_console(stdout_encoding=stdout_encoding))
     if not skip_remote:
-        checks.append(_check_incubator(settings, timeout=timeout))
+        checks.append(
+            _check_incubator(
+                settings,
+                timeout=timeout,
+                secret_prefix=config.secret_prefix if config is not None else None,
+            )
+        )
 
     error_count = sum(1 for c in checks if c.status == "error")
     warn_count = sum(1 for c in checks if c.status == "warn")

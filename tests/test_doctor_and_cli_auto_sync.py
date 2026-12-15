@@ -167,3 +167,75 @@ def test_doctor_windows_mode_checks_powershell_and_console_encoding(
     checks_utf8 = {c.name: c for c in report_utf8.checks}
     assert checks_utf8["shell-docs"].status == "ok"
     assert checks_utf8["console"].status == "ok"
+
+
+def test_doctor_incubator_auth_probe_detects_401_missing_valid_and_disabled(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """BUG-0015 AC-1..AC-4: doctor verifies API key against /auth/me when auth_enabled=true."""
+    from spechatch.client import IncubatorClient, IncubatorClientError
+
+    repo = _setup_repo(tmp_path)
+    global_env = tmp_path / "global.env"
+    global_env.write_text("SPECHATCH_DEMO_API_KEY=shk_wrong_key_1234567890\n", encoding="utf-8")
+    global_env.chmod(0o600)
+
+    def _health_auth_on(self: IncubatorClient) -> dict[str, object]:
+        return {
+            "status": "ok",
+            "db_status": "ok",
+            "auth_enabled": True,
+            "version": "0.83.3",
+            "http_latency_ms": 4.2,
+            "db_latency_ms": 0.5,
+        }
+
+    # AC-1: auth_enabled=true + HTTP 401 -> error with remediation hint
+    monkeypatch.setattr(IncubatorClient, "health", _health_auth_on)
+
+    def _auth_me_401(self: IncubatorClient) -> dict[str, object]:
+        raise IncubatorClientError("HTTP 401: Invalid API key", status_code=401)
+
+    monkeypatch.setattr(IncubatorClient, "auth_me", _auth_me_401)
+    report_401 = run_doctor(repo, global_env=global_env, skip_remote=False)
+    assert not report_401.passed
+    inc_401 = next(c for c in report_401.checks if c.name == "incubator")
+    assert inc_401.status == "error"
+    assert "401" in inc_401.summary
+    assert "spechatch secret put API_KEY" in (inc_401.hint or "")
+    assert "SPECHATCH_DEMO_API_KEY" in (inc_401.hint or "")
+
+    # AC-2: auth_enabled=true + no API key -> error
+    report_no_key = run_doctor(repo, global_env=tmp_path / "empty.env", skip_remote=False)
+    assert not report_no_key.passed
+    inc_no_key = next(c for c in report_no_key.checks if c.name == "incubator")
+    assert inc_no_key.status == "error"
+    assert "no API key" in inc_no_key.summary
+
+    # AC-3: auth_enabled=true + valid API key -> ok with authenticated username
+    def _auth_me_ok(self: IncubatorClient) -> dict[str, object]:
+        return {"id": "usr_1", "username": "AWolf81", "role": "superuser"}
+
+    monkeypatch.setattr(IncubatorClient, "auth_me", _auth_me_ok)
+    report_ok = run_doctor(repo, global_env=global_env, skip_remote=False)
+    assert report_ok.passed
+    inc_ok = next(c for c in report_ok.checks if c.name == "incubator")
+    assert inc_ok.status == "ok"
+    assert "auth=AWolf81" in inc_ok.summary
+
+    # AC-4: auth_enabled=false + no API key -> ok without calling auth_me
+    def _health_auth_off(self: IncubatorClient) -> dict[str, object]:
+        return {
+            "status": "ok",
+            "db_status": "ok",
+            "auth_enabled": False,
+            "version": "0.83.3",
+            "http_latency_ms": 2.1,
+            "db_latency_ms": 0.3,
+        }
+
+    monkeypatch.setattr(IncubatorClient, "health", _health_auth_off)
+    report_off = run_doctor(repo, global_env=tmp_path / "empty.env", skip_remote=False)
+    assert report_off.passed
+    inc_off = next(c for c in report_off.checks if c.name == "incubator")
+    assert inc_off.status == "ok"

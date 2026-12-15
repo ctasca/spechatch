@@ -460,3 +460,43 @@ def test_setup_wizard_brownfield_hatch_tip_and_interactive_confirm(tmp_path: Pat
     assert res_int.hatched_specs_count == 1
     assert any(a.action == "hatch_brownfield" and a.applied for a in res_int.actions)
     assert len(list((repo / "specs").glob("0000*"))) == 1
+
+
+def test_wizard_warns_when_incubator_already_running_before_superuser_init(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """BUG-0015 AC-5: warn user to reuse existing Incubator & API key instead of second SQLite DB."""
+    from spechatch import wizard as wizard_mod
+
+    repo = _init_sample_git_repo(tmp_path)
+    monkeypatch.setattr(wizard_mod, "_incubator_extra_installed", lambda: True)
+    monkeypatch.setattr(wizard_mod, "_incubator_already_reachable", lambda _url: True)
+
+    out = io.StringIO()
+    prompter = _ScriptedPrompter(
+        texts=["routescope", "http://127.0.0.1:8787"],
+        secrets=["", ""],  # blank DATABASE_URL, blank API_KEY
+        confirms=[
+            True,  # generate constitution
+            False,  # scaffold blueprint
+            False,  # enable compiler
+            False,  # install git hooks
+            True,  # configure incubator
+            False,  # auto_sync
+            False,  # decline superuser init after seeing warning
+        ],
+        selects=["en-US", "strict", "full"],
+        multi_selects=[["antigravity"], []],
+    )
+    run_setup_wizard(
+        repo,
+        prompter=prompter,
+        dry_run=False,
+        yes=False,
+        global_env=tmp_path / "global.env",
+        output=out,
+    )
+    rendered = out.getvalue()
+    assert "already running at http://127.0.0.1:8787" in rendered
+    assert "reuse your existing API key" in rendered
+    assert "second local SQLite database" in rendered
