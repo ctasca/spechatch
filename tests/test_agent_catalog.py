@@ -29,9 +29,10 @@ from spechatch.i18n import SUPPORTED_LOCALES
 
 
 def test_catalog_contains_all_core_methodology_and_tooling_entries() -> None:
-    assert len(SKILL_CATALOG) == 12
+    assert len(SKILL_CATALOG) == 13
     assert len(RULE_PACK_CATALOG) == 19
-    assert len(list_catalog(kind_filter="all")) == 31
+    assert len(list_catalog(kind_filter="all")) == 32
+    assert "spechatch-understand" in AVAILABLE_SKILLS
     assert "spechatch-semver" in AVAILABLE_SKILLS
     assert "spechatch-architecture-design" in AVAILABLE_SKILLS
     assert "spechatch-accessibility-audit" in AVAILABLE_SKILLS

@@ -1312,6 +1312,39 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
         ),
         see_also=("setup", "new", "clarify", "inspect"),
     ),
+    "understand": CommandDoc(
+        description=(
+            "Deterministic, zero-LLM comprehension report explaining what was actually implemented "
+            "for a spec, epic (with automatic child-spec roll-up), bugfix, or hotfix. Combines "
+            "spec artifacts, BDD Acceptance Criteria, Git commits and diff stats, extracted code "
+            "surfaces (endpoints, CLI commands, models, public symbols), and linked test counts. "
+            "Supports both engineering (`--audience technical`) and stakeholder "
+            "(`--audience non-technical`) briefs in text, Markdown, or JSON."
+        ),
+        examples=(
+            (
+                "spechatch understand BUG-0015",
+                "Show a technical breakdown of what was implemented for BUG-0015.",
+            ),
+            (
+                "spechatch understand E-0006 --audience non-technical",
+                "Generate a plain-English stakeholder brief rolling up all child specs in E-0006.",
+            ),
+            (
+                "spechatch understand 000090 --format json",
+                "Emit the full structured evidence bundle as JSON for AI agent consumption.",
+            ),
+            (
+                "spechatch understand 000090 --format markdown --no-git",
+                "Render a shareable Markdown summary without inspecting Git history.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "Comprehension report generated successfully."),
+            ("1", "Spec ID not found or repository is not initialized."),
+        ),
+        see_also=("inspect", "hatch", "roadmap", "status"),
+    ),
     "setup": CommandDoc(
         description=(
             "Guided 0-to-hero repository onboarding and setup command group. Running bare "

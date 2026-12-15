@@ -11,6 +11,7 @@ __pycache__/
 !.agents/skills/spechatch-driven-development/
 !.agents/skills/spechatch-context/
 !.agents/skills/spechatch-sync-cursor/
+!.agents/skills/spechatch-understand/
 spechatch-incubator-blueprint.md
 .cursor/*
 !.cursor/rules/
@@ -36,5 +37,4 @@ hf_cache/
 *.db-*
 *.tsbuildinfo
 .spechatch/.env
-spechatch-screenshots/
 spechatch-screenshots/

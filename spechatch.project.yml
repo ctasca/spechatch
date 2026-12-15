@@ -159,6 +159,7 @@ agents:
   - spechatch-driven-development
   - spechatch-context
   - spechatch-sync-cursor
+  - spechatch-understand
   rule_packs:
   - spechatch-core
   - acceptance-criteria

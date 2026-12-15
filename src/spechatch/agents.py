@@ -60,6 +60,12 @@ SKILL_CATALOG: tuple[CatalogEntry, ...] = (
         summary="Keep .agents/rules/*.md synchronized with .cursor/rules/*.mdc mirrors.",
     ),
     CatalogEntry(
+        name="spechatch-understand",
+        kind="skill",
+        tier="core",
+        summary="Explain what was implemented for any spec, epic, bugfix, or hotfix (technical or non-technical) grounded in spechatch understand.",
+    ),
+    CatalogEntry(
         name="spechatch-code-review",
         kind="skill",
         tier="methodology",
@@ -564,7 +570,7 @@ def render_skill(
         return _render_skill_context(config)
     if name == "spechatch-sync-cursor":
         return _render_skill_sync_cursor(config)
-    if name in _LOCALIZED_SKILLS:
+    if name == "spechatch-understand" or name in _LOCALIZED_SKILLS:
         active_locale = locale or config.locale
         bump_cmd, _ = _find_entrypoint_command(config, "bump-version", "make bump-version")
         check_cmd, _ = _find_entrypoint_command(config, "check", "make check")
@@ -575,7 +581,10 @@ def render_skill(
             bump_cmd=bump_cmd,
             check_cmd=check_cmd,
         )
-        description = _LOCALIZED_SKILLS[name]
+        description = _LOCALIZED_SKILLS.get(
+            name,
+            next((entry.summary for entry in SKILL_CATALOG if entry.name == name), ""),
+        )
         return f"""---
 name: {name}
 description: {description}

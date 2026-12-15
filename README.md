@@ -16,7 +16,7 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-0.83.3-6366f1)
+![Version](https://img.shields.io/badge/version-0.84.0-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
@@ -732,6 +732,16 @@ Deterministically discover brownfield code surfaces (HTTP routes, CLI commands, 
 | `--json` | Emit a machine-readable JSON discovery or hatch summary report. |
 | `--limit N` | Cap the number of ranked candidates returned or hatched. |
 | `--lang-filter LANG` | Restrict discovery to a single language (`python`, `typescript`, `go`, `rust`, `php`). |
+
+#### `spechatch understand`
+Deterministically explain what was actually implemented for any spec, epic (with automatic child-spec roll-up), bugfix, or hotfix by combining spec artifacts, BDD Acceptance Criteria, Git commits/diff stats, extracted code surfaces, and linked test counts — zero LLM calls required.
+
+| Option | Description |
+| :--- | :--- |
+| `<SPEC_ID>` | Spec, epic, bugfix, or hotfix ID to explain (e.g. `000090`, `E-0006`, `BUG-0015`). |
+| `--audience technical\|non-technical` | Render an engineering/reviewer brief (`technical`, default) or plain-English stakeholder brief (`non-technical`). |
+| `--format text\|markdown\|json` | Output format (`text`, `markdown`, or machine-readable `json` for AI agents). |
+| `--no-git` | Skip Git commit history inspection. |
 
 #### `spechatch roadmap`
 - `spechatch roadmap sync [--dry-run] [--remote] [--prune]` — Deterministically render `specs/ROADMAP.md` grouped by kind (`Epics`, `Specs`, `Bugfixes`, `Hotfixes`, etc.) with `Version` and `YYYY-MM-DD HH:MM` timestamps. Pass `--remote` to also upsert all local specs to the incubator database (`developer+` role), and combine with `--prune` (`maintainer+` role) to remove orphaned remote ledger rows not in Git and reconcile per-kind Incubator counter prefixes, padding, and `next_value` floors (supports `--dry-run` preview).

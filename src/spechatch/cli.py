@@ -3085,6 +3085,7 @@ LOCAL_COMMANDS: frozenset[str] = frozenset(
         "status",
         "step",
         "test",
+        "understand",
         "verify",
         "version",
     }
@@ -4236,6 +4237,51 @@ def _cmd_security(
     else:
         print("No security findings detected.")
     return 0 if scan_report.passed else 1
+
+
+def _cmd_understand(
+    args: argparse.Namespace,
+    cwd: Path,
+    *,
+    global_env: Path | None = None,
+) -> int:
+    from spechatch.understand import (
+        UnderstandError,
+        render_understanding_report,
+        understand_spec,
+    )
+
+    config_path = _resolve_config_path(getattr(args, "config", None), cwd)
+    if not config_path.is_file():
+        print(
+            f"Error: Configuration file not found at {config_path}. Run 'spechatch init' first.",
+            file=sys.stderr,
+        )
+        return 1
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        report = understand_spec(
+            config,
+            cwd,
+            args.spec_id,
+            include_git=not bool(getattr(args, "no_git", False)),
+        )
+    except UnderstandError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    rendered = render_understanding_report(
+        report,
+        audience=args.audience,
+        fmt=args.format,
+    )
+    print(rendered, end="")
+    return 0
 
 
 def _cmd_hatch(
@@ -6987,6 +7033,33 @@ def build_parser() -> argparse.ArgumentParser:
         help="Filter discovery to a single language (python, typescript, go, rust, php).",
     )
 
+    understand_parser = subparsers.add_parser(
+        "understand",
+        help="Explain what was implemented for a spec, epic, bugfix, or hotfix.",
+    )
+    understand_parser.add_argument(
+        "spec_id",
+        help="Spec, epic, bugfix, or hotfix ID to explain (e.g. 000090, E-0006, BUG-0015).",
+    )
+    understand_parser.add_argument(
+        "--audience",
+        choices=["technical", "non-technical"],
+        default="technical",
+        help="Target audience for the explanation (default: technical).",
+    )
+    understand_parser.add_argument(
+        "--format",
+        choices=["text", "markdown", "json"],
+        default="text",
+        help="Output format (default: text).",
+    )
+    understand_parser.add_argument(
+        "--no-git",
+        dest="no_git",
+        action="store_true",
+        help="Skip Git commit history inspection.",
+    )
+
     setup_parser = subparsers.add_parser(
         "setup",
         help="Guided 0-to-hero setup wizard for onboarding a repository to SpecHatch.",
@@ -7214,6 +7287,8 @@ def _dispatch_cli(
         return _cmd_security(args, work_dir, global_env=global_env)
     if args.command == "hatch":
         return _cmd_hatch(args, work_dir, global_env=global_env)
+    if args.command == "understand":
+        return _cmd_understand(args, work_dir, global_env=global_env)
     if args.command == "setup":
         return _cmd_setup(args, work_dir, global_env=global_env)
     if args.command == "webhook":
