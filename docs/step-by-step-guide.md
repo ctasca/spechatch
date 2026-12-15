@@ -222,7 +222,7 @@ spechatch agents sync
 
 *(If you prefer the legacy non-compiler mode, `spechatch skills sync` and `spechatch rules sync` install the core skills and rules directly.)*
 
-### 3.4. Connect the 19-Tool Native MCP Server (`spechatch mcp`)
+### 3.4. Connect the 11-Tool Native MCP Server (`spechatch mcp`)
 
 > **Do I need an Incubator server before configuring MCP?**
 > **No — configure `spechatch mcp` right now.** The MCP server is **100% standalone-first**: it runs locally over `stdio` directly against your Git repository with zero database or server required. All local SDD tools (`spechatch_context`, `spechatch_new_spec`, `spechatch_clarify`, `spechatch_verify`, `spechatch_roadmap_sync`, `spechatch_spec_lifecycle`, `spechatch_doctor`, `spechatch_version`, `spechatch_security`, `spechatch_test_run`) work immediately.
@@ -241,7 +241,7 @@ Add `spechatch` to your IDE's MCP configuration (Cursor `.cursor/mcp.json`, Clau
 }
 ```
 
-Restart or reload your IDE's MCP panel — you should see all **19 `spechatch_*` tools** with explicit `ToolAnnotations` hints (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`).
+Restart or reload your IDE's MCP panel — you should see all **11 `spechatch_*` tools** with explicit `ToolAnnotations` hints (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`).
 
 ---
 

@@ -16,7 +16,7 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-0.86.0-6366f1)
+![Version](https://img.shields.io/badge/version-0.86.1-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
@@ -26,7 +26,7 @@
 [![Code style: ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Type checked: mypy](https://img.shields.io/badge/type--checked-mypy-blue?logo=python&logoColor=white)](https://mypy-lang.org/)
 <br/>
-[![MCP](https://img.shields.io/badge/MCP-19%20tools-0891b2)](https://modelcontextprotocol.io/)
+[![MCP](https://img.shields.io/badge/MCP-11%20tools-0891b2)](https://modelcontextprotocol.io/)
 [![M8ven Score](https://m8ven.ai/badge/mcp/ctasca-spechatch-7tf9zw?v=14dc1e2451ad357b10ad9c3318a7361d)](https://m8ven.ai/mcp/ctasca-spechatch-7tf9zw?s=readme)
 [![SpecHatch MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/ctasca/spechatch/badges/score.svg)](https://glama.ai/mcp/servers/ctasca/spechatch)
 
@@ -134,10 +134,6 @@ spechatch status --remote         # Enrich with live Incubator claims & test reg
 Wire the **11-tool MCP server** into Cursor, Claude Code, Codex, Copilot, or Antigravity with a single command (`spechatch mcp`) — [see the AI Agents & MCP guide](https://github.com/ctasca/spechatch/blob/main/docs/ai-agents-and-mcp.md).
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/ctasca/spechatch/main/docs/images/mcp-server-tools.png" alt="Spechatch 11-tool MCP server active in an AI coding IDE" width="820" />
-</p>
-
-<p align="center">
   <a href="https://glama.ai/mcp/servers/ctasca/spechatch">
     <img width="380" height="200" src="https://glama.ai/mcp/servers/ctasca/spechatch/badge" alt="SpecHatch MCP server on Glama" />
   </a>
@@ -197,7 +193,7 @@ Prefer a step-by-step walkthrough with screenshots over the full reference below
 
 - **Zero-Ambiguity Spec Lifecycle & Ideation Promotion:** Multi-artifact specs (`specification.md`, `plan.md`, `tasks.md`) for full features, single-file stubs for `bugfix` (`BUG-*`), `hotfix` (`HF-*`), `brainstorm` (`BS-*`), `nice-to-have` (`NTH-*`), and `code-review` (`CR-*`), first-class `epic` (`E-*`) initiatives with acyclic `depends_on` DAGs, and `spechatch promote` to graduate `BS-*`/`NTH-*` ideas into full specs or epics with full `promoted_from`/`promoted_to` audit trails. Built-in BCP 47 localization (`en-US`, `es-ES`, `it-IT`, `fr-FR`, `de-DE`) keeps prose and roadmaps localized while preserving canonical English frontmatter keys and statuses.
 - **Project Constitution & 3-Tier Multi-Agent Packs:** `spechatch init --scan` and `spechatch constitute --scan` ground AI agents in your repository's real stack, test runners, and canonical command entrypoints across **Antigravity** (`.agents/`), **Cursor** (`.cursor/rules/*.mdc`), **Claude Code** (`.claude/skills/` + managed `CLAUDE.md`), **Codex** (managed `AGENTS.md`), and **VS Code / GitHub Copilot** (`.github/skills/`, `.github/copilot-instructions.md`, `.github/instructions/*.instructions.md`). Browse and toggle 31 bundled packs (12 skills + 19 rule packs across Core, Tier 1 Methodology, and Tier 2 Stack-Detected Tooling) plus **Tier 3 Custom/Team packs** from `.spechatch/packs/` or shared directories (`agents.pack_dirs`).
-- **Native MCP Server (`[mcp]` extra) & Auto-Sync:** `spechatch mcp` exposes **19 SDD tools** and **3 live resources** (`spechatch://constitution`, `spechatch://roadmap`, `spechatch://config`) over `stdio` or `streamable-http`. Setting `SPECHATCH_INCUBATOR_AUTO_SYNC=true` enables automatic Incubator sync across both CLI commands (with `--local` opt-out) and MCP tools, falling back gracefully with a warning when offline.
+- **Native MCP Server (`[mcp]` extra) & Auto-Sync:** `spechatch mcp` exposes **11 SDD tools** and **3 live resources** (`spechatch://constitution`, `spechatch://roadmap`, `spechatch://config`) over `stdio` or `streamable-http`. Setting `SPECHATCH_INCUBATOR_AUTO_SYNC=true` enables automatic Incubator sync across both CLI commands (with `--local` opt-out) and MCP tools, falling back gracefully with a warning when offline.
 - **Developer Ergonomics (`doctor`, Autocompletion, `man` Pages & `sh-*` Shortcuts):** Single-command workspace audit (`spechatch doctor`), zero-dependency native shell autocompletion (`spechatch completion <zsh|bash|fish|powershell> --install` with live spec-ID completion), grouped `--help`, dynamically generated Unix `man` pages (`spechatch man [COMMAND] --install`), and `spechatch create makefile` / `spechatch create justfile` for low-typing `sh-*` wrappers across macOS, Linux, and Windows.
 - **Deterministic Validation & Pre-Commit Drift Guard:** `spechatch test`, `spechatch test run`, and `spechatch verify --staged` enforce frontmatter schemas, Clarify ambiguity gates (`[NEEDS CLARIFICATION]`), dead test-link detection, non-empty JUnit execution (`executed_count > 0`), roadmap sync, and `files:`/`contracts:` spec-to-implementation drift checks (`mode: advisory | strict`).
 - **Multi-Project Incubator Server (`[incubator]` & `[mysql]` extras):** FastAPI + SQLModel + Alembic supporting Neon/PostgreSQL, MySQL 8+/MariaDB 10.6+ (`[mysql]`), and local SQLite with `SPECHATCH_TABLE_PREFIX`, live DB healthchecks (`SELECT 1`), Argon2id users, SHA-256 `shk_*` API keys (`actor_type: human | agent | ci`), project RBAC, atomic monotonic IDs (`Idempotency-Key`), human-only checkpoint approvals, living revisions with Change Deltas, soft advisory TTL leases, Epics DAG roll-up, live SSE streams, JUnit CI regression attribution (`health: healthy | regressed`), and HMAC-SHA256 signed filtered webhooks.
