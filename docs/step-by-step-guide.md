@@ -29,7 +29,7 @@ flowchart LR
 
 ### 1.1. Install `spechatch`
 
-`spechatch` requires **Python 3.11+**. Installing with `[mcp]` gives you the standalone CLI plus the 19-tool local MCP server (add `incubator,mysql` if you also plan to run the optional FastAPI Incubator server later):
+`spechatch` requires **Python 3.11+**. Installing with `[mcp]` gives you the standalone CLI plus the 11-tool local MCP server (add `incubator,mysql` if you also plan to run the optional FastAPI Incubator server later):
 
 ```bash
 # Recommended: isolated global CLI via uv
@@ -225,7 +225,7 @@ spechatch agents sync
 ### 3.4. Connect the 19-Tool Native MCP Server (`spechatch mcp`)
 
 > **Do I need an Incubator server before configuring MCP?**
-> **No — configure `spechatch mcp` right now.** The MCP server is **100% standalone-first**: it runs locally over `stdio` directly against your Git repository with zero database or server required. All local SDD tools (`spechatch_context`, `spechatch_new_spec`, `spechatch_clarify`, `spechatch_inspect`, `spechatch_step`, `spechatch_verify`, `spechatch_roadmap_sync`, `spechatch_promote`, `spechatch_doctor`, `spechatch_version`, `spechatch_security_*`, `spechatch_test_run`) work immediately.
+> **No — configure `spechatch mcp` right now.** The MCP server is **100% standalone-first**: it runs locally over `stdio` directly against your Git repository with zero database or server required. All local SDD tools (`spechatch_context`, `spechatch_new_spec`, `spechatch_clarify`, `spechatch_verify`, `spechatch_roadmap_sync`, `spechatch_spec_lifecycle`, `spechatch_doctor`, `spechatch_version`, `spechatch_security`, `spechatch_test_run`) work immediately.
 > If you add a team Incubator later (Stage 8), **you never need to touch your IDE's MCP config** — just store `URL` and `API_KEY` via `spechatch secret put` and the same MCP server automatically unlocks remote atomic IDs, leases, and test health ingestion.
 
 Add `spechatch` to your IDE's MCP configuration (Cursor `.cursor/mcp.json`, Claude Code `.mcp.json`, Antigravity `mcp_config.json`, etc.):

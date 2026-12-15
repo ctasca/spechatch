@@ -4,7 +4,7 @@
 
 <p align="center">
   <strong>Stop AI coding agents from drifting off-spec.</strong><br/>
-  Git-first Spec-Driven Development CLI, <strong>19-tool MCP server</strong>, multi-agent rules/skills sync, and optional FastAPI Incubator for teams.
+  Git-first Spec-Driven Development CLI, <strong>11-tool MCP server</strong>, multi-agent rules/skills sync, and optional FastAPI Incubator for teams.
 </p>
 
 <p align="center">
@@ -16,7 +16,7 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-0.85.0-6366f1)
+![Version](https://img.shields.io/badge/version-0.86.0-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
@@ -38,7 +38,7 @@ AI coding agents (**Cursor, Claude Code, Codex, Copilot, Antigravity**) love jum
 
 - **100% local in Git** — zero server required to start; plain Markdown + YAML frontmatter (`specification.md`, `plan.md`, `tasks.md`).
 - **Architectural Decision Registry (`spechatch decisions`)** — record *why* you chose X and explicitly rejected Y in standalone Markdown files (`specs/decisions/DEC-0001-<slug>.md`, interactive `-i` wizard with `?keyword` scope picker, localized templates, configurable `counters.decision`, and optional Incubator atomic counters + `decision.*` webhooks); `spechatch_context` (MCP) injects only **`active`** decisions into every fresh AI agent session, `specs/ROADMAP.md` stays auto-synced with active & retired tables, and `spechatch verify --staged` / `doctor` warn on governed diffs and 0-match stale scopes.
-- **Native 19-tool MCP server (`spechatch mcp`)** — agents read your constitution, active architectural decisions, allocate monotonic spec IDs, run `clarify`/`inspect`/`verify`, execute tests, and sync `specs/ROADMAP.md` deterministically.
+- **Native 11-tool MCP server (`spechatch mcp`)** — agents read your constitution, active architectural decisions, allocate monotonic spec IDs, run `clarify`/`inspect`/`verify`, execute tests, and sync `specs/ROADMAP.md` deterministically.
 - **One config → all AI IDEs** — `spechatch agents sync` & `spechatch agents market` keep skills and rules synchronized across Antigravity, Cursor, Claude Code, Codex, and Copilot (with pre-install prompt-injection & secret scanning).
 - **Pre-commit drift & security gates** — `spechatch verify --staged` catches spec-to-code drift and dead test links; `spechatch security audit` & `spechatch security scan` export SARIF 2.1.0 for CI.
 - **Optional team Incubator** — stateless FastAPI + PostgreSQL (Neon) / MySQL / SQLite server for atomic cross-branch IDs, advisory spec leases, JUnit regression attribution, and Slack/Discord/Teams webhooks.
@@ -131,10 +131,10 @@ spechatch status --remote         # Enrich with live Incubator claims & test reg
 
 </details>
 
-Wire the **19-tool MCP server** into Cursor, Claude Code, Codex, Copilot, or Antigravity with a single command (`spechatch mcp`) — [see the AI Agents & MCP guide](https://github.com/ctasca/spechatch/blob/main/docs/ai-agents-and-mcp.md).
+Wire the **11-tool MCP server** into Cursor, Claude Code, Codex, Copilot, or Antigravity with a single command (`spechatch mcp`) — [see the AI Agents & MCP guide](https://github.com/ctasca/spechatch/blob/main/docs/ai-agents-and-mcp.md).
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/ctasca/spechatch/main/docs/images/mcp-server-tools.png" alt="Spechatch 19-tool MCP server active in an AI coding IDE" width="820" />
+  <img src="https://raw.githubusercontent.com/ctasca/spechatch/main/docs/images/mcp-server-tools.png" alt="Spechatch 11-tool MCP server active in an AI coding IDE" width="820" />
 </p>
 
 <p align="center">
@@ -143,7 +143,7 @@ Wire the **19-tool MCP server** into Cursor, Claude Code, Codex, Copilot, or Ant
   </a>
 </p>
 
-> **Try SpecHatch MCP on [Glama](https://glama.ai/mcp/servers/ctasca/spechatch):** browse all 19 tools, inspect its security & quality score, or test the server online with [MCP Inspector](https://glama.ai/mcp/inspector) before installing.
+> **Try SpecHatch MCP on [Glama](https://glama.ai/mcp/servers/ctasca/spechatch):** browse all 11 tools, inspect its security & quality score, or test the server online with [MCP Inspector](https://glama.ai/mcp/inspector) before installing.
 
 <details>
 <summary><strong>Table of Contents</strong></summary>
@@ -183,7 +183,7 @@ Prefer a step-by-step walkthrough with screenshots over the full reference below
 | **[Complete Step-by-Step Guide](https://github.com/ctasca/spechatch/blob/main/docs/step-by-step-guide.md)** | Linear 8-stage walkthrough from fresh install, shell autocompletion (macOS/Linux/Windows), blueprints, `spechatch config`, core skills/rules & MCP setup to a verified, shipped feature. |
 | **[Getting Started (Local SDD)](https://github.com/ctasca/spechatch/blob/main/docs/getting-started.md)** | Install `spechatch`, scan your repo, author & promote specs, sync `ROADMAP.md`, bump versions, and generate `CHANGELOG.md`. |
 | **[`spechatch.project.yml` Config Reference](https://github.com/ctasca/spechatch/blob/main/docs/project-config-reference.md)** | Every top-level and nested option in `spechatch.project.yml` (paths, counters, multi-language `tests.runners` for Python/JS/React/PHP/Rust, statuses, hooks, agents, commands, and security scanners). |
-| **[AI Agents & Native MCP](https://github.com/ctasca/spechatch/blob/main/docs/ai-agents-and-mcp.md)** | Browse & sync the 31-pack catalog across Antigravity, Cursor, Claude Code, Codex & Copilot, build custom packs, and wire up the 19-tool MCP server. |
+| **[AI Agents & Native MCP](https://github.com/ctasca/spechatch/blob/main/docs/ai-agents-and-mcp.md)** | Browse & sync the 31-pack catalog across Antigravity, Cursor, Claude Code, Codex & Copilot, build custom packs, and wire up the 11-tool MCP server. |
 | **[Architectural Decision Registry](https://github.com/ctasca/spechatch/blob/main/docs/architectural-decisions.md)** | Standalone `DEC-0001-*.md` registry, interactive `-i` wizard with `?keyword` scope picker, retirement without deletion (`supersede`/`deprecate`), anti-rot stale-scope guards, `ROADMAP.md` ledger, and Incubator atomic counters + `decision.*` webhooks. |
 | **[Universal Agent Compiler](https://github.com/ctasca/spechatch/blob/main/docs/universal-agent-compiler.md)** | Deep dive into the opt-in "USB-C for AI agent rules & skills" compiler: Canonical IR, 9-IDE compilation matrix, zero-clutter `gitignore_targets`, `agents import`, drift guard, and Incubator Org Pack Registry (`push`/`pull`). |
 | **[Incubator Server Setup](https://github.com/ctasca/spechatch/blob/main/docs/incubator-setup.md)** | Deploy the multi-project FastAPI Incubator (Neon PostgreSQL, MySQL/MariaDB, SQLite, or Docker), bootstrap RBAC, manage users/keys/projects via CLI, and ingest test health. |
@@ -379,14 +379,14 @@ spechatch completion powershell | Out-String | Invoke-Expression
 Start the native Model Context Protocol (MCP) server for AI coding agents (Antigravity, Cursor, Claude Code, Codex). Requires the optional `[mcp]` extra (`uv sync --extra mcp` or `pip install spechatch[mcp]`). Works standalone locally and automatically syncs with the Incubator when `SPECHATCH_INCUBATOR_AUTO_SYNC=true` (falling back gracefully with a warning if the server is unreachable).
 
 - **Resources (3):** `spechatch://constitution`, `spechatch://roadmap`, `spechatch://config`.
-- **Tools (19 in `full` profile; 5 in opt-in `core` profile):** `spechatch_context` *(supports `touched_files` scope prioritization)*, `spechatch_list_specs`, `spechatch_new_spec`, `spechatch_clarify`, `spechatch_inspect`, `spechatch_security_audit`, `spechatch_security_scan`, `spechatch_promote`, `spechatch_step`, `spechatch_verify`, `spechatch_doctor`, `spechatch_version`, `spechatch_roadmap_sync`, `spechatch_claim`, `spechatch_revise`, `spechatch_epic_status`, `spechatch_epic_next`, `spechatch_healthcheck`, `spechatch_test_run`.
+- **Tools (11 in `full` profile; 5 in opt-in `core` profile):** `spechatch_context` *(session context + `list_only` backlog & `touched_files` scope prioritization)*, `spechatch_new_spec`, `spechatch_clarify`, `spechatch_verify` *(repo `verify`, template `inspect`, or `all`)*, `spechatch_roadmap_sync`, `spechatch_spec_lifecycle` *(`step`, `claim`, `release`, `revise`, `promote`)*, `spechatch_epic` *(`status`, `next`)*, `spechatch_doctor` *(workspace audit + `remote_only` healthcheck)*, `spechatch_security` *(`audit`, `scan`, `all`)*, `spechatch_test_run`, `spechatch_version` *(`show`, `bump`)*.
 
 | Option | Description |
 | :--- | :--- |
 | `--transport MODE` | Transport mode: `stdio` (default) or `streamable-http`. |
 | `--host HOST` | Bind host for `streamable-http` (default `127.0.0.1`). |
 | `--port PORT` | Bind port for `streamable-http` (default `8788`). |
-| `--profile PROFILE` | Tool profile: `full` (default, all 19 tools) or `core` (5 essential tools: `spechatch_context`, `spechatch_new_spec`, `spechatch_clarify`, `spechatch_verify`, `spechatch_roadmap_sync`; overrides `SPECHATCH_MCP_PROFILE`). |
+| `--profile PROFILE` | Tool profile: `full` (default, all 11 tools) or `core` (5 essential tools: `spechatch_context`, `spechatch_new_spec`, `spechatch_clarify`, `spechatch_verify`, `spechatch_roadmap_sync`; overrides `SPECHATCH_MCP_PROFILE`). |
 
 #### MCP Client Configuration (Project-Local vs. Global)
 
@@ -1011,7 +1011,7 @@ See [.env.example](https://github.com/ctasca/spechatch/blob/main/.env.example) f
 | `SPECHATCH_AUTHOR` | *(unset)* | Default author handle auto-populated into frontmatter `authors:` by `spechatch new` and `spechatch_new_spec` (overridden by `--author`). |
 | `SPECHATCH_AGENT_TARGETS` | *(unset)* | Personal comma-separated IDE target list (e.g. `cursor,claude,windsurf`) used by `spechatch agents sync` when `agents.compiler.gitignore_targets: true` (overridden by `--targets`). |
 | `SPECHATCH_INCUBATOR_AUTO_SYNC` | `false` | Set `true` so both CLI commands (`new`, `promote`, `roadmap sync`, `step`, `test run`/`ingest`, `version`; pass `--local` to opt out) and MCP tools automatically sync with the Incubator (gracefully warns and continues locally if unreachable). |
-| `SPECHATCH_MCP_PROFILE` | `full` | MCP tool exposure profile for `spechatch mcp`: `full` (default, all 19 tools) or `core` (5 essential lifecycle tools to reduce prompt tool-schema footprint; overridden by `--profile`). |
+| `SPECHATCH_MCP_PROFILE` | `full` | MCP tool exposure profile for `spechatch mcp`: `full` (default, all 11 tools) or `core` (5 essential lifecycle tools to reduce prompt tool-schema footprint; overridden by `--profile`). |
 | `SPECHATCH_NO_SPINNER` | `false` | Set `true` to disable interactive CLI progress spinners on `stderr` (also auto-disabled in CI, pipes, and non-TTY streams). |
 | `SPECHATCH_API_KEY` | *(unset)* | Bearer API key (`shk_...`) for authenticating against the incubator. |
 | `SPECHATCH_API_TOKEN` | *(unset)* | Legacy alias for `SPECHATCH_API_KEY`. |

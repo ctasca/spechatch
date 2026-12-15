@@ -5112,7 +5112,7 @@ def build_parser() -> argparse.ArgumentParser:
         choices=("full", "core"),
         default=None,
         help=(
-            "MCP tool exposure profile: 'full' (default, all 19 tools) or 'core' "
+            "MCP tool exposure profile: 'full' (default, all 11 tools) or 'core' "
             "(5 essential lifecycle tools: context, new_spec, clarify, verify, roadmap_sync). "
             "Overrides SPECHATCH_MCP_PROFILE."
         ),

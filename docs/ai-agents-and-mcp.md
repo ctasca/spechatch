@@ -142,7 +142,7 @@ The native MCP server lets agents scaffold specs, verify drift, sync roadmaps, r
 ### Resources (3) & Tools (19)
 
 - **Resources:** `spechatch://constitution`, `spechatch://roadmap`, `spechatch://config`
-- **Tools:** `spechatch_context`, `spechatch_list_specs`, `spechatch_new_spec`, `spechatch_clarify`, `spechatch_inspect`, `spechatch_security_audit`, `spechatch_security_scan`, `spechatch_promote`, `spechatch_step`, `spechatch_verify`, `spechatch_doctor`, `spechatch_version`, `spechatch_roadmap_sync`, `spechatch_claim`, `spechatch_revise`, `spechatch_epic_status`, `spechatch_epic_next`, `spechatch_healthcheck`, `spechatch_test_run`
+- **Tools (11 in `full`, 5 in `core`):** `spechatch_context` *(context + `list_only`)*, `spechatch_new_spec`, `spechatch_clarify`, `spechatch_verify` *(`verify` / `inspect` / `all`)*, `spechatch_roadmap_sync`, `spechatch_spec_lifecycle` *(`step` / `claim` / `release` / `revise` / `promote`)*, `spechatch_epic` *(`status` / `next`)*, `spechatch_doctor` *(doctor + `remote_only` healthcheck)*, `spechatch_security` *(`audit` / `scan` / `all`)*, `spechatch_test_run`, `spechatch_version` *(`show` / `bump`)*
 
 ![All 19 spechatch MCP tools enabled inside the IDE MCP server manager](images/mcp-server-tools.png)
 

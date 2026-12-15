@@ -280,9 +280,9 @@ def test_modernized_methodology_skills_across_all_locales() -> None:
         "spechatch-architecture-design": ("spechatch decisions add", "DEC-XXXX"),
         "spechatch-security-review": (
             "spechatch security audit",
-            "spechatch_security_audit",
+            'spechatch_security(mode="audit")',
             "spechatch security scan",
-            "spechatch_security_scan",
+            'spechatch_security(mode="scan")',
         ),
         "spechatch-code-review": (
             "spechatch_context(touched_files=...)",

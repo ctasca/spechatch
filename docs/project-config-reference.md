@@ -425,7 +425,7 @@ commands:
 
 ## 10. `security` — Layer 2 External Security Scanners
 
-Configures project-specific external security scanners orchestrated by `spechatch security scan` (and `spechatch_security_scan` MCP tool), with unified JSON and SARIF 2.1.0 export.
+Configures project-specific external security scanners orchestrated by `spechatch security scan` (and `spechatch_security(mode="scan")` MCP tool), with unified JSON and SARIF 2.1.0 export.
 
 | Key | Type | Default | Description |
 | :--- | :--- | :--- | :--- |

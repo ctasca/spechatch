@@ -1,0 +1,6 @@
+# 000094 — Atomic Tasks
+
+- [x] **T1 — Consolidate MCP server tools from 19 to 11 with compact schemas:** Refactor `create_mcp_server()` in `src/spechatch/mcp_server.py` into 11 cohesive tools (`context`, `new_spec`, `clarify`, `verify`, `roadmap_sync`, `spec_lifecycle`, `epic`, `doctor`, `security`, `test_run`, `version`) with 4 boolean annotations and concise docstrings (`120–240` chars) / `Field` descriptions (`>= 20` chars).
+- [x] **T2 — Update agent skill templates, locales, and docs:** Update MCP tool references in `src/spechatch/agents.py`, `src/spechatch/locales/*.json`, `README.md`, and `docs/*.md`, and run `spechatch agents sync` to keep `.agents/` in sync.
+- [x] **T3 — Update MCP tests and add token-budget regression guard:** Update `tests/test_mcp_server.py`, `tests/test_inspect.py`, `tests/test_security_audit.py`, and `tests/test_agent_catalog.py` for the 11-tool surface and add `test_mcp_schema_token_budget_stays_compact`.
+- [x] **T4 — Verify live `doctor --tokens` output and quality gates:** Confirm `spechatch doctor --tokens --skip-remote` shows 11 `full` / 5 `core` tools with reduced token overhead, run `make check` (after user confirmation), bump version, and finalize spec `000094`.
