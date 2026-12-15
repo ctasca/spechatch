@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import difflib
 import hashlib
 import re
 from datetime import date, datetime
@@ -9,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from spechatch.config import CounterConfig, ProjectConfig
 from spechatch.decisions import DecisionRecord, parse_decisions_from_frontmatter
@@ -21,6 +22,153 @@ _TASK_CHECKBOX_RE = re.compile(r"^\s*-\s*\[([ xX])\]\s+", re.MULTILINE)
 
 class SpecError(Exception):
     """Raised on invalid spec operations (unknown kind, duplicate ID, missing spec)."""
+
+
+_FRONTMATTER_KEY_ALIASES: dict[str, str] = {
+    "epic": "epic_id",
+    "dep": "depends_on",
+    "deps": "depends_on",
+    "depends": "depends_on",
+    "author": "authors",
+    "test": "tests",
+    "file": "files",
+    "contract": "contracts",
+    "decision": "decisions",
+}
+
+
+class SpecFrontmatter(BaseModel):
+    """Strict schema for YAML frontmatter in SpecHatch specification documents.
+
+    Uses ``extra="forbid"`` so misspelled keys (such as ``epic:`` instead of
+    ``epic_id:``) fail fast during discovery and verification instead of being
+    silently ignored. Custom team keys may be nested under ``metadata:``.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    kind: str
+    title: str
+    status: str
+    epic_id: str | None = None
+    depends_on: list[str] = Field(default_factory=list)
+    version: str | None = None
+    authors: list[str] = Field(default_factory=list)
+    created: str | None = None
+    updated: str | None = None
+    completed: str | None = None
+    tests: dict[str, Any] | None = None
+    files: list[str] = Field(default_factory=list)
+    contracts: list[str] = Field(default_factory=list)
+    decisions: list[Any] | None = None
+    promoted_from: str | None = None
+    promoted_to: str | None = None
+    hatched_from: list[str] = Field(default_factory=list)
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("id", "kind", "title", "status", mode="before")
+    @classmethod
+    def _coerce_required_str(cls, v: Any) -> str:
+        if v is None or isinstance(v, (dict, list, bool)):
+            raise ValueError("must be a non-empty string")
+        cleaned = str(v).strip()
+        if not cleaned:
+            raise ValueError("must be a non-empty string")
+        return cleaned
+
+    @field_validator(
+        "epic_id",
+        "version",
+        "created",
+        "updated",
+        "completed",
+        "promoted_from",
+        "promoted_to",
+        mode="before",
+    )
+    @classmethod
+    def _coerce_optional_str(cls, v: Any) -> str | None:
+        if v is None:
+            return None
+        if isinstance(v, (dict, list, bool)):
+            raise ValueError("must be a string")
+        cleaned = str(v).strip()
+        return cleaned or None
+
+    @field_validator("depends_on", "authors", "files", "contracts", "hatched_from", mode="before")
+    @classmethod
+    def _coerce_str_list(cls, v: Any) -> list[str]:
+        if v is None:
+            return []
+        if not isinstance(v, list):
+            raise ValueError("must be a YAML list of strings")
+        out: list[str] = []
+        for item in v:
+            if item is None or isinstance(item, (dict, list, bool)):
+                raise ValueError("list entries must be strings")
+            cleaned = str(item).strip()
+            if cleaned:
+                out.append(cleaned)
+        return out
+
+    @field_validator("metadata", mode="before")
+    @classmethod
+    def _coerce_metadata(cls, v: Any) -> dict[str, Any]:
+        if v is None:
+            return {}
+        if not isinstance(v, dict):
+            raise ValueError("must be a YAML mapping")
+        return v
+
+
+def _suggest_frontmatter_key(unknown_key: str) -> str | None:
+    lowered = unknown_key.lower()
+    if lowered in _FRONTMATTER_KEY_ALIASES:
+        return _FRONTMATTER_KEY_ALIASES[lowered]
+    matches = difflib.get_close_matches(
+        lowered,
+        list(SpecFrontmatter.model_fields.keys()),
+        n=1,
+        cutoff=0.5,
+    )
+    return matches[0] if matches else None
+
+
+def validate_spec_frontmatter(
+    fm: dict[str, Any],
+) -> tuple[SpecFrontmatter | None, list[str]]:
+    """Validate raw YAML frontmatter against ``SpecFrontmatter``.
+
+    Returns ``(validated_model, [])`` on success or ``(None, errors)`` with
+    actionable typo suggestions for unknown keys and clear field type errors.
+    """
+    try:
+        validated = SpecFrontmatter.model_validate(fm)
+        return validated, []
+    except ValidationError as exc:
+        errors: list[str] = []
+        for err in exc.errors():
+            err_type = err.get("type", "")
+            loc = err.get("loc", ())
+            field_name = ".".join(str(part) for part in loc) if loc else "<frontmatter>"
+            if err_type == "extra_forbidden" and loc:
+                bad_key = str(loc[-1])
+                suggestion = _suggest_frontmatter_key(bad_key)
+                if suggestion:
+                    errors.append(
+                        f"Unknown frontmatter key '{bad_key}' (did you mean '{suggestion}'?)"
+                    )
+                else:
+                    errors.append(
+                        f"Unknown frontmatter key '{bad_key}' (nest custom keys under 'metadata:')"
+                    )
+            else:
+                msg = str(err.get("msg", "invalid value"))
+                if msg.startswith("Value error, "):
+                    msg = msg.removeprefix("Value error, ")
+                errors.append(f"Invalid frontmatter field '{field_name}': {msg}")
+        return None, errors
 
 
 class SpecRecord(BaseModel):
@@ -202,47 +350,33 @@ def _parse_spec_file(
     if fm is None:
         return None, f"{primary_file}: missing YAML frontmatter"
 
-    spec_id = str(fm.get("id", "")).strip()
-    kind = str(fm.get("kind", "")).strip()
-    title = str(fm.get("title", "")).strip()
-    status = str(fm.get("status", "")).strip()
-    if not spec_id or not kind or not title or not status:
-        return (
-            None,
-            f"{primary_file}: frontmatter must define non-empty 'id', 'kind', 'title', and 'status'",
-        )
+    validated, fm_errors = validate_spec_frontmatter(fm)
+    if fm_errors or validated is None:
+        return None, f"{primary_file}: {'; '.join(fm_errors)}"
 
-    tests_required, linked_tests = _extract_linked_tests(fm.get("tests"))
+    tests_required, linked_tests = _extract_linked_tests(validated.tests)
     tasks_done, tasks_total = count_tasks(spec_path)
-    depends_raw = fm.get("depends_on") or []
-    authors_raw = fm.get("authors") or []
-    files_raw = fm.get("files") or []
-    contracts_raw = fm.get("contracts") or []
-    decisions, decision_errors = parse_decisions_from_frontmatter(fm.get("decisions"))
+    decisions, decision_errors = parse_decisions_from_frontmatter(validated.decisions)
     if decision_errors:
         return None, f"{primary_file}: {'; '.join(decision_errors)}"
 
     record = SpecRecord(
-        id=spec_id,
-        kind=kind,
-        title=title,
-        status=status,
+        id=validated.id,
+        kind=validated.kind,
+        title=validated.title,
+        status=validated.status,
         path=spec_path,
         primary_file=primary_file,
-        epic_id=str(fm["epic_id"]).strip() if fm.get("epic_id") else None,
-        depends_on=[str(d) for d in depends_raw] if isinstance(depends_raw, list) else [],
-        version=str(fm["version"]).strip() if fm.get("version") else None,
-        authors=[str(a) for a in authors_raw] if isinstance(authors_raw, list) else [],
-        created=str(fm["created"]) if fm.get("created") is not None else None,
-        updated=str(fm["updated"]) if fm.get("updated") is not None else None,
+        epic_id=validated.epic_id,
+        depends_on=validated.depends_on,
+        version=validated.version,
+        authors=validated.authors,
+        created=validated.created,
+        updated=validated.updated,
         tests_required=tests_required,
         linked_tests=linked_tests,
-        files=[str(f).strip() for f in files_raw if str(f).strip()]
-        if isinstance(files_raw, list)
-        else [],
-        contracts=[str(c).strip() for c in contracts_raw if str(c).strip()]
-        if isinstance(contracts_raw, list)
-        else [],
+        files=validated.files,
+        contracts=validated.contracts,
         decisions=decisions,
         tasks_done=tasks_done,
         tasks_total=tasks_total,
