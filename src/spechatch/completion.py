@@ -28,7 +28,7 @@ _SPEC_ID_OPTIONS: frozenset[str] = frozenset({"--spec", "--specs"})
 _EPIC_ID_OPTIONS: frozenset[str] = frozenset({"--epic"})
 _DECISION_ID_OPTIONS: frozenset[str] = frozenset({"--by"})
 _SPEC_ID_COMMANDS: frozenset[str] = frozenset(
-    {"approve", "claim", "clarify", "inspect", "promote", "revise", "step"}
+    {"approve", "claim", "clarify", "inspect", "promote", "revise", "step", "understand"}
 )
 
 
