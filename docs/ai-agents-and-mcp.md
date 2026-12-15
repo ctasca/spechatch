@@ -1,6 +1,6 @@
 # AI Agents & Native MCP Server Guide
 
-`spechatch` treats AI coding agents as first-class teammates by combining **versioned skills & rule packs** (synced across 5 IDEs) with a **native Model Context Protocol (MCP) server** exposing 19 SDD tools and 3 live resources.
+`spechatch` treats AI coding agents as first-class teammates by combining **versioned skills & rule packs** (synced across 5 IDEs) with a **native Model Context Protocol (MCP) server** exposing 11 SDD tools and 3 live resources.
 
 > **Other guides:** [Methodology & Philosophy](./methodology-and-philosophy.md) · [Getting Started](./getting-started.md) · [Incubator Server Setup](./incubator-setup.md) · [Webhooks & Notifications](./webhooks-and-notifications.md) · [CLI Reference](./cli-reference.md)
 
@@ -139,12 +139,12 @@ Example custom `.spechatch/templates/bugfix.md`:
 
 The native MCP server lets agents scaffold specs, verify drift, sync roadmaps, run tests, bump versions, and coordinate with the Incubator via structured JSON — without brittle shell parsing.
 
-### Resources (3) & Tools (19)
+### Resources (3) & Tools (11)
 
 - **Resources:** `spechatch://constitution`, `spechatch://roadmap`, `spechatch://config`
 - **Tools (11 in `full`, 5 in `core`):** `spechatch_context` *(context + `list_only`)*, `spechatch_new_spec`, `spechatch_clarify`, `spechatch_verify` *(`verify` / `inspect` / `all`)*, `spechatch_roadmap_sync`, `spechatch_spec_lifecycle` *(`step` / `claim` / `release` / `revise` / `promote`)*, `spechatch_epic` *(`status` / `next`)*, `spechatch_doctor` *(doctor + `remote_only` healthcheck)*, `spechatch_security` *(`audit` / `scan` / `all`)*, `spechatch_test_run`, `spechatch_version` *(`show` / `bump`)*
 
-![All 19 spechatch MCP tools enabled inside the IDE MCP server manager](images/mcp-server-tools.png)
+![All 11 spechatch MCP tools enabled inside the IDE MCP server manager](images/mcp-server-tools.png)
 
 ### Client Configuration Examples
 
