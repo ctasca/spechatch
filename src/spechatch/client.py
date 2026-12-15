@@ -180,6 +180,11 @@ class IncubatorClient:
                     pass
             raise
 
+    def auth_me(self) -> dict[str, Any]:
+        """Probe `/api/spechatch/v1/auth/me` to verify the active API key and return caller identity."""
+        result: dict[str, Any] = self._request("GET", "/api/spechatch/v1/auth/me")
+        return result
+
     def allocate_id(
         self,
         project_slug: str,

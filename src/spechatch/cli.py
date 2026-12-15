@@ -1549,6 +1549,14 @@ def _cmd_admin(args: argparse.Namespace) -> int:
         return 1
 
     settings = get_settings()
+    if args.subcommand == "init" and settings.database_url is None:
+        print(
+            "Note: SPECHATCH_DATABASE_URL is unset — using local SQLite file './spechatch.db' "
+            "in the current directory. When sharing one local Incubator across multiple projects, "
+            "set SPECHATCH_DATABASE_URL globally (e.g. sqlite:////absolute/path/to/spechatch.db) "
+            "and reuse one API key.",
+            file=sys.stderr,
+        )
     run_migrations("head", database_url=settings.effective_database_url)
     engine = get_db_engine(settings.effective_database_url)
 

@@ -319,6 +319,17 @@ def _incubator_extra_installed() -> bool:
     )
 
 
+def _incubator_already_reachable(url: str) -> bool:
+    """Return True if a SpecHatch Incubator responds to `/health` at `url`."""
+    from spechatch.client import IncubatorClient, IncubatorClientError
+
+    try:
+        IncubatorClient(base_url=url, timeout=1.5).health()
+        return True
+    except IncubatorClientError:
+        return False
+
+
 def _has_brownfield_ide_files(cwd: Path) -> bool:
     candidates = (
         cwd / ".cursor" / "rules",
@@ -811,6 +822,25 @@ def run_setup_wizard(
         # Optional Incubator superuser bootstrap when [incubator] extra is installed
         if not api_key and not yes and not dry_run:
             if _incubator_extra_installed():
+                from spechatch.settings import load_settings
+
+                eff_settings = load_settings(cwd=resolved_cwd, global_env=global_env)
+                eff_url = inc_url or eff_settings.url
+                eff_db = db_url or eff_settings.effective_database_url
+                using_relative_sqlite = not db_url and eff_settings.database_url is None
+                if _incubator_already_reachable(eff_url):
+                    _emit(
+                        f"  Warning: An Incubator server is already running at {eff_url}. "
+                        "One Incubator serves all projects — reuse your existing API key "
+                        "('spechatch secret put API_KEY <shk_...> --global --shared') "
+                        "instead of initializing a second local SQLite database."
+                    )
+                elif using_relative_sqlite:
+                    _emit(
+                        "  Note: SPECHATCH_DATABASE_URL is unset — superuser bootstrap will "
+                        "initialize './spechatch.db' in this directory. For multiple projects, "
+                        "set SPECHATCH_DATABASE_URL globally to a single shared database."
+                    )
                 create_super = prompter.confirm(
                     "Initialize database & create Incubator superuser now?",
                     default=False,
@@ -826,10 +856,6 @@ def run_setup_wizard(
                             "  Skipped superuser init: password must be >= 8 chars and match confirmation."
                         )
                     else:
-                        from spechatch.settings import load_settings
-
-                        eff_settings = load_settings(cwd=resolved_cwd, global_env=global_env)
-                        eff_db = db_url or eff_settings.effective_database_url
                         super_status, generated_key = _bootstrap_incubator_superuser(
                             database_url=eff_db,
                             username=admin_user,
