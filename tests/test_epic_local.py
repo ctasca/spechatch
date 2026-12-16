@@ -201,6 +201,7 @@ def test_cli_epic_status_and_next_offline_and_flags(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """000095 (AC-4, AC-5): CLI spechatch epic status|next works offline, supports --local/--remote."""
+    empty_env = tmp_path / "empty.env"
     monkeypatch.setenv("SPECHATCH_INCUBATOR_AUTO_SYNC", "false")
     monkeypatch.delenv("SPECHATCH_INCUBATOR_URL", raising=False)
     get_settings.cache_clear()
@@ -209,35 +210,37 @@ def test_cli_epic_status_and_next_offline_and_flags(
     capsys.readouterr()
 
     # Default offline (auto_sync=false)
-    assert run_cli(["epic", "status", "E-0001"], cwd=tmp_path) == 0
+    assert run_cli(["epic", "status", "E-0001"], cwd=tmp_path, global_env=empty_env) == 0
     out_st = capsys.readouterr().out
     assert "E-0001 — Auth Platform" in out_st
     assert "1/5 done" in out_st
     assert "[local]" in out_st
 
-    assert run_cli(["epic", "next", "E-0001"], cwd=tmp_path) == 0
+    assert run_cli(["epic", "next", "E-0001"], cwd=tmp_path, global_env=empty_env) == 0
     out_nx = capsys.readouterr().out
     assert "000002" in out_nx
     assert "000003" not in out_nx
     assert "soft leases require Incubator" in out_nx
 
     # Explicit --local
-    assert run_cli(["epic", "status", "E-0001", "--local"], cwd=tmp_path) == 0
+    assert run_cli(["epic", "status", "E-0001", "--local"], cwd=tmp_path, global_env=empty_env) == 0
     assert "[local]" in capsys.readouterr().out
 
-    # Explicit --remote without Incubator configured -> exit 1
-    assert run_cli(["epic", "status", "E-0001", "--remote"], cwd=tmp_path) == 1
+    # Explicit --remote without Incubator configured -> exit 1 (never hits live server)
+    assert (
+        run_cli(["epic", "status", "E-0001", "--remote"], cwd=tmp_path, global_env=empty_env) == 1
+    )
     assert "Error:" in capsys.readouterr().err
 
-    # Auto-sync enabled + unreachable Incubator -> warns and falls back to local
+    # Auto-sync enabled + no Incubator URL -> warns and falls back to local
     monkeypatch.setenv("SPECHATCH_INCUBATOR_AUTO_SYNC", "true")
     get_settings.cache_clear()
-    assert run_cli(["epic", "status", "E-0001"], cwd=tmp_path) == 0
+    assert run_cli(["epic", "status", "E-0001"], cwd=tmp_path, global_env=empty_env) == 0
     captured = capsys.readouterr()
     assert "[local]" in captured.out
     assert "Warning:" in captured.err
 
     # Missing epic -> exit 1
-    assert run_cli(["epic", "status", "E-9999", "--local"], cwd=tmp_path) == 1
+    assert run_cli(["epic", "status", "E-9999", "--local"], cwd=tmp_path, global_env=empty_env) == 1
     assert "not found" in capsys.readouterr().err
     get_settings.cache_clear()
