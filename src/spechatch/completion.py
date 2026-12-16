@@ -6,7 +6,9 @@ import argparse
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from spechatch.config_ops import list_config_schema_keys
 from spechatch.i18n import SUPPORTED_LOCALES
+from spechatch.sandbox import SANDBOX_ADAPTERS
 
 SUPPORTED_SHELLS: tuple[str, ...] = ("zsh", "bash", "fish", "powershell")
 
@@ -75,7 +77,11 @@ def _clean_help(text: str | None) -> str:
     return " ".join(text.split())
 
 
-def _extract_options(parser: argparse.ArgumentParser) -> tuple[OptionSpec, ...]:
+def _extract_options(
+    parser: argparse.ArgumentParser,
+    *,
+    parent_name: str = "",
+) -> tuple[OptionSpec, ...]:
     options: list[OptionSpec] = []
     for action in parser._actions:
         if not action.option_strings:
@@ -89,6 +95,9 @@ def _extract_options(parser: argparse.ArgumentParser) -> tuple[OptionSpec, ...]:
         # Enrich --lang with SUPPORTED_LOCALES choices even when argparse accepts free string
         if "--lang" in flags and not raw_choices:
             raw_choices = tuple(SUPPORTED_LOCALES)
+        # Enrich `spechatch sandbox compile|sync --target` with built-in sandbox targets
+        if "--target" in flags and not raw_choices and parent_name == "sandbox":
+            raw_choices = tuple(SANDBOX_ADAPTERS.keys())
 
         value_kind = "string"
         if not takes_value:
@@ -136,6 +145,15 @@ def _extract_subcommands(
 
                 if parent_name == "epic" and name in ("status", "next"):
                     pos_kind = "epic_id"
+                elif parent_name == "config" and name in (
+                    "get",
+                    "set",
+                    "add",
+                    "remove",
+                    "unset",
+                ):
+                    pos_kind = "config_key"
+                    pos_choices = tuple(list_config_schema_keys())
                 elif parent_name == "decisions" and name in ("show", "supersede", "deprecate"):
                     pos_kind = "decision_id"
                 elif parent_name == "decisions" and name == "add":
@@ -166,7 +184,7 @@ def _extract_subcommands(
                     CommandSpec(
                         name=name,
                         help_text=help_map.get(name, ""),
-                        options=_extract_options(sub),
+                        options=_extract_options(sub, parent_name=parent_name),
                         subcommands=nested,
                         positional_kind=pos_kind,
                         positional_choices=pos_choices,
@@ -380,6 +398,9 @@ def _render_zsh(tree: _ParserTree) -> str:
                     arg_specs = [_zsh_option_spec(o) for o in sub.options]
                     if sub.positional_kind == "epic_id":
                         arg_specs.append("'1:epic_id:_spechatch_epic_ids'")
+                    elif sub.positional_kind == "config_key":
+                        cfg_keys_str = " ".join(sub.positional_choices)
+                        arg_specs.append(f"'1:key:({cfg_keys_str})'")
                     elif sub.positional_kind == "decision_id":
                         arg_specs.append("'1:decision_id:_spechatch_decision_ids'")
                     elif sub.positional_kind == "spec_id":
@@ -579,6 +600,17 @@ def _render_bash(tree: _ParserTree) -> str:
                         '                        COMPREPLY=( $(compgen -W "$(_spechatch_epic_ids)" -- "$cur") )'
                     )
                     lines.append("                    fi")
+                elif sub.positional_kind == "config_key":
+                    cfg_keys_str = " ".join(sub.positional_choices)
+                    lines.append('                    if [[ "$cur" == -* ]]; then')
+                    lines.append(
+                        f'                        COMPREPLY=( $(compgen -W "{sflags} --help" -- "$cur") )'
+                    )
+                    lines.append("                    else")
+                    lines.append(
+                        f'                        COMPREPLY=( $(compgen -W "{cfg_keys_str}" -- "$cur") )'
+                    )
+                    lines.append("                    fi")
                 elif sub.positional_kind == "decision_id":
                     lines.append('                    if [[ "$cur" == -* ]]; then')
                     lines.append(
@@ -600,9 +632,27 @@ def _render_bash(tree: _ParserTree) -> str:
                     )
                     lines.append("                    fi")
                 else:
-                    lines.append(
-                        f'                    COMPREPLY=( $(compgen -W "{sflags} --help" -- "$cur") )'
-                    )
+                    choice_opts = [o for o in sub.options if o.value_kind == "choices"]
+                    if choice_opts:
+                        for idx_opt, c_opt in enumerate(choice_opts):
+                            kw = "if" if idx_opt == 0 else "elif"
+                            flag_cond = " || ".join(
+                                f'[[ "$prev" == "{fl}" ]]' for fl in c_opt.flags
+                            )
+                            c_vals = " ".join(c_opt.choices)
+                            lines.append(f"                    {kw} {flag_cond}; then")
+                            lines.append(
+                                f'                        COMPREPLY=( $(compgen -W "{c_vals}" -- "$cur") )'
+                            )
+                        lines.append("                    else")
+                        lines.append(
+                            f'                        COMPREPLY=( $(compgen -W "{sflags} --help" -- "$cur") )'
+                        )
+                        lines.append("                    fi")
+                    else:
+                        lines.append(
+                            f'                    COMPREPLY=( $(compgen -W "{sflags} --help" -- "$cur") )'
+                        )
                 lines.append("                    ;;")
             lines.append("            esac")
         else:
@@ -754,6 +804,10 @@ def _render_fish(tree: _ParserTree) -> str:
                     lines.append(_fish_option_line(opt, cond))
                 if sub.positional_kind == "epic_id":
                     lines.append(f"complete -c spechatch -n '{cond}' -a '(__spechatch_epic_ids)'")
+                elif sub.positional_kind == "config_key":
+                    lines.append(
+                        f"complete -c spechatch -n '{cond}' -a '{' '.join(sub.positional_choices)}'"
+                    )
                 elif sub.positional_kind == "decision_id":
                     lines.append(
                         f"complete -c spechatch -n '{cond}' -a '(__spechatch_decision_ids)'"
@@ -929,6 +983,10 @@ def _render_powershell(tree: _ParserTree) -> str:
             elif sub.positional_kind == "epic_id":
                 lines.append(
                     f"                $candidates = @(_Get-SpechatchEpicIds) + {_ps_string_array(sub_flags)}"
+                )
+            elif sub.positional_kind == "config_key":
+                lines.append(
+                    f"                $candidates = {_ps_string_array(list(sub.positional_choices) + sub_flags)}"
                 )
             elif sub.positional_kind == "decision_id":
                 lines.append(
