@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
+import tomllib
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -585,6 +587,275 @@ def _scan_workspace(
                             remediation="Use `https://` for all non-localhost Incubator endpoints.",
                         )
                     )
+
+    sb_findings, sb_scanned = _scan_sandbox_configs(cwd)
+    findings.extend(sb_findings)
+    scanned += sb_scanned
+
+    return findings, scanned
+
+
+_CORE_SANDBOX_DENY_READ: tuple[str, ...] = (
+    ".env",
+    "~/.config/spechatch/secrets.env",
+    "~/.ssh",
+    "~/.aws",
+)
+_JUNIE_WILDCARD_PATTERNS: frozenset[str] = frozenset({"*", ".*", "^.*$", ".+", "^.+$"})
+
+
+def _scan_sandbox_configs(cwd: Path) -> tuple[list[SecurityFinding], int]:
+    """Audit committed IDE sandbox and ignore files for unsafe or overly permissive settings."""
+    findings: list[SecurityFinding] = []
+    scanned = 0
+
+    # 1. Claude Code (.claude/settings.json)
+    claude_path = cwd / ".claude" / "settings.json"
+    if claude_path.is_file():
+        scanned += 1
+        raw = _read_text_safe(claude_path)
+        if raw is not None and raw.strip():
+            try:
+                data: Any = json.loads(raw)
+            except json.JSONDecodeError as exc:
+                findings.append(
+                    SecurityFinding(
+                        code="sandbox_malformed_config",
+                        category="workspace",
+                        severity="low",
+                        message=f"Malformed JSON in `.claude/settings.json`: {exc.msg}.",
+                        file=".claude/settings.json",
+                        remediation="Fix the JSON syntax or regenerate with `spechatch sandbox compile --target claude-code`.",
+                    )
+                )
+            else:
+                if isinstance(data, dict) and isinstance(data.get("sandbox"), dict):
+                    sb = data["sandbox"]
+                    if sb.get("enabled") is False:
+                        findings.append(
+                            SecurityFinding(
+                                code="sandbox_disabled_claude",
+                                category="workspace",
+                                severity="high",
+                                message="Claude Code sandbox is explicitly disabled (`sandbox.enabled: false`) in `.claude/settings.json`.",
+                                file=".claude/settings.json",
+                                remediation="Enable sandboxing (`sandbox.enabled: true`) or run `spechatch sandbox compile --target claude-code`.",
+                            )
+                        )
+                    if sb.get("failIfUnavailable") is False:
+                        findings.append(
+                            SecurityFinding(
+                                code="sandbox_fail_open_claude",
+                                category="workspace",
+                                severity="medium",
+                                message="Claude Code sandbox is configured to fail open (`sandbox.failIfUnavailable: false`) in `.claude/settings.json`.",
+                                file=".claude/settings.json",
+                                remediation="Set `sandbox.failIfUnavailable: true` so commands refuse to run unsandboxed when OS primitives are unavailable.",
+                            )
+                        )
+                    fs_obj = sb.get("filesystem")
+                    deny_read = (
+                        [str(p).strip() for p in fs_obj.get("denyRead", [])]
+                        if isinstance(fs_obj, dict) and isinstance(fs_obj.get("denyRead"), list)
+                        else []
+                    )
+                    missing_denies = [p for p in _CORE_SANDBOX_DENY_READ if p not in deny_read]
+                    if missing_denies:
+                        findings.append(
+                            SecurityFinding(
+                                code="sandbox_missing_secret_deny_claude",
+                                category="workspace",
+                                severity="medium",
+                                message=(
+                                    "Claude Code `sandbox.filesystem.denyRead` is missing core secret protections: "
+                                    + ", ".join(missing_denies)
+                                    + "."
+                                ),
+                                file=".claude/settings.json",
+                                remediation="Add the missing paths to `sandbox.deny_read` and run `spechatch sandbox compile --target claude-code`.",
+                            )
+                        )
+
+    # 2. Cursor (.cursor/sandbox.json)
+    cursor_path = cwd / ".cursor" / "sandbox.json"
+    if cursor_path.is_file():
+        scanned += 1
+        raw = _read_text_safe(cursor_path)
+        if raw is not None and raw.strip():
+            try:
+                data = json.loads(raw)
+            except json.JSONDecodeError as exc:
+                findings.append(
+                    SecurityFinding(
+                        code="sandbox_malformed_config",
+                        category="workspace",
+                        severity="low",
+                        message=f"Malformed JSON in `.cursor/sandbox.json`: {exc.msg}.",
+                        file=".cursor/sandbox.json",
+                        remediation="Fix the JSON syntax or regenerate with `spechatch sandbox compile --target cursor`.",
+                    )
+                )
+            else:
+                if isinstance(data, dict):
+                    if str(data.get("type", "")).strip() == "insecure_none":
+                        findings.append(
+                            SecurityFinding(
+                                code="sandbox_disabled_cursor",
+                                category="workspace",
+                                severity="high",
+                                message='Cursor sandbox is disabled (`type: "insecure_none"`) in `.cursor/sandbox.json`.',
+                                file=".cursor/sandbox.json",
+                                remediation="Set `type` to `workspace_readwrite` or regenerate with `spechatch sandbox compile --target cursor`.",
+                            )
+                        )
+                    if str(data.get("readBoundary", "")).strip() != "workspace":
+                        findings.append(
+                            SecurityFinding(
+                                code="sandbox_wide_read_boundary_cursor",
+                                category="workspace",
+                                severity="medium",
+                                message="Cursor `.cursor/sandbox.json` does not restrict `readBoundary` to `workspace`.",
+                                file=".cursor/sandbox.json",
+                                remediation='Set `readBoundary` to `"workspace"` in `.cursor/sandbox.json`.',
+                            )
+                        )
+
+    # 3. OpenAI Codex CLI (.codex/config.toml)
+    codex_path = cwd / ".codex" / "config.toml"
+    if codex_path.is_file():
+        scanned += 1
+        raw = _read_text_safe(codex_path)
+        if raw is not None and raw.strip():
+            try:
+                toml_data: dict[str, Any] = tomllib.loads(raw)
+            except tomllib.TOMLDecodeError as exc:
+                findings.append(
+                    SecurityFinding(
+                        code="sandbox_malformed_config",
+                        category="workspace",
+                        severity="low",
+                        message=f"Malformed TOML in `.codex/config.toml`: {exc}.",
+                        file=".codex/config.toml",
+                        remediation="Fix the TOML syntax or regenerate with `spechatch sandbox compile --target codex`.",
+                    )
+                )
+            else:
+                if str(toml_data.get("sandbox_mode", "")).strip() == "danger-full-access":
+                    findings.append(
+                        SecurityFinding(
+                            code="sandbox_disabled_codex",
+                            category="workspace",
+                            severity="critical",
+                            message='OpenAI Codex CLI sandbox is disabled (`sandbox_mode = "danger-full-access"`) in `.codex/config.toml`.',
+                            file=".codex/config.toml",
+                            remediation='Set `sandbox_mode = "workspace-write"` or regenerate with `spechatch sandbox compile --target codex`.',
+                        )
+                    )
+                ws_write = toml_data.get("sandbox_workspace_write")
+                if isinstance(ws_write, dict) and ws_write.get("network_access") is True:
+                    findings.append(
+                        SecurityFinding(
+                            code="sandbox_open_network_codex",
+                            category="workspace",
+                            severity="medium",
+                            message="OpenAI Codex CLI allows unrestricted outbound network (`network_access = true`) in `.codex/config.toml`.",
+                            file=".codex/config.toml",
+                            remediation="Set `network_access = false` under `[sandbox_workspace_write]` unless outbound network is explicitly required.",
+                        )
+                    )
+
+    # 4. JetBrains / IntelliJ (.aiignore)
+    aiignore_path = cwd / ".aiignore"
+    if aiignore_path.is_file():
+        scanned += 1
+        raw = _read_text_safe(aiignore_path) or ""
+        entries = [
+            line.strip()
+            for line in raw.splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        ]
+        covers_env = any(e in (".env", ".env*", ".env.*", "/.env") for e in entries)
+        if not covers_env:
+            findings.append(
+                SecurityFinding(
+                    code="sandbox_aiignore_missing_env",
+                    category="workspace",
+                    severity="medium",
+                    message="JetBrains `.aiignore` does not exclude `.env` secret files.",
+                    file=".aiignore",
+                    remediation="Add `.env` and `.env.*` to `.aiignore` or run `spechatch sandbox compile --target jetbrains`.",
+                )
+            )
+
+    # 5. JetBrains Junie repo-local allowlist (.junie/allowlist.json)
+    junie_path = cwd / ".junie" / "allowlist.json"
+    if junie_path.is_file():
+        scanned += 1
+        raw = _read_text_safe(junie_path)
+        if raw is not None and raw.strip():
+            try:
+                data = json.loads(raw)
+            except json.JSONDecodeError as exc:
+                findings.append(
+                    SecurityFinding(
+                        code="sandbox_malformed_config",
+                        category="workspace",
+                        severity="low",
+                        message=f"Malformed JSON in `.junie/allowlist.json`: {exc.msg}.",
+                        file=".junie/allowlist.json",
+                        remediation="Fix the JSON syntax in `.junie/allowlist.json`.",
+                    )
+                )
+            else:
+                if isinstance(data, dict):
+                    if str(data.get("defaultBehavior", "")).strip().lower() == "allow":
+                        findings.append(
+                            SecurityFinding(
+                                code="sandbox_junie_default_allow",
+                                category="workspace",
+                                severity="high",
+                                message='JetBrains Junie `.junie/allowlist.json` sets `defaultBehavior: "allow"`, bypassing action prompts.',
+                                file=".junie/allowlist.json",
+                                remediation='Set `defaultBehavior` to `"ask"` in `.junie/allowlist.json`.',
+                            )
+                        )
+                    rules_obj = data.get("rules")
+                    if isinstance(rules_obj, dict):
+                        sec_obj = rules_obj.get("readSecretFile")
+                        sec_rules = sec_obj.get("rules", []) if isinstance(sec_obj, dict) else []
+                        if isinstance(sec_rules, list) and any(
+                            isinstance(r, dict)
+                            and str(r.get("action", "")).strip().lower() == "allow"
+                            for r in sec_rules
+                        ):
+                            findings.append(
+                                SecurityFinding(
+                                    code="sandbox_junie_secret_read_allowed",
+                                    category="workspace",
+                                    severity="high",
+                                    message="JetBrains Junie `.junie/allowlist.json` auto-allows reading secret files (`readSecretFile`).",
+                                    file=".junie/allowlist.json",
+                                    remediation="Remove `allow` entries under `rules.readSecretFile.rules`.",
+                                )
+                            )
+                        exec_obj = rules_obj.get("executables")
+                        exec_rules = exec_obj.get("rules", []) if isinstance(exec_obj, dict) else []
+                        if isinstance(exec_rules, list) and any(
+                            isinstance(r, dict)
+                            and str(r.get("action", "")).strip().lower() == "allow"
+                            and str(r.get("pattern", "")).strip() in _JUNIE_WILDCARD_PATTERNS
+                            for r in exec_rules
+                        ):
+                            findings.append(
+                                SecurityFinding(
+                                    code="sandbox_junie_wildcard_executable",
+                                    category="workspace",
+                                    severity="high",
+                                    message="JetBrains Junie `.junie/allowlist.json` contains a wildcard `executables` allow rule.",
+                                    file=".junie/allowlist.json",
+                                    remediation="Replace wildcard executable patterns with explicit command patterns (e.g. `^\\Qmake test\\E$`).",
+                                )
+                            )
 
     return findings, scanned
 

@@ -259,3 +259,147 @@ def test_security_audit_redacted_preview_and_zero_raw_leak_across_outputs(
     for raw_secret in (fake_shk, fake_llm, fake_db_pw):
         assert raw_secret not in mcp_raw
     assert any(f["redacted_preview"] == "shk_****GhIj" for f in mcp_res["findings"])
+
+
+def test_security_audit_flags_unsafe_ide_sandbox_configs(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """000098 (AC-1, AC-2, AC-3, AC-4): Detect unsafe Claude, Cursor, Codex, and JetBrains sandbox configs."""
+    empty_env = tmp_path / "empty.env"
+    assert run_cli(["init", "--project", "sbaudit"], cwd=tmp_path, global_env=empty_env) == 0
+    capsys.readouterr()
+
+    # AC-1: Unsafe Claude Code settings
+    (tmp_path / ".claude").mkdir(parents=True, exist_ok=True)
+    (tmp_path / ".claude" / "settings.json").write_text(
+        json.dumps(
+            {
+                "sandbox": {
+                    "enabled": False,
+                    "failIfUnavailable": False,
+                    "filesystem": {"denyRead": []},
+                }
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    # AC-2: Unsafe Cursor sandbox
+    (tmp_path / ".cursor").mkdir(parents=True, exist_ok=True)
+    (tmp_path / ".cursor" / "sandbox.json").write_text(
+        json.dumps({"type": "insecure_none"}, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+    # AC-3: Unsafe Codex config
+    (tmp_path / ".codex").mkdir(parents=True, exist_ok=True)
+    (tmp_path / ".codex" / "config.toml").write_text(
+        'sandbox_mode = "danger-full-access"\n\n[sandbox_workspace_write]\nnetwork_access = true\n',
+        encoding="utf-8",
+    )
+
+    # AC-4: Unsafe JetBrains .aiignore and .junie/allowlist.json
+    (tmp_path / ".aiignore").write_text("# comment only\n*.log\n", encoding="utf-8")
+    (tmp_path / ".junie").mkdir(parents=True, exist_ok=True)
+    (tmp_path / ".junie" / "allowlist.json").write_text(
+        json.dumps(
+            {
+                "defaultBehavior": "allow",
+                "rules": {
+                    "readSecretFile": {"rules": [{"prefix": ".env", "action": "allow"}]},
+                    "executables": {"rules": [{"pattern": ".*", "action": "allow"}]},
+                },
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    assert (
+        run_cli(
+            ["security", "audit", "--category", "workspace", "--json"],
+            cwd=tmp_path,
+            global_env=empty_env,
+        )
+        == 1
+    )
+    payload = json.loads(capsys.readouterr().out)
+    by_code = {f["code"]: f["severity"] for f in payload["findings"]}
+
+    assert by_code["sandbox_disabled_claude"] == "high"
+    assert by_code["sandbox_fail_open_claude"] == "medium"
+    assert by_code["sandbox_missing_secret_deny_claude"] == "medium"
+    assert by_code["sandbox_disabled_cursor"] == "high"
+    assert by_code["sandbox_wide_read_boundary_cursor"] == "medium"
+    assert by_code["sandbox_disabled_codex"] == "critical"
+    assert by_code["sandbox_open_network_codex"] == "medium"
+    assert by_code["sandbox_aiignore_missing_env"] == "medium"
+    assert by_code["sandbox_junie_default_allow"] == "high"
+    assert by_code["sandbox_junie_secret_read_allowed"] == "high"
+    assert by_code["sandbox_junie_wildcard_executable"] == "high"
+
+
+def test_security_audit_clean_compiled_sandbox_and_malformed_resilience(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """000098 (AC-5, AC-6): Clean compiled sandbox yields 0 findings; malformed files emit low finding."""
+    from spechatch.config import (
+        SandboxNetworkConfig,
+        SandboxPolicyConfig,
+        load_project_config,
+        render_project_config_yaml,
+    )
+    from spechatch.sandbox import compile_sandbox_policies
+
+    empty_env = tmp_path / "empty.env"
+    assert run_cli(["init", "--project", "sbclean"], cwd=tmp_path, global_env=empty_env) == 0
+    cfg_path = tmp_path / "spechatch.project.yml"
+    cfg = load_project_config(cfg_path)
+    cfg.sandbox = SandboxPolicyConfig(
+        enabled=True,
+        fail_if_unavailable=True,
+        network=SandboxNetworkConfig(mode="allowlist", allowed_domains=["pypi.org"]),
+        targets=["claude-code", "cursor", "codex", "jetbrains", "vscode"],
+    )
+    cfg_path.write_text(render_project_config_yaml(cfg), encoding="utf-8")
+    compile_sandbox_policies(cfg, tmp_path)
+    capsys.readouterr()
+
+    # AC-5: CLI + MCP audit pass with 0 sandbox findings
+    assert (
+        run_cli(
+            ["security", "audit", "--category", "workspace", "--json"],
+            cwd=tmp_path,
+            global_env=empty_env,
+        )
+        == 0
+    )
+    clean_payload = json.loads(capsys.readouterr().out)
+    assert clean_payload["passed"] is True
+    assert not [f for f in clean_payload["findings"] if f["code"].startswith("sandbox_")]
+
+    toolset = SpechatchMCPToolset(tmp_path, global_env=empty_env)
+    mcp_res = toolset.security_audit(category="workspace")
+    assert mcp_res["passed"] is True
+    assert not [f for f in mcp_res["findings"] if f["code"].startswith("sandbox_")]
+
+    # AC-6: Malformed JSON/TOML emits low sandbox_malformed_config without crashing
+    (tmp_path / ".cursor" / "sandbox.json").write_text("{bad json", encoding="utf-8")
+    (tmp_path / ".codex" / "config.toml").write_text("sandbox_mode = [bad", encoding="utf-8")
+    assert (
+        run_cli(
+            ["security", "audit", "--category", "workspace", "--fail-on", "low", "--json"],
+            cwd=tmp_path,
+            global_env=empty_env,
+        )
+        == 1
+    )
+    bad_payload = json.loads(capsys.readouterr().out)
+    malformed = [f for f in bad_payload["findings"] if f["code"] == "sandbox_malformed_config"]
+    assert len(malformed) == 2
+    assert all(f["severity"] == "low" for f in malformed)

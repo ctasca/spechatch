@@ -12,7 +12,7 @@
 | `E-0004` | [First-Class Architectural Decision Registry, Counters, Roadmap Ledger, and Interactive CLI](epics/E-0004-first-class-architectural-decision-registry-counters-roadmap/EPIC.md) | 4/4 done | `done` | `0.71.0` | 2026-12-11 12:19 |
 | `E-0005` | [Guided Setup, Onboarding Summary, and Safe Self-Update (spechatch setup)](epics/E-0005-guided-setup-onboarding-summary-and-safe-self-update-spechat/EPIC.md) | 3/3 done | `done` | `0.76.0` | 2026-12-14 09:55 |
 | `E-0006` | [Brownfield Spec Bootstrapping (spechatch hatch)](epics/E-0006-brownfield-spec-bootstrapping-spechatch-extract/EPIC.md) | 3/3 done | `done` | `0.83.0` | 2026-12-14 16:20 |
-| `E-0007` | [Universal Agent Sandbox Policy Compiler, Audit, and IDE Diagnostics](epics/E-0007-universal-agent-sandbox-policy-compiler-audit-and-ide-diagno/EPIC.md) | 2/2 done | `draft` | - | 2026-12-16 14:55 |
+| `E-0007` | [Universal Agent Sandbox Policy Compiler, Audit, and IDE Diagnostics](epics/E-0007-universal-agent-sandbox-policy-compiler-audit-and-ide-diagno/EPIC.md) | 3/3 done | `draft` | - | 2026-12-16 14:55 |
 
 ## Specs
 
@@ -115,6 +115,7 @@
 | `000095` | [Offline Local-Disk Fallback for spechatch_epic and CLI epic Commands](000095-offline-local-disk-fallback-for-spechatch-epic-and-cli-epic/specification.md) | `done` | - | `0.87.0` | 5/5 | 2026-12-16 14:30 |
 | `000096` | [Canonical Sandbox Policy Schema and Multi-IDE Compiler (spechatch sandbox)](000096-canonical-sandbox-policy-schema-and-multi-ide-compiler-spech/specification.md) | `done` | `E-0007` | `0.88.0` | 5/5 | 2026-12-16 15:20 |
 | `000097` | [spechatch config CLI Support and Shell Autocompletion for sandbox Policies](000097-spechatch-config-cli-support-and-shell-autocompletion-for-sa/specification.md) | `done` | `E-0007` | `0.89.0` | 4/4 | 2026-12-16 16:12 |
+| `000098` | [Layer 1 Security Audit for IDE Sandbox Configs (spechatch security audit)](000098-layer-1-security-audit-for-ide-sandbox-configs-spechatch-sec/specification.md) | `done` | `E-0007` | `0.90.0` | 3/3 | 2026-12-16 16:39 |
 
 ## Bugfixes
 
