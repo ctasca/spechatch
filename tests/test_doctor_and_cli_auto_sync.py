@@ -311,3 +311,84 @@ def test_doctor_tokens_flag_reports_table_json_budget_warning_and_no_mcp_fallbac
     )
     assert budget_no_mcp.mcp_tokens == 0
     assert any("mcp extra not installed" in item.note for item in budget_no_mcp.items)
+
+
+def test_doctor_sandbox_check_drift_and_os_prerequisites(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """000099 (AC-1, AC-2, AC-3): doctor reports sandbox opt-in ok, drift warn, OS prereqs, and errors."""
+    from spechatch.config import load_project_config
+    from spechatch.doctor import _check_sandbox
+
+    repo = tmp_path / "sbdoc"
+    repo.mkdir()
+    empty_env = tmp_path / "missing.env"
+    assert run_cli(["init", "--project", "sbdoc"], cwd=repo, global_env=empty_env) == 0
+    assert run_cli(["constitute"], cwd=repo, global_env=empty_env) == 0
+    assert run_cli(["roadmap", "sync", "--local"], cwd=repo, global_env=empty_env) == 0
+    capsys.readouterr()
+
+    # AC-1: Disabled sandbox -> status="ok"
+    rc_off = run_cli(
+        ["doctor", "--skip-remote", "--json"],
+        cwd=repo,
+        global_env=empty_env,
+    )
+    assert rc_off == 0
+    doc_off = json.loads(capsys.readouterr().out)
+    sb_off = next(c for c in doc_off["checks"] if c["name"] == "sandbox")
+    assert sb_off["status"] == "ok"
+    assert "disabled" in sb_off["summary"].lower()
+
+    # Enable sandbox without compiling -> drift warn via CLI & MCP
+    assert (
+        run_cli(["config", "set", "sandbox.enabled", "true"], cwd=repo, global_env=empty_env) == 0
+    )
+    assert (
+        run_cli(
+            ["config", "add", "sandbox.targets", "claude-code", "jetbrains"],
+            cwd=repo,
+            global_env=empty_env,
+        )
+        == 0
+    )
+    capsys.readouterr()
+
+    # AC-2: Drifted before compile
+    assert run_cli(["doctor", "--skip-remote", "--json"], cwd=repo, global_env=empty_env) == 0
+    doc_drift = json.loads(capsys.readouterr().out)
+    sb_drift = next(c for c in doc_drift["checks"] if c["name"] == "sandbox")
+    assert sb_drift["status"] == "warn"
+    assert "drift" in sb_drift["summary"].lower()
+
+    mcp_doc = SpechatchMCPToolset(repo, global_env=empty_env).doctor(skip_remote=True)
+    sb_mcp = next(c for c in mcp_doc["checks"] if c["name"] == "sandbox")
+    assert sb_mcp["status"] == "warn"
+
+    # Compile -> drift resolved
+    assert run_cli(["sandbox", "compile"], cwd=repo, global_env=empty_env) == 0
+    cfg = load_project_config(repo / "spechatch.project.yml")
+
+    # AC-3: Cross-OS prerequisite checks
+    chk_mac_ok = _check_sandbox(
+        cfg, repo, platform_name="darwin", which_fn=lambda b: "/usr/bin/sandbox-exec"
+    )
+    assert chk_mac_ok.status == "ok"
+    assert "sandbox-exec" in chk_mac_ok.summary
+
+    chk_linux_missing = _check_sandbox(cfg, repo, platform_name="linux", which_fn=lambda b: None)
+    assert chk_linux_missing.status == "warn"
+    assert "bwrap" in chk_linux_missing.summary
+    assert "socat" in chk_linux_missing.summary
+
+    chk_win = _check_sandbox(cfg, repo, platform_name="win32", which_fn=lambda b: None)
+    assert chk_win.status == "ok"
+    assert "WSL2" in chk_win.summary
+
+    # Malformed compiled file -> error status without crashing
+    (repo / ".claude" / "settings.json").write_text("{bad json", encoding="utf-8")
+    chk_err = _check_sandbox(
+        cfg, repo, platform_name="darwin", which_fn=lambda b: "/usr/bin/sandbox-exec"
+    )
+    assert chk_err.status == "error"

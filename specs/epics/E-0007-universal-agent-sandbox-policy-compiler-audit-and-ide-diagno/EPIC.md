@@ -2,11 +2,19 @@
 id: E-0007
 kind: epic
 title: Universal Agent Sandbox Policy Compiler, Audit, and IDE Diagnostics
-status: draft
+status: done
+version: 0.91.0
 created: 2026-12-16 14:46
-updated: 2026-12-16 14:55
+updated: 2026-12-16 16:58
 tests:
   required: true
+  links:
+    - tests/test_sandbox_compiler.py
+    - tests/test_config_cli.py
+    - tests/test_completion.py
+    - tests/test_security_audit.py
+    - tests/test_doctor_and_cli_auto_sync.py
+    - tests/test_setup_wizard.py
 ---
 
 # E-0007 — Universal Agent Sandbox Policy Compiler, Audit, and IDE Diagnostics
@@ -58,9 +66,9 @@ This epic introduces a canonical `sandbox:` policy schema in `spechatch.project.
 
 ## 4. Integration Acceptance Criteria
 
-- [ ] **AC-1:** **GIVEN** a repository with a `sandbox:` policy declared in `spechatch.project.yml` targeting `claude-code`, `cursor`, `codex`, `jetbrains`, and `vscode`, **WHEN** `spechatch sandbox compile --dry-run` and `spechatch sandbox compile` are executed, **THEN** SpecHatch deterministically generates/merges `.claude/settings.json`, `.cursor/sandbox.json`, `.codex/config.toml`, `.aiignore`, and `.vscode/settings.json` without clobbering unrelated keys, emits capability warnings for unsupported fields, and passes `spechatch sandbox compile --check` with exit code `0`.
-- [ ] **AC-2:** **GIVEN** an initialized project, **WHEN** a user configures sandbox policy via `spechatch config` (`set sandbox.enabled true`, `add sandbox.targets jetbrains`, `add sandbox.network.allowed_domains pypi.org`, `remove sandbox.targets vscode`, `get sandbox`, and `validate`), **THEN** each command validates against the typed `SandboxPolicyConfig` schema, persists canonical YAML updates cleanly, rejects invalid values or unknown `sandbox.*` keys with a non-zero exit code, and `spechatch config validate` passes with exit code `0`.
-- [ ] **AC-3:** **GIVEN** a JetBrains / IntelliJ project using `jetbrains` target, **WHEN** `spechatch sandbox compile` runs locally (without `--global`), **THEN** it generates/updates repo-local `.aiignore` blocking `.env` and secret paths for IntelliJ IDEA / PyCharm / WebStorm / Junie and never writes to `~/.junie/allowlist.json` unless `--global` is explicitly passed.
-- [ ] **AC-4:** **GIVEN** a repository containing unsafe committed sandbox configs (e.g., Cursor `insecure_none`, Codex `danger-full-access`, Claude Code `sandbox.enabled: false`, or missing `.env` / `secrets.env` protection), **WHEN** `spechatch security audit` (CLI or `spechatch_security` MCP tool) runs, **THEN** it reports structured security findings with severities and remediation guidance without reading or printing secret values.
-- [ ] **AC-5:** **GIVEN** a workspace with `sandbox:` configured in `spechatch.project.yml`, **WHEN** `spechatch doctor` (CLI or `spechatch_doctor` MCP tool) runs, **THEN** it reports OS sandbox runtime readiness and flags any drift between `spechatch.project.yml` and compiled IDE sandbox files while keeping `spechatch doctor --tokens` MCP schema counts unchanged (`11` full / `5` core).
-- [ ] **AC-6:** **GIVEN** all child specs of `E-0007` are complete, **WHEN** `make check` and `spechatch verify` execute, **THEN** all linters, type checks, tests, and strict spec verifications pass with zero errors.
+- [x] **AC-1:** **GIVEN** a repository with a `sandbox:` policy declared in `spechatch.project.yml` targeting `claude-code`, `cursor`, `codex`, `jetbrains`, and `vscode`, **WHEN** `spechatch sandbox compile --dry-run` and `spechatch sandbox compile` are executed, **THEN** SpecHatch deterministically generates/merges `.claude/settings.json`, `.cursor/sandbox.json`, `.codex/config.toml`, `.aiignore`, and `.vscode/settings.json` without clobbering unrelated keys, emits capability warnings for unsupported fields, and passes `spechatch sandbox compile --check` with exit code `0`.
+- [x] **AC-2:** **GIVEN** an initialized project, **WHEN** a user configures sandbox policy via `spechatch config` (`set sandbox.enabled true`, `add sandbox.targets jetbrains`, `add sandbox.network.allowed_domains pypi.org`, `remove sandbox.targets vscode`, `get sandbox`, and `validate`), **THEN** each command validates against the typed `SandboxPolicyConfig` schema, persists canonical YAML updates cleanly, rejects invalid values or unknown `sandbox.*` keys with a non-zero exit code, and `spechatch config validate` passes with exit code `0`.
+- [x] **AC-3:** **GIVEN** a JetBrains / IntelliJ project using `jetbrains` target, **WHEN** `spechatch sandbox compile` runs locally (without `--global`), **THEN** it generates/updates repo-local `.aiignore` blocking `.env` and secret paths for IntelliJ IDEA / PyCharm / WebStorm / Junie and never writes to `~/.junie/allowlist.json` unless `--global` is explicitly passed.
+- [x] **AC-4:** **GIVEN** a repository containing unsafe committed sandbox configs (e.g., Cursor `insecure_none`, Codex `danger-full-access`, Claude Code `sandbox.enabled: false`, or missing `.env` / `secrets.env` protection), **WHEN** `spechatch security audit` (CLI or `spechatch_security` MCP tool) runs, **THEN** it reports structured security findings with severities and remediation guidance without reading or printing secret values.
+- [x] **AC-5:** **GIVEN** a workspace with `sandbox:` configured in `spechatch.project.yml`, **WHEN** `spechatch doctor` (CLI or `spechatch_doctor` MCP tool) runs, **THEN** it reports OS sandbox runtime readiness and flags any drift between `spechatch.project.yml` and compiled IDE sandbox files while keeping `spechatch doctor --tokens` MCP schema counts unchanged (`11` full / `5` core).
+- [x] **AC-6:** **GIVEN** all child specs of `E-0007` are complete, **WHEN** `make check` and `spechatch verify` execute, **THEN** all linters, type checks, tests, and strict spec verifications pass with zero errors.

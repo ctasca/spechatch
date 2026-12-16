@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
 
@@ -20,6 +22,7 @@ from spechatch.decisions import (
     validate_decisions_integrity,
 )
 from spechatch.hooks import MANAGED_GIT_HOOK_MARKER, HookError, resolve_git_dir
+from spechatch.sandbox import SandboxError, compile_sandbox_policies
 from spechatch.secrets import global_secrets_path, local_secrets_path
 from spechatch.settings import SpechatchSettings, load_settings
 from spechatch.specs import discover_specs, parse_frontmatter
@@ -218,6 +221,86 @@ def _check_decisions(config: ProjectConfig, cwd: Path) -> DoctorCheck:
         name="decisions",
         status="ok",
         summary=f"{len(active)} active / {len(all_decisions)} total decision(s) healthy",
+    )
+
+
+def _check_sandbox(
+    config: ProjectConfig,
+    cwd: Path,
+    *,
+    platform_name: str | None = None,
+    which_fn: Callable[[str], str | None] = shutil.which,
+) -> DoctorCheck:
+    """Check OS sandbox runtime prerequisites and drift against compiled IDE sandbox configs."""
+    if not config.sandbox.enabled:
+        return DoctorCheck(
+            name="sandbox",
+            status="ok",
+            summary="Sandbox policy compilation is opt-in (disabled).",
+        )
+
+    if not config.sandbox.targets:
+        return DoctorCheck(
+            name="sandbox",
+            status="warn",
+            summary="Sandbox is enabled but `sandbox.targets` is empty.",
+            hint="Add IDE targets via 'spechatch config add sandbox.targets claude-code cursor jetbrains'.",
+        )
+
+    plat = (platform_name or sys.platform).lower()
+    os_note = ""
+    os_warn: str | None = None
+    os_hint: str | None = None
+
+    if plat == "darwin":
+        if which_fn("sandbox-exec") is None:
+            os_warn = "macOS `sandbox-exec` binary not found on PATH"
+            os_hint = "Ensure standard macOS `/usr/bin/sandbox-exec` is available on PATH."
+        else:
+            os_note = "macOS sandbox-exec ready"
+    elif plat.startswith("linux"):
+        missing_bins = [b for b in ("bwrap", "socat") if which_fn(b) is None]
+        if missing_bins:
+            os_warn = f"Linux OS sandbox prerequisite(s) missing: {', '.join(missing_bins)}"
+            os_hint = "Install Bubblewrap and socat (e.g. 'sudo apt-get install bubblewrap socat')."
+        else:
+            os_note = "Linux bwrap+socat ready"
+    elif plat in ("win32", "nt", "cygwin", "msys"):
+        os_note = "Windows (uses AppContainer / WSL2 for OS sandboxing)"
+    else:
+        os_note = f"platform={plat}"
+
+    try:
+        report = compile_sandbox_policies(config, cwd, check_only=True)
+    except SandboxError as exc:
+        return DoctorCheck(
+            name="sandbox",
+            status="error",
+            summary=f"Sandbox config check failed: {exc}",
+            hint="Fix the malformed IDE sandbox file or run 'spechatch sandbox compile'.",
+        )
+
+    targets_label = ", ".join(report.targets)
+    if report.drift_count > 0:
+        return DoctorCheck(
+            name="sandbox",
+            status="warn",
+            summary=f"{report.drift_count} sandbox file(s) drifted for target(s): {targets_label}.",
+            hint="Run 'spechatch sandbox compile' to sync IDE sandbox configs.",
+        )
+
+    if os_warn is not None:
+        return DoctorCheck(
+            name="sandbox",
+            status="warn",
+            summary=f"Sandbox configs synced ({targets_label}), but {os_warn}.",
+            hint=os_hint,
+        )
+
+    return DoctorCheck(
+        name="sandbox",
+        status="ok",
+        summary=f"{len(report.files)} sandbox file(s) in sync ({targets_label}; {os_note}).",
     )
 
 
@@ -677,6 +760,7 @@ def run_doctor(
         checks.append(_check_decisions(config, resolved_cwd))
         checks.append(_check_git_hooks(resolved_cwd))
         checks.append(_check_agents(config, resolved_cwd))
+        checks.append(_check_sandbox(config, resolved_cwd))
     else:
         checks.append(_check_git_hooks(resolved_cwd))
 

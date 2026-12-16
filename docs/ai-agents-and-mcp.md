@@ -281,6 +281,32 @@ spechatch agents market search --source sickn33/agentic-awesome-skills fastapi
 
 ---
 
+## 6. Zero-Token OS Sandboxes & the MCP Bridge (`E-0007`)
+
+Prompt rules like *"never read `~/.ssh` or `.env`"* consume context tokens on every turn and are only softly enforced. SpecHatch lets you move those boundaries into **zero-token, OS- and IDE-enforced sandbox files** while keeping `spechatch mcp` as a host-side bridge for Incubator sync:
+
+```bash
+# 1. Configure canonical sandbox policy purely via CLI (supports shell tab-completion)
+spechatch config set sandbox.enabled true
+spechatch config add sandbox.targets claude-code cursor codex jetbrains vscode
+spechatch config set sandbox.network.mode allowlist
+spechatch config add sandbox.network.allowed_domains pypi.org github.com
+
+# 2. Preview diffs and compile IDE-native sandbox/ignore configs (zero prompt tokens)
+spechatch sandbox compile --dry-run
+spechatch sandbox compile
+
+# 3. Verify zero drift, OS prerequisites, and safe sandbox configs
+spechatch sandbox compile --check
+spechatch security audit --category workspace
+spechatch doctor --skip-remote
+```
+
+- **Repo-local targets:** `.claude/settings.json` (`claude-code`), `.cursor/sandbox.json` (`cursor`), `.codex/config.toml` (`codex`), `.aiignore` (`jetbrains` — plus opt-in `--global` `~/.junie/allowlist.json`), and `.vscode/settings.json` (`vscode`).
+- **Google Antigravity:** Antigravity intentionally keeps its terminal sandbox outside the repository so untrusted repos cannot weaken it. Configure it globally in `~/.gemini/antigravity-cli/settings.json` (`enableTerminalSandbox: true`) or per project in the Antigravity UI under **Settings > Projects**, and keep using `spechatch mcp` so Incubator sync works seamlessly even from no-network sandboxed terminals.
+
+---
+
 ## Next Steps
 
 - **[Incubator Server Setup](./incubator-setup.md)** — Deploy the shared multi-project Incubator server with RBAC and atomic IDs.
