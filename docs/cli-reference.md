@@ -21,7 +21,7 @@ spechatch [--version] [--config PATH] [--lang LOCALE] <command> [options]
 
 ## Commands Index
 
-- **Local SDD Commands:** [`agents`](#spechatch-agents) · [`changelog`](#spechatch-changelog) · [`ci`](#spechatch-ci) · [`clarify`](#spechatch-clarify) · [`completion`](#spechatch-completion) · [`config`](#spechatch-config) · [`constitute`](#spechatch-constitute) · [`create`](#spechatch-create) · [`decisions`](#spechatch-decisions) · [`doctor`](#spechatch-doctor) · [`hatch`](#spechatch-hatch) · [`init`](#spechatch-init) · [`inspect`](#spechatch-inspect) · [`install-hooks`](#spechatch-install-hooks) · [`man`](#spechatch-man) · [`mcp`](#spechatch-mcp) · [`new`](#spechatch-new) · [`promote`](#spechatch-promote) · [`resolve`](#spechatch-resolve) · [`roadmap`](#spechatch-roadmap) · [`rules`](#spechatch-rules) · [`secret`](#spechatch-secret) · [`security`](#spechatch-security) · [`setup`](#spechatch-setup) · [`skills`](#spechatch-skills) · [`status`](#spechatch-status) · [`step`](#spechatch-step) · [`test`](#spechatch-test) · [`understand`](#spechatch-understand) · [`verify`](#spechatch-verify) · [`version`](#spechatch-version)
+- **Local SDD Commands:** [`agents`](#spechatch-agents) · [`changelog`](#spechatch-changelog) · [`ci`](#spechatch-ci) · [`clarify`](#spechatch-clarify) · [`completion`](#spechatch-completion) · [`config`](#spechatch-config) · [`constitute`](#spechatch-constitute) · [`create`](#spechatch-create) · [`decisions`](#spechatch-decisions) · [`doctor`](#spechatch-doctor) · [`hatch`](#spechatch-hatch) · [`init`](#spechatch-init) · [`inspect`](#spechatch-inspect) · [`install-hooks`](#spechatch-install-hooks) · [`man`](#spechatch-man) · [`mcp`](#spechatch-mcp) · [`new`](#spechatch-new) · [`promote`](#spechatch-promote) · [`resolve`](#spechatch-resolve) · [`roadmap`](#spechatch-roadmap) · [`rules`](#spechatch-rules) · [`sandbox`](#spechatch-sandbox) · [`secret`](#spechatch-secret) · [`security`](#spechatch-security) · [`setup`](#spechatch-setup) · [`skills`](#spechatch-skills) · [`status`](#spechatch-status) · [`step`](#spechatch-step) · [`test`](#spechatch-test) · [`understand`](#spechatch-understand) · [`verify`](#spechatch-verify) · [`version`](#spechatch-version)
 - **Incubator & Team Commands (optional):** [`admin`](#spechatch-admin) · [`approve`](#spechatch-approve) · [`bootstrap`](#spechatch-bootstrap) · [`claim`](#spechatch-claim) · [`context`](#spechatch-context) · [`epic`](#spechatch-epic) · [`healthcheck`](#spechatch-healthcheck) · [`incubator`](#spechatch-incubator) · [`ping`](#spechatch-ping) · [`revise`](#spechatch-revise) · [`serve`](#spechatch-serve) · [`sync`](#spechatch-sync) · [`webhook`](#spechatch-webhook)
 
 ---
@@ -2097,6 +2097,92 @@ spechatch rules sync --dry-run
 **Exit Codes:** `0` Command succeeded. · `1` Configuration error, validation failure, or runtime error.
 
 **See also:** [`spechatch skills`](#spechatch-skills), [`spechatch agents`](#spechatch-agents)
+
+---
+
+## `spechatch sandbox`
+
+Compile the canonical `sandbox:` policy declared in spechatch.project.yml into deterministic, zero-token IDE-native sandbox and ignore files across Claude Code (`.claude/settings.json`), Cursor (`.cursor/sandbox.json`), OpenAI Codex CLI (`.codex/config.toml`), JetBrains / IntelliJ IDEs (`.aiignore` and opt-in `--global` `~/.junie/allowlist.json`), and VS Code (`.vscode/settings.json`). Supports `--dry-run` previews, `--check` drift detection, and `sandbox targets`.
+
+```bash
+spechatch sandbox <compile|sync|targets>
+```
+
+### `spechatch sandbox compile`
+
+Compile `sandbox:` policy from spechatch.project.yml to IDE configs.
+
+```bash
+spechatch sandbox compile [--target TARGET] [--dry-run] [--check] [--global] [--json]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `--target` `TARGET` | Target IDE(s) to compile (repeatable: claude-code, cursor, codex, jetbrains, vscode). |
+| `--dry-run` | Preview unified diffs without writing any files. |
+| `--check` | Exit 1 if any compiled sandbox file has drifted (no writes). |
+| `--global` | Also merge opt-in user-global files (e.g. ~/.junie/allowlist.json for jetbrains). |
+| `--json` | Emit machine-readable JSON output. |
+
+### `spechatch sandbox sync`
+
+Alias for `sandbox compile`.
+
+```bash
+spechatch sandbox sync [--target TARGET] [--dry-run] [--check] [--global] [--json]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `--target` `TARGET` | Target IDE(s) to compile (repeatable: claude-code, cursor, codex, jetbrains, vscode). |
+| `--dry-run` | Preview unified diffs without writing any files. |
+| `--check` | Exit 1 if any compiled sandbox file has drifted (no writes). |
+| `--global` | Also merge opt-in user-global files (e.g. ~/.junie/allowlist.json for jetbrains). |
+| `--json` | Emit machine-readable JSON output. |
+
+### `spechatch sandbox targets`
+
+List supported IDE sandbox targets and capability support.
+
+```bash
+spechatch sandbox targets [--json]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `--json` | Emit machine-readable JSON output. |
+
+**Examples:**
+
+```bash
+# List supported IDE sandbox targets, output paths, and native capability support.
+spechatch sandbox targets
+
+# Preview unified diffs and capability warnings without writing any files.
+spechatch sandbox compile --dry-run
+
+# Compile `sandbox:` policy in spechatch.project.yml to all configured targets.
+spechatch sandbox compile
+
+# Exit non-zero if any compiled IDE sandbox file has drifted from spechatch.project.yml.
+spechatch sandbox compile --check
+
+# Update repo-local `.aiignore` and opt-in merge `~/.junie/allowlist.json`.
+spechatch sandbox compile --target jetbrains --global
+```
+
+**Relevant Files:**
+
+- `spechatch.project.yml` — Holds the canonical `sandbox:` policy block.
+- `.claude/settings.json` — Claude Code OS sandbox settings (`sandbox` key).
+- `.cursor/sandbox.json` — Cursor workspace sandbox configuration.
+- `.codex/config.toml` — OpenAI Codex CLI TOML sandbox configuration.
+- `.aiignore` — JetBrains / IntelliJ AI Assistant & Junie ignore file.
+- `.vscode/settings.json` — VS Code terminal command auto-approval settings.
+
+**Exit Codes:** `0` Compilation succeeded or `--check` confirmed zero drift. · `1` Configuration/parse error, unknown target, or `--check` detected drift.
+
+**See also:** [`spechatch config`](#spechatch-config), [`spechatch security`](#spechatch-security), [`spechatch agents`](#spechatch-agents), [`spechatch doctor`](#spechatch-doctor)
 
 ---
 

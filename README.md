@@ -16,7 +16,7 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-0.87.3-6366f1)
+![Version](https://img.shields.io/badge/version-0.88.0-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
@@ -628,6 +628,19 @@ Run external security scanners declared under `security.scanners:` in `spechatch
 | `--fail-on LEVEL` | Override `security.fail_on` severity threshold (`critical`, `high`, `medium`, `low`). |
 | `--allow-missing` | Do not fail if a configured scanner binary is not installed locally. |
 | `--json` / `--sarif` | Emit normalized JSON or SARIF 2.1.0 (use `-o PATH` to write to a file). |
+
+#### `spechatch sandbox`
+Compile the canonical `sandbox:` policy declared in `spechatch.project.yml` into deterministic, zero-token IDE-native sandbox and ignore files across Claude Code (`.claude/settings.json`), Cursor (`.cursor/sandbox.json`), OpenAI Codex CLI (`.codex/config.toml`), JetBrains / IntelliJ IDEs (`.aiignore` and opt-in `--global` `~/.junie/allowlist.json`), and VS Code (`.vscode/settings.json`).
+
+| Subcommand / Option | Description |
+| :--- | :--- |
+| `sandbox compile` / `sync` | Compile `sandbox:` policy into all configured IDE targets (non-destructive merge). |
+| `sandbox targets` | List supported IDE sandbox targets, output paths, and native capability support. |
+| `--target TARGET` | Compile only the specified target(s) (repeatable: `claude-code`, `cursor`, `codex`, `jetbrains`, `vscode`). |
+| `--dry-run` | Preview unified diffs and capability warnings without writing any files. |
+| `--check` | Exit with code `1` if any compiled sandbox file has drifted from `spechatch.project.yml`. |
+| `--global` | Also merge opt-in user-global files (e.g. `~/.junie/allowlist.json` for `jetbrains`). |
+| `--json` | Emit machine-readable JSON output. |
 
 #### `spechatch promote <spec_id>`
 Promote a `brainstorm` (`BS-*`) or `nice-to-have` (`NTH-*`) spec into a full `spec` (default) or `epic`, preserving the source file and full audit trail (`promoted_from` / `promoted_to` cross-links, `status: done` on source, and automatic `ROADMAP.md` sync).

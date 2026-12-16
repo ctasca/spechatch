@@ -243,6 +243,41 @@ class SecurityConfig(BaseModel):
     scanners: dict[str, SecurityScannerConfig] = Field(default_factory=dict)
 
 
+SandboxTarget = Literal["claude-code", "cursor", "codex", "jetbrains", "vscode"]
+SandboxNetworkMode = Literal["none", "allowlist", "full"]
+
+
+def _default_sandbox_deny_read() -> list[str]:
+    return [
+        "~/.config/spechatch/secrets.env",
+        ".env",
+        ".env.*",
+        "~/.ssh",
+        "~/.aws",
+    ]
+
+
+class SandboxNetworkConfig(BaseModel):
+    """Network isolation settings under `sandbox.network`."""
+
+    mode: SandboxNetworkMode = "none"
+    allowed_domains: list[str] = Field(default_factory=list)
+
+
+class SandboxPolicyConfig(BaseModel):
+    """Optional canonical `sandbox:` policy compiled into IDE-native sandbox configs."""
+
+    enabled: bool = False
+    fail_if_unavailable: bool = True
+    writable_paths: list[str] = Field(default_factory=lambda: ["."])
+    deny_read: list[str] = Field(default_factory=_default_sandbox_deny_read)
+    deny_write: list[str] = Field(default_factory=list)
+    network: SandboxNetworkConfig = Field(default_factory=SandboxNetworkConfig)
+    deny_env_vars: list[str] = Field(default_factory=list)
+    allowed_executables: list[str] = Field(default_factory=list)
+    targets: list[SandboxTarget] = Field(default_factory=list)
+
+
 class ProjectConfig(BaseModel):
     """Top-level spechatch.project.yml configuration model."""
 
@@ -262,6 +297,7 @@ class ProjectConfig(BaseModel):
     agents: AgentsConfig = Field(default_factory=AgentsConfig)
     commands: CommandsConfig = Field(default_factory=CommandsConfig)
     security: SecurityConfig = Field(default_factory=SecurityConfig)
+    sandbox: SandboxPolicyConfig = Field(default_factory=SandboxPolicyConfig)
 
     @model_validator(mode="after")
     def _validate_counters(self) -> ProjectConfig:
