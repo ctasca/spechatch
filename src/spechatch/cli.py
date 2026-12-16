@@ -120,6 +120,11 @@ from spechatch.mcp_server import MCPServerError, run_mcp_server
 from spechatch.resolve import resolve_conflicts
 from spechatch.roadmap import diff_roadmap, sync_roadmap
 from spechatch.runner import validate_specs
+from spechatch.sandbox import (
+    SandboxError,
+    compile_sandbox_policies,
+    list_sandbox_targets,
+)
 from spechatch.scanner import build_config_from_scan, recommended_rule_packs, scan_repository
 from spechatch.secrets import (
     SecretError,
@@ -3117,6 +3122,7 @@ LOCAL_COMMANDS: frozenset[str] = frozenset(
         "resolve",
         "roadmap",
         "rules",
+        "sandbox",
         "secret",
         "security",
         "setup",
@@ -7255,9 +7261,168 @@ def build_parser() -> argparse.ArgumentParser:
         help="Emit machine-readable JSON output.",
     )
 
+    sandbox_parser = subparsers.add_parser(
+        "sandbox",
+        help="Compile canonical `sandbox:` policies into IDE-native sandbox/ignore configs.",
+    )
+    sandbox_sub = sandbox_parser.add_subparsers(dest="sandbox_subcommand")
+
+    for sub_name, sub_help in (
+        ("compile", "Compile `sandbox:` policy from spechatch.project.yml to IDE configs."),
+        ("sync", "Alias for `sandbox compile`."),
+    ):
+        sb_cmd = sandbox_sub.add_parser(sub_name, help=sub_help)
+        sb_cmd.add_argument(
+            "--target",
+            action="append",
+            default=None,
+            help="Target IDE(s) to compile (repeatable: claude-code, cursor, codex, jetbrains, vscode).",
+        )
+        sb_cmd.add_argument(
+            "--dry-run",
+            action="store_true",
+            help="Preview unified diffs without writing any files.",
+        )
+        sb_cmd.add_argument(
+            "--check",
+            action="store_true",
+            help="Exit 1 if any compiled sandbox file has drifted (no writes).",
+        )
+        sb_cmd.add_argument(
+            "--global",
+            dest="include_global",
+            action="store_true",
+            help="Also merge opt-in user-global files (e.g. ~/.junie/allowlist.json for jetbrains).",
+        )
+        sb_cmd.add_argument(
+            "--json",
+            dest="as_json",
+            action="store_true",
+            help="Emit machine-readable JSON output.",
+        )
+
+    sb_targets = sandbox_sub.add_parser(
+        "targets",
+        help="List supported IDE sandbox targets and capability support.",
+    )
+    sb_targets.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit machine-readable JSON output.",
+    )
+
     _attach_command_descriptions(parser)
     _sort_subparsers_alphabetically(parser)
     return parser
+
+
+def _cmd_sandbox(
+    args: argparse.Namespace,
+    cwd: Path,
+    *,
+    global_env: Path | None = None,
+) -> int:
+    del global_env
+    sub = getattr(args, "sandbox_subcommand", None)
+    if sub == "targets":
+        targets_info = list_sandbox_targets()
+        if getattr(args, "as_json", False):
+            print(
+                json.dumps(
+                    {"targets": [t.model_dump(mode="json") for t in targets_info]},
+                    indent=2,
+                )
+            )
+            return 0
+        for item in targets_info:
+            caps = [
+                f"fs={'yes' if item.supports_filesystem else 'no'}",
+                f"net-domains={'yes' if item.supports_network_domains else 'no'}",
+                f"env-deny={'yes' if item.supports_env_deny else 'no'}",
+            ]
+            paths = ", ".join(item.output_paths)
+            print(f"  {item.target:12s}  {paths}  ({', '.join(caps)})")
+            print(f"                {item.notes}")
+        return 0
+
+    if sub not in ("compile", "sync"):
+        print(
+            "Error: specify 'compile', 'sync', or 'targets' after 'spechatch sandbox'.",
+            file=sys.stderr,
+        )
+        return 1
+
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    check_only = bool(getattr(args, "check", False))
+    dry_run = bool(getattr(args, "dry_run", False))
+    include_global = bool(getattr(args, "include_global", False))
+    cli_targets = list(getattr(args, "target", None) or [])
+
+    try:
+        report = compile_sandbox_policies(
+            config,
+            cwd,
+            targets=cli_targets or None,
+            dry_run=dry_run,
+            check_only=check_only,
+            include_global=include_global,
+        )
+    except SandboxError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if getattr(args, "as_json", False):
+        payload = {
+            "enabled": report.enabled,
+            "targets": list(report.targets),
+            "dry_run": report.dry_run,
+            "drift_count": report.drift_count,
+            "warnings": list(report.warnings),
+            "files": [
+                {
+                    "target": f.target,
+                    "path": f.display_path,
+                    "action": f.action,
+                    "global_scope": f.global_scope,
+                    "warnings": list(f.warnings),
+                    "diff": f.diff,
+                }
+                for f in report.files
+            ],
+        }
+        print(json.dumps(payload, indent=2))
+    else:
+        prefix = "[dry-run] " if (dry_run and not check_only) else ""
+        if not report.files:
+            for warn in report.warnings:
+                print(warn)
+        else:
+            for compiled in report.files:
+                print(f"{prefix}{compiled.action:14s} {compiled.display_path} ({compiled.target})")
+                if dry_run and compiled.diff:
+                    print(
+                        compiled.diff,
+                        end="" if compiled.diff.endswith("\n") else "\n",
+                    )
+            for warn in report.warnings:
+                print(f"Warning: {warn}", file=sys.stderr)
+
+    if check_only and report.drift_count > 0:
+        if not getattr(args, "as_json", False):
+            print(
+                f"Sandbox drift detected in {report.drift_count} file(s). "
+                "Run 'spechatch sandbox compile' to update.",
+                file=sys.stderr,
+            )
+        return 1
+    return 0
 
 
 def _attach_command_descriptions(parser: argparse.ArgumentParser) -> None:
@@ -7387,6 +7552,8 @@ def _dispatch_cli(
         return _cmd_roadmap(args, work_dir, global_env=global_env)
     if args.command == "secret":
         return _cmd_secret(args, work_dir, global_env=global_env)
+    if args.command == "sandbox":
+        return _cmd_sandbox(args, work_dir, global_env=global_env)
     if args.command == "security":
         return _cmd_security(args, work_dir, global_env=global_env)
     if args.command == "hatch":

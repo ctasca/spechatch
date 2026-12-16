@@ -1241,6 +1241,54 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
         ),
         see_also=("serve", "test", "approve", "claim"),
     ),
+    "sandbox": CommandDoc(
+        description=(
+            "Compile the canonical `sandbox:` policy declared in spechatch.project.yml into "
+            "deterministic, zero-token IDE-native sandbox and ignore files across Claude Code "
+            "(`.claude/settings.json`), Cursor (`.cursor/sandbox.json`), OpenAI Codex CLI "
+            "(`.codex/config.toml`), JetBrains / IntelliJ IDEs (`.aiignore` and opt-in `--global` "
+            "`~/.junie/allowlist.json`), and VS Code (`.vscode/settings.json`). Supports "
+            "`--dry-run` previews, `--check` drift detection, and `sandbox targets`."
+        ),
+        examples=(
+            (
+                "spechatch sandbox targets",
+                "List supported IDE sandbox targets, output paths, and native capability support.",
+            ),
+            (
+                "spechatch sandbox compile --dry-run",
+                "Preview unified diffs and capability warnings without writing any files.",
+            ),
+            (
+                "spechatch sandbox compile",
+                "Compile `sandbox:` policy in spechatch.project.yml to all configured targets.",
+            ),
+            (
+                "spechatch sandbox compile --check",
+                "Exit non-zero if any compiled IDE sandbox file has drifted from spechatch.project.yml.",
+            ),
+            (
+                "spechatch sandbox compile --target jetbrains --global",
+                "Update repo-local `.aiignore` and opt-in merge `~/.junie/allowlist.json`.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "Compilation succeeded or `--check` confirmed zero drift."),
+            (
+                "1",
+                "Configuration/parse error, unknown target, or `--check` detected drift.",
+            ),
+        ),
+        files=(
+            ("spechatch.project.yml", "Holds the canonical `sandbox:` policy block."),
+            (".claude/settings.json", "Claude Code OS sandbox settings (`sandbox` key)."),
+            (".cursor/sandbox.json", "Cursor workspace sandbox configuration."),
+            (".codex/config.toml", "OpenAI Codex CLI TOML sandbox configuration."),
+            (".aiignore", "JetBrains / IntelliJ AI Assistant & Junie ignore file."),
+            (".vscode/settings.json", "VS Code terminal command auto-approval settings."),
+        ),
+        see_also=("config", "security", "agents", "doctor"),
+    ),
     "security": CommandDoc(
         description=(
             "Run Layer 1 built-in SDD & AI-agent security audits (`security audit`) and Layer 2 "
