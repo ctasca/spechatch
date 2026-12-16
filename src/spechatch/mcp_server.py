@@ -17,6 +17,11 @@ from spechatch.client import IncubatorClient, IncubatorClientError, make_idempot
 from spechatch.config import ConfigError, ProjectConfig, load_project_config
 from spechatch.decisions import collect_decisions
 from spechatch.doctor import run_doctor
+from spechatch.epic_local import (
+    LocalEpicError,
+    compute_local_epic_next,
+    compute_local_epic_progress,
+)
 from spechatch.i18n import LocaleError, resolve_locale
 from spechatch.junit import (
     JUnitParseError,
@@ -645,21 +650,71 @@ class SpechatchMCPToolset:
                 )
         return res
 
-    def epic_status(self, *, epic_id: str) -> dict[str, Any]:
-        """Query live roll-up progress for an epic from the Incubator."""
+    def epic_status(
+        self,
+        *,
+        epic_id: str,
+        remote: bool | None = None,
+    ) -> dict[str, Any]:
+        """Query roll-up progress for an epic from Incubator or local disk."""
         try:
             config = self._load_config()
-            return self._client(config).get_epic_progress(config.project, epic_id)
-        except (ConfigError, IncubatorClientError) as exc:
+        except ConfigError as exc:
             return {"error": str(exc)}
 
-    def epic_next(self, *, epic_id: str) -> dict[str, Any]:
-        """Query unblocked, unleased child specs ready for dispatch under an epic."""
+        use_remote, is_auto = self._resolve_remote(remote)
+        remote_warning: str | None = None
+        if use_remote:
+            try:
+                res = dict(self._client(config).get_epic_progress(config.project, epic_id))
+                res.setdefault("source", "remote")
+                res.setdefault("leases_checked", True)
+                return res
+            except IncubatorClientError as exc:
+                if not is_auto:
+                    return {"error": str(exc)}
+                remote_warning = str(exc)
+
+        try:
+            progress, _ = compute_local_epic_progress(config, self.cwd, epic_id)
+        except LocalEpicError as exc:
+            return {"error": str(exc)}
+        if remote_warning is not None:
+            progress["remote_warning"] = remote_warning
+        return progress
+
+    def epic_next(
+        self,
+        *,
+        epic_id: str,
+        remote: bool | None = None,
+    ) -> dict[str, Any]:
+        """Query unblocked child specs ready for dispatch under an epic (local or Incubator)."""
         try:
             config = self._load_config()
-            return self._client(config).get_epic_next(config.project, epic_id)
-        except (ConfigError, IncubatorClientError) as exc:
+        except ConfigError as exc:
             return {"error": str(exc)}
+
+        use_remote, is_auto = self._resolve_remote(remote)
+        remote_warning: str | None = None
+        if use_remote:
+            try:
+                res = dict(self._client(config).get_epic_next(config.project, epic_id))
+                res.setdefault("source", "remote")
+                res.setdefault("leases_checked", True)
+                return res
+            except IncubatorClientError as exc:
+                if not is_auto:
+                    return {"error": str(exc)}
+                remote_warning = str(exc)
+
+        try:
+            res = compute_local_epic_next(config, self.cwd, epic_id)
+        except LocalEpicError as exc:
+            return {"error": str(exc)}
+        if remote_warning is not None:
+            res["remote_warning"] = remote_warning
+        return res
 
     def healthcheck(
         self,
@@ -1560,18 +1615,22 @@ def create_mcp_server(
     def spechatch_epic(
         epic_id: Annotated[
             str,
-            Field(description="Epic ID (e.g. 'E-0001') to query on Incubator."),
+            Field(description="Epic ID (e.g. 'E-0001') to inspect."),
         ],
         action: Annotated[
             Literal["status", "next"],
-            Field(description="'status' for roll-up progress; 'next' for ready specs."),
+            Field(description="'status' progress or 'next' ready specs."),
         ] = "status",
+        remote: Annotated[
+            bool | None,
+            Field(description="Use Incubator (null=auto, false=local)."),
+        ] = None,
     ) -> dict[str, Any]:
-        """Query an epic on Incubator: roll-up progress and child statuses (action='status') or ready unblocked, unleased children (action='next')."""
+        """Query epic roll-up progress (action='status') or ready unblocked children (action='next') locally or on Incubator (leases need Incubator)."""
         if action == "status":
-            return toolset.epic_status(epic_id=epic_id)
+            return toolset.epic_status(epic_id=epic_id, remote=remote)
         if action == "next":
-            return toolset.epic_next(epic_id=epic_id)
+            return toolset.epic_next(epic_id=epic_id, remote=remote)
         raise ValueError(f"Unsupported epic action '{action}'. Expected 'status' or 'next'.")
 
     @_tool(
@@ -1582,26 +1641,26 @@ def create_mcp_server(
     def spechatch_doctor(
         skip_remote: Annotated[
             bool,
-            Field(description="Skip Incubator checks for offline diagnostics."),
+            Field(description="Skip Incubator checks (offline mode)."),
         ] = False,
         remote_only: Annotated[
             bool,
-            Field(description="Run only Incubator HTTP /health or DB ping."),
+            Field(description="Run only Incubator /health or DB ping."),
         ] = False,
         db_only: Annotated[
             bool,
-            Field(description="(remote_only) Ping SPECHATCH_DATABASE_URL directly."),
+            Field(description="(remote_only) Ping database directly."),
         ] = False,
         timeout: Annotated[
             float,
-            Field(description="HTTP timeout in seconds (default 5.0)."),
+            Field(description="HTTP timeout in seconds (default 5)."),
         ] = 5.0,
         strict: Annotated[
             bool,
-            Field(description="Treat warnings as errors for passed flag."),
+            Field(description="Treat warnings as failing errors."),
         ] = False,
     ) -> dict[str, Any]:
-        """Run workspace health diagnostics (config, constitution, hooks, runners, secrets, Incubator), or set remote_only=true to ping Incubator/DB."""
+        """Run workspace health diagnostics (config, constitution, hooks, runners, secrets, Incubator) or remote_only=true to ping Incubator."""
         if remote_only:
             return toolset.healthcheck(db_only=db_only, timeout=timeout)
         return toolset.doctor(skip_remote=skip_remote, timeout=timeout, strict=strict)
@@ -1614,26 +1673,26 @@ def create_mcp_server(
     def spechatch_security(
         mode: Annotated[
             Literal["audit", "scan", "all"],
-            Field(description="Mode: 'audit' (Layer 1), 'scan' (Layer 2), 'all'."),
+            Field(description="'audit' (L1), 'scan' (L2), or 'all'."),
         ] = "audit",
         category: Annotated[
             Literal["all", "secrets", "ai-rules", "workspace", "ci"],
-            Field(description="(audit) Scope: all, secrets, ai-rules, workspace, ci."),
+            Field(description="(audit) Category filter (default 'all')."),
         ] = "all",
         scanners: Annotated[
             list[str] | None,
-            Field(description="(scan/all) Scanner names (e.g. ['bandit']); omit=all."),
+            Field(description="(scan/all) Scanner names; omit for all."),
         ] = None,
         fail_on: Annotated[
             Literal["critical", "high", "medium", "low"] | None,
-            Field(description="Minimum severity failing passed (default 'high')."),
+            Field(description="Minimum failing severity (default high)."),
         ] = None,
         allow_missing: Annotated[
             bool,
-            Field(description="(scan/all) Warn instead of fail on missing binaries."),
+            Field(description="(scan/all) Warn on missing binaries."),
         ] = False,
     ) -> dict[str, Any]:
-        """Run security checks: Layer 1 static SDD/AI-rule audit (mode='audit'), Layer 2 external scanners (mode='scan'), or both (mode='all')."""
+        """Run security checks: Layer 1 static SDD/AI-rule audit (mode='audit'), Layer 2 external scanners (mode='scan'), or both ('all')."""
         if mode == "audit":
             return toolset.security_audit(category=category, fail_on=fail_on or "high")
         if mode == "scan":
@@ -1660,19 +1719,19 @@ def create_mcp_server(
     def spechatch_test_run(
         runner: Annotated[
             str | None,
-            Field(description="Runner name (e.g. 'pytest'); omit to run all."),
+            Field(description="Runner name (e.g. 'pytest'); omit=all."),
         ] = None,
         commit: Annotated[
             str | None,
-            Field(description="Git commit SHA to attach (auto-detected if omitted)."),
+            Field(description="Git commit SHA (auto-detected if omitted)."),
         ] = None,
         branch: Annotated[
             str | None,
-            Field(description="Git branch name to attach (auto-detected if omitted)."),
+            Field(description="Git branch name (auto-detected if omitted)."),
         ] = None,
         remote: Annotated[
             bool | None,
-            Field(description="Ingest JUnit results to Incubator (null=auto_sync)."),
+            Field(description="Ingest JUnit to Incubator (null=auto)."),
         ] = None,
     ) -> dict[str, Any]:
         """Run configured test runners (local subprocesses), attribute JUnit XML results to owning specs, and optionally ingest into Incubator."""
