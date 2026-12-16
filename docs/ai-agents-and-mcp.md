@@ -142,7 +142,7 @@ The native MCP server lets agents scaffold specs, verify drift, sync roadmaps, r
 ### Resources (3) & Tools (11)
 
 - **Resources:** `spechatch://constitution`, `spechatch://roadmap`, `spechatch://config`
-- **Tools (11 in `full`, 5 in `core`):** `spechatch_context` *(context + `list_only`)*, `spechatch_new_spec`, `spechatch_clarify`, `spechatch_verify` *(`verify` / `inspect` / `all`)*, `spechatch_roadmap_sync`, `spechatch_spec_lifecycle` *(`step` / `claim` / `release` / `revise` / `promote`)*, `spechatch_epic` *(`status` / `next`)*, `spechatch_doctor` *(doctor + `remote_only` healthcheck)*, `spechatch_security` *(`audit` / `scan` / `all`)*, `spechatch_test_run`, `spechatch_version` *(`show` / `bump`)*
+- **Tools (11 in `full`, 5 in `core` — all 11 work locally):** `spechatch_context` *(context + `list_only`)*, `spechatch_new_spec`, `spechatch_clarify`, `spechatch_verify` *(`verify` / `inspect` / `all`)*, `spechatch_roadmap_sync`, `spechatch_spec_lifecycle` *(`step` / `claim` / `release` / `revise` / `promote`)*, `spechatch_epic` *(`status` / `next` — local roll-up & `depends_on` readiness; multi-agent soft leases require Incubator)*, `spechatch_doctor` *(doctor + `remote_only` healthcheck)*, `spechatch_security` *(`audit` / `scan` / `all`)*, `spechatch_test_run`, `spechatch_version` *(`show` / `bump`)*
 
 ![All 11 spechatch MCP tools enabled inside the IDE MCP server manager](images/mcp-server-tools.png)
 

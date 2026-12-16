@@ -16,7 +16,7 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-0.86.2-6366f1)
+![Version](https://img.shields.io/badge/version-0.87.0-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
@@ -375,7 +375,7 @@ spechatch completion powershell | Out-String | Invoke-Expression
 Start the native Model Context Protocol (MCP) server for AI coding agents (Antigravity, Cursor, Claude Code, Codex). Requires the optional `[mcp]` extra (`uv sync --extra mcp` or `pip install spechatch[mcp]`). Works standalone locally and automatically syncs with the Incubator when `SPECHATCH_INCUBATOR_AUTO_SYNC=true` (falling back gracefully with a warning if the server is unreachable).
 
 - **Resources (3):** `spechatch://constitution`, `spechatch://roadmap`, `spechatch://config`.
-- **Tools (11 in `full` profile; 5 in opt-in `core` profile):** `spechatch_context` *(session context + `list_only` backlog & `touched_files` scope prioritization)*, `spechatch_new_spec`, `spechatch_clarify`, `spechatch_verify` *(repo `verify`, template `inspect`, or `all`)*, `spechatch_roadmap_sync`, `spechatch_spec_lifecycle` *(`step`, `claim`, `release`, `revise`, `promote`)*, `spechatch_epic` *(`status`, `next`)*, `spechatch_doctor` *(workspace audit + `remote_only` healthcheck)*, `spechatch_security` *(`audit`, `scan`, `all`)*, `spechatch_test_run`, `spechatch_version` *(`show`, `bump`)*.
+- **Tools (11 in `full` profile; 5 in opt-in `core` profile — all 11 work locally):** `spechatch_context` *(session context + `list_only` backlog & `touched_files` scope prioritization)*, `spechatch_new_spec`, `spechatch_clarify`, `spechatch_verify` *(repo `verify`, template `inspect`, or `all`)*, `spechatch_roadmap_sync`, `spechatch_spec_lifecycle` *(`step`, `claim`, `release`, `revise`, `promote`)*, `spechatch_epic` *(`status`, `next` — local roll-up & DAG readiness; soft leases require Incubator)*, `spechatch_doctor` *(workspace audit + `remote_only` healthcheck)*, `spechatch_security` *(`audit`, `scan`, `all`)*, `spechatch_test_run`, `spechatch_version` *(`show`, `bump`)*.
 
 | Option | Description |
 | :--- | :--- |

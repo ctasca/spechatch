@@ -785,3 +785,84 @@ def test_mcp_context_touched_files_prioritizes_decisions(tmp_path: Path) -> None
     decisions_merged = ctx_merged["active_decisions"]
     assert {d["id"] for d in decisions_merged} == {"DEC-0001", "DEC-0002"}
     assert all(d["matches_spec_scope"] is True for d in decisions_merged)
+
+
+def test_mcp_spechatch_epic_local_fallback_and_remote_modes(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """000095 (AC-1, AC-2, AC-3, AC-5): spechatch_epic works locally and handles remote=None/False/True."""
+    pytest.importorskip("mcp")
+    monkeypatch.setenv("SPECHATCH_INCUBATOR_AUTO_SYNC", "false")
+    monkeypatch.delenv("SPECHATCH_INCUBATOR_URL", raising=False)
+    get_settings.cache_clear()
+
+    assert run_cli(["init", "--project", "epicoffline"], cwd=tmp_path) == 0
+    assert run_cli(["new", "epic", "Offline Epic", "--local"], cwd=tmp_path) == 0
+    assert run_cli(["new", "spec", "Step One", "--epic", "E-0001", "--local"], cwd=tmp_path) == 0
+    assert (
+        run_cli(
+            [
+                "new",
+                "spec",
+                "Step Two",
+                "--epic",
+                "E-0001",
+                "--depends-on",
+                "000001",
+                "--local",
+            ],
+            cwd=tmp_path,
+        )
+        == 0
+    )
+
+    server = create_mcp_server(tmp_path)
+
+    # remote=False -> local computation without network
+    st_local = _call_mcp_tool_json(
+        server, "spechatch_epic", {"epic_id": "E-0001", "action": "status", "remote": False}
+    )
+    assert st_local["epic_id"] == "E-0001"
+    assert st_local["source"] == "local"
+    assert st_local["leases_checked"] is False
+    assert st_local["total"] == 2
+    assert st_local["ready"] == 1
+    assert st_local["blocked"] == 1
+    assert "remote_warning" not in st_local
+
+    nx_local = _call_mcp_tool_json(
+        server, "spechatch_epic", {"epic_id": "E-0001", "action": "next", "remote": False}
+    )
+    assert nx_local["source"] == "local"
+    assert nx_local["leases_checked"] is False
+    assert [item["spec_id"] for item in nx_local["ready"]] == ["000001"]
+
+    # remote=True without Incubator -> strict error, no fallback
+    st_remote_err = _call_mcp_tool_json(
+        server, "spechatch_epic", {"epic_id": "E-0001", "action": "status", "remote": True}
+    )
+    assert "error" in st_remote_err
+
+    # remote=None with SPECHATCH_INCUBATOR_AUTO_SYNC=true and no Incubator -> graceful fallback
+    monkeypatch.setenv("SPECHATCH_INCUBATOR_AUTO_SYNC", "true")
+    get_settings.cache_clear()
+    st_fallback = _call_mcp_tool_json(
+        server, "spechatch_epic", {"epic_id": "E-0001", "action": "status"}
+    )
+    assert st_fallback["source"] == "local"
+    assert st_fallback["leases_checked"] is False
+    assert st_fallback.get("remote_warning")
+
+    nx_fallback = _call_mcp_tool_json(
+        server, "spechatch_epic", {"epic_id": "E-0001", "action": "next"}
+    )
+    assert nx_fallback["source"] == "local"
+    assert nx_fallback.get("remote_warning")
+
+    # Missing epic -> clear error
+    missing = _call_mcp_tool_json(
+        server, "spechatch_epic", {"epic_id": "E-9999", "action": "status", "remote": False}
+    )
+    assert "not found" in missing["error"]
+    get_settings.cache_clear()

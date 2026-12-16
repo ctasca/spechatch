@@ -84,6 +84,11 @@ from spechatch.decisions import (
 )
 from spechatch.decisions_wizard import run_decision_wizard
 from spechatch.doctor import run_doctor
+from spechatch.epic_local import (
+    LocalEpicError,
+    compute_local_epic_next,
+    compute_local_epic_progress,
+)
 from spechatch.hooks import (
     HookError,
     HookPayload,
@@ -1884,6 +1889,10 @@ def _cmd_claim(args: argparse.Namespace, cwd: Path, *, global_env: Path | None =
 
 
 def _cmd_epic(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    if args.subcommand not in ("status", "next"):
+        print("Error: specify 'status' or 'next' after 'spechatch epic'.", file=sys.stderr)
+        return 1
+
     config_path = _resolve_config_path(args.config, cwd)
     try:
         config = load_project_config(config_path)
@@ -1891,33 +1900,63 @@ def _cmd_epic(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = 
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
-    client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
-    try:
-        if args.subcommand == "status":
-            res = client.get_epic_progress(config.project, args.epic_id)
-            print(
-                f"{res['epic_id']} — {res['title']} "
-                f"({res['done']}/{res['total']} done · {res['active']} active · "
-                f"{res['ready']} ready · {res['blocked']} blocked · derived={res['derived_status']})"
-            )
-            return 0
-        if args.subcommand == "next":
-            res = client.get_epic_next(config.project, args.epic_id)
-            ready = res.get("ready", [])
-            if not ready:
-                print(f"No unblocked, unleased child specs ready for {args.epic_id}.")
-                return 0
-            for item in ready:
-                print(
-                    f"{item['spec_id']} ({item['kind']}, status={item['status']}): {item['title']}"
-                )
-            return 0
-    except IncubatorClientError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
-        return 1
+    settings = load_settings(cwd=cwd, global_env=global_env)
+    use_remote, is_auto = _resolve_cli_remote(args, settings)
+    res: dict[str, Any] | None = None
+    is_local = False
 
-    print("Error: specify 'status' or 'next' after 'spechatch epic'.", file=sys.stderr)
-    return 1
+    if use_remote:
+        client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+        try:
+            if args.subcommand == "status":
+                res = client.get_epic_progress(config.project, args.epic_id)
+            else:
+                res = client.get_epic_next(config.project, args.epic_id)
+        except IncubatorClientError as exc:
+            if not is_auto:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+            print(
+                f"Warning: Incubator unreachable ({exc}); falling back to local disk.",
+                file=sys.stderr,
+            )
+
+    if res is None:
+        is_local = True
+        try:
+            if args.subcommand == "status":
+                res, _ = compute_local_epic_progress(config, cwd, args.epic_id)
+            else:
+                res = compute_local_epic_next(config, cwd, args.epic_id)
+        except LocalEpicError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+    if args.subcommand == "status":
+        suffix = " [local]" if is_local else ""
+        print(
+            f"{res['epic_id']} — {res['title']} "
+            f"({res['done']}/{res['total']} done · {res['active']} active · "
+            f"{res['ready']} ready · {res['blocked']} blocked · derived={res['derived_status']})"
+            f"{suffix}"
+        )
+        return 0
+
+    ready = res.get("ready", [])
+    if not ready:
+        if is_local:
+            print(
+                f"No unblocked child specs ready for {args.epic_id} "
+                "(local; soft leases require Incubator)."
+            )
+        else:
+            print(f"No unblocked, unleased child specs ready for {args.epic_id}.")
+        return 0
+    for item in ready:
+        print(f"{item['spec_id']} ({item['kind']}, status={item['status']}): {item['title']}")
+    if is_local:
+        print("(local disk — multi-agent soft leases require Incubator)")
+    return 0
 
 
 def _cmd_context(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
@@ -6441,8 +6480,32 @@ def build_parser() -> argparse.ArgumentParser:
     epic_sub = epic_parser.add_subparsers(dest="subcommand")
     epic_st = epic_sub.add_parser("status", help="Show dynamic progress roll-up for an epic.")
     epic_st.add_argument("epic_id", help="Epic ID (e.g. E-0001).")
-    epic_nx = epic_sub.add_parser("next", help="List unblocked, unleased child specs ready next.")
+    epic_st_sync = epic_st.add_mutually_exclusive_group()
+    epic_st_sync.add_argument(
+        "--remote",
+        action="store_true",
+        help="Query live epic progress from the Incubator server.",
+    )
+    epic_st_sync.add_argument(
+        "--local",
+        dest="local_only",
+        action="store_true",
+        help="Compute epic progress locally even when SPECHATCH_INCUBATOR_AUTO_SYNC=true.",
+    )
+    epic_nx = epic_sub.add_parser("next", help="List unblocked child specs ready next.")
     epic_nx.add_argument("epic_id", help="Epic ID (e.g. E-0001).")
+    epic_nx_sync = epic_nx.add_mutually_exclusive_group()
+    epic_nx_sync.add_argument(
+        "--remote",
+        action="store_true",
+        help="Query unblocked, unleased child specs from the Incubator server.",
+    )
+    epic_nx_sync.add_argument(
+        "--local",
+        dest="local_only",
+        action="store_true",
+        help="Compute ready child specs locally even when SPECHATCH_INCUBATOR_AUTO_SYNC=true.",
+    )
 
     ctx_parser = subparsers.add_parser(
         "context",

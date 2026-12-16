@@ -1089,27 +1089,31 @@ spechatch epic <next|status>
 
 ### `spechatch epic next`
 
-List unblocked, unleased child specs ready next.
+List unblocked child specs ready next.
 
 ```bash
-spechatch epic next <epic_id>
+spechatch epic next <epic_id> [--remote] [--local]
 ```
 
 | Argument / Option | Description |
 | :--- | :--- |
 | `epic_id` | Epic ID (e.g. E-0001). |
+| `--remote` | Query unblocked, unleased child specs from the Incubator server. |
+| `--local` | Compute ready child specs locally even when SPECHATCH_INCUBATOR_AUTO_SYNC=true. |
 
 ### `spechatch epic status`
 
 Show dynamic progress roll-up for an epic.
 
 ```bash
-spechatch epic status <epic_id>
+spechatch epic status <epic_id> [--remote] [--local]
 ```
 
 | Argument / Option | Description |
 | :--- | :--- |
 | `epic_id` | Epic ID (e.g. E-0001). |
+| `--remote` | Query live epic progress from the Incubator server. |
+| `--local` | Compute epic progress locally even when SPECHATCH_INCUBATOR_AUTO_SYNC=true. |
 
 **Examples:**
 
