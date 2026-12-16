@@ -37,6 +37,7 @@ from spechatch.doctor import run_doctor
 from spechatch.hooks import install_git_hooks
 from spechatch.i18n import SUPPORTED_LOCALES, normalize_locale
 from spechatch.roadmap import sync_roadmap
+from spechatch.sandbox import SANDBOX_ADAPTERS, compile_sandbox_policies
 from spechatch.scanner import build_config_from_scan, scan_repository
 from spechatch.secrets import local_secrets_path, put_secret
 from spechatch.specs import slugify
@@ -49,6 +50,10 @@ _MODE_OPTIONS: tuple[tuple[str, str], ...] = (
 )
 
 _IDE_OPTIONS: tuple[tuple[str, str], ...] = tuple((target, target) for target in ADAPTER_REGISTRY)
+
+_SANDBOX_TARGET_OPTIONS: tuple[tuple[str, str], ...] = tuple(
+    (target, target) for target in SANDBOX_ADAPTERS
+)
 
 _MCP_PROFILE_OPTIONS: tuple[tuple[str, str], ...] = (
     ("full", "full (all 11 MCP tools — recommended for local IDE workflows)"),
@@ -924,6 +929,44 @@ def run_setup_wizard(
                             f"Would hatch {len(hatch_report.results)} starter draft spec(s)"
                             if dry_run
                             else f"Hatched {hatched_specs_count} starter draft spec(s)"
+                        ),
+                        applied=not dry_run,
+                    )
+                )
+
+    if not config.sandbox.enabled:
+        configure_sandbox = prompter.confirm(
+            "Configure zero-token IDE sandbox policies now?",
+            default=False,
+        )
+        if configure_sandbox:
+            selected_sb_targets = prompter.multi_select(
+                "Select sandbox IDE targets:",
+                _SANDBOX_TARGET_OPTIONS,
+                defaults=["claude-code", "cursor", "jetbrains"],
+            )
+            if selected_sb_targets:
+                config.sandbox.enabled = True
+                config.sandbox.targets = [  # type: ignore[misc]
+                    t for t in selected_sb_targets if t in SANDBOX_ADAPTERS
+                ]
+                if not dry_run:
+                    config_path.write_text(render_project_config_yaml(config), encoding="utf-8")
+                sb_report = compile_sandbox_policies(
+                    config,
+                    resolved_cwd,
+                    dry_run=dry_run,
+                )
+                actions.append(
+                    WizardAction(
+                        step=6,
+                        action="compile_sandbox",
+                        detail=(
+                            f"Would compile {len(sb_report.files)} sandbox file(s) "
+                            f"for {', '.join(sb_report.targets)}"
+                            if dry_run
+                            else f"Compiled {len(sb_report.files)} sandbox file(s) "
+                            f"for {', '.join(sb_report.targets)}"
                         ),
                         applied=not dry_run,
                     )

@@ -500,3 +500,69 @@ def test_wizard_warns_when_incubator_already_running_before_superuser_init(
     assert "already running at http://127.0.0.1:8787" in rendered
     assert "reuse your existing API key" in rendered
     assert "second local SQLite database" in rendered
+
+
+def test_setup_wizard_optional_sandbox_policy_compile_and_dry_run(tmp_path: Path) -> None:
+    """000099 (AC-4): Setup wizard optionally enables and compiles IDE sandbox configs."""
+    from spechatch.config import load_project_config
+
+    # 1. Dry-run with sandbox enabled writes no files
+    dry_repo = tmp_path / "sbdry"
+    dry_repo.mkdir()
+    dry_prompter = _ScriptedPrompter(
+        texts=["sbdry"],
+        confirms=[
+            True,  # generate constitution
+            False,  # scaffold blueprint
+            False,  # enable compiler
+            False,  # configure incubator
+            True,  # configure sandbox
+        ],
+        selects=["en-US", "strict", "full"],
+        multi_selects=[["antigravity"], [], ["claude-code", "jetbrains"]],
+    )
+    dry_res = run_setup_wizard(
+        dry_repo,
+        prompter=dry_prompter,
+        dry_run=True,
+        yes=False,
+        global_env=tmp_path / "empty.env",
+        output=io.StringIO(),
+    )
+    sb_dry_actions = [a for a in dry_res.actions if a.action == "compile_sandbox"]
+    assert len(sb_dry_actions) == 1
+    assert sb_dry_actions[0].applied is False
+    assert not (dry_repo / ".claude" / "settings.json").exists()
+    assert not (dry_repo / ".aiignore").exists()
+
+    # 2. Real run enables sandbox in spechatch.project.yml and compiles selected targets
+    repo = tmp_path / "sbreal"
+    repo.mkdir()
+    prompter = _ScriptedPrompter(
+        texts=["sbreal"],
+        confirms=[
+            True,  # generate constitution
+            False,  # scaffold blueprint
+            False,  # enable compiler
+            False,  # configure incubator
+            True,  # configure sandbox
+        ],
+        selects=["en-US", "strict", "full"],
+        multi_selects=[["antigravity"], [], ["claude-code", "jetbrains"]],
+    )
+    res = run_setup_wizard(
+        repo,
+        prompter=prompter,
+        dry_run=False,
+        yes=False,
+        global_env=tmp_path / "empty.env",
+        output=io.StringIO(),
+    )
+    sb_actions = [a for a in res.actions if a.action == "compile_sandbox"]
+    assert len(sb_actions) == 1
+    assert sb_actions[0].applied is True
+    assert (repo / ".claude" / "settings.json").is_file()
+    assert (repo / ".aiignore").is_file()
+    cfg = load_project_config(repo / "spechatch.project.yml")
+    assert cfg.sandbox.enabled is True
+    assert cfg.sandbox.targets == ["claude-code", "jetbrains"]
