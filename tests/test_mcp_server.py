@@ -793,13 +793,23 @@ def test_mcp_spechatch_epic_local_fallback_and_remote_modes(
 ) -> None:
     """000095 (AC-1, AC-2, AC-3, AC-5): spechatch_epic works locally and handles remote=None/False/True."""
     pytest.importorskip("mcp")
+    empty_env = tmp_path / "empty.env"
     monkeypatch.setenv("SPECHATCH_INCUBATOR_AUTO_SYNC", "false")
     monkeypatch.delenv("SPECHATCH_INCUBATOR_URL", raising=False)
     get_settings.cache_clear()
 
-    assert run_cli(["init", "--project", "epicoffline"], cwd=tmp_path) == 0
-    assert run_cli(["new", "epic", "Offline Epic", "--local"], cwd=tmp_path) == 0
-    assert run_cli(["new", "spec", "Step One", "--epic", "E-0001", "--local"], cwd=tmp_path) == 0
+    assert run_cli(["init", "--project", "epicoffline"], cwd=tmp_path, global_env=empty_env) == 0
+    assert (
+        run_cli(["new", "epic", "Offline Epic", "--local"], cwd=tmp_path, global_env=empty_env) == 0
+    )
+    assert (
+        run_cli(
+            ["new", "spec", "Step One", "--epic", "E-0001", "--local"],
+            cwd=tmp_path,
+            global_env=empty_env,
+        )
+        == 0
+    )
     assert (
         run_cli(
             [
@@ -813,11 +823,12 @@ def test_mcp_spechatch_epic_local_fallback_and_remote_modes(
                 "--local",
             ],
             cwd=tmp_path,
+            global_env=empty_env,
         )
         == 0
     )
 
-    server = create_mcp_server(tmp_path)
+    server = create_mcp_server(tmp_path, global_env=empty_env)
 
     # remote=False -> local computation without network
     st_local = _call_mcp_tool_json(
