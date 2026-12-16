@@ -12,6 +12,7 @@
 | `E-0004` | [First-Class Architectural Decision Registry, Counters, Roadmap Ledger, and Interactive CLI](epics/E-0004-first-class-architectural-decision-registry-counters-roadmap/EPIC.md) | 4/4 done | `done` | `0.71.0` | 2026-12-11 12:19 |
 | `E-0005` | [Guided Setup, Onboarding Summary, and Safe Self-Update (spechatch setup)](epics/E-0005-guided-setup-onboarding-summary-and-safe-self-update-spechat/EPIC.md) | 3/3 done | `done` | `0.76.0` | 2026-12-14 09:55 |
 | `E-0006` | [Brownfield Spec Bootstrapping (spechatch hatch)](epics/E-0006-brownfield-spec-bootstrapping-spechatch-extract/EPIC.md) | 3/3 done | `done` | `0.83.0` | 2026-12-14 16:20 |
+| `E-0007` | [Universal Agent Sandbox Policy Compiler, Audit, and IDE Diagnostics](epics/E-0007-universal-agent-sandbox-policy-compiler-audit-and-ide-diagno/EPIC.md) | 0/0 done | `draft` | - | 2026-12-16 14:46 |
 
 ## Specs
 
