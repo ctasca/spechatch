@@ -6840,10 +6840,17 @@ def build_parser() -> argparse.ArgumentParser:
         p = secret_sub.add_parser(sub_name, help=sub_help)
         p.add_argument("key", help="Secret key name (e.g. API_KEY or SPECHATCH_API_KEY).")
         p.add_argument("value", nargs="?", default=None, help="Secret value (omit to prompt).")
-        p.add_argument(
+        p_scope = p.add_mutually_exclusive_group()
+        p_scope.add_argument(
             "--local",
             action="store_true",
             help="Store in repo-local .spechatch/.env instead of ~/.config/spechatch/.env.",
+        )
+        p_scope.add_argument(
+            "--global",
+            dest="global_only",
+            action="store_true",
+            help="Store in user-global ~/.config/spechatch/.env (default).",
         )
         p.add_argument(
             "--shared",
@@ -6853,10 +6860,17 @@ def build_parser() -> argparse.ArgumentParser:
 
     sec_del = secret_sub.add_parser("delete", help="Remove a secret key from the store.")
     sec_del.add_argument("key", help="Secret key name to delete.")
-    sec_del.add_argument(
+    sec_del_scope = sec_del.add_mutually_exclusive_group()
+    sec_del_scope.add_argument(
         "--local",
         action="store_true",
         help="Delete from repo-local .spechatch/.env instead of ~/.config/spechatch/.env.",
+    )
+    sec_del_scope.add_argument(
+        "--global",
+        dest="global_only",
+        action="store_true",
+        help="Delete from user-global ~/.config/spechatch/.env (default).",
     )
     sec_del.add_argument(
         "--shared",

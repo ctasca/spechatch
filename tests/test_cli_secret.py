@@ -180,3 +180,58 @@ def test_cli_secret_auto_uses_project_secret_prefix_and_shared_flag(
         == 0
     )
     assert "Saved SPECHATCH_DATABASE_URL (local:" in capsys.readouterr().out
+
+
+def test_cli_secret_put_edit_delete_accept_global_flag_and_reject_local_conflict(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """HF-0013 (AC-1, AC-2, AC-3): --global is accepted on put/edit/delete and mutually exclusive with --local."""
+    global_env = tmp_path / "home_cfg" / ".env"
+    repo_dir = tmp_path / "repo"
+    repo_dir.mkdir()
+
+    # AC-1: secret put API_KEY <val> --global --shared writes to global store
+    assert (
+        run_cli(
+            ["secret", "put", "API_KEY", "shk_global_shared_1111", "--global", "--shared"],
+            cwd=repo_dir,
+            global_env=global_env,
+        )
+        == 0
+    )
+    assert "Saved SPECHATCH_API_KEY (global:" in capsys.readouterr().out
+    assert "SPECHATCH_API_KEY=shk_global_shared_1111" in global_env.read_text(encoding="utf-8")
+
+    # AC-2: secret edit and secret delete accept --global --shared
+    assert (
+        run_cli(
+            ["secret", "edit", "API_KEY", "shk_global_shared_2222", "--global", "--shared"],
+            cwd=repo_dir,
+            global_env=global_env,
+        )
+        == 0
+    )
+    assert "Saved SPECHATCH_API_KEY (global:" in capsys.readouterr().out
+    assert "SPECHATCH_API_KEY=shk_global_shared_2222" in global_env.read_text(encoding="utf-8")
+
+    assert (
+        run_cli(
+            ["secret", "delete", "API_KEY", "--global", "--shared"],
+            cwd=repo_dir,
+            global_env=global_env,
+        )
+        == 0
+    )
+    assert "Deleted SPECHATCH_API_KEY" in capsys.readouterr().out
+    assert "SPECHATCH_API_KEY" not in global_env.read_text(encoding="utf-8")
+
+    # AC-3: --local and --global together are rejected by argparse on put, edit, and delete
+    for argv in (
+        ["secret", "put", "API_KEY", "shk_conflict", "--local", "--global"],
+        ["secret", "edit", "API_KEY", "shk_conflict", "--local", "--global"],
+        ["secret", "delete", "API_KEY", "--local", "--global"],
+    ):
+        with pytest.raises(SystemExit) as exc_info:
+            run_cli(argv, cwd=repo_dir, global_env=global_env)
+        assert exc_info.value.code == 2
+        assert "not allowed with argument" in capsys.readouterr().err
