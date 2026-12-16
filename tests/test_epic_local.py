@@ -203,7 +203,7 @@ def test_cli_epic_status_and_next_offline_and_flags(
     """000095 (AC-4, AC-5): CLI spechatch epic status|next works offline, supports --local/--remote."""
     empty_env = tmp_path / "empty.env"
     monkeypatch.setenv("SPECHATCH_INCUBATOR_AUTO_SYNC", "false")
-    monkeypatch.delenv("SPECHATCH_INCUBATOR_URL", raising=False)
+    monkeypatch.setenv("SPECHATCH_URL", "http://127.0.0.1:1")
     get_settings.cache_clear()
 
     _seed_epic_repo(tmp_path)
