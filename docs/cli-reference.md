@@ -2109,13 +2109,14 @@ spechatch secret <delete|edit|get|list|put>
 Remove a secret key from the store.
 
 ```bash
-spechatch secret delete <key> [--local] [--shared]
+spechatch secret delete <key> [--local] [--global] [--shared]
 ```
 
 | Argument / Option | Description |
 | :--- | :--- |
 | `key` | Secret key name to delete. |
 | `--local` | Delete from repo-local .spechatch/.env instead of ~/.config/spechatch/.env. |
+| `--global` | Delete from user-global ~/.config/spechatch/.env (default). |
 | `--shared` | Delete unprefixed shared SPECHATCH_<KEY> instead of using secret_prefix. |
 
 ### `spechatch secret edit`
@@ -2123,7 +2124,7 @@ spechatch secret delete <key> [--local] [--shared]
 Update an existing secret key (fails if missing).
 
 ```bash
-spechatch secret edit <key> [value] [--local] [--shared]
+spechatch secret edit <key> [value] [--local] [--global] [--shared]
 ```
 
 | Argument / Option | Description |
@@ -2131,6 +2132,7 @@ spechatch secret edit <key> [value] [--local] [--shared]
 | `key` | Secret key name (e.g. API_KEY or SPECHATCH_API_KEY). |
 | `value` | Secret value (omit to prompt). |
 | `--local` | Store in repo-local .spechatch/.env instead of ~/.config/spechatch/.env. |
+| `--global` | Store in user-global ~/.config/spechatch/.env (default). |
 | `--shared` | Store as unprefixed shared SPECHATCH_<KEY> instead of using secret_prefix. |
 
 ### `spechatch secret get`
@@ -2168,7 +2170,7 @@ spechatch secret list [--local] [--global] [--reveal]
 Create or update a secret key (prompts securely if value omitted).
 
 ```bash
-spechatch secret put <key> [value] [--local] [--shared]
+spechatch secret put <key> [value] [--local] [--global] [--shared]
 ```
 
 | Argument / Option | Description |
@@ -2176,6 +2178,7 @@ spechatch secret put <key> [value] [--local] [--shared]
 | `key` | Secret key name (e.g. API_KEY or SPECHATCH_API_KEY). |
 | `value` | Secret value (omit to prompt). |
 | `--local` | Store in repo-local .spechatch/.env instead of ~/.config/spechatch/.env. |
+| `--global` | Store in user-global ~/.config/spechatch/.env (default). |
 | `--shared` | Store as unprefixed shared SPECHATCH_<KEY> instead of using secret_prefix. |
 
 **Examples:**
