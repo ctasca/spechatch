@@ -795,7 +795,7 @@ def test_mcp_spechatch_epic_local_fallback_and_remote_modes(
     pytest.importorskip("mcp")
     empty_env = tmp_path / "empty.env"
     monkeypatch.setenv("SPECHATCH_INCUBATOR_AUTO_SYNC", "false")
-    monkeypatch.delenv("SPECHATCH_INCUBATOR_URL", raising=False)
+    monkeypatch.setenv("SPECHATCH_URL", "http://127.0.0.1:1")
     get_settings.cache_clear()
 
     assert run_cli(["init", "--project", "epicoffline"], cwd=tmp_path, global_env=empty_env) == 0
