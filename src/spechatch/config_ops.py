@@ -82,6 +82,23 @@ def _valid_model_keys(model_cls: type[BaseModel]) -> list[str]:
     return sorted({info.alias or name for name, info in model_cls.model_fields.items()})
 
 
+def list_config_schema_keys(
+    model_cls: type[BaseModel] = ProjectConfig,
+    *,
+    prefix: str = "",
+) -> list[str]:
+    """Recursively enumerate all canonical dot-path keys declared in `ProjectConfig`."""
+    keys: list[str] = []
+    for name, field_info in model_cls.model_fields.items():
+        yaml_key = field_info.alias or name
+        full_key = f"{prefix}.{yaml_key}" if prefix else yaml_key
+        keys.append(full_key)
+        unwrapped = _unwrap_optional(field_info.annotation)
+        if _is_model_type(unwrapped):
+            keys.extend(list_config_schema_keys(unwrapped, prefix=full_key))
+    return sorted(set(keys))
+
+
 def find_unknown_keys(
     raw_data: dict[str, Any],
     model_cls: type[BaseModel] = ProjectConfig,

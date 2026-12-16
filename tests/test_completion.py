@@ -158,3 +158,14 @@ def test_completion_chains_spec_ids_for_multi_spec_commands() -> None:
 
     # In PowerShell, multi-spec commands suggest spec IDs unless word starts with '-'
     assert "if ($wordToComplete -like '-*')" in ps_script
+
+
+def test_completion_includes_sandbox_config_keys_and_targets_across_shells() -> None:
+    """000097 (AC-5): All 4 shells complete sandbox.* config keys and sandbox --target values."""
+    parser = build_parser()
+    for shell in ("zsh", "bash", "fish", "powershell"):
+        script = render_completion_script(parser, shell)
+        for key in ("sandbox.enabled", "sandbox.targets", "sandbox.network.mode"):
+            assert key in script, f"{shell} completion missing config key '{key}'"
+        for target in ("claude-code", "cursor", "codex", "jetbrains", "vscode"):
+            assert target in script, f"{shell} completion missing sandbox target '{target}'"

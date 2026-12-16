@@ -241,3 +241,154 @@ def test_config_validate_and_manpage(
     # Manpage works
     assert run_cli(["man", "config", "--raw"], cwd=tmp_path) == 0
     assert r"spechatch\-config" in capsys.readouterr().out.lower()
+
+
+def test_config_sandbox_mutations_unset_validation_and_schema_keys(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """000097 (AC-1, AC-2, AC-3, AC-4): Full spechatch config CLI support for sandbox.* keys."""
+    from spechatch.config_ops import list_config_schema_keys
+
+    empty_env = tmp_path / "empty.env"
+    assert run_cli(["init", "--project", "cfgsb"], cwd=tmp_path, global_env=empty_env) == 0
+    capsys.readouterr()
+
+    # AC-4: list_config_schema_keys includes all canonical sandbox.* and sandbox.network.* keys
+    keys = list_config_schema_keys()
+    for expected_key in (
+        "sandbox.enabled",
+        "sandbox.fail_if_unavailable",
+        "sandbox.writable_paths",
+        "sandbox.deny_read",
+        "sandbox.deny_write",
+        "sandbox.network.mode",
+        "sandbox.network.allowed_domains",
+        "sandbox.deny_env_vars",
+        "sandbox.allowed_executables",
+        "sandbox.targets",
+    ):
+        assert expected_key in keys
+
+    # AC-1: set, add, remove, get, show --section sandbox
+    assert (
+        run_cli(["config", "set", "sandbox.enabled", "true"], cwd=tmp_path, global_env=empty_env)
+        == 0
+    )
+    assert (
+        run_cli(
+            ["config", "set", "sandbox.network.mode", "allowlist"],
+            cwd=tmp_path,
+            global_env=empty_env,
+        )
+        == 0
+    )
+    assert (
+        run_cli(
+            ["config", "add", "sandbox.targets", "jetbrains", "claude-code"],
+            cwd=tmp_path,
+            global_env=empty_env,
+        )
+        == 0
+    )
+    # Idempotent add
+    assert (
+        run_cli(
+            ["config", "add", "sandbox.targets", "jetbrains"],
+            cwd=tmp_path,
+            global_env=empty_env,
+        )
+        == 0
+    )
+    assert (
+        run_cli(
+            ["config", "add", "sandbox.network.allowed_domains", "pypi.org"],
+            cwd=tmp_path,
+            global_env=empty_env,
+        )
+        == 0
+    )
+    assert (
+        run_cli(
+            ["config", "remove", "sandbox.targets", "claude-code"],
+            cwd=tmp_path,
+            global_env=empty_env,
+        )
+        == 0
+    )
+    capsys.readouterr()
+
+    assert (
+        run_cli(
+            ["config", "show", "--section", "sandbox", "--json"],
+            cwd=tmp_path,
+            global_env=empty_env,
+        )
+        == 0
+    )
+    sb_json = json.loads(capsys.readouterr().out)
+    assert sb_json["enabled"] is True
+    assert sb_json["targets"] == ["jetbrains"]
+    assert sb_json["network"]["mode"] == "allowlist"
+    assert sb_json["network"]["allowed_domains"] == ["pypi.org"]
+
+    # AC-2: unset resets nested sandbox fields back to schema defaults
+    assert (
+        run_cli(["config", "unset", "sandbox.network.mode"], cwd=tmp_path, global_env=empty_env)
+        == 0
+    )
+    assert run_cli(["config", "unset", "sandbox.enabled"], cwd=tmp_path, global_env=empty_env) == 0
+    capsys.readouterr()
+    assert (
+        run_cli(["config", "get", "sandbox.network.mode"], cwd=tmp_path, global_env=empty_env) == 0
+    )
+    assert capsys.readouterr().out.strip() == "none"
+    assert run_cli(["config", "get", "sandbox.enabled"], cwd=tmp_path, global_env=empty_env) == 0
+    assert capsys.readouterr().out.strip() == "false"
+    assert run_cli(["config", "validate"], cwd=tmp_path, global_env=empty_env) == 0
+    capsys.readouterr()
+
+    # AC-3: Invalid target, invalid network mode, non-list add, and unknown key all exit 1 without mutating file
+    cfg_file = tmp_path / "spechatch.project.yml"
+    before = cfg_file.read_bytes()
+
+    assert (
+        run_cli(["config", "add", "sandbox.targets", "bogus"], cwd=tmp_path, global_env=empty_env)
+        == 1
+    )
+    assert capsys.readouterr().err
+    assert (
+        run_cli(
+            ["config", "set", "sandbox.network.mode", "invalid"],
+            cwd=tmp_path,
+            global_env=empty_env,
+        )
+        == 1
+    )
+    assert capsys.readouterr().err
+    assert (
+        run_cli(["config", "add", "sandbox.enabled", "true"], cwd=tmp_path, global_env=empty_env)
+        == 1
+    )
+    assert "not a list" in capsys.readouterr().err.lower()
+    assert (
+        run_cli(
+            ["config", "set", "sandbox.unknown_key", "true"],
+            cwd=tmp_path,
+            global_env=empty_env,
+        )
+        == 1
+    )
+    assert capsys.readouterr().err
+    assert cfg_file.read_bytes() == before
+
+    # Unknown nested sandbox key in YAML is caught by `config validate`
+    raw_yaml = cfg_file.read_text(encoding="utf-8")
+    cfg_file.write_text(
+        raw_yaml.replace("sandbox:\n", "sandbox:\n  extra_field: true\n", 1),
+        encoding="utf-8",
+    )
+    assert run_cli(["config", "validate", "--json"], cwd=tmp_path, global_env=empty_env) == 1
+    val_json = json.loads(capsys.readouterr().out)
+    assert val_json["valid"] is False
+    assert "sandbox.extra_field" in val_json["unknown_keys"]
