@@ -3102,6 +3102,7 @@ def _add_list_sync_subparsers(
 LOCAL_COMMANDS: frozenset[str] = frozenset(
     {
         "agents",
+        "ask",
         "changelog",
         "ci",
         "clarify",
@@ -4282,6 +4283,42 @@ def _cmd_security(
     else:
         print("No security findings detected.")
     return 0 if scan_report.passed else 1
+
+
+def _cmd_ask(args: argparse.Namespace) -> int:
+    from spechatch.ask import DEFAULT_LOCALE, ask_guides, format_ask_text
+
+    query = " ".join(args.question).strip()
+    if not query:
+        print("Error: Please provide a non-empty question.", file=sys.stderr)
+        return 1
+
+    limit = int(args.limit)
+    if limit < 1 or limit > 20:
+        print("Error: --limit must be between 1 and 20.", file=sys.stderr)
+        return 1
+
+    effective_locale = args.locale or args.lang or DEFAULT_LOCALE
+    timeout = args.timeout if getattr(args, "timeout", None) is not None else get_settings().timeout
+
+    try:
+        result = ask_guides(
+            query,
+            locale=effective_locale,
+            limit=limit,
+            offline=bool(args.offline),
+            no_cache=bool(args.no_cache),
+            timeout=float(timeout),
+        )
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if args.json:
+        print(json.dumps(result.model_dump(mode="json"), indent=2, ensure_ascii=False))
+    else:
+        print(format_ask_text(result))
+    return 0
 
 
 def _cmd_understand(
@@ -7143,6 +7180,43 @@ def build_parser() -> argparse.ArgumentParser:
         help="Filter discovery to a single language (python, typescript, go, rust, php).",
     )
 
+    ask_parser = subparsers.add_parser(
+        "ask",
+        help="Search spechatch.dev/guides deterministically and return grounded answers with links.",
+    )
+    ask_parser.add_argument(
+        "question",
+        nargs="+",
+        help="Question or keywords to search across spechatch.dev/guides.",
+    )
+    ask_parser.add_argument(
+        "--locale",
+        default=None,
+        help="Target locale for the answer (default: en-US; supports en-US, it-IT, es-ES, fr-FR).",
+    )
+    ask_parser.add_argument(
+        "--limit",
+        type=int,
+        default=5,
+        help="Maximum number of ranked sections to return (1-20, default: 5).",
+    )
+    ask_parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Emit machine-readable JSON output.",
+    )
+    ask_parser.add_argument(
+        "--offline",
+        action="store_true",
+        help="Skip network requests and search local cache or built-in manpage reference.",
+    )
+    ask_parser.add_argument(
+        "--no-cache",
+        dest="no_cache",
+        action="store_true",
+        help="Bypass the local guides index cache and fetch fresh from spechatch.dev.",
+    )
+
     understand_parser = subparsers.add_parser(
         "understand",
         help="Explain what was implemented for a spec, epic, bugfix, or hotfix.",
@@ -7558,6 +7632,8 @@ def _dispatch_cli(
         return _cmd_security(args, work_dir, global_env=global_env)
     if args.command == "hatch":
         return _cmd_hatch(args, work_dir, global_env=global_env)
+    if args.command == "ask":
+        return _cmd_ask(args)
     if args.command == "understand":
         return _cmd_understand(args, work_dir, global_env=global_env)
     if args.command == "setup":

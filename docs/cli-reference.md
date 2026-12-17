@@ -21,7 +21,7 @@ spechatch [--version] [--config PATH] [--lang LOCALE] <command> [options]
 
 ## Commands Index
 
-- **Local SDD Commands:** [`agents`](#spechatch-agents) · [`changelog`](#spechatch-changelog) · [`ci`](#spechatch-ci) · [`clarify`](#spechatch-clarify) · [`completion`](#spechatch-completion) · [`config`](#spechatch-config) · [`constitute`](#spechatch-constitute) · [`create`](#spechatch-create) · [`decisions`](#spechatch-decisions) · [`doctor`](#spechatch-doctor) · [`hatch`](#spechatch-hatch) · [`init`](#spechatch-init) · [`inspect`](#spechatch-inspect) · [`install-hooks`](#spechatch-install-hooks) · [`man`](#spechatch-man) · [`mcp`](#spechatch-mcp) · [`new`](#spechatch-new) · [`promote`](#spechatch-promote) · [`resolve`](#spechatch-resolve) · [`roadmap`](#spechatch-roadmap) · [`rules`](#spechatch-rules) · [`sandbox`](#spechatch-sandbox) · [`secret`](#spechatch-secret) · [`security`](#spechatch-security) · [`setup`](#spechatch-setup) · [`skills`](#spechatch-skills) · [`status`](#spechatch-status) · [`step`](#spechatch-step) · [`test`](#spechatch-test) · [`understand`](#spechatch-understand) · [`verify`](#spechatch-verify) · [`version`](#spechatch-version)
+- **Local SDD Commands:** [`agents`](#spechatch-agents) · [`ask`](#spechatch-ask) · [`changelog`](#spechatch-changelog) · [`ci`](#spechatch-ci) · [`clarify`](#spechatch-clarify) · [`completion`](#spechatch-completion) · [`config`](#spechatch-config) · [`constitute`](#spechatch-constitute) · [`create`](#spechatch-create) · [`decisions`](#spechatch-decisions) · [`doctor`](#spechatch-doctor) · [`hatch`](#spechatch-hatch) · [`init`](#spechatch-init) · [`inspect`](#spechatch-inspect) · [`install-hooks`](#spechatch-install-hooks) · [`man`](#spechatch-man) · [`mcp`](#spechatch-mcp) · [`new`](#spechatch-new) · [`promote`](#spechatch-promote) · [`resolve`](#spechatch-resolve) · [`roadmap`](#spechatch-roadmap) · [`rules`](#spechatch-rules) · [`sandbox`](#spechatch-sandbox) · [`secret`](#spechatch-secret) · [`security`](#spechatch-security) · [`setup`](#spechatch-setup) · [`skills`](#spechatch-skills) · [`status`](#spechatch-status) · [`step`](#spechatch-step) · [`test`](#spechatch-test) · [`understand`](#spechatch-understand) · [`verify`](#spechatch-verify) · [`version`](#spechatch-version)
 - **Incubator & Team Commands (optional):** [`admin`](#spechatch-admin) · [`approve`](#spechatch-approve) · [`bootstrap`](#spechatch-bootstrap) · [`claim`](#spechatch-claim) · [`context`](#spechatch-context) · [`epic`](#spechatch-epic) · [`healthcheck`](#spechatch-healthcheck) · [`incubator`](#spechatch-incubator) · [`ping`](#spechatch-ping) · [`revise`](#spechatch-revise) · [`serve`](#spechatch-serve) · [`sync`](#spechatch-sync) · [`webhook`](#spechatch-webhook)
 
 ---
@@ -361,6 +361,49 @@ spechatch approve 000012 --phase implement --comment "Verified tests and migrati
 **Exit Codes:** `0` Approval checkpoint recorded. · `1` Spec not found, Incubator unreachable, or 403 Forbidden (non-human API key).
 
 **See also:** [`spechatch revise`](#spechatch-revise), [`spechatch context`](#spechatch-context), [`spechatch verify`](#spechatch-verify)
+
+---
+
+## `spechatch ask`
+
+Deterministic, zero-LLM documentation Q&A against the official locale-aware guides index at https://spechatch.dev[/<lang>]/guides/index.json (supports en-US, it-IT, es-ES, fr-FR with automatic fallback to en-US). Caches the index locally with ETag validation and falls back cleanly to the built-in CLI reference when offline or when --offline is passed.
+
+```bash
+spechatch ask <question...> [--locale LOCALE] [--limit LIMIT] [--json] [--offline] [--no-cache]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `question` | Question or keywords to search across spechatch.dev/guides. |
+| `--locale` `LOCALE` | Target locale for the answer (default: en-US; supports en-US, it-IT, es-ES, fr-FR). |
+| `--limit` `LIMIT` | Maximum number of ranked sections to return (1-20, default: 5). |
+| `--json` | Emit machine-readable JSON output. |
+| `--offline` | Skip network requests and search local cache or built-in manpage reference. |
+| `--no-cache` | Bypass the local guides index cache and fetch fresh from spechatch.dev. |
+
+**Examples:**
+
+```bash
+# Search English guides (default en-US) and print ranked excerpts with links.
+spechatch ask "how do I configure sandbox"
+
+# Search the Italian guides index at https://spechatch.dev/it/guides/index.json.
+spechatch ask "come configurare sandbox" --locale it-IT
+
+# Emit structured JSON matches for AI agent consumption via the spechatch-ask skill.
+spechatch ask "architectural decisions" --json --limit 3
+
+# Search local cache or built-in CLI reference without network access.
+spechatch ask "secret put" --offline
+```
+
+**Relevant Files:**
+
+- `~/.cache/spechatch/guides-index-<lang>.json` — Local TTL/ETag cache of the fetched spechatch.dev guides index.
+
+**Exit Codes:** `0` Query completed (with zero or more ranked matches). · `1` Invalid query or out-of-range --limit.
+
+**See also:** [`spechatch man`](#spechatch-man), [`spechatch understand`](#spechatch-understand), [`spechatch doctor`](#spechatch-doctor), [`spechatch agents`](#spechatch-agents)
 
 ---
 

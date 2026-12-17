@@ -162,6 +162,7 @@ agents:
   - spechatch-understand
   - spechatch-roadmap-summarize
   - spechatch-decisions
+  - spechatch-ask
   rule_packs:
   - spechatch-core
   - acceptance-criteria
@@ -170,6 +171,11 @@ agents:
   marketplaces:
   - anthropics/skills
   - vercel-labs/agent-skills
+  compiler:
+    enabled: false
+    source_dir: .spechatch/agents
+    gitignore_targets: false
+    security_gate: true
 commands:
   strict: true
   entrypoints:
@@ -202,3 +208,24 @@ commands:
       build-wheel:
         description: Build Python distribution wheel
         require_confirmation: false
+security:
+  fail_on: high
+  scanners: {}
+sandbox:
+  enabled: false
+  fail_if_unavailable: true
+  writable_paths:
+  - .
+  deny_read:
+  - ~/.config/spechatch/secrets.env
+  - .env
+  - .env.*
+  - ~/.ssh
+  - ~/.aws
+  deny_write: []
+  network:
+    mode: none
+    allowed_domains: []
+  deny_env_vars: []
+  allowed_executables: []
+  targets: []

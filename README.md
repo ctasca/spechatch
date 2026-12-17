@@ -16,7 +16,7 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-0.93.0-6366f1)
+![Version](https://img.shields.io/badge/version-0.94.0-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
@@ -743,6 +743,18 @@ Deterministically discover brownfield code surfaces (HTTP routes, CLI commands, 
 | `--json` | Emit a machine-readable JSON discovery or hatch summary report. |
 | `--limit N` | Cap the number of ranked candidates returned or hatched. |
 | `--lang-filter LANG` | Restrict discovery to a single language (`python`, `typescript`, `go`, `rust`, `php`). |
+
+#### `spechatch ask`
+Deterministically search the official locale-aware guides at `https://spechatch.dev[/<lang>]/guides/index.json` (with local ETag/TTL caching and offline fallback to `spechatch man`) — zero LLM keys required.
+
+| Option | Description |
+| :--- | :--- |
+| `<QUESTION ...>` | Question or keywords to search across `spechatch.dev/guides`. |
+| `--locale LOCALE` | Target locale for the answer (default: `en-US`; supports `en-US`, `it-IT`, `es-ES`, `fr-FR`, with clean fallback to `en-US`). |
+| `--limit N` | Maximum number of ranked sections to return (`1`–`20`, default: `5`). |
+| `--json` | Emit structured JSON matches (used automatically by the core `spechatch-ask` skill). |
+| `--offline` | Skip network requests and search local cache or built-in `spechatch man` reference. |
+| `--no-cache` | Bypass local cache and fetch fresh from `spechatch.dev`. |
 
 #### `spechatch understand`
 Deterministically explain what was actually implemented for any spec, epic (with automatic child-spec roll-up), bugfix, or hotfix by combining spec artifacts, BDD Acceptance Criteria, Git commits/diff stats, extracted code surfaces, and linked test counts — zero LLM calls required.

@@ -119,6 +119,7 @@
 | `000099` | [Sandbox Health Diagnostics in doctor, Setup Wizard, and Docs Integration](000099-sandbox-health-diagnostics-in-doctor-setup-wizard-and-docs-i/specification.md) | `done` | `E-0007` | `0.91.0` | 4/4 | 2026-12-16 16:58 |
 | `000100` | [Bundled Core Skills for Roadmap Summarize and Architectural Decisions (spechatch-roadmap-summarize & spechatch-decisions)](000100-bundled-core-skills-for-roadmap-summarize-and-architectural/specification.md) | `done` | - | `0.92.0` | 4/4 | 2026-12-17 10:11 |
 | `000101` | [Optional Methodology Skill for Brownfield Onboarding (spechatch-hatch)](000101-optional-methodology-skill-for-brownfield-onboarding-spechat/specification.md) | `done` | - | - | 3/3 | 2026-12-17 10:39 |
+| `000102` | [Deterministic Docs Q&A CLI (spechatch ask) and Core Guide Skill (spechatch-ask)](000102-deterministic-docs-q-a-cli-spechatch-ask-and-optional-guide/specification.md) | `done` | - | - | 4/4 | 2026-12-17 11:29 |
 
 ## Bugfixes
 
