@@ -1,6 +1,6 @@
 ---
 name: spechatch-understand
-description: Explain what was implemented for any spec, epic, bugfix, or hotfix (technical or non-technical) grounded in spechatch understand.
+description: "Explain what was implemented for any spec, epic, bugfix, or hotfix (technical or non-technical) grounded in spechatch understand."
 ---
 <!-- managed-by: spechatch -->
 

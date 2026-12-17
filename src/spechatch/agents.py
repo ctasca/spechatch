@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import difflib
+import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -620,7 +621,7 @@ def render_skill(
         )
         return f"""---
 name: {name}
-description: {description}
+description: {json.dumps(description, ensure_ascii=False)}
 ---
 {MANAGED_MARKER}
 
@@ -665,9 +666,14 @@ def _render_rule_roadmap(config: ProjectConfig) -> str:
     complete_list = ", ".join(f"`{s}`" for s in complete_statuses) or "`done`"
     req_tests = ", ".join(f"`{k}`" for k in config.tests.required) or "none"
 
+    roadmap_desc = (
+        f"Regenerate {config.paths.roadmap_file} via spechatch roadmap sync when specs complete "
+        "or decisions change, attribute linked test results, and check off completed acceptance "
+        "criteria."
+    )
     return f"""---
 trigger: model_decision
-description: Regenerate {config.paths.roadmap_file} via spechatch roadmap sync when specs complete or decisions change, attribute linked test results, and check off completed acceptance criteria.
+description: {json.dumps(roadmap_desc, ensure_ascii=False)}
 ---
 {MANAGED_MARKER}
 

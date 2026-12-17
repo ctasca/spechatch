@@ -1,6 +1,6 @@
 ---
 name: spechatch-ask
-description: Answer questions about spechatch CLI commands, configuration, workflows, and Incubator grounded in spechatch ask (spechatch.dev/guides).
+description: "Answer questions about spechatch CLI commands, configuration, workflows, and Incubator grounded in spechatch ask (spechatch.dev/guides)."
 ---
 <!-- managed-by: spechatch -->
 
