@@ -190,6 +190,8 @@ class AgentsConfig(BaseModel):
             "spechatch-context",
             "spechatch-sync-cursor",
             "spechatch-understand",
+            "spechatch-roadmap-summarize",
+            "spechatch-decisions",
         ]
     )
     rule_packs: list[str] = Field(default_factory=lambda: ["spechatch-core"])

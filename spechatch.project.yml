@@ -160,6 +160,8 @@ agents:
   - spechatch-context
   - spechatch-sync-cursor
   - spechatch-understand
+  - spechatch-roadmap-summarize
+  - spechatch-decisions
   rule_packs:
   - spechatch-core
   - acceptance-criteria

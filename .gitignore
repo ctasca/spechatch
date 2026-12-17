@@ -12,6 +12,8 @@ __pycache__/
 !.agents/skills/spechatch-context/
 !.agents/skills/spechatch-sync-cursor/
 !.agents/skills/spechatch-understand/
+!.agents/skills/spechatch-roadmap-summarize/
+!.agents/skills/spechatch-decisions/
 spechatch-incubator-blueprint.md
 .cursor/*
 !.cursor/rules/

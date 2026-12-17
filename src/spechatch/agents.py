@@ -66,6 +66,18 @@ SKILL_CATALOG: tuple[CatalogEntry, ...] = (
         summary="Explain what was implemented for any spec, epic, bugfix, or hotfix (technical or non-technical) grounded in spechatch understand.",
     ),
     CatalogEntry(
+        name="spechatch-roadmap-summarize",
+        kind="skill",
+        tier="core",
+        summary="Generate audience-aware roadmap, release, sprint, or executive summaries grounded in spechatch roadmap summarize.",
+    ),
+    CatalogEntry(
+        name="spechatch-decisions",
+        kind="skill",
+        tier="core",
+        summary="Query, record, supersede, or deprecate architectural decisions (DEC-*) and rejected alternatives grounded in spechatch decisions.",
+    ),
+    CatalogEntry(
         name="spechatch-code-review",
         kind="skill",
         tier="methodology",
@@ -570,7 +582,15 @@ def render_skill(
         return _render_skill_context(config)
     if name == "spechatch-sync-cursor":
         return _render_skill_sync_cursor(config)
-    if name == "spechatch-understand" or name in _LOCALIZED_SKILLS:
+    if (
+        name
+        in (
+            "spechatch-understand",
+            "spechatch-roadmap-summarize",
+            "spechatch-decisions",
+        )
+        or name in _LOCALIZED_SKILLS
+    ):
         active_locale = locale or config.locale
         bump_cmd, _ = _find_entrypoint_command(config, "bump-version", "make bump-version")
         check_cmd, _ = _find_entrypoint_command(config, "check", "make check")

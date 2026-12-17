@@ -29,10 +29,12 @@ from spechatch.i18n import SUPPORTED_LOCALES
 
 
 def test_catalog_contains_all_core_methodology_and_tooling_entries() -> None:
-    assert len(SKILL_CATALOG) == 13
+    assert len(SKILL_CATALOG) == 15
     assert len(RULE_PACK_CATALOG) == 19
-    assert len(list_catalog(kind_filter="all")) == 32
+    assert len(list_catalog(kind_filter="all")) == 34
     assert "spechatch-understand" in AVAILABLE_SKILLS
+    assert "spechatch-roadmap-summarize" in AVAILABLE_SKILLS
+    assert "spechatch-decisions" in AVAILABLE_SKILLS
     assert "spechatch-semver" in AVAILABLE_SKILLS
     assert "spechatch-architecture-design" in AVAILABLE_SKILLS
     assert "spechatch-accessibility-audit" in AVAILABLE_SKILLS
@@ -305,3 +307,36 @@ def test_modernized_methodology_skills_across_all_locales() -> None:
             rendered = render_skill(skill_name, cfg, locale=locale)
             for token in tokens:
                 assert token in rendered, f"Missing '{token}' in {skill_name} ({locale})"
+
+
+def test_core_roadmap_summarize_and_decisions_skills_all_locales_and_sync(
+    tmp_path: Path,
+) -> None:
+    """000100 (AC-1..AC-4): spechatch-roadmap-summarize & spechatch-decisions are core, default, localized, and sync cleanly."""
+    from spechatch.config import AgentsConfig
+
+    for skill_name, expected_cmd in (
+        ("spechatch-roadmap-summarize", "spechatch roadmap summarize --format json"),
+        ("spechatch-decisions", "spechatch decisions list --json"),
+    ):
+        entry = next((e for e in SKILL_CATALOG if e.name == skill_name), None)
+        assert entry is not None
+        assert entry.kind == "skill"
+        assert entry.tier == "core"
+        assert skill_name in AgentsConfig().skills
+
+        cfg = default_project_config("demoapp")
+        for loc in SUPPORTED_LOCALES:
+            rendered = render_skill(skill_name, cfg, locale=loc)
+            assert f"name: {skill_name}" in rendered
+            assert MANAGED_MARKER in rendered
+            assert "demoapp" in rendered
+            assert expected_cmd in rendered
+
+    empty_env = tmp_path / "empty.env"
+    assert run_cli(["init", "--project", "coreskills"], cwd=tmp_path, global_env=empty_env) == 0
+    assert run_cli(["agents", "sync"], cwd=tmp_path, global_env=empty_env) == 0
+    for skill_name in ("spechatch-roadmap-summarize", "spechatch-decisions"):
+        skill_md = tmp_path / ".agents" / "skills" / skill_name / "SKILL.md"
+        assert skill_md.is_file()
+        assert MANAGED_MARKER in skill_md.read_text(encoding="utf-8")
