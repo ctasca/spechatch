@@ -138,6 +138,7 @@
 | `BUG-0013` | [Escape Markdown pipes, brackets, and newlines in ROADMAP.md table link titles](bugfixes/BUG-0013-escape-markdown-pipes-brackets-and-newlines-in-roadmap-md-ta.md) | `done` | `0.72.4` | 2026-12-13 08:39 |
 | `BUG-0014` | [Fix Windows path separator assertion in test_setup_self_update.py](bugfixes/BUG-0014-fix-windows-path-separator-assertion-in-test-setup-self-upda.md) | `done` | `0.77.1` | 2026-12-14 10:32 |
 | `BUG-0015` | [Verify Incubator API key auth in doctor and guard against relative SQLite DB split](bugfixes/BUG-0015-verify-incubator-api-key-auth-in-doctor-and-guard-against-re.md) | `done` | `0.83.3` | 2026-12-15 10:13 |
+| `BUG-0016` | [Align spechatch-roadmap-summarize skill CLI flags across all locales](bugfixes/BUG-0016-align-spechatch-roadmap-summarize-skill-cli-flags-across-all.md) | `done` | `0.92.1` | 2026-12-17 10:27 |
 
 ## Hotfixes
 
