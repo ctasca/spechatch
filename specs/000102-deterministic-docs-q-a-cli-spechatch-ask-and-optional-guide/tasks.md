@@ -1,0 +1,6 @@
+# 000102 — Atomic Tasks
+
+- [x] **T1 — Implement `src/spechatch/ask.py`:** Add Pydantic models, locale resolver (`en`/`it`/`es`/`fr` + fallback), local disk cache with ETag support, offline `manpage` fallback indexer, deterministic BM25-style ranker + excerpt builder, and text formatter.
+- [x] **T2 — Wire `spechatch ask` CLI command, manpage, completion, and README:** Register `ask` in `src/spechatch/cli.py`, document in `src/spechatch/manpage.py`, `docs/cli-reference.md`, and `README.md`, and add completion flags in `src/spechatch/completion.py`.
+- [x] **T3 — Register core `spechatch-ask` skill across all 5 locales:** Add `spechatch-ask` (`tier="core"`) to `SKILL_CATALOG` in `src/spechatch/agents.py` and `AgentsConfig.skills` in `src/spechatch/config.py`, add `"skill.spechatch-ask.body"` in all 5 `src/spechatch/locales/*.json` files, un-ignore in `.gitignore`, and sync `.agents/skills/spechatch-ask/SKILL.md`.
+- [x] **T4 — Add comprehensive tests and verify quality gates:** Create `tests/test_ask.py`, update `tests/test_agent_catalog.py`, verify `tests/test_completion.py` and `tests/test_readme_docs.py`, and run `make lint`, `make typecheck`, `make test`, `spechatch_verify`, and `make check` (after user confirmation).

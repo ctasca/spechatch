@@ -29,12 +29,13 @@ from spechatch.i18n import SUPPORTED_LOCALES
 
 
 def test_catalog_contains_all_core_methodology_and_tooling_entries() -> None:
-    assert len(SKILL_CATALOG) == 16
+    assert len(SKILL_CATALOG) == 17
     assert len(RULE_PACK_CATALOG) == 19
-    assert len(list_catalog(kind_filter="all")) == 35
+    assert len(list_catalog(kind_filter="all")) == 36
     assert "spechatch-understand" in AVAILABLE_SKILLS
     assert "spechatch-roadmap-summarize" in AVAILABLE_SKILLS
     assert "spechatch-decisions" in AVAILABLE_SKILLS
+    assert "spechatch-ask" in AVAILABLE_SKILLS
     assert "spechatch-hatch" in AVAILABLE_SKILLS
     assert "spechatch-semver" in AVAILABLE_SKILLS
     assert "spechatch-architecture-design" in AVAILABLE_SKILLS
@@ -398,3 +399,32 @@ def test_optional_hatch_skill_all_locales_and_add_sync(tmp_path: Path) -> None:
     content = skill_md.read_text(encoding="utf-8")
     assert MANAGED_MARKER in content
     assert "hatchskill" in content
+
+
+def test_core_ask_skill_all_locales_and_sync(tmp_path: Path) -> None:
+    """000102 (AC-6): spechatch-ask is core, default, localized across all 5 locales, and syncs cleanly."""
+    from spechatch.config import AgentsConfig
+
+    entry = next((e for e in SKILL_CATALOG if e.name == "spechatch-ask"), None)
+    assert entry is not None
+    assert entry.kind == "skill"
+    assert entry.tier == "core"
+    assert "spechatch-ask" in AgentsConfig().skills
+
+    cfg = default_project_config("askapp")
+    for loc in SUPPORTED_LOCALES:
+        rendered = render_skill("spechatch-ask", cfg, locale=loc)
+        assert "name: spechatch-ask" in rendered
+        assert MANAGED_MARKER in rendered
+        assert "askapp" in rendered
+        for token in ("spechatch ask", "--locale", "--json", "--offline", "spechatch.dev"):
+            assert token in rendered, f"Missing '{token}' in spechatch-ask ({loc})"
+
+    empty_env = tmp_path / "empty.env"
+    assert run_cli(["init", "--project", "asksync"], cwd=tmp_path, global_env=empty_env) == 0
+    assert run_cli(["agents", "sync"], cwd=tmp_path, global_env=empty_env) == 0
+    skill_md = tmp_path / ".agents" / "skills" / "spechatch-ask" / "SKILL.md"
+    assert skill_md.is_file()
+    content = skill_md.read_text(encoding="utf-8")
+    assert MANAGED_MARKER in content
+    assert "asksync" in content

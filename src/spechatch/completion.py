@@ -92,8 +92,8 @@ def _extract_options(
         takes_value = action.nargs != 0
         raw_choices = tuple(str(c) for c in action.choices) if action.choices else ()
 
-        # Enrich --lang with SUPPORTED_LOCALES choices even when argparse accepts free string
-        if "--lang" in flags and not raw_choices:
+        # Enrich --lang / --locale with SUPPORTED_LOCALES choices even when argparse accepts free string
+        if ("--lang" in flags or "--locale" in flags) and not raw_choices:
             raw_choices = tuple(SUPPORTED_LOCALES)
         # Enrich `spechatch sandbox compile|sync --target` with built-in sandbox targets
         if "--target" in flags and not raw_choices and parent_name == "sandbox":

@@ -1364,6 +1364,44 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
         ),
         see_also=("setup", "new", "clarify", "inspect"),
     ),
+    "ask": CommandDoc(
+        description=(
+            "Deterministic, zero-LLM documentation Q&A against the official locale-aware "
+            "guides index at https://spechatch.dev[/<lang>]/guides/index.json (supports en-US, "
+            "it-IT, es-ES, fr-FR with automatic fallback to en-US). Caches the index locally "
+            "with ETag validation and falls back cleanly to the built-in CLI reference when "
+            "offline or when --offline is passed."
+        ),
+        examples=(
+            (
+                'spechatch ask "how do I configure sandbox"',
+                "Search English guides (default en-US) and print ranked excerpts with links.",
+            ),
+            (
+                'spechatch ask "come configurare sandbox" --locale it-IT',
+                "Search the Italian guides index at https://spechatch.dev/it/guides/index.json.",
+            ),
+            (
+                'spechatch ask "architectural decisions" --json --limit 3',
+                "Emit structured JSON matches for AI agent consumption via the spechatch-ask skill.",
+            ),
+            (
+                'spechatch ask "secret put" --offline',
+                "Search local cache or built-in CLI reference without network access.",
+            ),
+        ),
+        files=(
+            (
+                "~/.cache/spechatch/guides-index-<lang>.json",
+                "Local TTL/ETag cache of the fetched spechatch.dev guides index.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "Query completed (with zero or more ranked matches)."),
+            ("1", "Invalid query or out-of-range --limit."),
+        ),
+        see_also=("man", "understand", "doctor", "agents"),
+    ),
     "understand": CommandDoc(
         description=(
             "Deterministic, zero-LLM comprehension report explaining what was actually implemented "
