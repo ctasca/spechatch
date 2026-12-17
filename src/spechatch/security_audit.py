@@ -175,6 +175,20 @@ _CONFIG_HTTP_URL_RE = re.compile(
 
 _SENSITIVE_TRACKED_NAMES = {".env", ".env.local", ".env.production"}
 _SENSITIVE_TRACKED_EXTS = {".pem", ".key", ".p12", ".pfx"}
+_SAFE_ENV_TEMPLATE_NAMES = {".env.example", ".env.sample", ".env.template"}
+
+
+def _is_sensitive_tracked_path(tracked: str) -> bool:
+    """Return True when a Git-tracked path is a sensitive secret or credential file."""
+    p = Path(tracked)
+    name_low = p.name.lower()
+    if p.name in _SENSITIVE_TRACKED_NAMES or p.suffix.lower() in _SENSITIVE_TRACKED_EXTS:
+        return True
+    if tracked.startswith(".spechatch/"):
+        if name_low in _SAFE_ENV_TEMPLATE_NAMES:
+            return False
+        return name_low == ".env" or name_low.startswith(".env.") or name_low.endswith(".env")
+    return False
 
 
 class SecurityAuditError(Exception):
@@ -531,12 +545,7 @@ def _scan_workspace(
 
     # 3. Git-tracked sensitive files
     for tracked in _git_tracked_files(cwd):
-        p = Path(tracked)
-        if (
-            p.name in _SENSITIVE_TRACKED_NAMES
-            or p.suffix.lower() in _SENSITIVE_TRACKED_EXTS
-            or tracked.startswith(".spechatch/")
-        ):
+        if _is_sensitive_tracked_path(tracked):
             findings.append(
                 SecurityFinding(
                     code="sensitive_file_tracked",
