@@ -403,3 +403,58 @@ def test_security_audit_clean_compiled_sandbox_and_malformed_resilience(
     malformed = [f for f in bad_payload["findings"] if f["code"] == "sandbox_malformed_config"]
     assert len(malformed) == 2
     assert all(f["severity"] == "low" for f in malformed)
+
+
+def test_security_audit_allows_committable_spechatch_packs_and_templates_but_flags_env(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """HF-0015 (AC-1, AC-2): .spechatch/packs & templates are committable; .spechatch/*.env & keys stay critical."""
+    import spechatch.security_audit as sec_mod
+
+    tracked_files = [
+        ".spechatch/.gitignore",
+        ".spechatch/packs/skills/demo/SKILL.md",
+        ".spechatch/packs/skills/demo/LICENSE.txt",
+        ".spechatch/packs/skills/demo/.spechatch-source.json",
+        ".spechatch/templates/bugfix.md",
+        ".spechatch/.env.example",
+    ]
+    monkeypatch.setattr(sec_mod, "_git_tracked_files", lambda _cwd: tracked_files)
+
+    from spechatch.config import default_project_config
+
+    cfg = default_project_config("secfix")
+    clean_report = sec_mod.run_security_audit(
+        cfg, tmp_path, categories={"workspace"}, global_env=tmp_path / "empty.env"
+    )
+    sensitive_clean = [f for f in clean_report.findings if f.code == "sensitive_file_tracked"]
+    assert sensitive_clean == []
+
+    # Secret files inside .spechatch/ and private keys must still be flagged critical
+    leaked_files = [
+        *tracked_files,
+        ".spechatch/.env",
+        ".spechatch/.env.local",
+        ".spechatch/secrets.env",
+        ".spechatch/packs/private.key",
+    ]
+    monkeypatch.setattr(sec_mod, "_git_tracked_files", lambda _cwd: leaked_files)
+
+    leaked_report = sec_mod.run_security_audit(
+        cfg, tmp_path, categories={"workspace"}, global_env=tmp_path / "empty.env"
+    )
+    sensitive_leaked = {
+        f.file for f in leaked_report.findings if f.code == "sensitive_file_tracked"
+    }
+    assert sensitive_leaked == {
+        ".spechatch/.env",
+        ".spechatch/.env.local",
+        ".spechatch/secrets.env",
+        ".spechatch/packs/private.key",
+    }
+    assert all(
+        f.severity == "critical"
+        for f in leaked_report.findings
+        if f.code == "sensitive_file_tracked"
+    )
