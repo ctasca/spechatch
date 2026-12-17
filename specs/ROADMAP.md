@@ -159,6 +159,7 @@
 | `HF-0011` | [Require SemVer version suffix in commit and merge messages](hotfixes/HF-0011-require-semver-version-suffix-in-commit-and-merge-messages.md) | `done` | `0.79.1` | 2026-12-14 14:50 |
 | `HF-0012` | [Strict Pydantic SpecFrontmatter validation to catch frontmatter key typos](hotfixes/HF-0012-strict-pydantic-specfrontmatter-validation-to-catch-frontmat.md) | `done` | `0.83.2` | 2026-12-15 09:59 |
 | `HF-0013` | [Support --global flag on secret put, edit, and delete](hotfixes/HF-0013-support-global-flag-on-secret-put-update-and-delete.md) | `done` | `0.86.2` | 2026-12-16 09:58 |
+| `HF-0014` | [Quote YAML frontmatter descriptions in rendered agent skills and rules](hotfixes/HF-0014-quote-yaml-frontmatter-descriptions-in-rendered-agent-skills.md) | `done` | - | 2026-12-17 13:00 |
 
 ## Brainstorms
 

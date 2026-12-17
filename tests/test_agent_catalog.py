@@ -428,3 +428,48 @@ def test_core_ask_skill_all_locales_and_sync(tmp_path: Path) -> None:
     content = skill_md.read_text(encoding="utf-8")
     assert MANAGED_MARKER in content
     assert "asksync" in content
+
+
+def test_all_rendered_skills_and_rules_have_valid_yaml_frontmatter(tmp_path: Path) -> None:
+    """HF-0014 (AC-1..AC-3): Every rendered skill & rule pack parses cleanly with yaml.safe_load()."""
+    import yaml
+
+    def _parse_fm(content: str) -> dict[str, object]:
+        assert content.startswith("---\n")
+        parts = content.split("---\n", 2)
+        assert len(parts) == 3
+        parsed = yaml.safe_load(parts[1])
+        assert isinstance(parsed, dict)
+        return parsed
+
+    for loc in SUPPORTED_LOCALES:
+        cfg = default_project_config("yamlcheck", locale=loc)
+        for skill in AVAILABLE_SKILLS:
+            fm = _parse_fm(render_skill(skill, cfg, locale=loc))
+            assert fm.get("name") == skill
+            assert isinstance(fm.get("description"), str) and fm["description"]
+
+        for pack in AVAILABLE_RULE_PACKS:
+            for filename, content in render_rule_pack(pack, cfg, locale=loc).items():
+                fm = _parse_fm(content)
+                assert isinstance(fm.get("trigger"), str), f"Missing trigger in {pack}/{filename}"
+
+    # End-to-end sync + dry-run with colon-containing skill summaries (BDD, DDD, hatch)
+    empty_env = tmp_path / "empty.env"
+    assert run_cli(["init", "--project", "yamlapp"], cwd=tmp_path, global_env=empty_env) == 0
+    assert (
+        run_cli(
+            [
+                "agents",
+                "add",
+                "spechatch-bdd-testing",
+                "spechatch-domain-driven-design",
+                "spechatch-hatch",
+            ],
+            cwd=tmp_path,
+            global_env=empty_env,
+        )
+        == 0
+    )
+    assert run_cli(["agents", "sync"], cwd=tmp_path, global_env=empty_env) == 0
+    assert run_cli(["agents", "sync", "--dry-run"], cwd=tmp_path, global_env=empty_env) == 0

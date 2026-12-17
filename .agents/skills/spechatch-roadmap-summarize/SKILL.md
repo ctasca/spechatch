@@ -1,6 +1,6 @@
 ---
 name: spechatch-roadmap-summarize
-description: Generate audience-aware roadmap, release, sprint, or executive summaries grounded in spechatch roadmap summarize.
+description: "Generate audience-aware roadmap, release, sprint, or executive summaries grounded in spechatch roadmap summarize."
 ---
 <!-- managed-by: spechatch -->
 

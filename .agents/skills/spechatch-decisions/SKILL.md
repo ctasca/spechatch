@@ -1,6 +1,6 @@
 ---
 name: spechatch-decisions
-description: Query, record, supersede, or deprecate architectural decisions (DEC-*) and rejected alternatives grounded in spechatch decisions.
+description: "Query, record, supersede, or deprecate architectural decisions (DEC-*) and rejected alternatives grounded in spechatch decisions."
 ---
 <!-- managed-by: spechatch -->
 

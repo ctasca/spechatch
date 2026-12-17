@@ -1,6 +1,6 @@
 ---
 trigger: model_decision
-description: Regenerate specs/ROADMAP.md via spechatch roadmap sync when specs complete or decisions change, attribute linked test results, and check off completed acceptance criteria.
+description: "Regenerate specs/ROADMAP.md via spechatch roadmap sync when specs complete or decisions change, attribute linked test results, and check off completed acceptance criteria."
 ---
 <!-- managed-by: spechatch -->
 
