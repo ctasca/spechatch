@@ -131,6 +131,12 @@ SKILL_CATALOG: tuple[CatalogEntry, ...] = (
         tier="methodology",
         summary="Strategic & Tactical DDD workflow: Event Storming, Ubiquitous Language, Bounded Contexts, Context Maps, Aggregates, Value Objects, Domain Events, and Hexagonal/CQRS boundaries.",
     ),
+    CatalogEntry(
+        name="spechatch-hatch",
+        kind="skill",
+        tier="methodology",
+        summary="Brownfield SDD onboarding workflow: discover surfaces with spechatch hatch --dry-run --json, prioritize modules, scaffold draft specs, and resolve ambiguities with spechatch clarify.",
+    ),
 )
 
 RULE_PACK_CATALOG: tuple[CatalogEntry, ...] = (
