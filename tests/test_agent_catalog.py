@@ -332,6 +332,23 @@ def test_core_roadmap_summarize_and_decisions_skills_all_locales_and_sync(
             assert MANAGED_MARKER in rendered
             assert "demoapp" in rendered
             assert expected_cmd in rendered
+            if skill_name == "spechatch-roadmap-summarize":
+                # BUG-0016: Exact real CLI flags only (no --since/--version/--include-decisions)
+                for valid_flag in (
+                    "--from YYYY-MM-DD",
+                    "--to YYYY-MM-DD",
+                    "--status",
+                    "--epic",
+                    "--audience engineering|stakeholders",
+                ):
+                    assert valid_flag in rendered, f"Missing '{valid_flag}' in {loc}"
+                for invalid_flag in (
+                    "--since",
+                    "--version",
+                    "--include-decisions",
+                    "--audience executive",
+                ):
+                    assert invalid_flag not in rendered, f"Invalid '{invalid_flag}' in {loc}"
 
     empty_env = tmp_path / "empty.env"
     assert run_cli(["init", "--project", "coreskills"], cwd=tmp_path, global_env=empty_env) == 0
