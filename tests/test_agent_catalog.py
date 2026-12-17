@@ -29,12 +29,13 @@ from spechatch.i18n import SUPPORTED_LOCALES
 
 
 def test_catalog_contains_all_core_methodology_and_tooling_entries() -> None:
-    assert len(SKILL_CATALOG) == 15
+    assert len(SKILL_CATALOG) == 16
     assert len(RULE_PACK_CATALOG) == 19
-    assert len(list_catalog(kind_filter="all")) == 34
+    assert len(list_catalog(kind_filter="all")) == 35
     assert "spechatch-understand" in AVAILABLE_SKILLS
     assert "spechatch-roadmap-summarize" in AVAILABLE_SKILLS
     assert "spechatch-decisions" in AVAILABLE_SKILLS
+    assert "spechatch-hatch" in AVAILABLE_SKILLS
     assert "spechatch-semver" in AVAILABLE_SKILLS
     assert "spechatch-architecture-design" in AVAILABLE_SKILLS
     assert "spechatch-accessibility-audit" in AVAILABLE_SKILLS
@@ -357,3 +358,43 @@ def test_core_roadmap_summarize_and_decisions_skills_all_locales_and_sync(
         skill_md = tmp_path / ".agents" / "skills" / skill_name / "SKILL.md"
         assert skill_md.is_file()
         assert MANAGED_MARKER in skill_md.read_text(encoding="utf-8")
+
+
+def test_optional_hatch_skill_all_locales_and_add_sync(tmp_path: Path) -> None:
+    """000101 (AC-1..AC-3): spechatch-hatch is optional methodology, localized, and installs via agents add + sync."""
+    from spechatch.config import AgentsConfig
+
+    entry = next((e for e in SKILL_CATALOG if e.name == "spechatch-hatch"), None)
+    assert entry is not None
+    assert entry.kind == "skill"
+    assert entry.tier == "methodology"
+    assert "spechatch-hatch" not in AgentsConfig().skills
+
+    cfg = default_project_config("brownfieldapp")
+    for loc in SUPPORTED_LOCALES:
+        rendered = render_skill("spechatch-hatch", cfg, locale=loc)
+        assert "name: spechatch-hatch" in rendered
+        assert MANAGED_MARKER in rendered
+        assert "brownfieldapp" in rendered
+        for token in (
+            "spechatch hatch --dry-run --json",
+            "--write",
+            "--lang-filter",
+            "--epic",
+            "spechatch clarify",
+            "--mark-clarified",
+        ):
+            assert token in rendered, f"Missing '{token}' in spechatch-hatch ({loc})"
+
+    empty_env = tmp_path / "empty.env"
+    assert run_cli(["init", "--project", "hatchskill"], cwd=tmp_path, global_env=empty_env) == 0
+    assert run_cli(["agents", "add", "spechatch-hatch"], cwd=tmp_path, global_env=empty_env) == 0
+    loaded = load_project_config(tmp_path / "spechatch.project.yml")
+    assert "spechatch-hatch" in loaded.agents.skills
+
+    assert run_cli(["agents", "sync"], cwd=tmp_path, global_env=empty_env) == 0
+    skill_md = tmp_path / ".agents" / "skills" / "spechatch-hatch" / "SKILL.md"
+    assert skill_md.is_file()
+    content = skill_md.read_text(encoding="utf-8")
+    assert MANAGED_MARKER in content
+    assert "hatchskill" in content

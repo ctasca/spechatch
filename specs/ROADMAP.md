@@ -118,6 +118,7 @@
 | `000098` | [Layer 1 Security Audit for IDE Sandbox Configs (spechatch security audit)](000098-layer-1-security-audit-for-ide-sandbox-configs-spechatch-sec/specification.md) | `done` | `E-0007` | `0.90.0` | 3/3 | 2026-12-16 16:39 |
 | `000099` | [Sandbox Health Diagnostics in doctor, Setup Wizard, and Docs Integration](000099-sandbox-health-diagnostics-in-doctor-setup-wizard-and-docs-i/specification.md) | `done` | `E-0007` | `0.91.0` | 4/4 | 2026-12-16 16:58 |
 | `000100` | [Bundled Core Skills for Roadmap Summarize and Architectural Decisions (spechatch-roadmap-summarize & spechatch-decisions)](000100-bundled-core-skills-for-roadmap-summarize-and-architectural/specification.md) | `done` | - | `0.92.0` | 4/4 | 2026-12-17 10:11 |
+| `000101` | [Optional Methodology Skill for Brownfield Onboarding (spechatch-hatch)](000101-optional-methodology-skill-for-brownfield-onboarding-spechat/specification.md) | `done` | - | - | 3/3 | 2026-12-17 10:39 |
 
 ## Bugfixes
 
