@@ -296,3 +296,44 @@ def test_setup_wizard_clip_assets_and_guide_link() -> None:
         "spechatch status",
     ):
         assert snippet in tape, f"Expected snippet missing from clip8 tape: {snippet}"
+
+
+def test_narrative_docs_freshness_v096() -> None:
+    """000105 (AC-1..AC-5): Narrative docs stay free of stale counts and cover v0.96 webhooks."""
+    docs_dir = REPO_ROOT / "docs"
+    stale_phrases = ("29-pack", "31 bundled packs", "15-tool")
+    for md_file in sorted(docs_dir.glob("*.md")):
+        if md_file.name == "cli-reference.md":
+            continue
+        text = md_file.read_text(encoding="utf-8")
+        for phrase in stale_phrases:
+            assert phrase not in text, f"Stale phrase '{phrase}' found in docs/{md_file.name}"
+
+    webhooks_doc = (docs_dir / "webhooks-and-notifications.md").read_text(encoding="utf-8")
+    for required in (
+        "roadmap.summarized",
+        "SPECHATCH_WEBHOOK_BATCH_THRESHOLD",
+        "decision.created",
+        "--webhook",
+        "--webhook-url",
+        "--since",
+        "--mode grouped",
+    ):
+        assert required in webhooks_doc, (
+            f"Missing '{required}' in docs/webhooks-and-notifications.md"
+        )
+
+    ai_doc = (docs_dir / "ai-agents-and-mcp.md").read_text(encoding="utf-8")
+    for required in (
+        "36 bundled packs",
+        "spechatch-understand",
+        "spechatch-roadmap-summarize",
+        "spechatch-decisions",
+        "spechatch-ask",
+        "spechatch-hatch",
+    ):
+        assert required in ai_doc, f"Missing '{required}' in docs/ai-agents-and-mcp.md"
+
+    gs_doc = (docs_dir / "getting-started.md").read_text(encoding="utf-8")
+    for required in ("spechatch doctor --tokens", "spechatch understand", "spechatch ask"):
+        assert required in gs_doc, f"Missing '{required}' in docs/getting-started.md"

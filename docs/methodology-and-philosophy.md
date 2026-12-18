@@ -146,4 +146,4 @@ spechatch create justfile --append   # Cross-platform (macOS / Linux / Windows)
 ## Ready to Start?
 
 - **[Getting Started (Local SDD)](./getting-started.md)** — Initialize your first repository in 5 minutes.
-- **[AI Agents & Native MCP](./ai-agents-and-mcp.md)** — Sync the 29-pack catalog and connect the 15-tool MCP server.
+- **[AI Agents & Native MCP](./ai-agents-and-mcp.md)** — Sync the 36-pack catalog and connect the 11-tool MCP server.
