@@ -1372,6 +1372,45 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
         ),
         see_also=("setup", "new", "clarify", "inspect"),
     ),
+    "search": CommandDoc(
+        description=(
+            "Deterministic, zero-dependency local full-text search across all project specs "
+            "(specification.md, plan.md, tasks.md, EPIC.md, bugfixes, hotfixes, brainstorms, "
+            "nice-to-haves) and DEC-* architectural decisions (including choice, rationale, "
+            "rejected alternatives, and scope globs). Uses field-weighted BM25 with exact-ID "
+            "and phrase boosts, deduplicating multi-file specs to one top hit per record."
+        ),
+        examples=(
+            (
+                'spechatch search "webhook digest"',
+                "Search all local specs and decisions and print ranked snippets with file locations.",
+            ),
+            (
+                'spechatch search "sqlite" --kind decision',
+                "Search only DEC-* architectural decisions (including rejected alternatives).",
+            ),
+            (
+                'spechatch search "sandbox" --epic E-0007 --status done --json',
+                "Filter matches by epic and status and emit structured JSON output.",
+            ),
+            (
+                'spechatch search "timeout" --section "Acceptance Criteria" --limit 5',
+                "Search only within Acceptance Criteria sections, capped at 5 results.",
+            ),
+        ),
+        files=(
+            ("specs/", "Local specifications and single-file spec records indexed on demand."),
+            (
+                "specs/decisions/",
+                "Standalone DEC-* architectural decision files indexed on demand.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "Search completed cleanly (with zero or more matches)."),
+            ("1", "Empty query, invalid --limit or --kind, or missing spechatch.project.yml."),
+        ),
+        see_also=("ask", "understand", "decisions", "status"),
+    ),
     "ask": CommandDoc(
         description=(
             "Deterministic, zero-LLM documentation Q&A against the official locale-aware "

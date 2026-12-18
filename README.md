@@ -16,7 +16,7 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-0.96.2-6366f1)
+![Version](https://img.shields.io/badge/version-0.97.0-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
@@ -743,6 +743,19 @@ Deterministically discover brownfield code surfaces (HTTP routes, CLI commands, 
 | `--json` | Emit a machine-readable JSON discovery or hatch summary report. |
 | `--limit N` | Cap the number of ranked candidates returned or hatched. |
 | `--lang-filter LANG` | Restrict discovery to a single language (`python`, `typescript`, `go`, `rust`, `php`). |
+
+#### `spechatch search`
+Deterministically search all local specifications (`specification.md`, `plan.md`, `tasks.md`, epics, bugfixes, hotfixes, brainstorms, nice-to-haves) and `DEC-*` architectural decisions (including rationale, rejected alternatives, and scope globs) using zero-dependency field-weighted BM25 — also accessible to AI agents via `spechatch_context(query=...)` with zero new MCP tools.
+
+| Option | Description |
+| :--- | :--- |
+| `<QUERY ...>` | Keywords, phrases, or IDs to search across local specs and decisions. |
+| `--kind KIND` | Filter by kind (repeatable or comma-separated, e.g. `spec,decision,bugfix`). |
+| `--status STATUS` | Filter by status (repeatable or comma-separated, e.g. `draft,done,active`). |
+| `--epic EPIC_ID` | Restrict matches to a specific parent epic ID (e.g. `E-0004`). |
+| `--section NAME` | Restrict matches to headings containing this text (e.g. `Acceptance Criteria`). |
+| `--limit N` | Maximum number of ranked matches to return (`1`–`50`, default: `10`). |
+| `--json` | Emit machine-readable JSON matching the typed `SearchResponse` schema. |
 
 #### `spechatch ask`
 Deterministically search the official locale-aware guides at `https://spechatch.dev[/<lang>]/guides/index.json` (with local ETag/TTL caching and offline fallback to `spechatch man`) — zero LLM keys required.
