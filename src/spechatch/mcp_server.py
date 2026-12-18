@@ -30,6 +30,7 @@ from spechatch.junit import (
     run_configured_runners,
 )
 from spechatch.roadmap import render_roadmap, sync_roadmap
+from spechatch.search import SearchError, search_repository
 from spechatch.settings import load_settings
 from spechatch.specs import (
     SpecError,
@@ -291,6 +292,32 @@ class SpechatchMCPToolset:
                     result["remote_error"] = str(exc)
 
         return result
+
+    def search_specs(
+        self,
+        *,
+        query: str,
+        kind: str | None = None,
+        status: str | None = None,
+        limit: int = 10,
+    ) -> dict[str, Any]:
+        """Search local specs and DEC-* decisions deterministically without network access."""
+        try:
+            config = self._load_config()
+        except ConfigError as exc:
+            return {"error": str(exc)}
+        try:
+            response = search_repository(
+                config,
+                self.cwd,
+                query,
+                kinds=kind,
+                statuses=status,
+                limit=limit,
+            )
+        except SearchError as exc:
+            return {"error": str(exc)}
+        return response.model_dump(mode="json")
 
     def list_specs(
         self,
@@ -1284,16 +1311,22 @@ def create_mcp_server(
             bool,
             Field(description="Return local spec list instead of full context."),
         ] = False,
+        query: Annotated[
+            str | None,
+            Field(description="Search local specs and DEC-* decisions by keyword."),
+        ] = None,
         kind: Annotated[
             str | None,
-            Field(description="(list_only) Filter by kind (e.g. 'spec', 'epic')."),
+            Field(description="(list_only/query) Filter by kind ('spec', 'decision')."),
         ] = None,
         status: Annotated[
             str | None,
-            Field(description="(list_only) Filter by status ('draft', 'done')."),
+            Field(description="(list_only/query) Filter by status ('draft', 'done')."),
         ] = None,
     ) -> dict[str, Any]:
-        """Orient at session start (config, constitution, active specs, scope-ranked decisions) or list local specs when list_only=true. Parameters: list_only=false (default) uses spec_id (e.g. '000042', 'E-0001'), touched_files (repo-relative paths), and remote (null=auto-sync, false=local); kind/status filter only when list_only=true. Read-only on disk and never echoes secrets; Incubator auto-sync requires an API key and falls back locally on errors."""
+        """Orient at session start, list local specs (list_only=true), or search local specs and DEC-* decisions (query). Parameters: query searches locally (reusing kind/status); list_only=false uses spec_id, touched_files, and remote (null=auto-sync, false=local). Read-only on disk and never echoes secrets; Incubator auto-sync requires an API key and falls back locally on errors."""
+        if query is not None:
+            return toolset.search_specs(query=query, kind=kind, status=status)
         if list_only:
             return toolset.list_specs(kind=kind, status=status)
         return toolset.context(spec_id=spec_id, touched_files=touched_files, remote=remote)

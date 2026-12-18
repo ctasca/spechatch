@@ -3204,6 +3204,7 @@ LOCAL_COMMANDS: frozenset[str] = frozenset(
         "roadmap",
         "rules",
         "sandbox",
+        "search",
         "secret",
         "security",
         "setup",
@@ -4363,6 +4364,48 @@ def _cmd_security(
     else:
         print("No security findings detected.")
     return 0 if scan_report.passed else 1
+
+
+def _cmd_search(
+    args: argparse.Namespace,
+    cwd: Path,
+) -> int:
+    from spechatch.search import SearchError, format_search_text, search_repository
+
+    config_path = _resolve_config_path(getattr(args, "config", None), cwd)
+    if not config_path.is_file():
+        print(
+            f"Error: Configuration file not found at {config_path}. Run 'spechatch init' first.",
+            file=sys.stderr,
+        )
+        return 1
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    query = " ".join(args.query).strip()
+    try:
+        response = search_repository(
+            config,
+            cwd,
+            query,
+            kinds=getattr(args, "kind", None),
+            statuses=getattr(args, "status", None),
+            epic=getattr(args, "epic", None),
+            section=getattr(args, "section", None),
+            limit=int(args.limit),
+        )
+    except SearchError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if args.json:
+        print(json.dumps(response.model_dump(mode="json"), indent=2, ensure_ascii=False))
+    else:
+        print(format_search_text(response))
+    return 0
 
 
 def _cmd_ask(args: argparse.Namespace) -> int:
@@ -7313,6 +7356,49 @@ def build_parser() -> argparse.ArgumentParser:
         help="Filter discovery to a single language (python, typescript, go, rust, php).",
     )
 
+    search_parser = subparsers.add_parser(
+        "search",
+        help="Search local specs and DEC-* architectural decisions deterministically.",
+    )
+    search_parser.add_argument(
+        "query",
+        nargs="+",
+        help="Keywords, phrases, or IDs to search across local specs and decisions.",
+    )
+    search_parser.add_argument(
+        "--kind",
+        action="append",
+        default=None,
+        help="Filter by kind (repeatable or comma-separated, e.g. spec,decision,bugfix).",
+    )
+    search_parser.add_argument(
+        "--status",
+        action="append",
+        default=None,
+        help="Filter by status (repeatable or comma-separated, e.g. draft,done,active).",
+    )
+    search_parser.add_argument(
+        "--epic",
+        default=None,
+        help="Filter results to a specific parent epic ID (e.g. E-0004).",
+    )
+    search_parser.add_argument(
+        "--section",
+        default=None,
+        help="Filter matches to headings containing this text (e.g. 'Acceptance Criteria').",
+    )
+    search_parser.add_argument(
+        "--limit",
+        type=int,
+        default=10,
+        help="Maximum number of ranked matches to return (1-50, default: 10).",
+    )
+    search_parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Emit machine-readable JSON output.",
+    )
+
     ask_parser = subparsers.add_parser(
         "ask",
         help="Search spechatch.dev/guides deterministically and return grounded answers with links.",
@@ -7765,6 +7851,8 @@ def _dispatch_cli(
         return _cmd_security(args, work_dir, global_env=global_env)
     if args.command == "hatch":
         return _cmd_hatch(args, work_dir, global_env=global_env)
+    if args.command == "search":
+        return _cmd_search(args, work_dir)
     if args.command == "ask":
         return _cmd_ask(args)
     if args.command == "understand":

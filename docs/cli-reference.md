@@ -21,7 +21,7 @@ spechatch [--version] [--config PATH] [--lang LOCALE] <command> [options]
 
 ## Commands Index
 
-- **Local SDD Commands:** [`agents`](#spechatch-agents) · [`ask`](#spechatch-ask) · [`changelog`](#spechatch-changelog) · [`ci`](#spechatch-ci) · [`clarify`](#spechatch-clarify) · [`completion`](#spechatch-completion) · [`config`](#spechatch-config) · [`constitute`](#spechatch-constitute) · [`create`](#spechatch-create) · [`decisions`](#spechatch-decisions) · [`doctor`](#spechatch-doctor) · [`hatch`](#spechatch-hatch) · [`init`](#spechatch-init) · [`inspect`](#spechatch-inspect) · [`install-hooks`](#spechatch-install-hooks) · [`man`](#spechatch-man) · [`mcp`](#spechatch-mcp) · [`new`](#spechatch-new) · [`promote`](#spechatch-promote) · [`resolve`](#spechatch-resolve) · [`roadmap`](#spechatch-roadmap) · [`rules`](#spechatch-rules) · [`sandbox`](#spechatch-sandbox) · [`secret`](#spechatch-secret) · [`security`](#spechatch-security) · [`setup`](#spechatch-setup) · [`skills`](#spechatch-skills) · [`status`](#spechatch-status) · [`step`](#spechatch-step) · [`test`](#spechatch-test) · [`understand`](#spechatch-understand) · [`verify`](#spechatch-verify) · [`version`](#spechatch-version)
+- **Local SDD Commands:** [`agents`](#spechatch-agents) · [`ask`](#spechatch-ask) · [`changelog`](#spechatch-changelog) · [`ci`](#spechatch-ci) · [`clarify`](#spechatch-clarify) · [`completion`](#spechatch-completion) · [`config`](#spechatch-config) · [`constitute`](#spechatch-constitute) · [`create`](#spechatch-create) · [`decisions`](#spechatch-decisions) · [`doctor`](#spechatch-doctor) · [`hatch`](#spechatch-hatch) · [`init`](#spechatch-init) · [`inspect`](#spechatch-inspect) · [`install-hooks`](#spechatch-install-hooks) · [`man`](#spechatch-man) · [`mcp`](#spechatch-mcp) · [`new`](#spechatch-new) · [`promote`](#spechatch-promote) · [`resolve`](#spechatch-resolve) · [`roadmap`](#spechatch-roadmap) · [`rules`](#spechatch-rules) · [`sandbox`](#spechatch-sandbox) · [`search`](#spechatch-search) · [`secret`](#spechatch-secret) · [`security`](#spechatch-security) · [`setup`](#spechatch-setup) · [`skills`](#spechatch-skills) · [`status`](#spechatch-status) · [`step`](#spechatch-step) · [`test`](#spechatch-test) · [`understand`](#spechatch-understand) · [`verify`](#spechatch-verify) · [`version`](#spechatch-version)
 - **Incubator & Team Commands (optional):** [`admin`](#spechatch-admin) · [`approve`](#spechatch-approve) · [`bootstrap`](#spechatch-bootstrap) · [`claim`](#spechatch-claim) · [`context`](#spechatch-context) · [`epic`](#spechatch-epic) · [`healthcheck`](#spechatch-healthcheck) · [`incubator`](#spechatch-incubator) · [`ping`](#spechatch-ping) · [`revise`](#spechatch-revise) · [`serve`](#spechatch-serve) · [`sync`](#spechatch-sync) · [`webhook`](#spechatch-webhook)
 
 ---
@@ -2240,6 +2240,51 @@ spechatch sandbox compile --target jetbrains --global
 **Exit Codes:** `0` Compilation succeeded or `--check` confirmed zero drift. · `1` Configuration/parse error, unknown target, or `--check` detected drift.
 
 **See also:** [`spechatch config`](#spechatch-config), [`spechatch security`](#spechatch-security), [`spechatch agents`](#spechatch-agents), [`spechatch doctor`](#spechatch-doctor)
+
+---
+
+## `spechatch search`
+
+Deterministic, zero-dependency local full-text search across all project specs (specification.md, plan.md, tasks.md, EPIC.md, bugfixes, hotfixes, brainstorms, nice-to-haves) and DEC-* architectural decisions (including choice, rationale, rejected alternatives, and scope globs). Uses field-weighted BM25 with exact-ID and phrase boosts, deduplicating multi-file specs to one top hit per record.
+
+```bash
+spechatch search <query...> [--kind KIND] [--status STATUS] [--epic EPIC] [--section SECTION] [--limit LIMIT] [--json]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `query` | Keywords, phrases, or IDs to search across local specs and decisions. |
+| `--kind` `KIND` | Filter by kind (repeatable or comma-separated, e.g. spec,decision,bugfix). |
+| `--status` `STATUS` | Filter by status (repeatable or comma-separated, e.g. draft,done,active). |
+| `--epic` `EPIC` | Filter results to a specific parent epic ID (e.g. E-0004). |
+| `--section` `SECTION` | Filter matches to headings containing this text (e.g. 'Acceptance Criteria'). |
+| `--limit` `LIMIT` | Maximum number of ranked matches to return (1-50, default: 10). |
+| `--json` | Emit machine-readable JSON output. |
+
+**Examples:**
+
+```bash
+# Search all local specs and decisions and print ranked snippets with file locations.
+spechatch search "webhook digest"
+
+# Search only DEC-* architectural decisions (including rejected alternatives).
+spechatch search "sqlite" --kind decision
+
+# Filter matches by epic and status and emit structured JSON output.
+spechatch search "sandbox" --epic E-0007 --status done --json
+
+# Search only within Acceptance Criteria sections, capped at 5 results.
+spechatch search "timeout" --section "Acceptance Criteria" --limit 5
+```
+
+**Relevant Files:**
+
+- `specs/` — Local specifications and single-file spec records indexed on demand.
+- `specs/decisions/` — Standalone DEC-* architectural decision files indexed on demand.
+
+**Exit Codes:** `0` Search completed cleanly (with zero or more matches). · `1` Empty query, invalid --limit or --kind, or missing spechatch.project.yml.
+
+**See also:** [`spechatch ask`](#spechatch-ask), [`spechatch understand`](#spechatch-understand), [`spechatch decisions`](#spechatch-decisions), [`spechatch status`](#spechatch-status)
 
 ---
 
