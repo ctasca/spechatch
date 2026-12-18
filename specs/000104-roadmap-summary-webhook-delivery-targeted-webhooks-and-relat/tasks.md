@@ -1,0 +1,6 @@
+# 000104 — Atomic Tasks
+
+- [x] **T1 — Relative `--since` parsing & pure-stdlib summary notifier (`src/spechatch/roadmap_summary.py`, `src/spechatch/roadmap_notify.py`):** Implement `parse_since_window()`, bounded highlight extraction, Teams/Slack/Discord/JSON formatters, SSRF URL validation, and direct HTTP POST with optional HMAC-SHA256 signing.
+- [x] **T2 — Incubator `roadmap.summarized` event & notify endpoint (`src/spechatch/incubator/notifier.py`, `src/spechatch/incubator/routes_coordination.py`, `src/spechatch/client.py`):** Add `roadmap.summarized` formatting in `notifier.py`, `POST /roadmap/summarize/notify` with fan-out and `webhook_id` targeting, and `IncubatorClient.notify_roadmap_summary()`.
+- [x] **T3 — CLI flags, bundled skill & docs (`src/spechatch/cli.py`, `src/spechatch/agents.py`, `src/spechatch/manpage.py`):** Wire `--since`, `--notify`, `--webhook`, `--webhook-url`, `--webhook-format`, and `--webhook-secret` into `spechatch roadmap summarize`, update `spechatch-roadmap-summarize` across all 5 locales and sync `.agents/skills/spechatch-roadmap-summarize/SKILL.md`, and update help/manpage docs.
+- [x] **T4 — Tests & verification (`tests/test_roadmap_summarize.py`, `tests/test_junit_ingest_and_webhooks.py`):** Cover AC-1 through AC-8, sync `specs/ROADMAP.md`, and verify lint, typecheck, and full test suite.

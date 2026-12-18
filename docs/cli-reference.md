@@ -1991,7 +1991,7 @@ spechatch roadmap diff
 Generate an audience-aware summary report of implemented and active specs.
 
 ```bash
-spechatch roadmap summarize [--audience {engineering|stakeholders}] [--format {markdown|html|json|text|csv}] [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--status STATUS] [--epic EPIC_ID] [--output PATH]
+spechatch roadmap summarize [--audience {engineering|stakeholders}] [--format {markdown|html|json|text|csv}] [--from YYYY-MM-DD] [--since DURATION] [--to YYYY-MM-DD] [--status STATUS] [--epic EPIC_ID] [--sort {newest|oldest}] [--mode {chronological|grouped}] [--output PATH] [--notify] [--webhook WEBHOOK_ID] [--webhook-url URL] [--webhook-format {json|slack|discord|teams}] [--webhook-secret SECRET]
 ```
 
 | Argument / Option | Description |
@@ -1999,10 +1999,18 @@ spechatch roadmap summarize [--audience {engineering|stakeholders}] [--format {m
 | `--audience` `engineering`/`stakeholders` | Target audience: 'engineering' (default) or 'stakeholders'. |
 | `--format` `markdown`/`html`/`json`/`text`/`csv` | Output format: markdown (default), html, json, text, or csv. |
 | `--from` `YYYY-MM-DD` | Inclusive start date (YYYY-MM-DD) matched against spec updated/created date. |
+| `--since` `DURATION` | Relative start window (e.g. 7d, 2w, 1m); mutually exclusive with --from. |
 | `--to` `YYYY-MM-DD` | Inclusive end date (YYYY-MM-DD) matched against spec updated/created date. |
 | `--status` `STATUS` | Filter by status (repeatable or comma-separated, e.g. --status done). |
 | `--epic` `EPIC_ID` | Filter report to a specific epic and its child specs (e.g. E-0003). |
+| `--sort` `newest`/`oldest` | Sort specs and webhook highlights by date/ID: 'newest' or 'oldest' (webhooks default to 'newest'). |
+| `--mode` `chronological`/`grouped` | Webhook highlight layout: 'chronological' (default, single date-ordered list) or 'grouped' (Shipped Epics + Recent Highlights). |
 | `-o`, `--output` `PATH` | Write rendered summary report to PATH instead of stdout. |
+| `--notify` | Dispatch a roadmap.summarized event to matching Incubator webhooks. |
+| `--webhook` `WEBHOOK_ID` | Target a single registered Incubator webhook ID (requires --notify; bypasses '*' fan-out). |
+| `--webhook-url` `URL` | Standalone Git-only delivery: POST the summary directly to a webhook URL (no Incubator required). |
+| `--webhook-format` `json`/`slack`/`discord`/`teams` | Payload format for standalone --webhook-url delivery (default: json). |
+| `--webhook-secret` `SECRET` | Optional HMAC-SHA256 signing secret (X-SpecHatch-Signature-256) for --webhook-url. |
 
 ### `spechatch roadmap sync`
 
@@ -2042,6 +2050,12 @@ spechatch roadmap summarize --audience stakeholders --format html --from 2026-12
 
 # Generate an engineering Markdown report with IDs, versions, tasks, and file/test counts.
 spechatch roadmap summarize --audience engineering --format markdown --from 2026-12-01 --to 2026-12-31
+
+# Dispatch a roadmap.summarized event to matching Incubator webhooks (or pass --webhook ID to target one).
+spechatch roadmap summarize --since 7d --audience stakeholders --notify
+
+# Standalone Git-only delivery: POST a Teams Adaptive Card summary directly without an Incubator server.
+spechatch roadmap summarize --since 7d --audience stakeholders --webhook-url https://hooks.example.com --webhook-format teams
 ```
 
 **Relevant Files:**

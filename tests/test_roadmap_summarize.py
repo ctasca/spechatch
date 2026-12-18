@@ -304,3 +304,247 @@ def test_roadmap_summarize_status_epic_output_and_empty_state(
             assert len(list(csv.DictReader(io.StringIO(out)))) == 0
         else:
             assert "No specifications matched" in out
+
+
+def test_roadmap_summarize_since_window_and_validation(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """000104 (AC-1): --since resolves relative windows and rejects invalid or conflicting flags."""
+    from datetime import date
+
+    from spechatch.roadmap_summary import RoadmapSummaryError, parse_since_window
+
+    ref = date(2026, 12, 18)
+    assert parse_since_window("7d", today=ref) == date(2026, 12, 11)
+    assert parse_since_window("2w", today=ref) == date(2026, 12, 4)
+    assert parse_since_window("1m", today=ref) == date(2026, 11, 18)
+
+    for bad in ("0d", "-5d", "abc", "7y", ""):
+        with pytest.raises(RoadmapSummaryError):
+            parse_since_window(bad, today=ref)
+
+    repo = _seed_sample_repo(tmp_path)
+    capsys.readouterr()
+
+    # --since works cleanly via CLI
+    assert run_cli(["roadmap", "summarize", "--since", "30d", "--format", "json"], cwd=repo) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["date_from"] is not None
+
+    # --sort newest vs --sort oldest reorders shipped items deterministically
+    assert run_cli(["roadmap", "summarize", "--sort", "newest", "--format", "json"], cwd=repo) == 0
+    newest_ids = [i["id"] for i in json.loads(capsys.readouterr().out)["shipped"]]
+    assert run_cli(["roadmap", "summarize", "--sort", "oldest", "--format", "json"], cwd=repo) == 0
+    oldest_ids = [i["id"] for i in json.loads(capsys.readouterr().out)["shipped"]]
+    assert newest_ids == list(reversed(oldest_ids))
+
+    # --since + --from rejected
+    assert run_cli(["roadmap", "summarize", "--since", "7d", "--from", "2026-12-01"], cwd=repo) == 1
+    assert "cannot be used together" in capsys.readouterr().err
+
+    # Invalid --since rejected
+    assert run_cli(["roadmap", "summarize", "--since", "0d"], cwd=repo) == 1
+    assert "Invalid --since" in capsys.readouterr().err
+
+
+def test_roadmap_summary_webhook_payload_formatting_and_cap(tmp_path: Path) -> None:
+    """000104 (AC-2): Summary payloads format cleanly across teams/slack/discord/json and cap highlights."""
+    from spechatch.roadmap_notify import (
+        MAX_WEBHOOK_HIGHLIGHTS,
+        build_summary_event_data,
+        format_direct_summary_payload,
+    )
+    from spechatch.roadmap_summary import RoadmapSummaryReport, SummaryItem, SummaryMetrics
+
+    shipped = [
+        SummaryItem(
+            id="E-0001",
+            kind="epic",
+            title="Core Platform Epic",
+            status="done",
+            category="complete",
+            version="1.0.0",
+        )
+    ] + [
+        SummaryItem(
+            id=f"{i:06d}",
+            kind="spec",
+            title=f"Feature {i}",
+            status="done",
+            category="complete",
+            version=f"1.0.{i}",
+        )
+        for i in range(1, 15)
+    ]
+    report = RoadmapSummaryReport(
+        project="demo",
+        audience="stakeholders",
+        date_from="2026-12-01",
+        date_to="2026-12-18",
+        metrics=SummaryMetrics(
+            total=15,
+            shipped=15,
+            epics_shipped=1,
+            features_shipped=14,
+            tasks_done=30,
+            tasks_total=30,
+            versions=["1.0.0", "1.0.14"],
+        ),
+        shipped=shipped,
+    )
+
+    data = build_summary_event_data(report)
+    assert data["mode"] == "chronological"
+    assert len(data["highlights"]) == MAX_WEBHOOK_HIGHLIGHTS
+    assert data["overflow_count"] == 5
+
+    data_grouped = build_summary_event_data(report, mode="grouped")
+    assert data_grouped["mode"] == "grouped"
+    assert data_grouped["highlights"][0]["id"] == "E-0001"  # Epics grouped first
+    assert data_grouped["highlights"][1]["id"] == "000014"  # Newest non-epic next
+
+    data_oldest = build_summary_event_data(report, sort_order="oldest", mode="grouped")
+    assert data_oldest["highlights"][0]["id"] == "E-0001"
+    assert data_oldest["highlights"][1]["id"] == "000001"  # Oldest non-epic first when requested
+
+    teams_grouped = json.loads(
+        format_direct_summary_payload(report, payload_format="teams", mode="grouped").decode(
+            "utf-8"
+        )
+    )
+    grouped_card_str = json.dumps(teams_grouped["attachments"][0]["content"])
+    assert "Shipped Epics" in grouped_card_str
+    assert "Recent Highlights" in grouped_card_str
+
+    teams = json.loads(
+        format_direct_summary_payload(report, payload_format="teams").decode("utf-8")
+    )
+    assert teams["type"] == "message"
+    card = teams["attachments"][0]["content"]
+    assert card["type"] == "AdaptiveCard"
+    assert "+5 more shipped item(s)" in json.dumps(card)
+
+    slack = json.loads(
+        format_direct_summary_payload(report, payload_format="slack").decode("utf-8")
+    )
+    assert "Roadmap Summary" in slack["text"]
+    assert "+5 more shipped item(s)" in slack["text"]
+
+    discord = json.loads(
+        format_direct_summary_payload(report, payload_format="discord").decode("utf-8")
+    )
+    assert "Roadmap Summary" in discord["content"]
+
+    raw_json = json.loads(
+        format_direct_summary_payload(report, payload_format="json").decode("utf-8")
+    )
+    assert raw_json["event"] == "roadmap.summarized"
+    assert raw_json["data"]["metrics"]["shipped"] == 15
+
+
+def test_roadmap_summarize_direct_webhook_and_flag_validation(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """000104 (AC-5, AC-6, AC-7): Standalone --webhook-url, HMAC signing, SSRF guard & flag checks."""
+    import urllib.request
+
+    repo = _seed_sample_repo(tmp_path)
+    capsys.readouterr()
+
+    # Conflicting / invalid flags fail without network calls
+    assert run_cli(["roadmap", "summarize", "--webhook", "wh-1"], cwd=repo) == 1
+    assert "--webhook requires --notify" in capsys.readouterr().err
+
+    assert (
+        run_cli(
+            [
+                "roadmap",
+                "summarize",
+                "--notify",
+                "--webhook-url",
+                "https://hooks.example.test/teams",
+            ],
+            cwd=repo,
+        )
+        == 1
+    )
+    assert "cannot be used together" in capsys.readouterr().err
+
+    # SSRF metadata endpoint blocked
+    assert (
+        run_cli(
+            [
+                "roadmap",
+                "summarize",
+                "--webhook-url",
+                "http://169.254.169.254/latest/meta-data/",
+            ],
+            cwd=repo,
+        )
+        == 1
+    )
+    assert "blocked for security" in capsys.readouterr().err
+
+    # Standalone direct Teams delivery + HMAC signature
+    captured: list[tuple[str, dict[str, str], bytes]] = []
+
+    class _FakeResp:
+        status = 200
+
+        def __enter__(self) -> _FakeResp:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+    def _fake_urlopen(req: urllib.request.Request, timeout: float = 10.0) -> _FakeResp:
+        hdrs = {k.lower(): v for k, v in req.header_items()}
+        captured.append((req.full_url, hdrs, req.data or b""))
+        return _FakeResp()
+
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen)
+
+    rc = run_cli(
+        [
+            "roadmap",
+            "summarize",
+            "--audience",
+            "stakeholders",
+            "--webhook-url",
+            "https://hooks.example.test/teams",
+            "--webhook-format",
+            "teams",
+            "--webhook-secret",
+            "top-secret-key",
+        ],
+        cwd=repo,
+    )
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "Delivered roadmap summary (teams)" in out
+    assert "top-secret-key" not in out
+    assert len(captured) == 1
+    url, hdrs, body = captured[0]
+    assert url == "https://hooks.example.test/teams"
+    assert hdrs["x-spechatch-event"] == "roadmap.summarized"
+    assert hdrs["x-spechatch-signature-256"].startswith("sha256=")
+    parsed = json.loads(body.decode("utf-8"))
+    assert parsed["attachments"][0]["content"]["type"] == "AdaptiveCard"
+
+
+def test_bundled_roadmap_summarize_skill_documents_since_and_webhook_flags_all_locales() -> None:
+    """000104 (AC-8): Core spechatch-roadmap-summarize skill documents new flags in all 5 locales."""
+    from spechatch.agents import render_skill
+    from spechatch.config import ProjectConfig
+    from spechatch.i18n import SUPPORTED_LOCALES
+
+    cfg = ProjectConfig(project="demo")
+    for locale in SUPPORTED_LOCALES:
+        rendered = render_skill("spechatch-roadmap-summarize", cfg, locale=locale)
+        assert "--since" in rendered
+        assert "--notify" in rendered
+        assert "--webhook" in rendered
+        assert "--webhook-url" in rendered

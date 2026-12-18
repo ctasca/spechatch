@@ -926,3 +926,161 @@ def test_junit_ingest_batched_webhook_digest_threshold_end_to_end(
     clear_engine_cache()
     get_settings.cache_clear()
     get_event_bus().clear()
+
+
+def test_roadmap_summary_notify_fanout_and_targeted_webhook(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """000104 (AC-3, AC-4): Incubator roadmap.summarized fan-out and single-webhook targeting."""
+    import urllib.request
+
+    db_file = tmp_path / "summary_wh.db"
+    monkeypatch.setenv("SPECHATCH_DATABASE_URL", f"sqlite:///{db_file}")
+    monkeypatch.setenv("SPECHATCH_AUTH_REQUIRED", "false")
+    get_settings.cache_clear()
+    clear_engine_cache()
+    get_event_bus().clear()
+
+    delivered: list[tuple[str, dict[str, str], bytes]] = []
+
+    class _FakeResp:
+        status = 200
+
+        def __enter__(self) -> _FakeResp:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+    def _fake_urlopen(req: urllib.request.Request, timeout: float = 3.0) -> _FakeResp:
+        hdrs = {k.lower(): v for k, v in req.header_items()}
+        delivered.append((req.full_url, hdrs, req.data or b""))
+        return _FakeResp()
+
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen)
+
+    app = create_app()
+    with TestClient(app) as client:
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects", json={"slug": "acme", "name": "Acme"}
+            ).status_code
+            == 201
+        )
+
+        # Register 3 webhooks: wildcard (*), summary-only (roadmap.summarized), and spec-only (spec.*)
+        r_star = client.post(
+            "/api/spechatch/v1/projects/acme/webhooks",
+            json={
+                "url": "https://hooks.example.test/all",
+                "events": ["*"],
+                "payload_format": "teams",
+            },
+        )
+        r_sum = client.post(
+            "/api/spechatch/v1/projects/acme/webhooks",
+            json={
+                "url": "https://hooks.example.test/stakeholders",
+                "events": ["roadmap.summarized"],
+                "payload_format": "slack",
+            },
+        )
+        r_spec = client.post(
+            "/api/spechatch/v1/projects/acme/webhooks",
+            json={
+                "url": "https://hooks.example.test/dev-only",
+                "events": ["spec.*"],
+                "payload_format": "json",
+            },
+        )
+        assert r_star.status_code == 201
+        assert r_sum.status_code == 201
+        assert r_spec.status_code == 201
+        wh_sum_id = r_sum.json()["id"]
+
+        summary_payload = {
+            "audience": "stakeholders",
+            "date_from": "2026-12-12",
+            "date_to": "2026-12-18",
+            "metrics": {
+                "total": 4,
+                "shipped": 3,
+                "epics_shipped": 1,
+                "features_shipped": 2,
+                "fixes_shipped": 0,
+                "tasks_done": 10,
+                "tasks_total": 10,
+                "open": 1,
+                "in_progress": 0,
+                "versions": ["0.95.0"],
+            },
+            "highlights": [
+                {"id": "E-0007", "kind": "epic", "title": "Sandbox Compiler", "version": "0.91.0"}
+            ],
+            "overflow_count": 0,
+            "versions": ["0.95.0"],
+        }
+
+        # 1. AC-3: Fan-out delivers to '*' and 'roadmap.summarized', NOT 'spec.*'
+        r_fan = client.post(
+            "/api/spechatch/v1/projects/acme/roadmap/summarize/notify",
+            json=summary_payload,
+        )
+        assert r_fan.status_code == 200
+        assert r_fan.json()["event"] == "roadmap.summarized"
+        assert r_fan.json()["delivered"] == 2
+        assert r_fan.json()["targeted_webhook_id"] is None
+        urls_received = {u for u, _, _ in delivered}
+        assert urls_received == {
+            "https://hooks.example.test/all",
+            "https://hooks.example.test/stakeholders",
+        }
+        assert all(h["x-spechatch-event"] == "roadmap.summarized" for _, h, _ in delivered)
+
+        # Verify Teams Adaptive Card formatting on the wildcard hook
+        teams_body = next(
+            json.loads(b.decode("utf-8"))
+            for u, _, b in delivered
+            if u == "https://hooks.example.test/all"
+        )
+        assert teams_body["attachments"][0]["content"]["type"] == "AdaptiveCard"
+        assert "Sandbox Compiler" in json.dumps(teams_body)
+
+        # 2. AC-4: Targeted webhook_id delivers ONLY to wh_sum_id (bypasses '*')
+        delivered.clear()
+        r_tgt = client.post(
+            "/api/spechatch/v1/projects/acme/roadmap/summarize/notify",
+            json={**summary_payload, "webhook_id": wh_sum_id},
+        )
+        assert r_tgt.status_code == 200
+        assert r_tgt.json()["delivered"] == 1
+        assert r_tgt.json()["targeted_webhook_id"] == wh_sum_id
+        assert [u for u, _, _ in delivered] == ["https://hooks.example.test/stakeholders"]
+
+        # 3. Unknown webhook_id returns 404; inactive webhook_id returns 400
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects/acme/roadmap/summarize/notify",
+                json={**summary_payload, "webhook_id": "nonexistent"},
+            ).status_code
+            == 404
+        )
+        assert (
+            client.patch(
+                f"/api/spechatch/v1/projects/acme/webhooks/{wh_sum_id}",
+                json={"is_active": False},
+            ).status_code
+            == 200
+        )
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects/acme/roadmap/summarize/notify",
+                json={**summary_payload, "webhook_id": wh_sum_id},
+            ).status_code
+            == 400
+        )
+
+    clear_engine_cache()
+    get_settings.cache_clear()
+    get_event_bus().clear()

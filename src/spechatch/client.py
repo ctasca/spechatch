@@ -628,6 +628,23 @@ class IncubatorClient:
         )
         return result
 
+    def notify_roadmap_summary(
+        self,
+        project_slug: str,
+        summary_data: dict[str, Any],
+        *,
+        webhook_id: str | None = None,
+    ) -> dict[str, Any]:
+        body = dict(summary_data)
+        if webhook_id is not None:
+            body["webhook_id"] = webhook_id
+        result: dict[str, Any] = self._request(
+            "POST",
+            f"/api/spechatch/v1/projects/{project_slug}/roadmap/summarize/notify",
+            payload=body,
+        )
+        return result
+
     def get_project_settings(self, project_slug: str) -> dict[str, Any]:
         result: dict[str, Any] = self._request(
             "GET",

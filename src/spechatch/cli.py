@@ -2904,21 +2904,58 @@ def _cmd_roadmap(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
         return 1
 
     if args.subcommand == "summarize":
+        from spechatch.roadmap_notify import (
+            RoadmapNotifyError,
+            build_summary_event_data,
+            send_direct_summary_webhook,
+        )
         from spechatch.roadmap_summary import (
             RoadmapSummaryError,
             build_roadmap_summary,
+            parse_since_window,
             render_roadmap_summary,
         )
 
+        raw_since = getattr(args, "since", None)
+        raw_date_from = getattr(args, "date_from", None)
+        sort_order = getattr(args, "sort_order", None)
+        layout_mode: Literal["chronological", "grouped"] = (
+            "grouped"
+            if getattr(args, "layout_mode", "chronological") == "grouped"
+            else "chronological"
+        )
+        notify = bool(getattr(args, "notify", False))
+        webhook_id = getattr(args, "webhook_id", None)
+        webhook_url = getattr(args, "webhook_url", None)
+        webhook_format = getattr(args, "webhook_format", "json")
+        webhook_secret = getattr(args, "webhook_secret", None)
+
+        if raw_since and raw_date_from:
+            print("Error: --since and --from cannot be used together.", file=sys.stderr)
+            return 1
+        if webhook_id and not notify:
+            print("Error: --webhook requires --notify.", file=sys.stderr)
+            return 1
+        if notify and webhook_url:
+            print(
+                "Error: --notify and --webhook-url cannot be used together.",
+                file=sys.stderr,
+            )
+            return 1
+
         try:
+            effective_from = (
+                parse_since_window(raw_since).isoformat() if raw_since else raw_date_from
+            )
             report = build_roadmap_summary(
                 config,
                 cwd,
                 audience=args.audience,
-                date_from=getattr(args, "date_from", None),
+                date_from=effective_from,
                 date_to=getattr(args, "date_to", None),
                 statuses=list(getattr(args, "statuses", None) or []),
                 epic_id=getattr(args, "epic", None),
+                sort_order=sort_order,
             )
             rendered = render_roadmap_summary(report, args.output_format)
         except RoadmapSummaryError as exc:
@@ -2936,6 +2973,49 @@ def _cmd_roadmap(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
             except ValueError:
                 rel = target.as_posix()
             print(f"Wrote {args.audience} roadmap summary ({args.output_format}) to {rel}.")
+
+        if notify:
+            try:
+                client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+                summary_data = build_summary_event_data(
+                    report,
+                    sort_order=sort_order or "newest",
+                    mode=layout_mode,
+                )
+                resp = client.notify_roadmap_summary(
+                    config.project,
+                    summary_data,
+                    webhook_id=webhook_id,
+                )
+            except IncubatorClientError as exc:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+            delivered = int(resp.get("delivered") or 0)
+            target_info = (
+                f" (webhook={resp.get('targeted_webhook_id')})"
+                if resp.get("targeted_webhook_id")
+                else ""
+            )
+            print(f"Dispatched roadmap.summarized to {delivered} webhook(s){target_info}.")
+            return 0
+
+        if webhook_url:
+            try:
+                _, msg = send_direct_summary_webhook(
+                    webhook_url,
+                    report,
+                    payload_format=webhook_format,
+                    secret=webhook_secret,
+                    sort_order=sort_order or "newest",
+                    mode=layout_mode,
+                )
+            except RoadmapNotifyError as exc:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+            print(msg)
+            return 0
+
+        if output_path:
             return 0
 
         print(rendered, end="" if rendered.endswith("\n") else "\n")
@@ -6905,6 +6985,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Inclusive start date (YYYY-MM-DD) matched against spec updated/created date.",
     )
     rm_sum.add_argument(
+        "--since",
+        default=None,
+        metavar="DURATION",
+        help="Relative start window (e.g. 7d, 2w, 1m); mutually exclusive with --from.",
+    )
+    rm_sum.add_argument(
         "--to",
         dest="date_to",
         default=None,
@@ -6926,11 +7012,58 @@ def build_parser() -> argparse.ArgumentParser:
         help="Filter report to a specific epic and its child specs (e.g. E-0003).",
     )
     rm_sum.add_argument(
+        "--sort",
+        dest="sort_order",
+        choices=("newest", "oldest"),
+        default=None,
+        help="Sort specs and webhook highlights by date/ID: 'newest' or 'oldest' (webhooks default to 'newest').",
+    )
+    rm_sum.add_argument(
+        "--mode",
+        dest="layout_mode",
+        choices=("chronological", "grouped"),
+        default="chronological",
+        help="Webhook highlight layout: 'chronological' (default, single date-ordered list) or 'grouped' (Shipped Epics + Recent Highlights).",
+    )
+    rm_sum.add_argument(
         "-o",
         "--output",
         default=None,
         metavar="PATH",
         help="Write rendered summary report to PATH instead of stdout.",
+    )
+    rm_sum.add_argument(
+        "--notify",
+        action="store_true",
+        help="Dispatch a roadmap.summarized event to matching Incubator webhooks.",
+    )
+    rm_sum.add_argument(
+        "--webhook",
+        dest="webhook_id",
+        default=None,
+        metavar="WEBHOOK_ID",
+        help="Target a single registered Incubator webhook ID (requires --notify; bypasses '*' fan-out).",
+    )
+    rm_sum.add_argument(
+        "--webhook-url",
+        dest="webhook_url",
+        default=None,
+        metavar="URL",
+        help="Standalone Git-only delivery: POST the summary directly to a webhook URL (no Incubator required).",
+    )
+    rm_sum.add_argument(
+        "--webhook-format",
+        dest="webhook_format",
+        choices=("json", "slack", "discord", "teams"),
+        default="json",
+        help="Payload format for standalone --webhook-url delivery (default: json).",
+    )
+    rm_sum.add_argument(
+        "--webhook-secret",
+        dest="webhook_secret",
+        default=None,
+        metavar="SECRET",
+        help="Optional HMAC-SHA256 signing secret (X-SpecHatch-Signature-256) for --webhook-url.",
     )
 
     secret_parser = subparsers.add_parser(
