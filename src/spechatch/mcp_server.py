@@ -1293,7 +1293,7 @@ def create_mcp_server(
             Field(description="(list_only) Filter by status ('draft', 'done')."),
         ] = None,
     ) -> dict[str, Any]:
-        """Orient at session start (config, constitution, active specs, scope-ranked decisions) or list local specs when list_only=true."""
+        """Orient at session start (config, constitution, active specs, scope-ranked decisions) or list local specs when list_only=true. Parameters: list_only=false (default) uses spec_id (e.g. '000042', 'E-0001'), touched_files (repo-relative paths), and remote (null=auto-sync, false=local); kind/status filter only when list_only=true. Read-only on disk and never echoes secrets; Incubator auto-sync requires an API key and falls back locally on errors."""
         if list_only:
             return toolset.list_specs(kind=kind, status=status)
         return toolset.context(spec_id=spec_id, touched_files=touched_files, remote=remote)
@@ -1341,7 +1341,7 @@ def create_mcp_server(
             Field(description="BCP 47 locale override (en-US, it-IT, etc.)."),
         ] = None,
     ) -> dict[str, Any]:
-        """Scaffold a new spec on disk from configured counters and templates (honoring .spechatch/templates/), with optional Incubator ID allocation."""
+        """Scaffold a new spec on disk from configured counters and templates (.spechatch/templates/), updating local counter state. Parameters: kind (spec|epic|bugfix|hotfix|brainstorm|nice-to-have) and title are required; offline=true allocates local DRAFT-YYYYMMDD-<slug> IDs without remote calls; optional epic_id ('E-0001'), depends_on, version ('1.2.0'), author (default SPECHATCH_AUTHOR), locale (BCP 47), and remote (null=auto-sync). Remote sync needs an API key; errors return JSON."""
         return toolset.new_spec(
             kind=kind,
             title=title,
@@ -1377,7 +1377,7 @@ def create_mcp_server(
             Field(description="Sync clarified status (null=auto_sync, false=local)."),
         ] = None,
     ) -> dict[str, Any]:
-        """Audit a spec for [NEEDS CLARIFICATION] markers, TBDs, and missing BDD/scope sections; resolves or marks clarified when requested."""
+        """Audit a spec (spec_id e.g. '000042') for [NEEDS CLARIFICATION] markers, TBDs, and missing BDD/scope sections, then resolve blockers. Call read-only first (answers=null, mark_clarified=false) to get blocker indices; pass answers as 1-based string keys ({'1': 'text'}) to edit the spec (bad keys abort before writing). mark_clarified=true sets status='clarified', syncs ROADMAP.md, and syncs remote (null=auto-sync, false=local) only at 0 blockers. Use spechatch_verify for drift/templates or spechatch_spec_lifecycle for step/claim/revise/promote."""
         return toolset.clarify(
             spec_id=spec_id,
             answers=answers,
@@ -1428,7 +1428,7 @@ def create_mcp_server(
             Field(description="(inspect) BCP 47 locale override for headings."),
         ] = None,
     ) -> dict[str, Any]:
-        """Validate repo specs, roadmap sync, decisions, and staged drift (verify), check template conformance (inspect), or run both (all)."""
+        """Validate repo specs, roadmap sync, decisions, and staged drift (mode='verify', default), check template conformance ('inspect'), or run both ('all'). Parameters: staged, run_linked, and check_roadmap (default true) apply to verify/all; spec_id (omit=all), kind (ignored when spec_id is set), active_only, strict, and locale (BCP 47) apply to inspect/all. Read-only on files (run_linked=true runs local test subprocesses); surfaces failures in structured JSON."""
         if mode == "verify":
             return toolset.verify(
                 staged=staged,
@@ -1489,7 +1489,7 @@ def create_mcp_server(
             Field(description="BCP 47 locale override for roadmap headings."),
         ] = None,
     ) -> dict[str, Any]:
-        """Regenerate specs/ROADMAP.md from disk after spec changes and optionally upsert to Incubator (prune=true deletes orphaned remote rows)."""
+        """Regenerate specs/ROADMAP.md from disk after spec changes and optionally upsert to Incubator. Parameters: dry_run=true (default false) previews diffs without writing or remote writes; remote (null=auto-sync, false=local, true=upsert) requires an Incubator API key; prune=true (default false) permanently deletes orphaned remote rows; locale overrides BCP 47 headings. Overwrites ROADMAP.md unless dry_run=true; errors return JSON."""
         return toolset.roadmap_sync(dry_run=dry_run, remote=remote, prune=prune, locale=locale)
 
     @_tool(
@@ -1563,7 +1563,7 @@ def create_mcp_server(
             Field(description="(promote) Author handle (or SPECHATCH_AUTHOR)."),
         ] = None,
     ) -> dict[str, Any]:
-        """Manage spec lifecycle: report tasks.md progress (step), manage leases (claim/release), open Change Deltas (revise), or promote BS/NTH specs."""
+        """Manage spec lifecycle by action for spec_id (e.g. '000042', 'BS-0001'). Parameter groups: step uses remote; claim/release use ttl_seconds (default 1800) and force; revise requires non-empty summary plus optional added/modified/removed/no_local_delta; promote uses to_kind ('spec'|'epic', default 'spec'), title, epic_id, depends_on, version, author, force, remote. Mutates spec files/ROADMAP.md on revise/promote; claim/release need Incubator auth; invalid args raise ValueError."""
         if action == "step":
             return toolset.step(spec_id=spec_id, remote=remote)
         if action == "claim":
@@ -1626,7 +1626,7 @@ def create_mcp_server(
             Field(description="Use Incubator (null=auto, false=local)."),
         ] = None,
     ) -> dict[str, Any]:
-        """Query epic roll-up progress (action='status') or ready unblocked children (action='next') locally or on Incubator (leases need Incubator)."""
+        """Query epic roll-up progress (action='status', default) or ready unblocked children (action='next') for epic_id (e.g. 'E-0001'). Parameters: remote=null (default) auto-syncs with local fallback, remote=false forces local disk, and remote=true requires Incubator (needed for live multi-agent leases). Strictly read-only; never mutates files and surfaces failures in structured JSON."""
         if action == "status":
             return toolset.epic_status(epic_id=epic_id, remote=remote)
         if action == "next":
@@ -1660,7 +1660,7 @@ def create_mcp_server(
             Field(description="Treat warnings as failing errors."),
         ] = False,
     ) -> dict[str, Any]:
-        """Run workspace health diagnostics (config, constitution, hooks, runners, secrets, Incubator) or remote_only=true to ping Incubator."""
+        """Run workspace health diagnostics (config, constitution, hooks, runners, secrets, Incubator) or remote_only=true to ping Incubator/DB. Parameters: remote_only=false (default) honors skip_remote (offline) and strict (warnings fail); remote_only=true ignores those and honors db_only (direct DB ping); timeout defaults to 5.0s. Strictly read-only (never mutates files or DB), checks secret presence without echoing secret values, and surfaces failures as structured JSON."""
         if remote_only:
             return toolset.healthcheck(db_only=db_only, timeout=timeout)
         return toolset.doctor(skip_remote=skip_remote, timeout=timeout, strict=strict)
@@ -1692,7 +1692,7 @@ def create_mcp_server(
             Field(description="(scan/all) Warn on missing binaries."),
         ] = False,
     ) -> dict[str, Any]:
-        """Run security checks: Layer 1 static SDD/AI-rule audit (mode='audit'), Layer 2 external scanners (mode='scan'), or both ('all')."""
+        """Run security checks: Layer 1 static SDD/AI-rule audit (mode='audit', default), Layer 2 external scanners ('scan'), or both ('all'). Parameters: category (all|secrets|ai-rules|workspace|ci, default 'all') applies to audit; scanners (omit=all) and allow_missing apply to scan/all; fail_on (critical|high|medium|low, default 'high') sets threshold. Read-only on files; scan/all run local subprocesses, mask secret previews, and return structured findings."""
         if mode == "audit":
             return toolset.security_audit(category=category, fail_on=fail_on or "high")
         if mode == "scan":
@@ -1734,7 +1734,7 @@ def create_mcp_server(
             Field(description="Ingest JUnit to Incubator (null=auto)."),
         ] = None,
     ) -> dict[str, Any]:
-        """Run configured test runners (local subprocesses), attribute JUnit XML results to owning specs, and optionally ingest into Incubator."""
+        """Run configured test runners (local subprocesses), attribute JUnit XML results to owning specs, and optionally ingest into Incubator. Parameters: runner (e.g. 'pytest') defaults to null (runs all configured runners); commit (Git SHA) and branch auto-detect from HEAD when omitted; remote defaults to null (auto-sync), false=local only, true=force Incubator ingest (requires API key). Writes temporary JUnit XML and returns structured pass/error JSON."""
         return toolset.test_run(
             runner=runner,
             commit=commit,
@@ -1781,7 +1781,7 @@ def create_mcp_server(
             Field(description="Sync/bump on Incubator (null=auto_sync)."),
         ] = None,
     ) -> dict[str, Any]:
-        """Inspect (action='show') or bump (action='bump') versions across pyproject.toml, uv.lock, README.md, and manifests, with optional Incubator sync."""
+        """Inspect (action='show', default) or bump (action='bump') versions across pyproject.toml, uv.lock, README.md, and manifests. Parameters: target (patch|minor|major|'X.Y.Z', default 'patch'), scheme ('semver'|'calver', default 'semver'), pre (e.g. 'rc.1'), files (omit=auto-detect), dry_run, and no_lock apply when action='bump'; remote (null=auto-sync, false=local). show/dry_run are read-only; bump edits manifests and runs uv sync unless no_lock=true; errors return JSON."""
         return toolset.version(
             action=action,
             target=target,

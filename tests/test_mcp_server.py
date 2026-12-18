@@ -605,7 +605,7 @@ def test_mcp_server_call_all_11_tools_and_actions_by_name(
 
 
 def test_mcp_all_11_tools_have_rich_descriptions_and_parameter_schemas(tmp_path: Path) -> None:
-    """HF-0009 + 000094: All 11 MCP tools have rich yet compact docstrings and 100% parameter descriptions."""
+    """HF-0009 + 000094 + HF-0016: All 11 MCP tools have rich yet compact docstrings and 100% parameter descriptions."""
     pytest.importorskip("mcp")
     assert run_cli(["init", "--project", "tdqs"], cwd=tmp_path) == 0
 
@@ -613,10 +613,28 @@ def test_mcp_all_11_tools_have_rich_descriptions_and_parameter_schemas(tmp_path:
     tools = asyncio.run(server.list_tools())
     assert len(tools) == 11
 
+    by_name = {tool.name: tool for tool in tools}
+    clarify_desc = (by_name["spechatch_clarify"].description or "").strip()
+    assert "spechatch_verify" in clarify_desc
+    assert "spechatch_spec_lifecycle" in clarify_desc
+    assert "mark_clarified" in clarify_desc
+    assert "ROADMAP.md" in clarify_desc
+
+    doctor_desc = (by_name["spechatch_doctor"].description or "").strip()
+    assert "read-only" in doctor_desc.lower()
+    assert "secret" in doctor_desc.lower()
+    assert "echoing" in doctor_desc.lower()
+
+    test_run_desc = (by_name["spechatch_test_run"].description or "").strip()
+    assert "runner" in test_run_desc
+    assert "commit" in test_run_desc
+    assert "branch" in test_run_desc
+    assert "remote" in test_run_desc
+
     for tool in tools:
         desc = (tool.description or "").strip()
         assert len(desc) >= 120, f"{tool.name} description too short ({len(desc)} chars): {desc!r}"
-        assert len(desc) <= 240, f"{tool.name} description too long ({len(desc)} chars): {desc!r}"
+        assert len(desc) <= 600, f"{tool.name} description too long ({len(desc)} chars): {desc!r}"
 
         wire = tool.model_dump(by_alias=True)
         props = (wire.get("inputSchema") or {}).get("properties", {})
@@ -630,7 +648,7 @@ def test_mcp_all_11_tools_have_rich_descriptions_and_parameter_schemas(tmp_path:
 
 
 def test_mcp_schema_token_budget_stays_compact(tmp_path: Path) -> None:
-    """000094 (AC-4): Guard full (<=14,500 chars) and core (<=6,500 chars) MCP schema footprints."""
+    """000094 (AC-4) + HF-0016: Guard full (<=18,500 chars) and core (<=8,500 chars) MCP schema footprints."""
     pytest.importorskip("mcp")
     from spechatch.doctor import _measure_mcp_profile_chars
 
@@ -642,8 +660,8 @@ def test_mcp_schema_token_budget_stays_compact(tmp_path: Path) -> None:
     core_count, core_chars = core_metrics
     assert full_count == 11
     assert core_count == 5
-    assert full_chars <= 14_500, f"full MCP schema grew to {full_chars} chars (limit 14,500)"
-    assert core_chars <= 6_500, f"core MCP schema grew to {core_chars} chars (limit 6,500)"
+    assert full_chars <= 18_500, f"full MCP schema grew to {full_chars} chars (limit 18,500)"
+    assert core_chars <= 8_500, f"core MCP schema grew to {core_chars} chars (limit 8,500)"
 
 
 def test_mcp_profile_core_vs_full_and_env_precedence(
