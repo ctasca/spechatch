@@ -8,10 +8,10 @@
 
 ## 1. Browse & Enable the 3-Tier Agent Catalog
 
-`spechatch` ships **31 bundled packs** (12 skills + 19 rule packs) localized across 5 languages (`en-US`, `es-ES`, `it-IT`, `fr-FR`, `de-DE`):
+`spechatch` ships **36 bundled packs** (17 skills + 19 rule packs) localized across 5 languages (`en-US`, `es-ES`, `it-IT`, `fr-FR`, `de-DE`):
 
-- **Core:** SDD workflow skills (`spechatch-driven-development`, `spechatch-context`, `spechatch-sync-cursor`) and guardrails (`spechatch-core`, `gitflow`, `quality-gate`, `release`).
-- **Tier 1 — Methodology:** `spechatch-code-review`, `spechatch-bug-triage`, `spechatch-safe-refactor`, `spechatch-security-review`, `spechatch-semver`, `spechatch-architecture-design`, `spechatch-accessibility-audit`, `spechatch-bdd-testing`, `spechatch-domain-driven-design`, plus rule packs (`conventional-commits`, `tdd-first`, `security-hygiene`, `sql-migrations`, `docs-sync`, `always-bump-semver`, `acceptance-criteria`, `clean-code`, `design-patterns`, `accessibility`, `domain-driven-design`).
+- **Core:** SDD workflow skills (`spechatch-driven-development`, `spechatch-context`, `spechatch-sync-cursor`, `spechatch-understand`, `spechatch-roadmap-summarize`, `spechatch-decisions`, `spechatch-ask`) and guardrails (`spechatch-core`, `gitflow`, `quality-gate`, `release`).
+- **Tier 1 — Methodology:** `spechatch-code-review`, `spechatch-bug-triage`, `spechatch-safe-refactor`, `spechatch-security-review`, `spechatch-semver`, `spechatch-architecture-design`, `spechatch-accessibility-audit`, `spechatch-bdd-testing`, `spechatch-domain-driven-design`, `spechatch-hatch`, plus rule packs (`conventional-commits`, `tdd-first`, `security-hygiene`, `sql-migrations`, `docs-sync`, `always-bump-semver`, `acceptance-criteria`, `clean-code`, `design-patterns`, `accessibility`, `domain-driven-design`).
 - **Tier 2 — Tooling:** Stack-detected packs (`python-uv`, `typescript-strict`, `go-standard`, `rust-cargo`).
 - **Tier 3 — Custom / Team:** Repo-local `.spechatch/packs/` or shared team directories configured in `agents.pack_dirs`.
 
@@ -139,10 +139,12 @@ Example custom `.spechatch/templates/bugfix.md`:
 
 The native MCP server lets agents scaffold specs, verify drift, sync roadmaps, run tests, bump versions, and coordinate with the Incubator via structured JSON — without brittle shell parsing.
 
-### Resources (3) & Tools (11)
+### Resources (3) & Tools (11 in `full` / 5 in `core`)
 
 - **Resources:** `spechatch://constitution`, `spechatch://roadmap`, `spechatch://config`
-- **Tools (11 in `full`, 5 in `core` — all 11 work locally):** `spechatch_context` *(context + `list_only`)*, `spechatch_new_spec`, `spechatch_clarify`, `spechatch_verify` *(`verify` / `inspect` / `all`)*, `spechatch_roadmap_sync`, `spechatch_spec_lifecycle` *(`step` / `claim` / `release` / `revise` / `promote`)*, `spechatch_epic` *(`status` / `next` — local roll-up & `depends_on` readiness; multi-agent soft leases require Incubator)*, `spechatch_doctor` *(doctor + `remote_only` healthcheck)*, `spechatch_security` *(`audit` / `scan` / `all`)*, `spechatch_test_run`, `spechatch_version` *(`show` / `bump`)*
+- **Full profile (default, 11 tools — all 11 work locally):** `spechatch_context` *(session context + `list_only` backlog & `touched_files` scope prioritization)*, `spechatch_new_spec`, `spechatch_clarify`, `spechatch_verify` *(`verify` / `inspect` / `all`)*, `spechatch_roadmap_sync`, `spechatch_spec_lifecycle` *(`step` / `claim` / `release` / `revise` / `promote`)*, `spechatch_epic` *(`status` / `next` — local roll-up & `depends_on` readiness; multi-agent soft leases require Incubator)*, `spechatch_doctor` *(workspace audit + `remote_only` healthcheck)*, `spechatch_security` *(`audit` / `scan` / `all`)*, `spechatch_test_run`, `spechatch_version` *(`show` / `bump`)*
+- **Opt-in Core profile (`--profile core` or `SPECHATCH_MCP_PROFILE=core`, 5 tools):** Exposes only the 5 essential day-one SDD lifecycle tools (`spechatch_context`, `spechatch_new_spec`, `spechatch_clarify`, `spechatch_verify`, `spechatch_roadmap_sync`) plus all 3 resources to reduce tool-schema token footprint on smaller or faster models. Pass `"args": ["mcp", "--profile", "core"]` in your IDE's MCP config to opt in.
+- **File-scoped decision prioritization (`touched_files`):** Agents can pass `touched_files: ["src/billing/invoice.py"]` to `spechatch_context` (with or without `spec_id`) so active architectural decisions matching those paths are annotated with `matches_spec_scope: true` and sorted first.
 
 ![All 11 spechatch MCP tools enabled inside the IDE MCP server manager](images/mcp-server-tools.png)
 

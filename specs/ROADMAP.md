@@ -122,6 +122,7 @@
 | `000102` | [Deterministic Docs Q&A CLI (spechatch ask) and Core Guide Skill (spechatch-ask)](000102-deterministic-docs-q-a-cli-spechatch-ask-and-optional-guide/specification.md) | `done` | - | - | 4/4 | 2026-12-17 11:29 |
 | `000103` | [Sync Makefile and Justfile Shortcuts and Add Setup Wizard Append Support](000103-sync-makefile-and-justfile-shortcuts-and-add-setup-wizard-ap/specification.md) | `done` | - | `0.95.0` | 4/4 | 2026-12-18 08:33 |
 | `000104` | [Roadmap Summary Webhook Delivery, Targeted Webhooks, and Relative --since Windows](000104-roadmap-summary-webhook-delivery-targeted-webhooks-and-relat/specification.md) | `done` | - | `0.96.0` | 4/4 | 2026-12-18 09:23 |
+| `000105` | [Sync Narrative Documentation Guides in docs/ to v0.96.x](000105-sync-narrative-documentation-guides-in-docs-to-v0-96-x/specification.md) | `done` | - | `0.96.1` | 3/3 | 2026-12-18 09:42 |
 
 ## Bugfixes
 
