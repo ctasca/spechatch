@@ -6,10 +6,11 @@ import asyncio
 import json
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
 from sqlmodel import col, select
 
 from spechatch.incubator.crypto import new_id
@@ -988,6 +989,68 @@ def delete_webhook(
     hook = _get_webhook_or_404(session, project.id, slug, webhook_id)
     session.delete(hook)
     session.commit()
+
+
+class RoadmapSummaryNotifyRequest(BaseModel):
+    audience: str = "stakeholders"
+    mode: str = "chronological"
+    date_from: str | None = None
+    date_to: str | None = None
+    epic_filter: str | None = None
+    status_filter: list[str] = Field(default_factory=list)
+    metrics: dict[str, Any] = Field(default_factory=dict)
+    highlights: list[dict[str, Any]] = Field(default_factory=list)
+    overflow_count: int = 0
+    versions: list[str] = Field(default_factory=list)
+    webhook_id: str | None = None
+
+
+class RoadmapSummaryNotifyResponse(BaseModel):
+    event: str
+    delivered: int
+    targeted_webhook_id: str | None = None
+
+
+@router.post("/roadmap/summarize/notify", response_model=RoadmapSummaryNotifyResponse)
+def notify_roadmap_summary(
+    slug: str,
+    payload: RoadmapSummaryNotifyRequest,
+    session: SessionDep,
+    principal: PrincipalDep,
+) -> RoadmapSummaryNotifyResponse:
+    """Dispatch a `roadmap.summarized` webhook event (fan-out or targeted `webhook_id`)."""
+    from spechatch.incubator.notifier import dispatch_webhooks
+    from spechatch.roadmap_notify import ROADMAP_SUMMARIZED_EVENT
+
+    project = assert_project_access(session, principal, slug, min_role="developer")
+    event_data = payload.model_dump(mode="json", exclude={"webhook_id"})
+    ev = get_event_bus().publish(
+        event=ROADMAP_SUMMARIZED_EVENT,
+        project_slug=project.slug,
+        actor=principal.username,
+        data=event_data,
+    )
+
+    if payload.webhook_id:
+        hook = _get_webhook_or_404(session, project.id, slug, payload.webhook_id)
+        if not hook.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Webhook '{payload.webhook_id}' is inactive.",
+            )
+        delivery = deliver_single_webhook(session, hook, ev)
+        return RoadmapSummaryNotifyResponse(
+            event=ROADMAP_SUMMARIZED_EVENT,
+            delivered=1 if delivery.success else 0,
+            targeted_webhook_id=hook.id,
+        )
+
+    delivered = dispatch_webhooks(session, project.id, ev)
+    return RoadmapSummaryNotifyResponse(
+        event=ROADMAP_SUMMARIZED_EVENT,
+        delivered=delivered,
+        targeted_webhook_id=None,
+    )
 
 
 # ==============================================================================

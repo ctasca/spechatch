@@ -19,6 +19,11 @@ from sqlmodel import Session, col, select
 from spechatch.incubator.crypto import new_id
 from spechatch.incubator.database import get_db_engine
 from spechatch.incubator.models import IncubatorEvent, ProjectWebhook, WebhookDelivery
+from spechatch.roadmap_notify import (
+    ROADMAP_SUMMARIZED_EVENT,
+    build_roadmap_summary_teams_blocks,
+    format_roadmap_summary_text,
+)
 
 
 def _parse_events(raw: str | None) -> list[str]:
@@ -241,6 +246,8 @@ def _substitute_tokens(template: str, ctx: dict[str, str], *, json_escape: bool)
 
 def _format_human_summary(event: IncubatorEvent) -> str:
     data = event.data or {}
+    if event.event == ROADMAP_SUMMARIZED_EVENT:
+        return format_roadmap_summary_text(event.project_slug, data)
     if data.get("batched") and isinstance(data.get("spec_ids"), list):
         spec_ids = [str(s) for s in data["spec_ids"]]
         count = int(data.get("count") or len(spec_ids))
@@ -314,7 +321,9 @@ def _build_teams_adaptive_card(
         ]
     else:
         data = event.data or {}
-        if data.get("batched") and isinstance(data.get("spec_ids"), list):
+        if event.event == ROADMAP_SUMMARIZED_EVENT:
+            body_blocks = build_roadmap_summary_teams_blocks(event.project_slug, data)
+        elif data.get("batched") and isinstance(data.get("spec_ids"), list):
             spec_ids = [str(s) for s in data["spec_ids"]]
             count = int(data.get("count") or len(spec_ids))
             heading = f"[{event.project_slug}] {event.event} — {count} specs"
@@ -542,30 +551,31 @@ def dispatch_webhooks(
     project_id: str,
     event: IncubatorEvent,
     *,
+    webhook_id: str | None = None,
     timeout: float = 3.0,
     max_retries: int = 2,
     backoff_seconds: float = 0.05,
 ) -> int:
-    """Deliver `event` to all matching active project webhooks. Returns succeeded count."""
-    webhooks = list(
-        session.exec(
-            select(ProjectWebhook).where(
-                ProjectWebhook.project_id == project_id,
-                ProjectWebhook.is_active == True,  # noqa: E712
-            )
-        ).all()
+    """Deliver `event` to matching active project webhooks (or a single `webhook_id`)."""
+    stmt = select(ProjectWebhook).where(
+        ProjectWebhook.project_id == project_id,
+        ProjectWebhook.is_active == True,  # noqa: E712
     )
+    if webhook_id is not None:
+        stmt = stmt.where(ProjectWebhook.id == webhook_id)
+    webhooks = list(session.exec(stmt).all())
     if not webhooks:
         return 0
 
     delivered = 0
     for hook in webhooks:
-        allowed_events = _parse_events(hook.events_json)
-        if allowed_events and not any(
-            pat == "*" or pat == event.event or fnmatch.fnmatch(event.event, pat)
-            for pat in allowed_events
-        ):
-            continue
+        if webhook_id is None:
+            allowed_events = _parse_events(hook.events_json)
+            if allowed_events and not any(
+                pat == "*" or pat == event.event or fnmatch.fnmatch(event.event, pat)
+                for pat in allowed_events
+            ):
+                continue
         rec = deliver_single_webhook(
             session,
             hook,

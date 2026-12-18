@@ -121,6 +121,7 @@
 | `000101` | [Optional Methodology Skill for Brownfield Onboarding (spechatch-hatch)](000101-optional-methodology-skill-for-brownfield-onboarding-spechat/specification.md) | `done` | - | - | 3/3 | 2026-12-17 10:39 |
 | `000102` | [Deterministic Docs Q&A CLI (spechatch ask) and Core Guide Skill (spechatch-ask)](000102-deterministic-docs-q-a-cli-spechatch-ask-and-optional-guide/specification.md) | `done` | - | - | 4/4 | 2026-12-17 11:29 |
 | `000103` | [Sync Makefile and Justfile Shortcuts and Add Setup Wizard Append Support](000103-sync-makefile-and-justfile-shortcuts-and-add-setup-wizard-ap/specification.md) | `done` | - | `0.95.0` | 4/4 | 2026-12-18 08:33 |
+| `000104` | [Roadmap Summary Webhook Delivery, Targeted Webhooks, and Relative --since Windows](000104-roadmap-summary-webhook-delivery-targeted-webhooks-and-relat/specification.md) | `done` | - | `0.96.0` | 4/4 | 2026-12-18 09:23 |
 
 ## Bugfixes
 

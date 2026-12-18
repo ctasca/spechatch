@@ -7,7 +7,7 @@ import html
 import io
 import json
 import re
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Literal
 
@@ -19,11 +19,13 @@ from spechatch.specs import SpecRecord, discover_specs
 
 SummaryAudience = Literal["engineering", "stakeholders"]
 SummaryFormat = Literal["markdown", "html", "json", "text", "csv"]
+SummarySortOrder = Literal["newest", "oldest"]
 
 SUPPORTED_AUDIENCES: tuple[SummaryAudience, ...] = ("engineering", "stakeholders")
 SUPPORTED_FORMATS: tuple[SummaryFormat, ...] = ("markdown", "html", "json", "text", "csv")
 
 _ISO_DATE_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})")
+_SINCE_WINDOW_RE = re.compile(r"^(\d+)([dwm])$", re.IGNORECASE)
 _PREFERRED_SUMMARY_HEADINGS = (
     "problem statement",
     "summary",
@@ -117,6 +119,25 @@ def parse_iso_date(value: str, flag_name: str) -> date:
         return date.fromisoformat(cleaned)
     except ValueError as exc:
         raise RoadmapSummaryError(f"Invalid {flag_name} date '{value}': {exc}") from exc
+
+
+def parse_since_window(value: str, *, today: date | None = None) -> date:
+    """Parse a relative `--since` duration (`7d`, `2w`, `1m`) into an ISO start date."""
+    cleaned = value.strip()
+    match = _SINCE_WINDOW_RE.match(cleaned)
+    if not match:
+        raise RoadmapSummaryError(
+            f"Invalid --since duration '{value}'. Expected <N>d, <N>w, or <N>m (e.g. 7d, 2w, 1m)."
+        )
+    amount = int(match.group(1))
+    unit = match.group(2).lower()
+    if amount <= 0:
+        raise RoadmapSummaryError(
+            f"Invalid --since duration '{value}'. Duration must be a positive integer."
+        )
+    days = amount if unit == "d" else (amount * 7 if unit == "w" else amount * 30)
+    ref_day = today if today is not None else date.today()
+    return ref_day - timedelta(days=days)
 
 
 def _extract_effective_date(spec: SpecRecord) -> date | None:
@@ -251,6 +272,7 @@ def build_roadmap_summary(
     date_to: str | None = None,
     statuses: list[str] | None = None,
     epic_id: str | None = None,
+    sort_order: SummarySortOrder | None = None,
 ) -> RoadmapSummaryReport:
     """Discover specs, apply filters, and build a structured RoadmapSummaryReport."""
     parsed_from = parse_iso_date(date_from, "--from") if date_from else None
@@ -334,6 +356,16 @@ def build_roadmap_summary(
             other.append(item)
 
     metrics.versions = sorted(versions_seen, key=_version_sort_key)
+
+    if sort_order in ("newest", "oldest"):
+        reverse = sort_order == "newest"
+
+        def _item_sort_key(item: SummaryItem) -> tuple[str, str]:
+            return (item.updated or item.created or item.effective_date or "", item.id)
+
+        shipped.sort(key=_item_sort_key, reverse=reverse)
+        active.sort(key=_item_sort_key, reverse=reverse)
+        other.sort(key=_item_sort_key, reverse=reverse)
 
     epic_spec_ids: set[str] | None = None
     if epic_id:

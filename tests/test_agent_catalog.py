@@ -335,17 +335,20 @@ def test_core_roadmap_summarize_and_decisions_skills_all_locales_and_sync(
             assert "demoapp" in rendered
             assert expected_cmd in rendered
             if skill_name == "spechatch-roadmap-summarize":
-                # BUG-0016: Exact real CLI flags only (no --since/--version/--include-decisions)
+                # BUG-0016 & 000104: Exact real CLI flags only (no --version/--include-decisions)
                 for valid_flag in (
                     "--from YYYY-MM-DD",
+                    "--since",
                     "--to YYYY-MM-DD",
                     "--status",
                     "--epic",
                     "--audience engineering|stakeholders",
+                    "--notify",
+                    "--webhook",
+                    "--webhook-url",
                 ):
                     assert valid_flag in rendered, f"Missing '{valid_flag}' in {loc}"
                 for invalid_flag in (
-                    "--since",
                     "--version",
                     "--include-decisions",
                     "--audience executive",

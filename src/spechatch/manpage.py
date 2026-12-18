@@ -946,6 +946,14 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
                 "spechatch roadmap summarize --audience engineering --format markdown --from 2026-12-01 --to 2026-12-31",
                 "Generate an engineering Markdown report with IDs, versions, tasks, and file/test counts.",
             ),
+            (
+                "spechatch roadmap summarize --since 7d --audience stakeholders --notify",
+                "Dispatch a roadmap.summarized event to matching Incubator webhooks (or pass --webhook ID to target one).",
+            ),
+            (
+                "spechatch roadmap summarize --since 7d --audience stakeholders --webhook-url https://hooks.example.com --webhook-format teams",
+                "Standalone Git-only delivery: POST a Teams Adaptive Card summary directly without an Incubator server.",
+            ),
         ),
         exit_codes=(
             ("0", "Roadmap synced or already up to date."),
