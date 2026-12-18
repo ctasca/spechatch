@@ -65,3 +65,35 @@ def test_cli_create_justfile_dry_run_and_write(
     assert (tmp_path / "justfile").is_file()
     out = capsys.readouterr().out
     assert "just sh-help" in out
+
+
+def test_create_justfile_includes_synced_v095_recipes_and_local_only(tmp_path: Path) -> None:
+    """000103 (AC-2): Generated justfile includes all synced Local SDD recipes."""
+    _, action, content = create_justfile(tmp_path, include_incubator=False)
+    assert action == "created"
+
+    expected_recipes = [
+        "sh-setup-summarize *args:",
+        "sh-hatch *args:",
+        "sh-clarify id *args:",
+        "sh-inspect *args:",
+        "sh-promote id *args:",
+        "sh-status *args:",
+        "sh-understand id *args:",
+        "sh-ask question *args:",
+        "sh-decisions *args:",
+        "sh-security *args:",
+        "sh-security-scan *args:",
+        "sh-sandbox *args:",
+        "sh-roadmap-summarize *args:",
+        "sh-changelog *args:",
+        "sh-version *args:",
+        "sh-version-bump part='patch' *args:",
+        "sh-ci-summary *args:",
+        "sh-resolve *args:",
+        "sh-config *args:",
+    ]
+    for recipe in expected_recipes:
+        assert recipe in content
+    assert "sh-serve" not in content
+    assert "sh-epic" not in content

@@ -114,3 +114,42 @@ def test_create_makefile_append_idempotent_and_malformed_markers(tmp_path: Path)
     mk.write_text(f"custom:\n\t@true\n{MANAGED_BEGIN}\n# missing end\n", encoding="utf-8")
     with pytest.raises(MakefileGenError, match="Malformed spechatch managed markers"):
         create_makefile(tmp_path, append=True)
+
+
+def test_create_makefile_includes_synced_v095_shortcuts_and_flags(tmp_path: Path) -> None:
+    """000103 (AC-1): Generated Makefile includes all synced Local SDD targets and flags."""
+    out_path, action = create_makefile(tmp_path, runner="uv run spechatch")
+    assert action == "created"
+    text = out_path.read_text(encoding="utf-8")
+
+    expected_targets = [
+        "sh-setup-summarize",
+        "sh-hatch",
+        "sh-clarify",
+        "sh-inspect",
+        "sh-promote",
+        "sh-status",
+        "sh-understand",
+        "sh-ask",
+        "sh-decisions",
+        "sh-security",
+        "sh-security-scan",
+        "sh-sandbox",
+        "sh-roadmap-summarize",
+        "sh-changelog",
+        "sh-version",
+        "sh-version-bump",
+        "sh-ci-summary",
+        "sh-resolve",
+        "sh-config",
+    ]
+    for target in expected_targets:
+        assert f"{target}:" in text
+        assert f"make {target}" in text
+        assert f" {target}" in text.splitlines()[4]  # .PHONY line
+
+    assert "$(if $(TOKENS),--tokens,)" in text
+    assert "$(if $(LOCAL),--local,)" in text
+    assert "$(if $(AUTH),--auth,)" in text
+    assert "\t$(SPECHATCH) sandbox compile" in text
+    assert '\t$(SPECHATCH) ask "$(Q)"' in text
