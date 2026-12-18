@@ -36,6 +36,8 @@ from spechatch.constitution import render_constitution_markdown
 from spechatch.doctor import run_doctor
 from spechatch.hooks import install_git_hooks
 from spechatch.i18n import SUPPORTED_LOCALES, normalize_locale
+from spechatch.justfile_gen import JustfileGenError, create_justfile
+from spechatch.makefile_gen import MakefileGenError, create_makefile
 from spechatch.roadmap import sync_roadmap
 from spechatch.sandbox import SANDBOX_ADAPTERS, compile_sandbox_policies
 from spechatch.scanner import build_config_from_scan, scan_repository
@@ -58,6 +60,18 @@ _SANDBOX_TARGET_OPTIONS: tuple[tuple[str, str], ...] = tuple(
 _MCP_PROFILE_OPTIONS: tuple[tuple[str, str], ...] = (
     ("full", "full (all 11 MCP tools — recommended for local IDE workflows)"),
     ("core", "core (5 essential read/clarify/verify tools — least-privilege)"),
+)
+
+_SHORTCUT_FORMAT_OPTIONS: tuple[tuple[str, str], ...] = (
+    ("makefile", "Makefile (managed sh-* GNU Make shortcuts)"),
+    ("justfile", "justfile (cross-platform sh-* Just recipes)"),
+    ("both", "Both Makefile and justfile"),
+)
+
+_EXISTING_SHORTCUT_ACTION_OPTIONS: tuple[tuple[str, str], ...] = (
+    ("append", "append (add/update managed sh-* block — preserves existing targets)"),
+    ("overwrite", "overwrite (replace entire file)"),
+    ("skip", "skip (leave existing file untouched)"),
 )
 
 _OPTIONAL_PACK_OPTIONS: tuple[tuple[str, str], ...] = tuple(
@@ -969,6 +983,89 @@ def run_setup_wizard(
                             f"for {', '.join(sb_report.targets)}"
                         ),
                         applied=not dry_run,
+                    )
+                )
+
+    scaffold_shortcuts = prompter.confirm(
+        "Generate or append managed sh-* Makefile / justfile shortcuts?",
+        default=False,
+    )
+    if scaffold_shortcuts:
+        shortcut_fmt = prompter.select(
+            "Shortcut file format:",
+            _SHORTCUT_FORMAT_OPTIONS,
+            default="makefile",
+        )
+        shortcut_kinds = ["makefile", "justfile"] if shortcut_fmt == "both" else [shortcut_fmt]
+        for shortcut_kind in shortcut_kinds:
+            filename = "Makefile" if shortcut_kind == "makefile" else "justfile"
+            target_path = resolved_cwd / filename
+            mode = "create"
+            if target_path.exists():
+                _emit(f"  Found existing {filename}.")
+                mode = prompter.select(
+                    f"How would you like to handle existing {filename}?",
+                    _EXISTING_SHORTCUT_ACTION_OPTIONS,
+                    default="append",
+                )
+            if mode == "skip":
+                actions.append(
+                    WizardAction(
+                        step=6,
+                        action=f"skip_{shortcut_kind}",
+                        detail=f"{filename} (skipped)",
+                        applied=False,
+                    )
+                )
+                continue
+
+            if dry_run:
+                verb = (
+                    "Would append/update managed sh-* block in"
+                    if mode == "append"
+                    else ("Would overwrite" if mode == "overwrite" else "Would create")
+                )
+                actions.append(
+                    WizardAction(
+                        step=6,
+                        action=f"create_{shortcut_kind}",
+                        detail=f"{verb} {filename}",
+                        applied=False,
+                    )
+                )
+                continue
+
+            try:
+                if shortcut_kind == "makefile":
+                    _, mk_action = create_makefile(
+                        resolved_cwd,
+                        append=(mode == "append"),
+                        force=(mode == "overwrite"),
+                    )
+                    detail = f"{filename} ({mk_action})"
+                else:
+                    _, jf_action, _ = create_justfile(
+                        resolved_cwd,
+                        append=(mode == "append"),
+                        force=(mode == "overwrite"),
+                    )
+                    detail = f"{filename} ({jf_action})"
+                actions.append(
+                    WizardAction(
+                        step=6,
+                        action=f"create_{shortcut_kind}",
+                        detail=detail,
+                        applied=True,
+                    )
+                )
+            except (MakefileGenError, JustfileGenError) as exc:
+                _emit(f"  Warning: could not update {filename}: {exc}")
+                actions.append(
+                    WizardAction(
+                        step=6,
+                        action=f"create_{shortcut_kind}_warning",
+                        detail=str(exc),
+                        applied=False,
                     )
                 )
 

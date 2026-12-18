@@ -566,3 +566,148 @@ def test_setup_wizard_optional_sandbox_policy_compile_and_dry_run(tmp_path: Path
     cfg = load_project_config(repo / "spechatch.project.yml")
     assert cfg.sandbox.enabled is True
     assert cfg.sandbox.targets == ["claude-code", "jetbrains"]
+
+
+def test_setup_wizard_makefile_append_overwrite_skip_and_dry_run(tmp_path: Path) -> None:
+    """000103 (AC-3, AC-4, AC-5): Setup wizard supports creating and appending Makefile/justfile."""
+    from spechatch.makefile_gen import MANAGED_BEGIN, MANAGED_END
+
+    # 1. Existing Makefile + dry-run + append leaves file untouched
+    dry_repo = tmp_path / "mkdry"
+    dry_repo.mkdir()
+    orig_mk = ".PHONY: custom\ncustom:\n\t@echo custom\n"
+    (dry_repo / "Makefile").write_text(orig_mk, encoding="utf-8")
+
+    dry_prompter = _ScriptedPrompter(
+        texts=["mkdry"],
+        confirms=[
+            True,  # generate constitution
+            False,  # scaffold blueprint
+            False,  # enable compiler
+            False,  # configure incubator
+            False,  # configure sandbox
+            True,  # generate/append shortcuts
+        ],
+        selects=["en-US", "strict", "full", "makefile", "append"],
+        multi_selects=[["antigravity"], []],
+    )
+    dry_res = run_setup_wizard(
+        dry_repo,
+        prompter=dry_prompter,
+        dry_run=True,
+        yes=False,
+        global_env=tmp_path / "empty.env",
+        output=io.StringIO(),
+    )
+    mk_dry_actions = [a for a in dry_res.actions if a.action == "create_makefile"]
+    assert len(mk_dry_actions) == 1
+    assert mk_dry_actions[0].applied is False
+    assert "append" in mk_dry_actions[0].detail.lower()
+    assert (dry_repo / "Makefile").read_text(encoding="utf-8") == orig_mk
+
+    # 2. Existing Makefile + real append preserves custom targets and adds managed block
+    repo = tmp_path / "mkappend"
+    repo.mkdir()
+    (repo / "Makefile").write_text(orig_mk, encoding="utf-8")
+    prompter_append = _ScriptedPrompter(
+        texts=["mkappend"],
+        confirms=[True, False, False, False, False, True],
+        selects=["en-US", "strict", "full", "both", "append"],
+        multi_selects=[["antigravity"], []],
+    )
+    res_append = run_setup_wizard(
+        repo,
+        prompter=prompter_append,
+        dry_run=False,
+        yes=False,
+        global_env=tmp_path / "empty.env",
+        output=io.StringIO(),
+    )
+    mk_actions = [a for a in res_append.actions if a.action == "create_makefile"]
+    jf_actions = [a for a in res_append.actions if a.action == "create_justfile"]
+    assert len(mk_actions) == 1 and mk_actions[0].applied is True
+    assert "appended" in mk_actions[0].detail
+    assert len(jf_actions) == 1 and jf_actions[0].applied is True
+    assert "created" in jf_actions[0].detail
+
+    mk_text = (repo / "Makefile").read_text(encoding="utf-8")
+    assert "custom:\n\t@echo custom" in mk_text
+    assert MANAGED_BEGIN in mk_text and MANAGED_END in mk_text
+    assert "sh-sandbox:" in mk_text
+    assert (repo / "justfile").is_file()
+
+    # 3. Existing Makefile + skip leaves file untouched
+    skip_repo = tmp_path / "mkskip"
+    skip_repo.mkdir()
+    (skip_repo / "Makefile").write_text(orig_mk, encoding="utf-8")
+    prompter_skip = _ScriptedPrompter(
+        texts=["mkskip"],
+        confirms=[True, False, False, False, False, True],
+        selects=["en-US", "strict", "full", "makefile", "skip"],
+        multi_selects=[["antigravity"], []],
+    )
+    res_skip = run_setup_wizard(
+        skip_repo,
+        prompter=prompter_skip,
+        dry_run=False,
+        yes=False,
+        global_env=tmp_path / "empty.env",
+        output=io.StringIO(),
+    )
+    assert any(a.action == "skip_makefile" for a in res_skip.actions)
+    assert (skip_repo / "Makefile").read_text(encoding="utf-8") == orig_mk
+
+    # 4. Existing Makefile + overwrite replaces entire file
+    ov_repo = tmp_path / "mkoverwrite"
+    ov_repo.mkdir()
+    (ov_repo / "Makefile").write_text(orig_mk, encoding="utf-8")
+    prompter_ov = _ScriptedPrompter(
+        texts=["mkoverwrite"],
+        confirms=[True, False, False, False, False, True],
+        selects=["en-US", "strict", "full", "makefile", "overwrite"],
+        multi_selects=[["antigravity"], []],
+    )
+    res_ov = run_setup_wizard(
+        ov_repo,
+        prompter=prompter_ov,
+        dry_run=False,
+        yes=False,
+        global_env=tmp_path / "empty.env",
+        output=io.StringIO(),
+    )
+    ov_actions = [a for a in res_ov.actions if a.action == "create_makefile"]
+    assert len(ov_actions) == 1 and "overwritten" in ov_actions[0].detail
+    ov_text = (ov_repo / "Makefile").read_text(encoding="utf-8")
+    assert "custom:" not in ov_text
+    assert MANAGED_BEGIN in ov_text
+
+
+def test_setup_wizard_makefile_malformed_markers_warns_without_crashing(tmp_path: Path) -> None:
+    """000103 (AC-6): Malformed markers during wizard append emit a non-fatal warning."""
+    from spechatch.makefile_gen import MANAGED_BEGIN
+
+    repo = tmp_path / "mkbad"
+    repo.mkdir()
+    bad_mk = f"custom:\n\t@true\n{MANAGED_BEGIN}\n# missing end marker\n"
+    (repo / "Makefile").write_text(bad_mk, encoding="utf-8")
+
+    prompter = _ScriptedPrompter(
+        texts=["mkbad"],
+        confirms=[True, False, False, False, False, True],
+        selects=["en-US", "strict", "full", "makefile", "append"],
+        multi_selects=[["antigravity"], []],
+    )
+    out = io.StringIO()
+    res = run_setup_wizard(
+        repo,
+        prompter=prompter,
+        dry_run=False,
+        yes=False,
+        global_env=tmp_path / "empty.env",
+        output=out,
+    )
+    warnings = [a for a in res.actions if a.action == "create_makefile_warning"]
+    assert len(warnings) == 1
+    assert warnings[0].applied is False
+    assert "Malformed spechatch managed markers" in warnings[0].detail
+    assert (repo / "Makefile").read_text(encoding="utf-8") == bad_mk
