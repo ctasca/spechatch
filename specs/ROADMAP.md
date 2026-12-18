@@ -164,6 +164,7 @@
 | `HF-0013` | [Support --global flag on secret put, edit, and delete](hotfixes/HF-0013-support-global-flag-on-secret-put-update-and-delete.md) | `done` | `0.86.2` | 2026-12-16 09:58 |
 | `HF-0014` | [Quote YAML frontmatter descriptions in rendered agent skills and rules](hotfixes/HF-0014-quote-yaml-frontmatter-descriptions-in-rendered-agent-skills.md) | `done` | - | 2026-12-17 13:00 |
 | `HF-0015` | [Exclude committable .spechatch packs and templates from sensitive_file_tracked](hotfixes/HF-0015-exclude-committable-spechatch-packs-and-templates-from-sensi.md) | `done` | - | 2026-12-17 17:00 |
+| `HF-0016` | [Improve spechatch_clarify MCP tool description for Glama TDQS](hotfixes/HF-0016-improve-spechatch-clarify-mcp-tool-description-for-glama-tdq.md) | `done` | `0.96.2` | 2026-12-18 11:46 |
 
 ## Brainstorms
 
