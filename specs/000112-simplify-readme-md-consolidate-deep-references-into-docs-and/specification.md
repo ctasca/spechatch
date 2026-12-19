@@ -5,7 +5,7 @@ title: Simplify README.md, Consolidate Deep References into docs/, and Improve P
 status: done
 version: 0.101.1
 created: 2026-12-19 12:47
-updated: '2026-12-19 13:06'
+updated: '2026-12-19 13:18'
 tests:
   required: true
   paths:
@@ -66,3 +66,4 @@ Streamlining `README.md` into a welcoming, scannable ~200–250 line landing pag
 
 - None. Option B (streamlined README + consolidated `docs/` single source of truth + expanded `pyproject.toml` keywords) is confirmed.
 - **v0.101.2 follow-up revision:** Added a **Built with SpecHatch (Live Example)** dogfooding callout under `What Gets Created in Git` pointing directly to this repo's `specs/`, `ROADMAP.md`, `constitution.md`, `DEC-*` decisions, `spechatch.project.yml`, and spec `000112`, linked `CHANGELOG.md` in the footer, and restored the custom SpecHatch Specs badge (`162 verified`).
+- **v0.101.3 fix:** Replaced bare `https://spechatch.dev/guides/` link (404 on Starlight) in `README.md` with `https://spechatch.dev`, added a regression guard in `tests/test_readme_docs.py`, removed the looping demo GIF, upgraded `your-repo/` tree visuals with folder/file icons, and promoted **Built with SpecHatch (Live Example)** into a dedicated standout section.
