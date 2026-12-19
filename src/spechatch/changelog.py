@@ -37,6 +37,8 @@ class ChangelogEntry:
     section: str
     link: str
     date: str | None = None
+    epic_id: str | None = None
+    epic_link: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -47,6 +49,8 @@ class ChangelogEntry:
             "section": self.section,
             "link": self.link,
             "date": self.date,
+            "epic_id": self.epic_id,
+            "epic_link": self.epic_link,
         }
 
 
@@ -145,6 +149,11 @@ def build_changelog(
     """Build a deterministic `ChangelogReport` from specs discovered on disk."""
     specs, _ = discover_specs(config, cwd)
     link_base = (base_dir or cwd).resolve()
+    epic_links: dict[str, str] = {
+        spec.id: _relative_link(link_base, spec.primary_file)
+        for spec in specs
+        if spec.kind == "epic"
+    }
 
     by_version: dict[str, list[ChangelogEntry]] = {}
     unreleased_entries: list[ChangelogEntry] = []
@@ -154,6 +163,7 @@ def build_changelog(
         if category == "closed":
             continue
 
+        parent_epic_id = spec.epic_id if spec.epic_id and spec.epic_id != spec.id else None
         entry = ChangelogEntry(
             spec_id=spec.id,
             kind=spec.kind,
@@ -162,6 +172,8 @@ def build_changelog(
             section=_section_for_kind(spec.kind),
             link=_relative_link(link_base, spec.primary_file),
             date=_extract_date(spec),
+            epic_id=parent_epic_id,
+            epic_link=epic_links.get(parent_epic_id) if parent_epic_id else None,
         )
 
         if category == "complete" and spec.version and spec.version.strip():
@@ -219,7 +231,15 @@ def _render_entries(entries: tuple[ChangelogEntry, ...]) -> list[str]:
         lines.append(f"### {section}")
         lines.append("")
         for entry in group:
-            lines.append(f"- **{entry.spec_id}**: {entry.title} ([{entry.spec_id}]({entry.link}))")
+            if entry.epic_id and entry.epic_link:
+                epic_badge = f" ([{entry.epic_id}]({entry.epic_link}))"
+            elif entry.epic_id:
+                epic_badge = f" ({entry.epic_id})"
+            else:
+                epic_badge = ""
+            lines.append(
+                f"- **{entry.spec_id}**{epic_badge}: {entry.title} ([{entry.spec_id}]({entry.link}))"
+            )
         lines.append("")
     return lines
 
