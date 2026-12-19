@@ -1041,19 +1041,24 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
         description=(
             "Start the stateless FastAPI + SQLModel Incubator server (requires the optional "
             "[incubator] extra). Runs Alembic migrations automatically on startup against "
-            "PostgreSQL/Neon, MySQL/MariaDB, or local SQLite. Pass --auth to enforce Bearer "
-            "API-key authentication and RBAC (equivalent to SPECHATCH_AUTH_ENABLED=true). "
-            "Refuses non-loopback binding in open mode (SPECHATCH_AUTH_ENABLED=false) unless "
-            "--allow-insecure-open-mode is set."
+            "PostgreSQL/Neon, MySQL/MariaDB, or local SQLite. Bearer API-key authentication "
+            "and RBAC are enabled by default (SPECHATCH_AUTH_ENABLED=true); pass --auth to "
+            "explicitly override SPECHATCH_AUTH_ENABLED=false, or pass "
+            "--allow-insecure-open-mode for solo local development without auth. Refuses "
+            "non-loopback binding in open mode unless --allow-insecure-open-mode is set."
         ),
         examples=(
             (
-                "spechatch serve --auth",
-                "Start the authenticated Incubator server on 127.0.0.1:8787.",
+                "spechatch serve",
+                "Start the authenticated Incubator server on 127.0.0.1:8787 (auth enabled by default).",
             ),
             (
-                "spechatch serve --auth --host 0.0.0.0 --port 8787",
+                "spechatch serve --host 0.0.0.0 --port 8787",
                 "Bind on all interfaces for Docker or shared network access with auth enforced.",
+            ),
+            (
+                "spechatch serve --allow-insecure-open-mode",
+                "Start in unauthenticated local open mode (prints a warning; local dev only).",
             ),
         ),
         exit_codes=(
@@ -1542,7 +1547,7 @@ _ENV_DESCRIPTIONS: dict[str, str] = {
     "api_token": "Legacy alias for SPECHATCH_API_KEY.",
     "database_url": "SQLAlchemy connection URL for PostgreSQL/Neon, MySQL/MariaDB, or SQLite (server/operator only).",
     "table_prefix": "Table prefix applied to Incubator SQLModel and Alembic tables (server/operator only).",
-    "auth_enabled": "Set true to enforce Bearer API keys, RBAC, and human-only approvals (server/operator only).",
+    "auth_enabled": "Enforce Bearer API keys, RBAC, and human-only approvals (default: true; server/operator only).",
     "admin_username": "Headless bootstrap superuser username (server/operator only).",
     "admin_password": "Headless bootstrap superuser password (server/operator only).",
     "bootstrap_api_key": "Optional deterministic initial shk_... API key for headless bootstrap.",

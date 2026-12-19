@@ -16,7 +16,7 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-0.97.1-6366f1)
+![Version](https://img.shields.io/badge/version-0.98.0-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
@@ -305,8 +305,8 @@ spechatch serve
 # Verify server health & live DB latency
 spechatch healthcheck
 
-# Create the project row (SPECHATCH_AUTH_ENABLED defaults to false for local dev;
-# for authenticated deployments, first run `spechatch admin init` to mint a superuser key)
+# Create the project row (auth is enabled by default — run `spechatch admin init` first
+# to mint a superuser key, or pass `--allow-insecure-open-mode` to `spechatch serve` for solo local dev)
 spechatch incubator project create my-project --name "My Project"
 
 # Seed monotonic counters (highest + 1) and import existing local specs into the ledger
@@ -853,10 +853,11 @@ Start the FastAPI incubator server (requires `[incubator]` extra). Automatically
 
 | Option | Description |
 | :--- | :--- |
-| `--host HOST` | Bind host (default `127.0.0.1`). Non-loopback binds require `SPECHATCH_AUTH_ENABLED=true` unless `--allow-insecure-open-mode` is passed. |
+| `--host HOST` | Bind host (default `127.0.0.1`). Authentication is enabled by default (`SPECHATCH_AUTH_ENABLED=true`). |
 | `--port PORT` | Bind port (default `8787`). |
 | `--reload` | Enable uvicorn auto-reload for local development. |
-| `--allow-insecure-open-mode` | Explicitly allow non-loopback binding with `SPECHATCH_AUTH_ENABLED=false`. |
+| `--auth` | Enforce Bearer API-key authentication and RBAC (default; overrides `SPECHATCH_AUTH_ENABLED=false`). |
+| `--allow-insecure-open-mode` | Start in unauthenticated superuser open mode (`SPECHATCH_AUTH_ENABLED=false`; local dev only). |
 
 #### `spechatch admin <init|reset-password|transfer-superuser>`
 DB-direct operator bootstrap and break-glass recovery commands against `SPECHATCH_DATABASE_URL` (requires `[incubator]` extra; all actions are logged to `auth_audit_events`):
@@ -1051,7 +1052,7 @@ See [.env.example](https://github.com/ctasca/spechatch/blob/main/.env.example) f
 | `SPECHATCH_API_TOKEN` | *(unset)* | Legacy alias for `SPECHATCH_API_KEY`. |
 | `SPECHATCH_DATABASE_URL` | `sqlite:///spechatch.db` | PostgreSQL/Neon (`postgres://`/`postgresql://` → `postgresql+psycopg://`), MySQL/MariaDB (`mysql://`/`mariadb://` → `mysql+pymysql://`, requires `[mysql]` extra), or local SQLite fallback. |
 | `SPECHATCH_TABLE_PREFIX` | `spechatch_` | Table name prefix applied to all SQLModel tables and Alembic's `alembic_version` table for safe shared-database isolation. |
-| `SPECHATCH_AUTH_ENABLED` | `false` | Set `true` to enforce Bearer API keys, project RBAC, and `human`-only checkpoint approvals; `false` runs in solo local open mode. |
+| `SPECHATCH_AUTH_ENABLED` | `true` | Enforce Bearer API keys, project RBAC, and `human`-only checkpoint approvals (default `true`); set `false` or pass `--allow-insecure-open-mode` for solo local open mode. |
 | `SPECHATCH_ADMIN_USERNAME` | *(unset)* | Initial superuser username bootstrapped on server startup. |
 | `SPECHATCH_ADMIN_PASSWORD` | *(unset)* | Initial superuser password (hashed with Argon2id on startup). |
 | `SPECHATCH_BOOTSTRAP_API_KEY` | *(unset)* | Optional deterministic initial `shk_...` API key for the bootstrapped superuser. |
@@ -1068,7 +1069,7 @@ All endpoints live under `/api/spechatch/v1`.
 - **Global Roles:** `superuser` (creates projects, users, and memberships), `member`.
 - **Project Roles:** `owner` > `maintainer` > `developer` > `viewer`.
 - **API Keys (`Authorization: Bearer shk_...`):** Stored only as SHA-256 hash + prefix; carry `actor_type` (`human` | `agent` | `ci`). When `SPECHATCH_AUTH_ENABLED=true`, `POST /specs/{id}/approvals` requires `maintainer+` AND `actor_type == "human"`.
-- **Solo Open Mode:** With `SPECHATCH_AUTH_ENABLED=false` (default), all endpoints execute as an anonymous principal with zero auth friction.
+- **Solo Open Mode:** Opt in explicitly via `spechatch serve --allow-insecure-open-mode` (or `SPECHATCH_AUTH_ENABLED=false` on loopback) to run endpoints as an anonymous principal for solo local development.
 
 ### Onboarding a New Developer (Users, Memberships & API Keys)
 

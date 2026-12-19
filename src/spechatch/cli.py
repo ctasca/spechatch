@@ -1501,6 +1501,9 @@ def _cmd_serve(args: argparse.Namespace) -> int:
     if auth_flag:
         os.environ["SPECHATCH_AUTH_ENABLED"] = "true"
         get_settings.cache_clear()
+    elif allow_insecure:
+        os.environ["SPECHATCH_AUTH_ENABLED"] = "false"
+        get_settings.cache_clear()
 
     settings = get_settings()
     if not settings.auth_enabled and args.host not in _LOOPBACK_HOSTS and not allow_insecure:
@@ -1511,6 +1514,13 @@ def _cmd_serve(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return 1
+
+    if not settings.auth_enabled:
+        print(
+            "Warning: Incubator is starting in unauthenticated open mode "
+            "(SPECHATCH_AUTH_ENABLED=false). Do not expose this port to untrusted networks.",
+            file=sys.stderr,
+        )
 
     try:
         import uvicorn
@@ -6524,12 +6534,12 @@ def build_parser() -> argparse.ArgumentParser:
     serve_parser.add_argument(
         "--auth",
         action="store_true",
-        help="Enable Bearer API-key authentication and RBAC (sets SPECHATCH_AUTH_ENABLED=true).",
+        help="Enforce Bearer API-key authentication and RBAC (default; overrides SPECHATCH_AUTH_ENABLED=false).",
     )
     serve_parser.add_argument(
         "--allow-insecure-open-mode",
         action="store_true",
-        help="Explicitly allow binding a non-loopback host with SPECHATCH_AUTH_ENABLED=false.",
+        help="Start in unauthenticated superuser open mode (sets SPECHATCH_AUTH_ENABLED=false; local dev only).",
     )
 
     admin_parser = subparsers.add_parser(

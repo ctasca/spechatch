@@ -2469,7 +2469,7 @@ spechatch security scan --scanner pip-audit --json
 
 ## `spechatch serve`
 
-Start the stateless FastAPI + SQLModel Incubator server (requires the optional [incubator] extra). Runs Alembic migrations automatically on startup against PostgreSQL/Neon, MySQL/MariaDB, or local SQLite. Pass --auth to enforce Bearer API-key authentication and RBAC (equivalent to SPECHATCH_AUTH_ENABLED=true). Refuses non-loopback binding in open mode (SPECHATCH_AUTH_ENABLED=false) unless --allow-insecure-open-mode is set.
+Start the stateless FastAPI + SQLModel Incubator server (requires the optional [incubator] extra). Runs Alembic migrations automatically on startup against PostgreSQL/Neon, MySQL/MariaDB, or local SQLite. Bearer API-key authentication and RBAC are enabled by default (SPECHATCH_AUTH_ENABLED=true); pass --auth to explicitly override SPECHATCH_AUTH_ENABLED=false, or pass --allow-insecure-open-mode for solo local development without auth. Refuses non-loopback binding in open mode unless --allow-insecure-open-mode is set.
 
 ```bash
 spechatch serve [--host HOST] [--port PORT] [--reload] [--auth] [--allow-insecure-open-mode]
@@ -2480,17 +2480,20 @@ spechatch serve [--host HOST] [--port PORT] [--reload] [--auth] [--allow-insecur
 | `--host` `HOST` | Bind host (default 127.0.0.1). |
 | `--port` `PORT` | Bind port (default 8787). |
 | `--reload` | Enable auto-reload for dev. |
-| `--auth` | Enable Bearer API-key authentication and RBAC (sets SPECHATCH_AUTH_ENABLED=true). |
-| `--allow-insecure-open-mode` | Explicitly allow binding a non-loopback host with SPECHATCH_AUTH_ENABLED=false. |
+| `--auth` | Enforce Bearer API-key authentication and RBAC (default; overrides SPECHATCH_AUTH_ENABLED=false). |
+| `--allow-insecure-open-mode` | Start in unauthenticated superuser open mode (sets SPECHATCH_AUTH_ENABLED=false; local dev only). |
 
 **Examples:**
 
 ```bash
-# Start the authenticated Incubator server on 127.0.0.1:8787.
-spechatch serve --auth
+# Start the authenticated Incubator server on 127.0.0.1:8787 (auth enabled by default).
+spechatch serve
 
 # Bind on all interfaces for Docker or shared network access with auth enforced.
-spechatch serve --auth --host 0.0.0.0 --port 8787
+spechatch serve --host 0.0.0.0 --port 8787
+
+# Start in unauthenticated local open mode (prints a warning; local dev only).
+spechatch serve --allow-insecure-open-mode
 ```
 
 **Exit Codes:** `0` Server shut down cleanly. · `1` Missing [incubator] extra, insecure non-loopback bind refused, or startup error.

@@ -33,7 +33,7 @@ def test_settings_defaults(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
     assert settings.effective_api_key is None
     assert settings.database_url is None
     assert settings.table_prefix == "spechatch_"
-    assert settings.auth_enabled is False
+    assert settings.auth_enabled is True
     assert settings.webhook_batch_threshold == 3
 
 
@@ -45,7 +45,7 @@ def test_settings_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SPECHATCH_API_KEY", "shk_env_key")
     monkeypatch.setenv("SPECHATCH_DATABASE_URL", "postgresql://localhost/spechatch")
     monkeypatch.setenv("SPECHATCH_TABLE_PREFIX", "custom_")
-    monkeypatch.setenv("SPECHATCH_AUTH_ENABLED", "true")
+    monkeypatch.setenv("SPECHATCH_AUTH_ENABLED", "false")
     monkeypatch.setenv("SPECHATCH_WEBHOOK_BATCH_THRESHOLD", "5")
     get_settings.cache_clear()
 
@@ -57,7 +57,7 @@ def test_settings_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.effective_api_key == "shk_env_key"
     assert settings.database_url == "postgresql://localhost/spechatch"
     assert settings.table_prefix == "custom_"
-    assert settings.auth_enabled is True
+    assert settings.auth_enabled is False
     assert settings.webhook_batch_threshold == 5
     get_settings.cache_clear()
 

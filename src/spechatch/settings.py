@@ -34,7 +34,7 @@ class SpechatchSettings(BaseSettings):
     api_token: str | None = None
     database_url: str | None = None
     table_prefix: str = "spechatch_"
-    auth_enabled: bool = False
+    auth_enabled: bool = True
     admin_username: str | None = None
     admin_password: str | None = None
     bootstrap_api_key: str | None = None
