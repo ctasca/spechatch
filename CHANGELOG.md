@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.101.1] - 2026-12-19
+
+### Features
+
+- **000112**: Simplify README.md, Consolidate Deep References into docs/, and Improve PyPI SEO Keywords ([000112](specs/000112-simplify-readme-md-consolidate-deep-references-into-docs-and/specification.md))
+
 ## [0.101.0] - 2026-12-19
 
 ### Features

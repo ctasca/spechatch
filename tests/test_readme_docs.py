@@ -20,29 +20,57 @@ def _extract_top_level_commands(parser: argparse.ArgumentParser) -> set[str]:
     return commands
 
 
-def test_readme_documents_all_cli_commands() -> None:
-    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+def test_cli_reference_documents_all_cli_commands() -> None:
+    cli_ref = (REPO_ROOT / "docs/cli-reference.md").read_text(encoding="utf-8")
     commands = _extract_top_level_commands(build_parser())
     assert commands, "Expected registered CLI subcommands"
 
     missing = [
         cmd
         for cmd in sorted(commands)
-        if f"`{cmd}`" not in readme and f"spechatch {cmd}" not in readme
+        if f"`{cmd}`" not in cli_ref and f"spechatch {cmd}" not in cli_ref
     ]
-    assert missing == [], f"CLI commands missing from README.md: {missing}"
+    assert missing == [], f"CLI commands missing from docs/cli-reference.md: {missing}"
 
 
-def test_readme_and_env_example_document_all_settings_vars() -> None:
-    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+def test_config_docs_and_env_example_document_all_settings_vars() -> None:
+    config_doc = (REPO_ROOT / "docs/project-config-reference.md").read_text(encoding="utf-8")
     env_example = (REPO_ROOT / ".env.example").read_text(encoding="utf-8")
 
     expected_vars = [f"SPECHATCH_{name.upper()}" for name in SpechatchSettings.model_fields]
-    missing_readme = [v for v in expected_vars if v not in readme]
+    missing_doc = [v for v in expected_vars if v not in config_doc]
     missing_env = [v for v in expected_vars if v not in env_example]
 
-    assert missing_readme == [], f"Settings env vars missing from README.md: {missing_readme}"
+    assert missing_doc == [], (
+        f"Settings env vars missing from docs/project-config-reference.md: {missing_doc}"
+    )
     assert missing_env == [], f"Settings env vars missing from .env.example: {missing_env}"
+
+
+def test_readme_stays_concise_and_has_seo_keywords() -> None:
+    """000112 (AC-1, AC-4): README.md stays concise (<=320 lines) and pyproject.toml has SEO keywords."""
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert len(readme.splitlines()) <= 320, (
+        f"README.md grew to {len(readme.splitlines())} lines (limit 320); keep deep references in docs/"
+    )
+    assert "https://spechatch.dev/guides/" in readme
+
+    pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    for kw in (
+        "cursor",
+        "claude-code",
+        "codex",
+        "windsurf",
+        "adr",
+        "sandbox",
+        "bdd",
+        "specifications",
+    ):
+        assert f'"{kw}"' in pyproject, f"Missing PyPI SEO keyword '{kw}' in pyproject.toml"
+
+    inc_doc = (REPO_ROOT / "docs/incubator-setup.md").read_text(encoding="utf-8")
+    assert "Incubator HTTP & SSE API Reference" in inc_doc
+    assert "POST /projects/{slug}/roadmap/bulk" in inc_doc
 
 
 def test_readme_version_badge_matches_pyproject() -> None:

@@ -588,3 +588,39 @@ security:
       severity: medium
       timeout_seconds: 120
 ```
+
+---
+
+## Environment Variables (`SPECHATCH_*`)
+
+All runtime configuration is loaded through `SpechatchSettings` (`pydantic-settings` in `src/spechatch/settings.py`) with strict layer precedence:
+
+1. **Process environment variables** (highest — CI/CD, Docker)
+2. **Repo-local `.spechatch/.env`** (`spechatch secret ... --local`, auto-gitignored)
+3. **Repo root `.env`**
+4. **User-global `~/.config/spechatch/.env`** (default `spechatch secret ...`)
+
+Within each layer, project-prefixed `SPECHATCH_<SECRET_PREFIX>_<KEY>` overrides shared `SPECHATCH_<KEY>`. When running inside a project directory, `load_settings()` automatically detects `secret_prefix` from `spechatch.project.yml`.
+
+See [.env.example](../.env.example) for a ready-to-copy template.
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `SPECHATCH_URL` | `http://127.0.0.1:8787` | Base URL of the incubator server used by CLI commands. |
+| `SPECHATCH_TIMEOUT` | `30.0` | HTTP request timeout in seconds for Incubator calls (increase for scale-to-zero cloud DB wakeups or large test ingests; overridden by `--timeout`). |
+| `SPECHATCH_CONFIG` | `spechatch.project.yml` | Default path to project configuration file. |
+| `SPECHATCH_LOCALE` | *(unset; falls back to project `locale` / `en-US`)* | BCP 47 locale override for generated templates and roadmap (`en-US`, `es-ES`, `it-IT`, `fr-FR`, `de-DE`). |
+| `SPECHATCH_AUTHOR` | *(unset)* | Default author handle auto-populated into frontmatter `authors:` by `spechatch new` and `spechatch_new_spec` (overridden by `--author`). |
+| `SPECHATCH_AGENT_TARGETS` | *(unset)* | Personal comma-separated IDE target list (e.g. `cursor,claude,windsurf`) used by `spechatch agents sync` when `agents.compiler.gitignore_targets: true` (overridden by `--targets`). |
+| `SPECHATCH_INCUBATOR_AUTO_SYNC` | `false` | Set `true` so both CLI commands (`new`, `promote`, `roadmap sync`, `step`, `test run`/`ingest`, `version`; pass `--local` to opt out) and MCP tools automatically sync with the Incubator (gracefully warns and continues locally if unreachable). |
+| `SPECHATCH_MCP_PROFILE` | `full` | MCP tool exposure profile for `spechatch mcp`: `full` (default, all 11 tools) or `core` (5 essential lifecycle tools to reduce prompt tool-schema footprint; overridden by `--profile`). |
+| `SPECHATCH_NO_SPINNER` | `false` | Set `true` to disable interactive CLI progress spinners on `stderr` (also auto-disabled in CI, pipes, and non-TTY streams). |
+| `SPECHATCH_API_KEY` | *(unset)* | Bearer API key (`shk_...`) for authenticating against the incubator. |
+| `SPECHATCH_API_TOKEN` | *(unset)* | Legacy alias for `SPECHATCH_API_KEY`. |
+| `SPECHATCH_DATABASE_URL` | `sqlite:///spechatch.db` | PostgreSQL/Neon (`postgres://`/`postgresql://` → `postgresql+psycopg://`), MySQL/MariaDB (`mysql://`/`mariadb://` → `mysql+pymysql://`, requires `[mysql]` extra), or local SQLite fallback. |
+| `SPECHATCH_TABLE_PREFIX` | `spechatch_` | Table name prefix applied to all SQLModel tables and Alembic's `alembic_version` table for safe shared-database isolation. |
+| `SPECHATCH_AUTH_ENABLED` | `true` | Enforce Bearer API keys, project RBAC, and `human`-only checkpoint approvals (default `true`); set `false` or pass `--allow-insecure-open-mode` for solo local open mode. |
+| `SPECHATCH_ADMIN_USERNAME` | *(unset)* | Initial superuser username bootstrapped on server startup. |
+| `SPECHATCH_ADMIN_PASSWORD` | *(unset)* | Initial superuser password (hashed with Argon2id on startup). |
+| `SPECHATCH_BOOTSTRAP_API_KEY` | *(unset)* | Optional deterministic initial `shk_...` API key for the bootstrapped superuser. |
+| `SPECHATCH_WEBHOOK_BATCH_THRESHOLD` | `3` | Collapse `> N` `spec.regressed` / `spec.recovered` webhooks from a single JUnit ingest into one digest card (`0` disables batching). |
