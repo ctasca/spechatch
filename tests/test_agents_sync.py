@@ -113,7 +113,7 @@ def test_sync_skills_non_destructive_and_dry_run(tmp_path: Path) -> None:
 
     # Dry run writes nothing
     dry_report = sync_skills(cfg, tmp_path, dry_run=True, show_diff=True)
-    assert len(dry_report.items) == 7
+    assert len(dry_report.items) == 8
     assert all(item.action == "create" for item in dry_report.items)
     assert all(item.diff for item in dry_report.items)
     assert not (tmp_path / ".agents").exists()

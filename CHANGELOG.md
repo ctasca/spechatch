@@ -4,6 +4,273 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.100.0] - 2026-12-19
+
+### Features
+
+- **000110**: Bundled Core Skill for Local Spec and Decision Search (spechatch-search) ([000110](specs/000110-bundled-core-skill-for-local-spec-and-decision-search-specha/specification.md))
+
+## [0.99.1] - 2026-12-19
+
+### Bug Fixes
+
+- **HF-0017**: Default Git pre-commit hook prompt to No in setup wizard ([HF-0017](specs/hotfixes/HF-0017-default-git-pre-commit-hook-prompt-to-no-in-setup-wizard.md))
+
+## [0.99.0] - 2026-12-19
+
+### Features
+
+- **000109**: Add Built-In wont_fix Closed Status and closed_reason Metadata Across CLI, Reports, and Incubator ([000109](specs/000109-add-built-in-wont-fix-closed-spec-status/specification.md))
+
+## [0.98.0] - 2026-12-19
+
+### Features
+
+- **000108**: Secure-by-Default Incubator Auth (SPECHATCH_AUTH_ENABLED=true and spechatch serve) ([000108](specs/000108-secure-by-default-incubator-auth-spechatch-auth-enabled-true/specification.md))
+
+## [0.97.1] - 2026-12-19
+
+### Features
+
+- **000107**: Refresh Project Constitution and Default Starter Template to v0.97.x ([000107](specs/000107-refresh-project-constitution-to-v0-97-x-stack-config-and-gua/specification.md))
+
+## [0.97.0] - 2026-12-18
+
+### Features
+
+- **000106**: Local Spec and Decision Search (spechatch search and spechatch_context query) ([000106](specs/000106-local-spec-and-decision-search-spechatch-search-and-spechatc/specification.md))
+
+## [0.96.2] - 2026-12-18
+
+### Bug Fixes
+
+- **HF-0016**: Improve spechatch_clarify MCP tool description for Glama TDQS ([HF-0016](specs/hotfixes/HF-0016-improve-spechatch-clarify-mcp-tool-description-for-glama-tdq.md))
+
+## [0.96.1] - 2026-12-18
+
+### Features
+
+- **000105**: Sync Narrative Documentation Guides in docs/ to v0.96.x ([000105](specs/000105-sync-narrative-documentation-guides-in-docs-to-v0-96-x/specification.md))
+
+## [0.96.0] - 2026-12-18
+
+### Features
+
+- **000104**: Roadmap Summary Webhook Delivery, Targeted Webhooks, and Relative --since Windows ([000104](specs/000104-roadmap-summary-webhook-delivery-targeted-webhooks-and-relat/specification.md))
+
+## [0.95.0] - 2026-12-18
+
+### Features
+
+- **000103**: Sync Makefile and Justfile Shortcuts and Add Setup Wizard Append Support ([000103](specs/000103-sync-makefile-and-justfile-shortcuts-and-add-setup-wizard-ap/specification.md))
+
+## [0.92.1] - 2026-12-17
+
+### Bug Fixes
+
+- **BUG-0016**: Align spechatch-roadmap-summarize skill CLI flags across all locales ([BUG-0016](specs/bugfixes/BUG-0016-align-spechatch-roadmap-summarize-skill-cli-flags-across-all.md))
+
+## [0.92.0] - 2026-12-17
+
+### Features
+
+- **000100**: Bundled Core Skills for Roadmap Summarize and Architectural Decisions (spechatch-roadmap-summarize & spechatch-decisions) ([000100](specs/000100-bundled-core-skills-for-roadmap-summarize-and-architectural/specification.md))
+
+## [0.91.0] - 2026-12-16
+
+### Features
+
+- **000099**: Sandbox Health Diagnostics in doctor, Setup Wizard, and Docs Integration ([000099](specs/000099-sandbox-health-diagnostics-in-doctor-setup-wizard-and-docs-i/specification.md))
+- **E-0007**: Universal Agent Sandbox Policy Compiler, Audit, and IDE Diagnostics ([E-0007](specs/epics/E-0007-universal-agent-sandbox-policy-compiler-audit-and-ide-diagno/EPIC.md))
+
+## [0.90.0] - 2026-12-16
+
+### Features
+
+- **000098**: Layer 1 Security Audit for IDE Sandbox Configs (spechatch security audit) ([000098](specs/000098-layer-1-security-audit-for-ide-sandbox-configs-spechatch-sec/specification.md))
+
+## [0.89.0] - 2026-12-16
+
+### Features
+
+- **000097**: spechatch config CLI Support and Shell Autocompletion for sandbox Policies ([000097](specs/000097-spechatch-config-cli-support-and-shell-autocompletion-for-sa/specification.md))
+
+## [0.88.0] - 2026-12-16
+
+### Features
+
+- **000096**: Canonical Sandbox Policy Schema and Multi-IDE Compiler (spechatch sandbox) ([000096](specs/000096-canonical-sandbox-policy-schema-and-multi-ide-compiler-spech/specification.md))
+
+## [0.87.0] - 2026-12-16
+
+### Features
+
+- **000095**: Offline Local-Disk Fallback for spechatch_epic and CLI epic Commands ([000095](specs/000095-offline-local-disk-fallback-for-spechatch-epic-and-cli-epic/specification.md))
+
+## [0.86.2] - 2026-12-16
+
+### Bug Fixes
+
+- **HF-0013**: Support --global flag on secret put, edit, and delete ([HF-0013](specs/hotfixes/HF-0013-support-global-flag-on-secret-put-update-and-delete.md))
+
+## [0.86.0] - 2026-12-15
+
+### Features
+
+- **000094**: Compact MCP Tool Descriptions and Schema Token Budget Guard ([000094](specs/000094-compact-mcp-tool-descriptions-and-schema-token-budget-guard/specification.md))
+
+## [0.85.0] - 2026-12-15
+
+### Features
+
+- **000093**: Context token budget and overhead diagnostics (spechatch doctor --tokens) ([000093](specs/000093-context-token-budget-and-overhead-diagnostics-spechatch-doct/specification.md))
+
+## [0.84.0] - 2026-12-15
+
+### Features
+
+- **000092**: Spec comprehension CLI command (spechatch understand) and core spechatch-understand skill ([000092](specs/000092-spec-comprehension-cli-command-spechatch-understand-and-core/specification.md))
+
+## [0.83.3] - 2026-12-15
+
+### Bug Fixes
+
+- **BUG-0015**: Verify Incubator API key auth in doctor and guard against relative SQLite DB split ([BUG-0015](specs/bugfixes/BUG-0015-verify-incubator-api-key-auth-in-doctor-and-guard-against-re.md))
+
+## [0.83.2] - 2026-12-15
+
+### Bug Fixes
+
+- **HF-0012**: Strict Pydantic SpecFrontmatter validation to catch frontmatter key typos ([HF-0012](specs/hotfixes/HF-0012-strict-pydantic-specfrontmatter-validation-to-catch-frontmat.md))
+
+## [0.83.0] - 2026-12-14
+
+### Features
+
+- **000091**: Brownfield Onboarding Integration for Setup Wizard, Summarize, and Docs ([000091](specs/000091-brownfield-onboarding-integration-for-setup-wizard-summarize/specification.md))
+- **E-0006**: Brownfield Spec Bootstrapping (spechatch hatch) ([E-0006](specs/epics/E-0006-brownfield-spec-bootstrapping-spechatch-extract/EPIC.md))
+
+## [0.82.0] - 2026-12-14
+
+### Features
+
+- **000090**: Brownfield Draft Spec Scaffolding (spechatch hatch) ([000090](specs/000090-brownfield-draft-spec-scaffolding-spechatch-hatch/specification.md))
+
+## [0.81.0] - 2026-12-14
+
+### Features
+
+- **000089**: Deterministic Brownfield Surface Discovery Engine (spechatch hatch) ([000089](specs/000089-deterministic-brownfield-surface-discovery-engine-spechatch/specification.md))
+
+## [0.80.0] - 2026-12-14
+
+### Features
+
+- **000088**: Batched Webhook Digest Mode for Multi-Spec Test Regressions and Recoveries ([000088](specs/000088-batched-webhook-digest-mode-for-multi-spec-test-regressions/specification.md))
+
+## [0.79.1] - 2026-12-14
+
+### Bug Fixes
+
+- **HF-0011**: Require SemVer version suffix in commit and merge messages ([HF-0011](specs/hotfixes/HF-0011-require-semver-version-suffix-in-commit-and-merge-messages.md))
+
+## [0.79.0] - 2026-12-14
+
+### Features
+
+- **000087**: Defense-in-depth secret redaction and masked previews in security audit and scan outputs ([000087](specs/000087-defense-in-depth-secret-redaction-and-masked-previews-in-sec/specification.md))
+
+## [0.78.0] - 2026-12-14
+
+### Features
+
+- **000086**: Modernize bundled skills and rule packs across core and all locales ([000086](specs/000086-modernize-bundled-skills-and-rule-packs-across-core-and-all/specification.md))
+
+## [0.77.3] - 2026-12-14
+
+### Bug Fixes
+
+- **HF-0010**: Resolve CodeQL alert 16 incomplete URL substring sanitization in test_setup_summarize ([HF-0010](specs/hotfixes/HF-0010-resolve-codeql-alert-16-incomplete-url-substring-sanitizatio.md))
+
+## [0.77.2] - 2026-12-14
+
+### Features
+
+- **000085**: Reproducible VHS Demo Clip for Guided Setup Wizard ([000085](specs/000085-reproducible-vhs-demo-clip-for-guided-setup-wizard/specification.md))
+
+## [0.77.1] - 2026-12-14
+
+### Bug Fixes
+
+- **BUG-0014**: Fix Windows path separator assertion in test_setup_self_update.py ([BUG-0014](specs/bugfixes/BUG-0014-fix-windows-path-separator-assertion-in-test-setup-self-upda.md))
+
+## [0.77.0] - 2026-12-14
+
+### Features
+
+- **000084**: Optional Architecture Blueprint Scaffolding in Setup Wizard ([000084](specs/000084-optional-architecture-blueprint-scaffolding-in-setup-wizard/specification.md))
+
+## [0.76.0] - 2026-12-14
+
+### Features
+
+- **000083**: Safe Self-Update Command with Dry-Run and Install Detection (spechatch setup self-update) ([000083](specs/000083-safe-self-update-command-with-dry-run-and-install-detection/specification.md))
+- **E-0005**: Guided Setup, Onboarding Summary, and Safe Self-Update (spechatch setup) ([E-0005](specs/epics/E-0005-guided-setup-onboarding-summary-and-safe-self-update-spechat/EPIC.md))
+
+## [0.75.0] - 2026-12-14
+
+### Features
+
+- **000082**: Read-Only Setup and Onboarding Summary (spechatch setup summarize) ([000082](specs/000082-read-only-setup-and-onboarding-summary-spechatch-setup-summa/specification.md))
+
+## [0.74.0] - 2026-12-14
+
+### Features
+
+- **000081**: Interactive Setup Wizard and Pluggable Prompter (spechatch setup wizard) ([000081](specs/000081-interactive-setup-wizard-and-pluggable-prompter-spechatch-se/specification.md))
+
+## [0.73.0] - 2026-12-13
+
+### Features
+
+- **000080**: Modernize Core Bundled Skills and Rules for MCP, Decisions, and Verification ([000080](specs/000080-modernize-core-bundled-skills-and-rules-for-mcp-decisions-an/specification.md))
+
+## [0.72.7] - 2026-12-13
+
+### Features
+
+- **000079**: Reproducible VHS Demo Clip for Architectural Decision Registry ([000079](specs/000079-reproducible-vhs-demo-clip-for-architectural-decision-regist/specification.md))
+
+## [0.72.5] - 2026-12-13
+
+### Features
+
+- **000078**: Update SECURITY.md to reflect v0.72.x security guardrails, Layer 1/2 scanning, and MCP least-privilege controls ([000078](specs/000078-update-security-md-to-reflect-v0-72-x-security-guardrails-la/specification.md))
+
+## [0.72.4] - 2026-12-13
+
+### Bug Fixes
+
+- **BUG-0013**: Escape Markdown pipes, brackets, and newlines in ROADMAP.md table link titles ([BUG-0013](specs/bugfixes/BUG-0013-escape-markdown-pipes-brackets-and-newlines-in-roadmap-md-ta.md))
+
+## [0.72.3] - 2026-12-11
+
+### Bug Fixes
+
+- **BUG-0012**: Make ping_database strictly read-only for SQLite without WAL mutation or file creation ([BUG-0012](specs/bugfixes/BUG-0012-make-ping-database-strictly-read-only-for-sqlite-without-wal.md))
+
+## [0.72.2] - 2026-12-11
+
+### Bug Fixes
+
+- **BUG-0011**: Catch Incubator HTTP read timeouts and add configurable SPECHATCH_TIMEOUT and --timeout CLI override ([BUG-0011](specs/bugfixes/BUG-0011-catch-incubator-http-read-timeouts-and-add-configurable-spec.md))
+
+## [0.72.0] - 2026-12-11
+
+### Features
+
+- **000077**: Opt-in MCP core profile (--profile core|full) and touched_files prioritization in spechatch_context ([000077](specs/000077-opt-in-mcp-core-profile-profile-core-full-and-touched-files/specification.md))
+
 ## [0.71.5] - 2026-12-11
 
 ### Bug Fixes

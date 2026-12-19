@@ -127,6 +127,7 @@
 | `000107` | [Refresh Project Constitution and Default Starter Template to v0.97.x](000107-refresh-project-constitution-to-v0-97-x-stack-config-and-gua/specification.md) | `done` | - | `0.97.1` | 4/4 | 2026-12-19 10:10 |
 | `000108` | [Secure-by-Default Incubator Auth (SPECHATCH_AUTH_ENABLED=true and spechatch serve)](000108-secure-by-default-incubator-auth-spechatch-auth-enabled-true/specification.md) | `done` | - | `0.98.0` | 4/4 | 2026-12-19 10:23 |
 | `000109` | [Add Built-In wont_fix Closed Status and closed_reason Metadata Across CLI, Reports, and Incubator](000109-add-built-in-wont-fix-closed-spec-status/specification.md) | `done` | - | `0.99.0` | 4/4 | 2026-12-19 10:54 |
+| `000110` | [Bundled Core Skill for Local Spec and Decision Search (spechatch-search)](000110-bundled-core-skill-for-local-spec-and-decision-search-specha/specification.md) | `done` | - | `0.100.0` | 4/4 | 2026-12-19 11:41 |
 
 ## Bugfixes
 
@@ -189,3 +190,4 @@
 | `NTH-0002` | [Defense-in-depth secret redaction and masked previews in security audit and scan outputs](nice-to-have/NTH-0002-defense-in-depth-secret-redaction-and-masked-previews-in-sec.md) | `done` | 2026-12-14 14:28 |
 | `NTH-0003` | [AC-Level Test Traceability and Acceptance Criteria Coverage Matrix](nice-to-have/NTH-0003-ac-level-test-traceability-and-acceptance-criteria-coverage.md) | `wont_fix` | 2026-12-19 10:50 |
 | `NTH-0004` | [Spec-to-Code Scope Guard and Living-Spec Drift Detection](nice-to-have/NTH-0004-spec-to-code-scope-guard-and-living-spec-drift-detection.md) | `draft` | 2026-12-14 15:33 |
+| `NTH-0005` | [Opt-In Automatic CHANGELOG.md Sync on Roadmap Sync and Version Bump](nice-to-have/NTH-0005-opt-in-automatic-changelog-md-sync-on-roadmap-sync-and-versi.md) | `draft` | 2026-12-19 11:32 |

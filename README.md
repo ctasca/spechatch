@@ -16,7 +16,7 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-0.99.2-6366f1)
+![Version](https://img.shields.io/badge/version-0.100.0-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
@@ -755,7 +755,7 @@ Deterministically search all local specifications (`specification.md`, `plan.md`
 | `--epic EPIC_ID` | Restrict matches to a specific parent epic ID (e.g. `E-0004`). |
 | `--section NAME` | Restrict matches to headings containing this text (e.g. `Acceptance Criteria`). |
 | `--limit N` | Maximum number of ranked matches to return (`1`–`50`, default: `10`). |
-| `--json` | Emit machine-readable JSON matching the typed `SearchResponse` schema. |
+| `--json` | Emit machine-readable JSON matching the typed `SearchResponse` schema (used automatically by the core `spechatch-search` skill). |
 
 #### `spechatch ask`
 Deterministically search the official locale-aware guides at `https://spechatch.dev[/<lang>]/guides/index.json` (with local ETag/TTL caching and offline fallback to `spechatch man`) — zero LLM keys required.

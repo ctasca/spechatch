@@ -85,6 +85,12 @@ SKILL_CATALOG: tuple[CatalogEntry, ...] = (
         summary="Answer questions about spechatch CLI commands, configuration, workflows, and Incubator grounded in spechatch ask (spechatch.dev/guides).",
     ),
     CatalogEntry(
+        name="spechatch-search",
+        kind="skill",
+        tier="core",
+        summary="Search local specs, bugfixes, epics, and DEC-* decisions deterministically grounded in spechatch search and spechatch_context(query=...).",
+    ),
+    CatalogEntry(
         name="spechatch-code-review",
         kind="skill",
         tier="methodology",
@@ -602,6 +608,7 @@ def render_skill(
             "spechatch-roadmap-summarize",
             "spechatch-decisions",
             "spechatch-ask",
+            "spechatch-search",
         )
         or name in _LOCALIZED_SKILLS
     ):

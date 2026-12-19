@@ -21,9 +21,10 @@ Always bump the application version number before making any git commit.
   2. `uv.lock`: Runs `uv sync` to update the lockfile.
   3. `README.md`: Updates version badge `![Version](https://img.shields.io/badge/version-<new_version>-6366f1)`.
   4. Incubator `current_version` (when `auto_sync` is enabled).
+- Regenerate `CHANGELOG.md` from specs (`uv run spechatch changelog -o CHANGELOG.md`) whenever shipping a versioned spec, bugfix, or hotfix so `CHANGELOG.md` stays in sync with `pyproject.toml` and `specs/ROADMAP.md`.
 - Ensure all checks pass with the new version:
   - Always ask the user for confirmation before running `make check` (executes `lint`, `typecheck`, `test` with 0 issues).
-- Stage all updated version files (`pyproject.toml`, `uv.lock`, `README.md`) as part of the commit.
+- Stage all updated version files (`pyproject.toml`, `uv.lock`, `README.md`, and `CHANGELOG.md` when updated) as part of the commit.
 - Always include the bumped SemVer version in commit and merge subjects:
   - Feature/bugfix/hotfix commits: end with `(spec <id>, v<new_version>)` or `(<id>, v<new_version>)` (e.g. `feat(security): ... (spec 000087, v0.79.0)`, `fix(tests): ... (HF-0011, v0.79.1)`).
   - Non-spec chore/docs commits: end with `(v<new_version>)` (e.g. `chore(community): ... (v0.78.1)`).
