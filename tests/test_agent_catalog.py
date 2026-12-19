@@ -29,13 +29,14 @@ from spechatch.i18n import SUPPORTED_LOCALES
 
 
 def test_catalog_contains_all_core_methodology_and_tooling_entries() -> None:
-    assert len(SKILL_CATALOG) == 17
+    assert len(SKILL_CATALOG) == 18
     assert len(RULE_PACK_CATALOG) == 19
-    assert len(list_catalog(kind_filter="all")) == 36
+    assert len(list_catalog(kind_filter="all")) == 37
     assert "spechatch-understand" in AVAILABLE_SKILLS
     assert "spechatch-roadmap-summarize" in AVAILABLE_SKILLS
     assert "spechatch-decisions" in AVAILABLE_SKILLS
     assert "spechatch-ask" in AVAILABLE_SKILLS
+    assert "spechatch-search" in AVAILABLE_SKILLS
     assert "spechatch-hatch" in AVAILABLE_SKILLS
     assert "spechatch-semver" in AVAILABLE_SKILLS
     assert "spechatch-architecture-design" in AVAILABLE_SKILLS
@@ -431,6 +432,45 @@ def test_core_ask_skill_all_locales_and_sync(tmp_path: Path) -> None:
     content = skill_md.read_text(encoding="utf-8")
     assert MANAGED_MARKER in content
     assert "asksync" in content
+
+
+def test_core_search_skill_all_locales_and_sync(tmp_path: Path) -> None:
+    """000110 (AC-1..AC-3): spechatch-search is core, default, localized across all 5 locales, and syncs cleanly."""
+    from spechatch.config import AgentsConfig
+
+    entry = next((e for e in SKILL_CATALOG if e.name == "spechatch-search"), None)
+    assert entry is not None
+    assert entry.kind == "skill"
+    assert entry.tier == "core"
+    assert "spechatch-search" in AVAILABLE_SKILLS
+    assert "spechatch-search" in AgentsConfig().skills
+
+    cfg = default_project_config("searchapp")
+    for loc in SUPPORTED_LOCALES:
+        rendered = render_skill("spechatch-search", cfg, locale=loc)
+        assert "name: spechatch-search" in rendered
+        assert MANAGED_MARKER in rendered
+        assert "searchapp" in rendered
+        for token in (
+            "spechatch search",
+            "--json",
+            "--kind",
+            "--status",
+            "--epic",
+            "--section",
+            "--limit",
+            "spechatch_context",
+        ):
+            assert token in rendered, f"Missing '{token}' in spechatch-search ({loc})"
+
+    empty_env = tmp_path / "empty.env"
+    assert run_cli(["init", "--project", "searchsync"], cwd=tmp_path, global_env=empty_env) == 0
+    assert run_cli(["agents", "sync"], cwd=tmp_path, global_env=empty_env) == 0
+    skill_md = tmp_path / ".agents" / "skills" / "spechatch-search" / "SKILL.md"
+    assert skill_md.is_file()
+    content = skill_md.read_text(encoding="utf-8")
+    assert MANAGED_MARKER in content
+    assert "searchsync" in content
 
 
 def test_all_rendered_skills_and_rules_have_valid_yaml_frontmatter(tmp_path: Path) -> None:
