@@ -48,6 +48,7 @@ class SummaryItem(BaseModel):
     title: str
     status: str
     category: str
+    closed_reason: str | None = None
     version: str | None = None
     epic_id: str | None = None
     authors: list[str] = Field(default_factory=list)
@@ -316,6 +317,7 @@ def build_roadmap_summary(
             title=spec.title,
             status=spec.status,
             category=category,
+            closed_reason=spec.closed_reason,
             version=spec.version,
             epic_id=spec.epic_id,
             authors=list(spec.authors),
@@ -543,7 +545,10 @@ def render_summary_markdown(report: RoadmapSummaryReport) -> str:
     if report.other:
         lines.extend(["## Closed / Deferred", ""])
         for item in report.other:
-            lines.append(f"- `{item.id}` ({item.kind}, `{item.status}`): {item.title}")
+            reason_suffix = f" — {item.closed_reason}" if item.closed_reason else ""
+            lines.append(
+                f"- `{item.id}` ({item.kind}, `{item.status}`): {item.title}{reason_suffix}"
+            )
         lines.append("")
 
     if report.decisions:

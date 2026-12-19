@@ -556,6 +556,7 @@ statuses:
     done: { category: complete, requires_test: true, requires_human_approval: true }
     deferred: { category: closed }
     abandoned: { category: closed }
+    wont_fix: { category: closed }
 
 hooks:
   after-spec:

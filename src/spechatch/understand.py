@@ -68,6 +68,7 @@ class ChildSpecSummary(BaseModel):
     kind: str
     title: str
     status: str
+    closed_reason: str | None = None
     version: str | None = None
     ac_done: int = 0
     ac_total: int = 0
@@ -99,6 +100,7 @@ class UnderstandingReport(BaseModel):
     kind: str
     title: str
     status: str
+    closed_reason: str | None = None
     version: str | None = None
     epic_id: str | None = None
     depends_on: list[str] = Field(default_factory=list)
@@ -471,6 +473,7 @@ def understand_spec(
         kind=target.kind,
         title=target.title,
         status=target.status,
+        closed_reason=target.closed_reason,
         version=target.version,
         epic_id=target.epic_id,
         depends_on=list(target.depends_on),
@@ -505,6 +508,8 @@ def _render_non_technical(report: UnderstandingReport, *, markdown: bool) -> str
     total_tests = sum(t.test_count for t in report.tests)
 
     lines.append(f"Status: {report.status}{ver_part}")
+    if report.closed_reason:
+        lines.append(f"Closed reason: {report.closed_reason}")
     if report.children:
         done_children = sum(1 for c in report.children if c.status == "done")
         lines.append(
@@ -561,6 +566,8 @@ def _render_technical(report: UnderstandingReport, *, markdown: bool) -> str:
     if report.authors:
         meta_parts.append(f"authors={','.join(report.authors)}")
     lines.append("Metadata: " + " | ".join(meta_parts))
+    if report.closed_reason:
+        lines.append(f"Closed reason: {report.closed_reason}")
     lines.append("")
 
     if report.summary:

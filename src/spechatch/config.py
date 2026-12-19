@@ -85,6 +85,7 @@ def _default_status_definitions() -> dict[str, StatusDefinition]:
         ),
         "deferred": StatusDefinition(category="closed"),
         "abandoned": StatusDefinition(category="closed"),
+        "wont_fix": StatusDefinition(category="closed"),
     }
 
 

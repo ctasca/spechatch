@@ -64,6 +64,7 @@ class SpecFrontmatter(BaseModel):
     decisions: list[Any] | None = None
     promoted_from: str | None = None
     promoted_to: str | None = None
+    closed_reason: str | None = None
     hatched_from: list[str] = Field(default_factory=list)
     metadata: dict[str, Any] = Field(default_factory=dict)
 
@@ -85,6 +86,7 @@ class SpecFrontmatter(BaseModel):
         "completed",
         "promoted_from",
         "promoted_to",
+        "closed_reason",
         mode="before",
     )
     @classmethod
@@ -186,6 +188,7 @@ class SpecRecord(BaseModel):
     authors: list[str] = Field(default_factory=list)
     created: str | None = None
     updated: str | None = None
+    closed_reason: str | None = None
     tests_required: bool | None = None
     linked_tests: dict[str, list[str]] = Field(default_factory=dict)
     files: list[str] = Field(default_factory=list)
@@ -373,6 +376,7 @@ def _parse_spec_file(
         authors=validated.authors,
         created=validated.created,
         updated=validated.updated,
+        closed_reason=validated.closed_reason,
         tests_required=tests_required,
         linked_tests=linked_tests,
         files=validated.files,

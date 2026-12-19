@@ -584,7 +584,12 @@ def render_status_graph(
             return _c("[done]", "32", color=color)
         if item.blocked_by:
             return _c(f"[blocked by {', '.join(item.blocked_by)}]", "31", color=color)
-        if item.status in ("deferred", "on_hold", "cancelled"):
+        if item.category == "closed" or item.status in (
+            "deferred",
+            "on_hold",
+            "cancelled",
+            "wont_fix",
+        ):
             return _c(f"[{item.status}]", "2", color=color)
         if item.category == "active" or item.status in ("approved", "clarified"):
             return _c("[ready]", "36", color=color)

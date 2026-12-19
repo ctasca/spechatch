@@ -146,6 +146,11 @@ statuses:
       requires_test: false
       requires_no_ambiguity: false
       requires_human_approval: false
+    wont_fix:
+      category: closed
+      requires_test: false
+      requires_no_ambiguity: false
+      requires_human_approval: false
   transitions: {}
   by_kind: {}
 hooks:

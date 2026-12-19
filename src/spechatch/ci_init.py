@@ -249,7 +249,7 @@ def _select_touched_specs(
     changed_files: list[str],
 ) -> list[SpecRecord]:
     if not changed_files:
-        return [s for s in specs if s.status not in ("done", "deferred", "abandoned")]
+        return [s for s in specs if s.status not in ("done", "deferred", "abandoned", "wont_fix")]
 
     changed_set = set(changed_files)
     touched: list[SpecRecord] = []

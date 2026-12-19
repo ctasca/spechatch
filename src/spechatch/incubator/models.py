@@ -215,6 +215,7 @@ class SpecLedgerRow(SQLModel, table=True):
     last_regression_commit: str | None = Field(default=None, max_length=64, nullable=True)
     last_regression_branch: str | None = Field(default=None, max_length=128, nullable=True)
     last_regression_test: str | None = Field(default=None, nullable=True)
+    closed_reason: str | None = Field(default=None, nullable=True)
     abandoned_at: datetime | None = Field(
         default=None,
         sa_type=DateTime(timezone=True),
@@ -608,6 +609,7 @@ class UpsertRoadmapRequest(BaseModel):
     constitution_hash: str | None = None
     tasks_done: int = PydanticField(default=0, ge=0)
     tasks_total: int = PydanticField(default=0, ge=0)
+    closed_reason: str | None = None
 
 
 class RoadmapRowView(BaseModel):
@@ -633,6 +635,7 @@ class RoadmapRowView(BaseModel):
     last_regression_commit: str | None = None
     last_regression_branch: str | None = None
     last_regression_test: str | None = None
+    closed_reason: str | None = None
     abandoned_at: datetime | None = None
     created_at: datetime
     updated_at: datetime

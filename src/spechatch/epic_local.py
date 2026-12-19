@@ -10,7 +10,7 @@ from spechatch.specs import SpecRecord, discover_specs
 
 _COMPLETE_STATUSES = frozenset({"done", "shipped", "promoted"})
 _CLOSED_STATUSES = frozenset(
-    {"deferred", "abandoned", "superseded", "cancelled", "rejected", "wontfix"}
+    {"deferred", "abandoned", "wont_fix", "superseded", "cancelled", "rejected", "wontfix"}
 )
 _ACTIVE_STATUSES = frozenset({"in_progress", "in-progress", "in_review", "in-review", "blocked"})
 

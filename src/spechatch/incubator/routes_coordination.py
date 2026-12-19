@@ -67,7 +67,7 @@ from spechatch.settings import get_settings
 router = APIRouter(prefix="/api/spechatch/v1/projects/{slug}", tags=["coordination"])
 
 _COMPLETE_STATUSES = {"done", "shipped", "promoted"}
-_CLOSED_STATUSES = {"deferred", "abandoned", "superseded"}
+_CLOSED_STATUSES = {"deferred", "abandoned", "wont_fix", "superseded"}
 _ACTIVE_STATUSES = {"in_progress", "in_review", "blocked"}
 
 

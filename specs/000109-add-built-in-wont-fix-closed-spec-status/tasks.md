@@ -1,0 +1,6 @@
+# 000109 — Atomic Tasks
+
+- [x] **T1 — Built-In `wont_fix` Status & `closed_reason` Model (`config.py`, `specs.py`, `ci_init.py`, `epic_local.py`, `status_view.py`):** Register `wont_fix` (`category="closed"`), add `closed_reason` to `SpecFrontmatter`/`SpecRecord`, and update closed-status sets.
+- [x] **T2 — Incubator DB Column, Migration `0011`, & API Sync (`models.py`, `0011_spec_closed_reason.py`, `routes_ledger.py`, `routes_coordination.py`, `client.py`, `roadmap.py`):** Add `spec_ledger.closed_reason`, wire Alembic migration `0011`, propagate in upserts/bulk sync/responses, and add `wont_fix` to `_CLOSED_STATUSES`.
+- [x] **T3 — Reports & Search Integration (`understand.py`, `roadmap_summary.py`, `search.py`):** Surface `closed_reason` in `spechatch understand` and `spechatch roadmap summarize`, and index it in `spechatch search`.
+- [x] **T4 — Repo Adoption, Tests & Verification (`spechatch.project.yml`, `NTH-0003`, `tests/test_config.py`, `tests/test_incubator_migrations.py`, `tests/test_incubator_ledger.py`):** Adopt `wont_fix` + `closed_reason` on `NTH-0003`, add tests covering AC-1..AC-5, sync `ROADMAP.md`, bump minor version (`0.99.0`), and run `make check` (after confirmation).
