@@ -160,3 +160,131 @@ def test_changelog_include_unreleased_output_and_json(
     assert payload["project"] == "demo"
     assert [v["version"] for v in payload["versions"]] == ["0.10.0", "0.9.0"]
     assert [u["spec_id"] for u in payload["unreleased"]] == ["000003"]
+
+
+def test_changelog_includes_parent_epic_badge_links_and_json_fields(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """000111 (AC-1..AC-4): Child specs display clickable parent epic links and fallback cleanly."""
+    assert run_cli(["init", "--project", "epicdemo"], cwd=tmp_path) == 0
+    assert run_cli(["new", "epic", "Sandbox Platform"], cwd=tmp_path) == 0
+    assert run_cli(["new", "spec", "Schema Compiler", "--epic", "E-0001"], cwd=tmp_path) == 0
+    assert run_cli(["new", "spec", "Orphan Child"], cwd=tmp_path) == 0
+    assert run_cli(["new", "spec", "Standalone Feature"], cwd=tmp_path) == 0
+
+    epic_file = next((tmp_path / "specs" / "epics").glob("E-0001-*/EPIC.md"))
+    epic_file.write_text(
+        """---
+id: E-0001
+kind: epic
+title: Sandbox Platform
+status: done
+version: 0.2.0
+created: 2026-12-16 10:00
+updated: 2026-12-16 12:00
+tests:
+  required: true
+---
+
+# E-0001 — Sandbox Platform
+""",
+        encoding="utf-8",
+    )
+
+    child_file = next((tmp_path / "specs").glob("000001-*/specification.md"))
+    child_file.write_text(
+        """---
+id: '000001'
+kind: spec
+title: Schema Compiler
+status: done
+epic_id: E-0001
+version: 0.1.0
+created: 2026-12-16 10:00
+updated: 2026-12-16 11:00
+tests:
+  required: true
+---
+
+# 000001 — Schema Compiler
+""",
+        encoding="utf-8",
+    )
+
+    orphan_file = next((tmp_path / "specs").glob("000002-*/specification.md"))
+    orphan_file.write_text(
+        """---
+id: '000002'
+kind: spec
+title: Orphan Child
+status: done
+epic_id: E-9999
+version: 0.1.0
+created: 2026-12-16 10:00
+updated: 2026-12-16 11:05
+tests:
+  required: true
+---
+
+# 000002 — Orphan Child
+""",
+        encoding="utf-8",
+    )
+
+    standalone_file = next((tmp_path / "specs").glob("000003-*/specification.md"))
+    standalone_file.write_text(
+        """---
+id: '000003'
+kind: spec
+title: Standalone Feature
+status: done
+version: 0.2.0
+created: 2026-12-16 10:00
+updated: 2026-12-16 12:00
+tests:
+  required: true
+---
+
+# 000003 — Standalone Feature
+""",
+        encoding="utf-8",
+    )
+
+    capsys.readouterr()
+    assert run_cli(["changelog"], cwd=tmp_path) == 0
+    md = capsys.readouterr().out
+
+    # AC-1: Child spec renders clickable parent epic badge
+    assert (
+        "- **000001** ([E-0001](specs/epics/E-0001-sandbox-platform/EPIC.md)): "
+        "Schema Compiler ([000001](specs/000001-schema-compiler/specification.md))"
+    ) in md
+    # AC-2: Missing epic falls back to plain (E-9999)
+    assert (
+        "- **000002** (E-9999): Orphan Child ([000002](specs/000002-orphan-child/specification.md))"
+    ) in md
+    # AC-3: Standalone spec and epic itself have no parent epic badge
+    assert (
+        "- **000003**: Standalone Feature "
+        "([000003](specs/000003-standalone-feature/specification.md))"
+    ) in md
+    assert (
+        "- **E-0001**: Sandbox Platform ([E-0001](specs/epics/E-0001-sandbox-platform/EPIC.md))"
+    ) in md
+
+    # AC-4: JSON payload exposes epic_id and epic_link
+    assert run_cli(["changelog", "--json"], cwd=tmp_path) == 0
+    data = json.loads(capsys.readouterr().out)
+    entries_by_id = {e["spec_id"]: e for rel in data["versions"] for e in rel["entries"]}
+    assert entries_by_id["000001"]["epic_id"] == "E-0001"
+    assert entries_by_id["000001"]["epic_link"] == "specs/epics/E-0001-sandbox-platform/EPIC.md"
+    assert entries_by_id["000002"]["epic_id"] == "E-9999"
+    assert entries_by_id["000002"]["epic_link"] is None
+    assert entries_by_id["000003"]["epic_id"] is None
+    assert entries_by_id["000003"]["epic_link"] is None
+
+    # Nested -o path computes relative epic_link cleanly
+    nested_out = tmp_path / "docs" / "CHANGELOG.md"
+    assert run_cli(["changelog", "-o", str(nested_out)], cwd=tmp_path) == 0
+    nested_md = nested_out.read_text(encoding="utf-8")
+    assert "([E-0001](../specs/epics/E-0001-sandbox-platform/EPIC.md))" in nested_md

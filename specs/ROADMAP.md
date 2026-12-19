@@ -128,6 +128,7 @@
 | `000108` | [Secure-by-Default Incubator Auth (SPECHATCH_AUTH_ENABLED=true and spechatch serve)](000108-secure-by-default-incubator-auth-spechatch-auth-enabled-true/specification.md) | `done` | - | `0.98.0` | 4/4 | 2026-12-19 10:23 |
 | `000109` | [Add Built-In wont_fix Closed Status and closed_reason Metadata Across CLI, Reports, and Incubator](000109-add-built-in-wont-fix-closed-spec-status/specification.md) | `done` | - | `0.99.0` | 4/4 | 2026-12-19 10:54 |
 | `000110` | [Bundled Core Skill for Local Spec and Decision Search (spechatch-search)](000110-bundled-core-skill-for-local-spec-and-decision-search-specha/specification.md) | `done` | - | `0.100.0` | 4/4 | 2026-12-19 11:41 |
+| `000111` | [Include Parent Epic Reference on Child Specs in Generated CHANGELOG.md](000111-include-parent-epic-reference-on-child-specs-in-generated-ch/specification.md) | `done` | - | `0.101.0` | 3/3 | 2026-12-19 12:24 |
 
 ## Bugfixes
 

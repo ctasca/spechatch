@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.101.0] - 2026-12-19
+
+### Features
+
+- **000111**: Include Parent Epic Reference on Child Specs in Generated CHANGELOG.md ([000111](specs/000111-include-parent-epic-reference-on-child-specs-in-generated-ch/specification.md))
+
 ## [0.100.0] - 2026-12-19
 
 ### Features
@@ -80,26 +86,26 @@ All notable changes to **spechatch** are documented in this file (generated from
 
 ### Features
 
-- **000099**: Sandbox Health Diagnostics in doctor, Setup Wizard, and Docs Integration ([000099](specs/000099-sandbox-health-diagnostics-in-doctor-setup-wizard-and-docs-i/specification.md))
+- **000099** ([E-0007](specs/epics/E-0007-universal-agent-sandbox-policy-compiler-audit-and-ide-diagno/EPIC.md)): Sandbox Health Diagnostics in doctor, Setup Wizard, and Docs Integration ([000099](specs/000099-sandbox-health-diagnostics-in-doctor-setup-wizard-and-docs-i/specification.md))
 - **E-0007**: Universal Agent Sandbox Policy Compiler, Audit, and IDE Diagnostics ([E-0007](specs/epics/E-0007-universal-agent-sandbox-policy-compiler-audit-and-ide-diagno/EPIC.md))
 
 ## [0.90.0] - 2026-12-16
 
 ### Features
 
-- **000098**: Layer 1 Security Audit for IDE Sandbox Configs (spechatch security audit) ([000098](specs/000098-layer-1-security-audit-for-ide-sandbox-configs-spechatch-sec/specification.md))
+- **000098** ([E-0007](specs/epics/E-0007-universal-agent-sandbox-policy-compiler-audit-and-ide-diagno/EPIC.md)): Layer 1 Security Audit for IDE Sandbox Configs (spechatch security audit) ([000098](specs/000098-layer-1-security-audit-for-ide-sandbox-configs-spechatch-sec/specification.md))
 
 ## [0.89.0] - 2026-12-16
 
 ### Features
 
-- **000097**: spechatch config CLI Support and Shell Autocompletion for sandbox Policies ([000097](specs/000097-spechatch-config-cli-support-and-shell-autocompletion-for-sa/specification.md))
+- **000097** ([E-0007](specs/epics/E-0007-universal-agent-sandbox-policy-compiler-audit-and-ide-diagno/EPIC.md)): spechatch config CLI Support and Shell Autocompletion for sandbox Policies ([000097](specs/000097-spechatch-config-cli-support-and-shell-autocompletion-for-sa/specification.md))
 
 ## [0.88.0] - 2026-12-16
 
 ### Features
 
-- **000096**: Canonical Sandbox Policy Schema and Multi-IDE Compiler (spechatch sandbox) ([000096](specs/000096-canonical-sandbox-policy-schema-and-multi-ide-compiler-spech/specification.md))
+- **000096** ([E-0007](specs/epics/E-0007-universal-agent-sandbox-policy-compiler-audit-and-ide-diagno/EPIC.md)): Canonical Sandbox Policy Schema and Multi-IDE Compiler (spechatch sandbox) ([000096](specs/000096-canonical-sandbox-policy-schema-and-multi-ide-compiler-spech/specification.md))
 
 ## [0.87.0] - 2026-12-16
 
@@ -147,20 +153,20 @@ All notable changes to **spechatch** are documented in this file (generated from
 
 ### Features
 
-- **000091**: Brownfield Onboarding Integration for Setup Wizard, Summarize, and Docs ([000091](specs/000091-brownfield-onboarding-integration-for-setup-wizard-summarize/specification.md))
+- **000091** ([E-0006](specs/epics/E-0006-brownfield-spec-bootstrapping-spechatch-extract/EPIC.md)): Brownfield Onboarding Integration for Setup Wizard, Summarize, and Docs ([000091](specs/000091-brownfield-onboarding-integration-for-setup-wizard-summarize/specification.md))
 - **E-0006**: Brownfield Spec Bootstrapping (spechatch hatch) ([E-0006](specs/epics/E-0006-brownfield-spec-bootstrapping-spechatch-extract/EPIC.md))
 
 ## [0.82.0] - 2026-12-14
 
 ### Features
 
-- **000090**: Brownfield Draft Spec Scaffolding (spechatch hatch) ([000090](specs/000090-brownfield-draft-spec-scaffolding-spechatch-hatch/specification.md))
+- **000090** ([E-0006](specs/epics/E-0006-brownfield-spec-bootstrapping-spechatch-extract/EPIC.md)): Brownfield Draft Spec Scaffolding (spechatch hatch) ([000090](specs/000090-brownfield-draft-spec-scaffolding-spechatch-hatch/specification.md))
 
 ## [0.81.0] - 2026-12-14
 
 ### Features
 
-- **000089**: Deterministic Brownfield Surface Discovery Engine (spechatch hatch) ([000089](specs/000089-deterministic-brownfield-surface-discovery-engine-spechatch/specification.md))
+- **000089** ([E-0006](specs/epics/E-0006-brownfield-spec-bootstrapping-spechatch-extract/EPIC.md)): Deterministic Brownfield Surface Discovery Engine (spechatch hatch) ([000089](specs/000089-deterministic-brownfield-surface-discovery-engine-spechatch/specification.md))
 
 ## [0.80.0] - 2026-12-14
 
@@ -214,20 +220,20 @@ All notable changes to **spechatch** are documented in this file (generated from
 
 ### Features
 
-- **000083**: Safe Self-Update Command with Dry-Run and Install Detection (spechatch setup self-update) ([000083](specs/000083-safe-self-update-command-with-dry-run-and-install-detection/specification.md))
+- **000083** ([E-0005](specs/epics/E-0005-guided-setup-onboarding-summary-and-safe-self-update-spechat/EPIC.md)): Safe Self-Update Command with Dry-Run and Install Detection (spechatch setup self-update) ([000083](specs/000083-safe-self-update-command-with-dry-run-and-install-detection/specification.md))
 - **E-0005**: Guided Setup, Onboarding Summary, and Safe Self-Update (spechatch setup) ([E-0005](specs/epics/E-0005-guided-setup-onboarding-summary-and-safe-self-update-spechat/EPIC.md))
 
 ## [0.75.0] - 2026-12-14
 
 ### Features
 
-- **000082**: Read-Only Setup and Onboarding Summary (spechatch setup summarize) ([000082](specs/000082-read-only-setup-and-onboarding-summary-spechatch-setup-summa/specification.md))
+- **000082** ([E-0005](specs/epics/E-0005-guided-setup-onboarding-summary-and-safe-self-update-spechat/EPIC.md)): Read-Only Setup and Onboarding Summary (spechatch setup summarize) ([000082](specs/000082-read-only-setup-and-onboarding-summary-spechatch-setup-summa/specification.md))
 
 ## [0.74.0] - 2026-12-14
 
 ### Features
 
-- **000081**: Interactive Setup Wizard and Pluggable Prompter (spechatch setup wizard) ([000081](specs/000081-interactive-setup-wizard-and-pluggable-prompter-spechatch-se/specification.md))
+- **000081** ([E-0005](specs/epics/E-0005-guided-setup-onboarding-summary-and-safe-self-update-spechat/EPIC.md)): Interactive Setup Wizard and Pluggable Prompter (spechatch setup wizard) ([000081](specs/000081-interactive-setup-wizard-and-pluggable-prompter-spechatch-se/specification.md))
 
 ## [0.73.0] - 2026-12-13
 
@@ -287,26 +293,26 @@ All notable changes to **spechatch** are documented in this file (generated from
 
 ### Features
 
-- **000076**: Interactive Decision Wizard, Scope File Picker, and Shell Autocompletion ([000076](specs/000076-interactive-decision-wizard-scope-file-picker-and-shell-auto/specification.md))
+- **000076** ([E-0004](specs/epics/E-0004-first-class-architectural-decision-registry-counters-roadmap/EPIC.md)): Interactive Decision Wizard, Scope File Picker, and Shell Autocompletion ([000076](specs/000076-interactive-decision-wizard-scope-file-picker-and-shell-auto/specification.md))
 - **E-0004**: First-Class Architectural Decision Registry, Counters, Roadmap Ledger, and Interactive CLI ([E-0004](specs/epics/E-0004-first-class-architectural-decision-registry-counters-roadmap/EPIC.md))
 
 ## [0.70.0] - 2026-12-11
 
 ### Features
 
-- **000075**: ROADMAP.md Architectural Decisions Ledger and Roadmap Summarize Integration ([000075](specs/000075-roadmap-md-architectural-decisions-ledger-and-roadmap-summar/specification.md))
+- **000075** ([E-0004](specs/epics/E-0004-first-class-architectural-decision-registry-counters-roadmap/EPIC.md)): ROADMAP.md Architectural Decisions Ledger and Roadmap Summarize Integration ([000075](specs/000075-roadmap-md-architectural-decisions-ledger-and-roadmap-summar/specification.md))
 
 ## [0.69.0] - 2026-12-11
 
 ### Features
 
-- **000074**: Incubator Decision Ledger, Atomic Counters, Auto-Sync, and Webhooks ([000074](specs/000074-incubator-decision-ledger-atomic-counters-auto-sync-and-webh/specification.md))
+- **000074** ([E-0004](specs/epics/E-0004-first-class-architectural-decision-registry-counters-roadmap/EPIC.md)): Incubator Decision Ledger, Atomic Counters, Auto-Sync, and Webhooks ([000074](specs/000074-incubator-decision-ledger-atomic-counters-auto-sync-and-webh/specification.md))
 
 ## [0.68.0] - 2026-12-11
 
 ### Features
 
-- **000073**: Standalone Decision Registry, Configurable Counters, Templates, and Anti-Rot Verification ([000073](specs/000073-standalone-decision-registry-configurable-counters-templates/specification.md))
+- **000073** ([E-0004](specs/epics/E-0004-first-class-architectural-decision-registry-counters-roadmap/EPIC.md)): Standalone Decision Registry, Configurable Counters, Templates, and Anti-Rot Verification ([000073](specs/000073-standalone-decision-registry-configurable-counters-templates/specification.md))
 
 ## [0.67.0] - 2026-12-10
 
@@ -384,26 +390,26 @@ All notable changes to **spechatch** are documented in this file (generated from
 
 ### Features
 
-- **000063**: Universal Agent Compiler Phase D: Incubator Org Pack Registry (spechatch agents push / pull) ([000063](specs/000063-universal-agent-compiler-phase-d-incubator-org-pack-registry/specification.md))
+- **000063** ([E-0003](specs/epics/E-0003-universal-agent-rules-and-skills-compiler/EPIC.md)): Universal Agent Compiler Phase D: Incubator Org Pack Registry (spechatch agents push / pull) ([000063](specs/000063-universal-agent-compiler-phase-d-incubator-org-pack-registry/specification.md))
 - **E-0003**: Universal Agent Rules and Skills Compiler ([E-0003](specs/epics/E-0003-universal-agent-rules-and-skills-compiler/EPIC.md))
 
 ## [0.60.0] - 2026-12-06
 
 ### Features
 
-- **000062**: Universal Agent Compiler Phase C: Brownfield Rule & Skill Importer (spechatch agents import) ([000062](specs/000062-universal-agent-compiler-phase-c-brownfield-rule-skill-impor/specification.md))
+- **000062** ([E-0003](specs/epics/E-0003-universal-agent-rules-and-skills-compiler/EPIC.md)): Universal Agent Compiler Phase C: Brownfield Rule & Skill Importer (spechatch agents import) ([000062](specs/000062-universal-agent-compiler-phase-c-brownfield-rule-skill-impor/specification.md))
 
 ## [0.59.0] - 2026-12-06
 
 ### Features
 
-- **000061**: Universal Agent Compiler Phase B: Windsurf/Cline/Roo/Continue Adapters, Drift Check, and Local-Compile Mode ([000061](specs/000061-universal-agent-compiler-phase-b-windsurf-cline-roo-continue/specification.md))
+- **000061** ([E-0003](specs/epics/E-0003-universal-agent-rules-and-skills-compiler/EPIC.md)): Universal Agent Compiler Phase B: Windsurf/Cline/Roo/Continue Adapters, Drift Check, and Local-Compile Mode ([000061](specs/000061-universal-agent-compiler-phase-b-windsurf-cline-roo-continue/specification.md))
 
 ## [0.58.0] - 2026-12-06
 
 ### Features
 
-- **000060**: Universal Agent Compiler Phase A: Canonical IR, Opt-In Config, and Pluggable Target Adapters ([000060](specs/000060-universal-agent-compiler-phase-a-canonical-ir-opt-in-config/specification.md))
+- **000060** ([E-0003](specs/epics/E-0003-universal-agent-rules-and-skills-compiler/EPIC.md)): Universal Agent Compiler Phase A: Canonical IR, Opt-In Config, and Pluggable Target Adapters ([000060](specs/000060-universal-agent-compiler-phase-a-canonical-ir-opt-in-config/specification.md))
 
 ## [0.57.0] - 2026-12-04
 
@@ -769,33 +775,33 @@ All notable changes to **spechatch** are documented in this file (generated from
 
 ### Features
 
-- **000010**: JUnit CI Regression Attribution and Filtered Actionable Webhooks ([000010](specs/000010-junit-ci-regression-attribution-and-filtered-actionable-webh/specification.md))
+- **000010** ([E-0002](specs/epics/E-0002-executable-hooks-staged-verification-drift-guard-ci-regressi/EPIC.md)): JUnit CI Regression Attribution and Filtered Actionable Webhooks ([000010](specs/000010-junit-ci-regression-attribution-and-filtered-actionable-webh/specification.md))
 - **E-0002**: Executable Hooks, Staged Verification, Drift Guard, CI Regression Attribution, and Webhooks ([E-0002](specs/epics/E-0002-executable-hooks-staged-verification-drift-guard-ci-regressi/EPIC.md))
 
 ## [0.10.0] - 2026-11-28
 
 ### Features
 
-- **000009**: Staged Verification and Spec-Implementation Drift Guard ([000009](specs/000009-staged-verification-and-spec-implementation-drift-guard/specification.md))
+- **000009** ([E-0002](specs/epics/E-0002-executable-hooks-staged-verification-drift-guard-ci-regressi/EPIC.md)): Staged Verification and Spec-Implementation Drift Guard ([000009](specs/000009-staged-verification-and-spec-implementation-drift-guard/specification.md))
 
 ## [0.9.0] - 2026-11-28
 
 ### Features
 
-- **000008**: Executable Hook Runner, Task Step Sync, and Git Hook Installer ([000008](specs/000008-executable-hook-runner-task-step-sync-and-git-hook-installer/specification.md))
+- **000008** ([E-0002](specs/epics/E-0002-executable-hooks-staged-verification-drift-guard-ci-regressi/EPIC.md)): Executable Hook Runner, Task Step Sync, and Git Hook Installer ([000008](specs/000008-executable-hook-runner-task-step-sync-and-git-hook-installer/specification.md))
 
 ## [0.8.0] - 2026-11-27
 
 ### Features
 
-- **000007**: Human Checkpoints, Living Revisions, Soft Leases, Epics DAG, Context, SSE, and Offline Sync ([000007](specs/000007-human-checkpoints-living-revisions-soft-leases-epics-dag-con/specification.md))
+- **000007** ([E-0001](specs/epics/E-0001-multi-project-incubator-server-auth-and-local-secrets/EPIC.md)): Human Checkpoints, Living Revisions, Soft Leases, Epics DAG, Context, SSE, and Offline Sync ([000007](specs/000007-human-checkpoints-living-revisions-soft-leases-epics-dag-con/specification.md))
 - **E-0001**: Multi-Project Incubator Server, Auth, and Local Secrets ([E-0001](specs/epics/E-0001-multi-project-incubator-server-auth-and-local-secrets/EPIC.md))
 
 ## [0.7.0] - 2026-11-27
 
 ### Features
 
-- **000006**: Incubator Core Ledger API, Atomic IDs, Client, Serve, and Neon Dockerfile ([000006](specs/000006-incubator-core-ledger-api-atomic-ids-client-serve-and-neon-d/specification.md))
+- **000006** ([E-0001](specs/epics/E-0001-multi-project-incubator-server-auth-and-local-secrets/EPIC.md)): Incubator Core Ledger API, Atomic IDs, Client, Serve, and Neon Dockerfile ([000006](specs/000006-incubator-core-ledger-api-atomic-ids-client-serve-and-neon-d/specification.md))
 
 ## [0.6.1] - 2026-11-27
 
@@ -807,7 +813,7 @@ All notable changes to **spechatch** are documented in this file (generated from
 
 ### Features
 
-- **000005**: Incubator Database, Auth, Projects, Memberships, and API Keys ([000005](specs/000005-incubator-database-auth-projects-memberships-and-api-keys/specification.md))
+- **000005** ([E-0001](specs/epics/E-0001-multi-project-incubator-server-auth-and-local-secrets/EPIC.md)): Incubator Database, Auth, Projects, Memberships, and API Keys ([000005](specs/000005-incubator-database-auth-projects-memberships-and-api-keys/specification.md))
 
 ## [0.5.1] - 2026-11-27
 
@@ -819,7 +825,7 @@ All notable changes to **spechatch** are documented in this file (generated from
 
 ### Features
 
-- **000004**: Local Secret Management CLI and Multi-Env Settings ([000004](specs/000004-local-secret-management-cli-and-multi-env-settings/specification.md))
+- **000004** ([E-0001](specs/epics/E-0001-multi-project-incubator-server-auth-and-local-secrets/EPIC.md)): Local Secret Management CLI and Multi-Env Settings ([000004](specs/000004-local-secret-management-cli-and-multi-env-settings/specification.md))
 
 ## [0.4.1] - 2026-11-27
 
