@@ -172,6 +172,37 @@ And running `spechatch test run --remote` attributes JUnit results directly to e
 
 ---
 
+## 6. Incubator HTTP & SSE API Reference
+
+All endpoints live under `/api/spechatch/v1` (interactive Swagger UI available at `/docs`).
+
+| Group | Method & Path | Min Role | Purpose |
+| :--- | :--- | :--- | :--- |
+| **Health** | `GET /health` | Public | Live `SELECT 1` DB healthcheck (`200 ok` / `503 degraded`), `db_latency_ms`, `auth_enabled`, and `version`. |
+| **Auth & Users** | `GET /auth/me` | Authenticated | Inspect active principal, scopes, and memberships. |
+| | `POST /users`, `GET /users`, `PATCH /users/{id}` | `superuser` | Create, list, update, or deactivate users (Argon2id hashing; blocks demoting/deactivating last active superuser). |
+| | `POST /users/{id}/api-keys`, `GET /users/{id}/api-keys`, `DELETE /api-keys/{id}` | `superuser` / self | Issue (one-time plaintext), list, and revoke `shk_*` API keys. |
+| | `GET /audit` | `superuser` | Query immutable `auth_audit_events` log. |
+| **Projects** | `POST /projects`, `GET /projects`, `GET /projects/{slug}`, `PATCH /projects/{slug}` | `superuser` / `viewer+` / `owner` | Create, list, inspect, update, or archive/reactivate projects. |
+| | `POST /projects/{slug}/members`, `GET /projects/{slug}/members`, `DELETE /projects/{slug}/members/{user_id}` | `maintainer+` | Manage project memberships & roles. |
+| | `GET /projects/{slug}/settings`, `PATCH /projects/{slug}/settings` | `viewer+` / `owner` | Read or update DB-authoritative project governance settings (enforcement mode, human approvals, lease TTL caps, constitution hash). |
+| | `GET /projects/{slug}/version`, `POST /projects/{slug}/version/bump` | `viewer+` / `developer+` | Read or atomically bump monotonic SemVer/CalVer project version (`FOR UPDATE`, `Idempotency-Key`, dispatches `version.bumped` webhooks). |
+| **Ledger** | `POST /projects/{slug}/ids` | `developer+` | Atomic monotonic ID allocation (requires `Idempotency-Key` header). |
+| | `POST /projects/{slug}/roadmap`, `POST /projects/{slug}/roadmap/bulk`, `GET /projects/{slug}/roadmap` | `developer+` / `viewer+` | Upsert (single or bulk with DAG cycle detection) or list live roadmap rows (including `closed_reason`). |
+| | `POST /projects/{slug}/specs/{id}/tests` | `developer+` | Record a spec test run bound to `content_hash`. |
+| | `POST /projects/{slug}/specs/{id}/abandon` | `developer+` | Mark a spec `abandoned` without ever reusing its ID. |
+| | `POST /projects/{slug}/bootstrap` | `maintainer+` | Idempotently seed counters & ledger rows from an existing repo. |
+| **Coordination** | `POST /projects/{slug}/specs/{id}/approvals`, `GET .../approvals` | `maintainer+` (`human`) / `viewer+` | Record/list human checkpoint approvals bound to `content_hash` & `constitution_hash`. |
+| | `POST /projects/{slug}/specs/{id}/revise`, `GET .../revisions` | `developer+` / `viewer+` | Increment `rev`, record Change Delta, reopen `done` spec. |
+| | `POST /projects/{slug}/specs/{id}/claim`, `DELETE .../claim` | `developer+` | Acquire/renew (`409` on active foreign lease) or release soft TTL lease. |
+| | `GET /projects/{slug}/epics/{id}`, `GET .../epics/{id}/next` | `viewer+` | Dynamic epic progress roll-up & unblocked, unleased child queue. |
+| | `GET /projects/{slug}/context?spec_id=...` | `viewer+` | Agent orientation context (active specs, leases, regressed specs, active decisions, epic/upstream deps). |
+| | `GET /projects/{slug}/events` | `viewer+` | Typed Server-Sent Events (`text/event-stream`). |
+| **CI & Webhooks** | `POST /projects/{slug}/tests/ingest` | `developer+` | Ingest JUnit attribution results, update live `health`, emit `spec.regressed` / `spec.recovered` (with optional batch digest). |
+| | `POST /projects/{slug}/webhooks`, `GET .../webhooks`, `PATCH .../webhooks/{id}`, `POST .../webhooks/{id}/test`, `GET .../webhooks/{id}/deliveries`, `DELETE .../webhooks/{id}` | `maintainer+` / `viewer+` | Register (`json`/`slack`/`discord`/`teams`), list (masked), toggle, ping-test, inspect delivery logs, and delete filtered HMAC-SHA256 webhooks. |
+
+---
+
 ## Next Steps
 
 - **[Webhooks & Notifications](./webhooks-and-notifications.md)** — Receive rich Slack, Discord, or Microsoft Teams cards whenever specs transition, regress, or bump versions.

@@ -1,6 +1,6 @@
 [project]
 name = "spechatch"
-version = "0.101.0"
+version = "0.101.1"
 description = "Spec-Driven Development (SDD) CLI, Native MCP Server & Multi-Project Incubator Server for human + AI agent teams."
 readme = "README.md"
 license = "MIT"
@@ -11,12 +11,23 @@ authors = [
 keywords = [
     "sdd",
     "spec-driven-development",
+    "specifications",
     "ai-agents",
     "mcp",
+    "mcp-server",
     "model-context-protocol",
+    "cursor",
+    "claude-code",
+    "codex",
+    "windsurf",
+    "adr",
+    "architectural-decisions",
+    "sandbox",
+    "bdd",
     "cli",
     "roadmap",
     "fastapi",
+    "developer-tools",
 ]
 classifiers = [
     "Development Status :: 4 - Beta",
