@@ -20,6 +20,7 @@ def _init_repo_with_wizard(tmp_path: Path) -> tuple[Path, Path]:
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
     global_env = tmp_path / "global.env"
     assert run_cli(["setup", "--yes"], cwd=tmp_path, global_env=global_env) == 0
+    assert run_cli(["install-hooks"], cwd=tmp_path, global_env=global_env) == 0
     return tmp_path, global_env
 
 

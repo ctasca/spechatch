@@ -91,7 +91,28 @@ def test_setup_wizard_yes_scaffolds_repo_and_passes_doctor(
     assert (repo / "spechatch.project.yml").is_file()
     assert (repo / "specs" / "constitution.md").is_file()
     assert (repo / ".agents" / "skills" / "spechatch-context" / "SKILL.md").is_file()
-    assert (repo / ".git" / "hooks" / "pre-commit").is_file()
+    # HF-0017 (AC-1): Git pre-commit hook prompt defaults to No under --yes
+    assert not (repo / ".git" / "hooks" / "pre-commit").exists()
+
+    # HF-0017 (AC-2): Explicitly opting in installs .git/hooks/pre-commit
+    opt_in_dir = tmp_path / "opt_in"
+    opt_in_dir.mkdir()
+    opt_in_repo = _init_sample_git_repo(opt_in_dir)
+    prompter = _ScriptedPrompter(
+        texts=["optin"],
+        confirms=[
+            True,  # generate constitution
+            False,  # scaffold blueprint
+            False,  # enable compiler
+            True,  # install git hooks (explicit opt-in)
+            False,  # configure incubator
+        ],
+        selects=["en-US", "strict", "full"],
+        multi_selects=[["antigravity"], []],
+    )
+    summary = run_setup_wizard(opt_in_repo, prompter=prompter, global_env=global_env)
+    assert any(a.action == "install_git_hooks" and a.applied for a in summary.actions)
+    assert (opt_in_repo / ".git" / "hooks" / "pre-commit").is_file()
 
 
 def test_setup_wizard_dry_run_writes_zero_files(

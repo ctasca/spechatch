@@ -767,7 +767,7 @@ def run_setup_wizard(
     if git_dir.exists():
         install_hooks = prompter.confirm(
             "Install managed Git pre-commit hook (runs 'spechatch verify --staged')?",
-            default=True,
+            default=False,
         )
         if install_hooks:
             if dry_run:
