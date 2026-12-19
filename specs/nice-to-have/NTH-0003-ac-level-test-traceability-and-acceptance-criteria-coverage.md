@@ -2,9 +2,10 @@
 id: NTH-0003
 kind: nice-to-have
 title: AC-Level Test Traceability and Acceptance Criteria Coverage Matrix
-status: draft
+status: wont_fix
+closed_reason: SpecHatch stays strictly language-agnostic; language-specific test marker parsing (e.g. pytest decorators) is out of vision.
 created: 2026-12-14 15:29
-updated: 2026-12-14 15:29
+updated: '2026-12-19 10:50'
 tests:
   required: false
 ---

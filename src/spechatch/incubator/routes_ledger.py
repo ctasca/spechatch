@@ -104,6 +104,7 @@ def to_roadmap_view(row: SpecLedgerRow, *, now: datetime | None = None) -> Roadm
         last_regression_commit=row.last_regression_commit,
         last_regression_branch=row.last_regression_branch,
         last_regression_test=row.last_regression_test,
+        closed_reason=row.closed_reason,
         abandoned_at=row.abandoned_at,
         created_at=row.created_at,
         updated_at=row.updated_at,
@@ -221,6 +222,7 @@ def _upsert_roadmap_row(
             constitution_hash=payload.constitution_hash,
             tasks_done=payload.tasks_done,
             tasks_total=payload.tasks_total,
+            closed_reason=payload.closed_reason,
             created_at=now,
             updated_at=now,
         )
@@ -231,6 +233,7 @@ def _upsert_roadmap_row(
         row.epic_id = payload.epic_id
         row.depends_on_json = deps_json
         row.version = payload.version
+        row.closed_reason = payload.closed_reason
         if payload.owner is not None:
             row.owner = payload.owner
         elif row.owner in (None, "", "anonymous") and default_owner != "anonymous":
@@ -506,6 +509,7 @@ def bulk_upsert_roadmap(
                 constitution_hash=item.constitution_hash,
                 tasks_done=item.tasks_done,
                 tasks_total=item.tasks_total,
+                closed_reason=item.closed_reason,
                 created_at=now,
                 updated_at=now,
             )
@@ -540,6 +544,7 @@ def bulk_upsert_roadmap(
                 or row.constitution_hash != next_constitution_hash
                 or row.tasks_done != item.tasks_done
                 or row.tasks_total != item.tasks_total
+                or row.closed_reason != item.closed_reason
             )
             if not is_changed:
                 unchanged += 1
@@ -557,6 +562,7 @@ def bulk_upsert_roadmap(
                 row.constitution_hash = next_constitution_hash
                 row.tasks_done = item.tasks_done
                 row.tasks_total = item.tasks_total
+                row.closed_reason = item.closed_reason
                 row.updated_at = now
                 session.add(row)
                 updated += 1

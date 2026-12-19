@@ -214,6 +214,8 @@ def _build_spec_document(spec: SpecRecord, cwd: Path) -> _IndexedDocument:
         sections.extend(_parse_markdown_sections(raw, rel))
 
     meta_parts: list[str] = []
+    if spec.closed_reason:
+        meta_parts.append("Closed reason: " + spec.closed_reason)
     if spec.files:
         meta_parts.append("Files: " + ", ".join(spec.files))
     if spec.contracts:

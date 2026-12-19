@@ -76,7 +76,16 @@ def test_alembic_upgrade_and_downgrade_default_prefix(
         "last_regression_commit",
         "last_regression_branch",
         "last_regression_test",
+        "closed_reason",
     }.issubset(ledger_cols)
+
+    # 0011_spec_closed_reason downgrade removes closed_reason cleanly
+    downgrade_migrations("0010_decisions_ledger", database_url=db_url)
+    ledger_cols_010 = {c["name"] for c in inspect(engine).get_columns("spechatch_spec_ledger")}
+    assert "closed_reason" not in ledger_cols_010
+    run_migrations("head", database_url=db_url)
+    ledger_cols_011 = {c["name"] for c in inspect(engine).get_columns("spechatch_spec_ledger")}
+    assert "closed_reason" in ledger_cols_011
 
     proj_cols_008 = {c["name"] for c in inspect(engine).get_columns("spechatch_projects")}
     assert {"current_version", "version_updated_at"}.issubset(proj_cols_008)

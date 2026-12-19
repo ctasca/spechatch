@@ -611,8 +611,9 @@ def test_bulk_roadmap_upsert_diff_skip_cycles_and_rbac(
                     "spec_id": "000011",
                     "kind": "spec",
                     "title": "Second Spec",
-                    "status": "in_progress",
+                    "status": "wont_fix",
                     "depends_on": ["000010"],
+                    "closed_reason": "Out of scope for core CLI.",
                 },
             ]
         }
@@ -646,6 +647,10 @@ def test_bulk_roadmap_upsert_diff_skip_cycles_and_rbac(
             ).json()
         }
         assert rows_before["000010"]["title"] == "Final Title"
+        assert rows_before["000011"]["status"] == "wont_fix"
+        assert rows_before["000011"]["closed_reason"] == "Out of scope for core CLI."
+        ctx_body = client.get("/api/spechatch/v1/projects/acme/context", headers=dev_headers).json()
+        assert all(s["spec_id"] != "000011" for s in ctx_body["active_specs"])
         ts_10_before = rows_before["000010"]["updated_at"]
 
         # AC-2: Re-submitting identical batch skips all rows and preserves updated_at

@@ -230,6 +230,7 @@ class IncubatorClient:
             "constitution_hash": constitution_hash,
             "tasks_done": spec.tasks_done,
             "tasks_total": spec.tasks_total,
+            "closed_reason": spec.closed_reason,
         }
 
     def upsert_roadmap(
