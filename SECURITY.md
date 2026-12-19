@@ -37,8 +37,8 @@ Please include as much detail as possible to help reproduce and triage the issue
 
 When running `spechatch` in team or production environments, follow these built-in guardrails:
 
-1. **Always enable authentication on non-loopback Incubator deployments:**
-   - Set `SPECHATCH_AUTH_ENABLED=true`. `spechatch serve` refuses non-loopback binds (`0.0.0.0`) without `SPECHATCH_AUTH_ENABLED=true` unless `--allow-insecure-open-mode` is explicitly passed.
+1. **Authentication is enabled by default (`SPECHATCH_AUTH_ENABLED=true`):**
+   - `spechatch serve` enforces Bearer API keys and RBAC by default on both loopback and non-loopback interfaces. Even when `SPECHATCH_AUTH_ENABLED=false` is explicitly set, `spechatch serve` refuses non-loopback binds (`0.0.0.0`) unless `--allow-insecure-open-mode` is explicitly passed.
 2. **Keep `SPECHATCH_DATABASE_URL` strictly server/operator-only:**
    - Configure `SPECHATCH_DATABASE_URL` in your hosting platform's secret manager or container runtime environment. Only the superuser operator should temporarily hold it locally for one-time `spechatch admin init` or break-glass `spechatch admin` recovery. Regular developers and AI agents should **only** configure `SPECHATCH_URL` and their personal `SPECHATCH_API_KEY` (`shk_*`).
 3. **Separate `human`, `agent`, and `ci` API keys:**

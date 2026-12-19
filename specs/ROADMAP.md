@@ -125,6 +125,7 @@
 | `000105` | [Sync Narrative Documentation Guides in docs/ to v0.96.x](000105-sync-narrative-documentation-guides-in-docs-to-v0-96-x/specification.md) | `done` | - | `0.96.1` | 3/3 | 2026-12-18 09:42 |
 | `000106` | [Local Spec and Decision Search (spechatch search and spechatch_context query)](000106-local-spec-and-decision-search-spechatch-search-and-spechatc/specification.md) | `done` | - | `0.97.0` | 4/4 | 2026-12-18 15:59 |
 | `000107` | [Refresh Project Constitution and Default Starter Template to v0.97.x](000107-refresh-project-constitution-to-v0-97-x-stack-config-and-gua/specification.md) | `done` | - | `0.97.1` | 4/4 | 2026-12-19 10:10 |
+| `000108` | [Secure-by-Default Incubator Auth (SPECHATCH_AUTH_ENABLED=true and spechatch serve)](000108-secure-by-default-incubator-auth-spechatch-auth-enabled-true/specification.md) | `done` | - | `0.98.0` | 4/4 | 2026-12-19 10:23 |
 
 ## Bugfixes
 

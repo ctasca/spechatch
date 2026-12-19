@@ -51,11 +51,14 @@ spechatch secret put API_KEY --shared
 ### Option A — Local Process (`spechatch serve`)
 
 ```bash
-# Local development (127.0.0.1:8787)
+# Local authenticated server (127.0.0.1:8787; SPECHATCH_AUTH_ENABLED=true by default)
 spechatch serve
 
-# Production bind (requires SPECHATCH_AUTH_ENABLED=true)
-SPECHATCH_AUTH_ENABLED=true spechatch serve --host 0.0.0.0 --port 8787
+# Production bind (auth enforced by default)
+spechatch serve --host 0.0.0.0 --port 8787
+
+# Optional solo local open mode (explicit opt-out, local dev only)
+spechatch serve --allow-insecure-open-mode
 ```
 
 ### Option B — Stateless Docker Container (`spechatch incubator init`)

@@ -125,6 +125,49 @@ def test_serve_auth_and_allow_insecure_open_mode_conflict(
     get_settings.cache_clear()
 
 
+def test_serve_defaults_to_auth_enabled_and_allow_insecure_open_mode_opts_out(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """000108 (AC-2, AC-3): serve enables auth by default; --allow-insecure-open-mode opts out with warning."""
+    import sys
+    import types
+
+    calls: list[dict[str, object]] = []
+    fake_uvicorn = types.ModuleType("uvicorn")
+
+    def _fake_run(*args: object, **kwargs: object) -> None:
+        calls.append({"kwargs": kwargs, "auth_enabled": get_settings().auth_enabled})
+
+    fake_uvicorn.run = _fake_run  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "uvicorn", fake_uvicorn)
+
+    # AC-2: Unset SPECHATCH_AUTH_ENABLED -> loopback and 0.0.0.0 both start with auth_enabled=True
+    monkeypatch.delenv("SPECHATCH_AUTH_ENABLED", raising=False)
+    get_settings.cache_clear()
+    assert run_cli(["serve"]) == 0
+    assert calls[-1]["auth_enabled"] is True
+    assert calls[-1]["kwargs"] == {
+        "factory": True,
+        "host": "127.0.0.1",
+        "port": 8787,
+        "reload": False,
+    }
+    assert capsys.readouterr().err == ""
+
+    assert run_cli(["serve", "--host", "0.0.0.0", "--port", "8787"]) == 0
+    assert calls[-1]["auth_enabled"] is True
+    assert capsys.readouterr().err == ""
+
+    # AC-3: --allow-insecure-open-mode disables auth and emits a warning on stderr
+    monkeypatch.delenv("SPECHATCH_AUTH_ENABLED", raising=False)
+    get_settings.cache_clear()
+    assert run_cli(["serve", "--allow-insecure-open-mode"]) == 0
+    assert calls[-1]["auth_enabled"] is False
+    err = capsys.readouterr().err
+    assert "unauthenticated open mode" in err
+    get_settings.cache_clear()
+
+
 def test_admin_init_one_time_lock_and_working_api_key(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
