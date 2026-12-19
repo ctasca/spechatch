@@ -17,7 +17,7 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-0.101.4-6366f1)
+![Version](https://img.shields.io/badge/version-0.101.5-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
@@ -135,6 +135,7 @@ Read the full interactive docs on **[spechatch.dev](https://spechatch.dev)** or 
 | **[Methodology & Philosophy](https://github.com/ctasca/spechatch/blob/main/docs/methodology-and-philosophy.md)** | SDD + TDD + BDD (`GIVEN / WHEN / THEN`), human checkpoints & canonical entrypoints |
 | **[`spechatch.project.yml` & `SPECHATCH_*` Env Reference](https://github.com/ctasca/spechatch/blob/main/docs/project-config-reference.md)** | Full project config schema, multi-language test runners & every `SPECHATCH_*` variable |
 | **[AI Agents & Native MCP](https://github.com/ctasca/spechatch/blob/main/docs/ai-agents-and-mcp.md)** | Bundled skills/rules catalog, custom packs, IDE integration & 11-tool MCP server |
+| **[AI Agent Security & Prompt-Injection Defense](https://github.com/ctasca/spechatch/blob/main/docs/agent-security-and-prompt-injection.md)** | Defense-in-depth architecture, static/pre-install rule scanning, IDE sandboxing, SARIF 2.1.0 & known limitations |
 | **[Universal Agent Compiler](https://github.com/ctasca/spechatch/blob/main/docs/universal-agent-compiler.md)** | Canonical IR, 9-IDE compilation matrix, brownfield import & Org Pack Registry |
 | **[Architectural Decision Registry](https://github.com/ctasca/spechatch/blob/main/docs/architectural-decisions.md)** | Standalone `DEC-*` files, interactive `-i` wizard, retirement & anti-rot guards |
 | **[Incubator Server & HTTP/SSE API](https://github.com/ctasca/spechatch/blob/main/docs/incubator-setup.md)** | FastAPI server, Neon PostgreSQL/MySQL/SQLite, RBAC, Docker & complete API table |
