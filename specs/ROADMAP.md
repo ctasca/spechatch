@@ -169,6 +169,7 @@
 | `HF-0014` | [Quote YAML frontmatter descriptions in rendered agent skills and rules](hotfixes/HF-0014-quote-yaml-frontmatter-descriptions-in-rendered-agent-skills.md) | `done` | - | 2026-12-17 13:00 |
 | `HF-0015` | [Exclude committable .spechatch packs and templates from sensitive_file_tracked](hotfixes/HF-0015-exclude-committable-spechatch-packs-and-templates-from-sensi.md) | `done` | - | 2026-12-17 17:00 |
 | `HF-0016` | [Improve spechatch_clarify MCP tool description for Glama TDQS](hotfixes/HF-0016-improve-spechatch-clarify-mcp-tool-description-for-glama-tdq.md) | `done` | `0.96.2` | 2026-12-18 11:46 |
+| `HF-0017` | [Default Git pre-commit hook prompt to No in setup wizard](hotfixes/HF-0017-default-git-pre-commit-hook-prompt-to-no-in-setup-wizard.md) | `done` | `0.99.1` | 2026-12-19 11:10 |
 
 ## Brainstorms
 
