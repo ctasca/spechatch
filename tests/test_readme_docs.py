@@ -53,7 +53,8 @@ def test_readme_stays_concise_and_has_seo_keywords() -> None:
     assert len(readme.splitlines()) <= 320, (
         f"README.md grew to {len(readme.splitlines())} lines (limit 320); keep deep references in docs/"
     )
-    assert "https://spechatch.dev/guides/" in readme
+    assert "https://spechatch.dev/guides/cli-reference/" in readme
+    assert "(https://spechatch.dev/guides/)" not in readme
 
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
     for kw in (
