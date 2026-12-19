@@ -17,11 +17,12 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-0.101.1-6366f1)
+![Version](https://img.shields.io/badge/version-0.101.2-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
 <br/>
+[![SpecHatch Specs](https://img.shields.io/badge/spechatch%20specs-162%20verified-10b981?logoWidth=16&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjI2IDEyIDc2IDEwMCI%2BPGRlZnM%2BPGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCUiIHkxPSIwJSIgeDI9IjEwMCUiIHkyPSIxMDAlIj48c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjYTViNGZjIi8%2BPHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjNjM2NmYxIi8%2BPC9saW5lYXJHcmFkaWVudD48L2RlZnM%2BPHBhdGggZD0iTTM5IDQ2QzQyIDI1IDUzIDE2IDY0IDE2czIyIDkgMjUgMzBsLTEzLTYtMTIgOC0xMi04eiIgZmlsbD0idXJsKCNnKSIvPjxyZWN0IHg9IjQ0IiB5PSI0MiIgd2lkdGg9IjQwIiBoZWlnaHQ9IjMwIiByeD0iNiIgZmlsbD0iIzBmMTcyYSIgc3Ryb2tlPSIjMjJkM2VlIiBzdHJva2Utd2lkdGg9IjUiLz48cGF0aCBkPSJNNTEgNTZsNiA2IDEyLTEyIiBmaWxsPSJub25lIiBzdHJva2U9IiMyMmQzZWUiIHN0cm9rZS13aWR0aD0iNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8%2BPHBhdGggZD0iTTMzIDY0bDEzIDggMTAtOCA4IDggOC04IDEwIDggMTMtOGMxIDI2LTEzIDQ0LTMxIDQ0UzMyIDkwIDMzIDY0eiIgZmlsbD0idXJsKCNnKSIvPjwvc3ZnPg%3D%3D)](https://github.com/ctasca/spechatch/blob/main/specs/ROADMAP.md)
 [![MCP](https://img.shields.io/badge/MCP-11%20tools-0891b2)](https://modelcontextprotocol.io/)
 [![M8ven Score](https://m8ven.ai/badge/mcp/ctasca-spechatch-7tf9zw?v=14dc1e2451ad357b10ad9c3318a7361d)](https://m8ven.ai/mcp/ctasca-spechatch-7tf9zw?s=readme)
 [![SpecHatch MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/ctasca/spechatch/badges/score.svg)](https://glama.ai/mcp/servers/ctasca/spechatch)
@@ -72,6 +73,14 @@ your-repo/
 │       └── tasks.md                 # Atomic, checkable implementation slices
 └── .agents/ | .cursor/ | .claude/   # Synced rules, skills & sandbox policies for your AI IDEs
 ```
+
+> **Built with SpecHatch (Live Example):** This repository is developed end-to-end with SpecHatch itself (160+ specs shipped). Browse the real artifacts in this repo:
+> **[`specs/`](https://github.com/ctasca/spechatch/tree/main/specs)** ·
+> **[Live `ROADMAP.md`](https://github.com/ctasca/spechatch/blob/main/specs/ROADMAP.md)** ·
+> **[`constitution.md`](https://github.com/ctasca/spechatch/blob/main/specs/constitution.md)** ·
+> **[`DEC-*` Decisions](https://github.com/ctasca/spechatch/tree/main/specs/decisions)** ·
+> **[`spechatch.project.yml`](https://github.com/ctasca/spechatch/blob/main/spechatch.project.yml)** ·
+> **[Example Spec (`000112` — this README)](https://github.com/ctasca/spechatch/tree/main/specs/000112-simplify-readme-md-consolidate-deep-references-into-docs-and)**
 
 ## Why SpecHatch?
 
@@ -158,4 +167,4 @@ For Docker (`spechatch incubator init`), Neon PostgreSQL, MySQL/MariaDB (`[mysql
 
 - **License:** MIT — see [LICENSE](https://github.com/ctasca/spechatch/blob/main/LICENSE) and [SECURITY.md](https://github.com/ctasca/spechatch/blob/main/SECURITY.md).
 - **Contributing:** Local dev setup and quality gates in [CONTRIBUTING.md](https://github.com/ctasca/spechatch/blob/main/CONTRIBUTING.md).
-- **Roadmap:** Built with SpecHatch itself — see [specs/ROADMAP.md](https://github.com/ctasca/spechatch/blob/main/specs/ROADMAP.md).
+- **Changelog:** Auto-generated from shipped specs in [CHANGELOG.md](https://github.com/ctasca/spechatch/blob/main/CHANGELOG.md).
