@@ -9,15 +9,18 @@ Always bump the application version number before making any git commit.
   - **PATCH** (`x.y.Z`): Bug fixes, styling adjustments, refactors, responsive fixes, type fixes.
   - **MINOR** (`x.Y.0`): New features, new endpoints, new components, backward-compatible additions.
   - **MAJOR** (`X.0.0`): Incompatible API or architectural breaking changes.
-- Synchronize the new version across all project manifests at once using:
-  - `make bump-version` or `make bump-version PART=patch` (for patch bumps)
-  - `make bump-version PART=minor` (for minor bumps)
-  - `make bump-version PART=major` (for major bumps)
-  - `make bump-version VERSION=x.y.z` (for explicit target version)
-- The built-in bumper (`spechatch version bump` via `make bump-version`) automatically synchronizes:
+- Synchronize the new version across all project manifests and Incubator at once:
+  - **Preferred (when the `spechatch` MCP server is available):** call `spechatch_version(action="bump", target="patch" | "minor" | "major" | "x.y.z")` so Incubator `auto_sync` succeeds reliably even from sandboxed terminals.
+  - **CLI fallback (when MCP is unavailable):**
+    - `make bump-version` or `make bump-version PART=patch` (for patch bumps)
+    - `make bump-version PART=minor` (for minor bumps)
+    - `make bump-version PART=major` (for major bumps)
+    - `make bump-version VERSION=x.y.z` (for explicit target version)
+- The built-in bumper (`spechatch_version` MCP tool or `make bump-version`) automatically synchronizes:
   1. `pyproject.toml`: Updates `version = "<new_version>"`.
   2. `uv.lock`: Runs `uv sync` to update the lockfile.
   3. `README.md`: Updates version badge `![Version](https://img.shields.io/badge/version-<new_version>-6366f1)`.
+  4. Incubator `current_version` (when `auto_sync` is enabled).
 - Ensure all checks pass with the new version:
   - Always ask the user for confirmation before running `make check` (executes `lint`, `typecheck`, `test` with 0 issues).
 - Stage all updated version files (`pyproject.toml`, `uv.lock`, `README.md`) as part of the commit.
