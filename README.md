@@ -17,14 +17,15 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-0.101.6-6366f1)
+![Version](https://img.shields.io/badge/version-0.101.7-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
 <br/>
-[![SpecHatch Specs](https://img.shields.io/badge/spechatch%20specs-162%20verified-10b981?logoWidth=16&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjI2IDEyIDc2IDEwMCI%2BPGRlZnM%2BPGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCUiIHkxPSIwJSIgeDI9IjEwMCUiIHkyPSIxMDAlIj48c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjYTViNGZjIi8%2BPHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjNjM2NmYxIi8%2BPC9saW5lYXJHcmFkaWVudD48L2RlZnM%2BPHBhdGggZD0iTTM5IDQ2QzQyIDI1IDUzIDE2IDY0IDE2czIyIDkgMjUgMzBsLTEzLTYtMTIgOC0xMi04eiIgZmlsbD0idXJsKCNnKSIvPjxyZWN0IHg9IjQ0IiB5PSI0MiIgd2lkdGg9IjQwIiBoZWlnaHQ9IjMwIiByeD0iNiIgZmlsbD0iIzBmMTcyYSIgc3Ryb2tlPSIjMjJkM2VlIiBzdHJva2Utd2lkdGg9IjUiLz48cGF0aCBkPSJNNTEgNTZsNiA2IDEyLTEyIiBmaWxsPSJub25lIiBzdHJva2U9IiMyMmQzZWUiIHN0cm9rZS13aWR0aD0iNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8%2BPHBhdGggZD0iTTMzIDY0bDEzIDggMTAtOCA4IDggOC04IDEwIDggMTMtOGMxIDI2LTEzIDQ0LTMxIDQ0UzMyIDkwIDMzIDY0eiIgZmlsbD0idXJsKCNnKSIvPjwvc3ZnPg%3D%3D)](https://github.com/ctasca/spechatch/blob/main/specs/ROADMAP.md)
+[![SpecHatch Specs](https://img.shields.io/badge/spechatch%20specs-163%20verified-10b981?logoWidth=16&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjI2IDEyIDc2IDEwMCI%2BPGRlZnM%2BPGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCUiIHkxPSIwJSIgeDI9IjEwMCUiIHkyPSIxMDAlIj48c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjYTViNGZjIi8%2BPHN0b3Agb2Zmc2V0PSIxMDAlIiBzdG9wLWNvbG9yPSIjNjM2NmYxIi8%2BPC9saW5lYXJHcmFkaWVudD48L2RlZnM%2BPHBhdGggZD0iTTM5IDQ2QzQyIDI1IDUzIDE2IDY0IDE2czIyIDkgMjUgMzBsLTEzLTYtMTIgOC0xMi04eiIgZmlsbD0idXJsKCNnKSIvPjxyZWN0IHg9IjQ0IiB5PSI0MiIgd2lkdGg9IjQwIiBoZWlnaHQ9IjMwIiByeD0iNiIgZmlsbD0iIzBmMTcyYSIgc3Ryb2tlPSIjMjJkM2VlIiBzdHJva2Utd2lkdGg9IjUiLz48cGF0aCBkPSJNNTEgNTZsNiA2IDEyLTEyIiBmaWxsPSJub25lIiBzdHJva2U9IiMyMmQzZWUiIHN0cm9rZS13aWR0aD0iNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8%2BPHBhdGggZD0iTTMzIDY0bDEzIDggMTAtOCA4IDggOC04IDEwIDggMTMtOGMxIDI2LTEzIDQ0LTMxIDQ0UzMyIDkwIDMzIDY0eiIgZmlsbD0idXJsKCNnKSIvPjwvc3ZnPg%3D%3D)](https://github.com/ctasca/spechatch/blob/main/specs/ROADMAP.md)
 [![MCP](https://img.shields.io/badge/MCP-11%20tools-0891b2)](https://modelcontextprotocol.io/)
 [![M8ven Score](https://m8ven.ai/badge/mcp/ctasca-spechatch-7tf9zw?v=14dc1e2451ad357b10ad9c3318a7361d)](https://m8ven.ai/mcp/ctasca-spechatch-7tf9zw?s=readme)
+[![Skills Directory: Grade A (100/100)](https://img.shields.io/badge/Skills%20Directory-Grade%20A%20(100%2F100)-10b981)](https://www.skillsdirectory.com/skills?q=spechatch)
 [![SpecHatch MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/ctasca/spechatch/badges/score.svg)](https://glama.ai/mcp/servers/ctasca/spechatch)
 
 </div>
@@ -77,16 +78,16 @@ Plain Markdown + YAML frontmatter — easy to diff, review, and version alongsid
 
 ## Built with SpecHatch (Live Example)
 
-> 🚀 **SpecHatch is built end-to-end with SpecHatch itself** — every feature, bugfix, hotfix, and architectural decision across **160+ shipped specs** lives right inside this repository.
+> 🚀 **SpecHatch is built end-to-end with SpecHatch itself** following the **[specdriven.ai](https://specdriven.ai)** methodology — every feature, bugfix, hotfix, and architectural decision across **160+ shipped specs** lives right inside this repository.
 
 | Artifact in This Repo | What You Can Inspect |
 | :--- | :--- |
-| 📁&nbsp;[**`specs/`**](https://github.com/ctasca/spechatch/tree/main/specs) | 160+ real specs, epics, bugfixes, hotfixes & brainstorms |
-| 🗺️&nbsp;[**`specs/ROADMAP.md`**](https://github.com/ctasca/spechatch/blob/main/specs/ROADMAP.md) | Live auto-generated roadmap & architectural decisions ledger |
-| 📜&nbsp;[**`specs/constitution.md`**](https://github.com/ctasca/spechatch/blob/main/specs/constitution.md) | Real Phase 0 stack, architecture & security guardrails |
-| 🧠&nbsp;[**`specs/decisions/`**](https://github.com/ctasca/spechatch/tree/main/specs/decisions) | Real `DEC-*` records with rationale & rejected alternatives |
-| ⚙️&nbsp;[**`spechatch.project.yml`**](https://github.com/ctasca/spechatch/blob/main/spechatch.project.yml) | Real project config (runners, statuses, IDE targets & scanners) |
-| 📝&nbsp;[**Spec&nbsp;`000112`**](https://github.com/ctasca/spechatch/tree/main/specs/000112-simplify-readme-md-consolidate-deep-references-into-docs-and) | The actual `specification.md`, `plan.md` & `tasks.md` that simplified this README |
+| 📁 [**`specs/`**](https://github.com/ctasca/spechatch/tree/main/specs) | 160+ real specs, epics, bugfixes, hotfixes & brainstorms |
+| 🗺️ [**`specs/ROADMAP.md`**](https://github.com/ctasca/spechatch/blob/main/specs/ROADMAP.md) | Live auto-generated roadmap & architectural decisions ledger |
+| 📜 [**`specs/constitution.md`**](https://github.com/ctasca/spechatch/blob/main/specs/constitution.md) | Real Phase 0 stack, architecture & security guardrails |
+| 🧠 [**`specs/decisions/`**](https://github.com/ctasca/spechatch/tree/main/specs/decisions) | Real `DEC-*` records with rationale & rejected alternatives |
+| ⚙️ [**`spechatch.project.yml`**](https://github.com/ctasca/spechatch/blob/main/spechatch.project.yml) | Real project config (runners, statuses, IDE targets & scanners) |
+| 📝 [**Spec `000112`**](https://github.com/ctasca/spechatch/tree/main/specs/000112-simplify-readme-md-consolidate-deep-references-into-docs-and) | The actual `specification.md`, `plan.md` & `tasks.md` that simplified this README |
 
 ## Why SpecHatch?
 
@@ -96,6 +97,7 @@ Plain Markdown + YAML frontmatter — easy to diff, review, and version alongsid
 | **Architectural Decision Memory (`DEC-*`)** | Records *why* you chose X and explicitly rejected Y — auto-injected into every fresh agent session via `spechatch_context` so agents stop reverting deliberate decisions. |
 | **Native 11-Tool MCP Server** | Compact `full` (11 tools) and `core` (5 tools) profiles with strict schema token budgets and read-only guardrails (`spechatch mcp`). |
 | **9-IDE Rules, Skills & Sandbox Compiler** | Write once → compile rules, skills, and IDE sandbox policies across Antigravity, Cursor, Claude Code, Codex, Copilot, Windsurf, Cline, Roo & Continue. |
+| **Canonical Command Entrypoints** | Declare your `Makefile`, `Justfile`, `Taskfile`, `package.json`, or custom scripts once (`forbid_raw` + `require_confirmation`) so agents never bypass quality gates or invoke raw tools. |
 | **Zero-LLM Local Intelligence** | Deterministic `search`, `understand`, `ask`, `hatch` (brownfield onboarding), `status` cockpit, `security audit/scan` (SARIF 2.1.0), and Keep a Changelog `changelog`. |
 | **Optional Team Incubator** | Stateless FastAPI + PostgreSQL (Neon) / MySQL / SQLite server with auth enabled by default, atomic cross-branch IDs, advisory leases, human-only approvals, JUnit attribution & webhooks. |
 
@@ -109,18 +111,19 @@ Plain Markdown + YAML frontmatter — easy to diff, review, and version alongsid
 
 | Stage | Command | What It Does |
 | :--- | :--- | :--- |
-| 🚀&nbsp;**Setup** | `spechatch setup` | Interactive onboarding wizard (`--yes` for defaults) |
-| 📝&nbsp;**Author** | `spechatch new spec "..."` | Scaffold a spec, epic, bugfix, hotfix, brainstorm, or nice-to-have |
+| 🚀 **Setup** | `spechatch setup` | Interactive onboarding wizard (`--yes` for defaults) |
+| 📝 **Author** | `spechatch new spec "..."` | Scaffold a spec, epic, bugfix, hotfix, brainstorm, or nice-to-have |
 | | `spechatch clarify <id>`<br>`spechatch inspect <id>` | Catch ambiguities and template drift before coding |
 | | `spechatch decisions add -i` | Record a `DEC-*` architectural decision and rejected alternatives |
-| 🔍&nbsp;**Explore** | `spechatch search "<query>"` | Fast local BM25 search across specs, `closed_reason`, and `DEC-*` decisions |
+| 🔍 **Explore** | `spechatch search "<query>"` | Fast local BM25 search across specs, `closed_reason`, and `DEC-*` decisions |
 | | `spechatch understand <id>` | Technical or non-technical brief of what actually shipped |
 | | `spechatch status --board`<br>`spechatch status --graph` | Terminal cockpit, Kanban board, or epic dependency tree |
 | | `spechatch ask "<question>"` | Zero-LLM deterministic Q&A over official `spechatch.dev` guides |
-| 🛡️&nbsp;**Verify** | `spechatch verify --staged` | Pre-commit drift, decision-scope & test-link guard |
+| 🛡️ **Verify** | `spechatch test run` | Run configured test runners and attribute JUnit results to specs |
+| | `spechatch verify --staged` | Pre-commit drift, decision-scope & test-link guard |
 | | `spechatch security audit`<br>`spechatch security scan` | Layer 1 static SDD/sandbox audit + Layer 2 SARIF scanners |
-| 📦&nbsp;**Ship** | `spechatch roadmap sync`<br>`spechatch changelog` | Regenerate `specs/ROADMAP.md` and Keep a Changelog `CHANGELOG.md` |
-| 🤖&nbsp;**MCP** | `spechatch mcp` | Start the native stdio MCP server (`--profile full\|core`) |
+| 📦 **Ship** | `spechatch roadmap sync`<br>`spechatch changelog` | Regenerate `specs/ROADMAP.md` and Keep a Changelog `CHANGELOG.md` |
+| 🤖 **MCP** | `spechatch mcp` | Start the native stdio MCP server (`--profile full\|core`) |
 
 > See every command, subcommand, flag, and exit code in the **[Complete CLI Reference](https://github.com/ctasca/spechatch/blob/main/docs/cli-reference.md)** or on **[spechatch.dev/guides/cli-reference](https://spechatch.dev/guides/cli-reference/)**.
 
