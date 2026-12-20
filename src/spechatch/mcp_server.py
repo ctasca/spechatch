@@ -1330,7 +1330,7 @@ def create_mcp_server(
             Field(description="(list_only/query) Filter by status ('draft', 'done')."),
         ] = None,
     ) -> dict[str, Any]:
-        """Orient at session start, list local specs (list_only=true), or search local specs and DEC-* decisions (query). Parameters: query searches locally (reusing kind/status); list_only=false uses spec_id, touched_files, and remote (null=auto-sync, false=local). Read-only on disk and never echoes secrets; Incubator auto-sync requires an API key and falls back locally on errors."""
+        """Read-only session orientation, spec listing (list_only=true), or BM25 keyword search across local specs and DEC-* decisions (query). Never checks drift, templates, or ambiguities. query reuses kind/status; list_only=false uses spec_id, touched_files, and remote (null=auto-sync, false=local)."""
         if query is not None:
             return toolset.search_specs(query=query, kind=kind, status=status)
         if list_only:
@@ -1416,7 +1416,7 @@ def create_mcp_server(
             Field(description="Sync clarified status (null=auto_sync, false=local)."),
         ] = None,
     ) -> dict[str, Any]:
-        """Audit a spec (spec_id e.g. '000042') for [NEEDS CLARIFICATION] markers, TBDs, and missing BDD/scope sections, then resolve blockers. Call read-only first (answers=null, mark_clarified=false) to get blocker indices; pass answers as 1-based string keys ({'1': 'text'}) to edit the spec (bad keys abort before writing). mark_clarified=true sets status='clarified', syncs ROADMAP.md, and syncs remote (null=auto-sync, false=local) only at 0 blockers. Use spechatch_verify for drift/templates or spechatch_spec_lifecycle for step/claim/revise/promote."""
+        """Drafting-phase ambiguity editor for one spec (spec_id e.g. '000042'): finds [NEEDS CLARIFICATION]/TBD blockers (read-only when answers=null) and writes 1-based answers ({'1': 'text'}) to resolve them. mark_clarified=true sets status='clarified' (updating ROADMAP.md) at 0 blockers (remote=null auto-syncs). Use spechatch_verify for CI/drift gates or spechatch_spec_lifecycle for transitions."""
         return toolset.clarify(
             spec_id=spec_id,
             answers=answers,
@@ -1475,7 +1475,7 @@ def create_mcp_server(
             Field(description="(inspect) BCP 47 locale override for headings."),
         ] = None,
     ) -> dict[str, Any]:
-        """Validate specs, roadmap sync, decisions, and staged/diff drift (mode='verify'), check templates ('inspect'), or both ('all'). Verify uses staged, diff_base, strict_scope, spec_id, run_linked, check_roadmap; inspect uses spec_id, kind, active_only, strict, locale. Read-only on files; returns JSON."""
+        """Read-only pre-commit/CI pass-fail gate: validates repo-wide drift & scope-creep (mode='verify'), template structure ('inspect'), or both ('all'). Never edits specs or resolves ambiguities (use spechatch_clarify). Verify uses staged, diff_base, strict_scope, spec_id, run_linked, check_roadmap; inspect uses spec_id, kind, active_only, strict, locale."""
         if mode == "verify":
             return toolset.verify(
                 staged=staged,
@@ -1542,7 +1542,7 @@ def create_mcp_server(
             Field(description="BCP 47 locale override for roadmap headings."),
         ] = None,
     ) -> dict[str, Any]:
-        """Regenerate specs/ROADMAP.md from disk after spec changes and optionally upsert to Incubator. Parameters: dry_run=true (default false) previews diffs without writing or remote writes; remote (null=auto-sync, false=local, true=upsert) requires an Incubator API key; prune=true (default false) permanently deletes orphaned remote rows; locale overrides BCP 47 headings. Overwrites ROADMAP.md unless dry_run=true; errors return JSON."""
+        """Repository-wide ROADMAP.md regenerator and bulk Incubator sync/prune after spec changes. Use spechatch_spec_lifecycle for single-spec state transitions. Parameters: dry_run previews diffs without writing; remote (null=auto-sync, false=local, true=upsert) requires an API key; prune deletes orphaned remote rows; locale overrides headings."""
         return toolset.roadmap_sync(dry_run=dry_run, remote=remote, prune=prune, locale=locale)
 
     @_tool(
@@ -1616,7 +1616,7 @@ def create_mcp_server(
             Field(description="(promote) Author handle (or SPECHATCH_AUTHOR)."),
         ] = None,
     ) -> dict[str, Any]:
-        """Manage spec lifecycle by action for spec_id (e.g. '000042', 'BS-0001'). Parameter groups: step uses remote; claim/release use ttl_seconds (default 1800) and force; revise requires non-empty summary plus optional added/modified/removed/no_local_delta; promote uses to_kind ('spec'|'epic', default 'spec'), title, epic_id, depends_on, version, author, force, remote. Mutates spec files/ROADMAP.md on revise/promote; claim/release need Incubator auth; invalid args raise ValueError."""
+        """Single-spec state transitions for one spec_id (e.g. '000042', 'BS-0001'): step, claim/release (ttl_seconds, force; Incubator auth), revise (summary, added/modified/removed, no_local_delta), or promote (to_kind, title, epic_id, depends_on, version, author, force, remote). Use spechatch_roadmap_sync for repo-wide roadmap regeneration."""
         if action == "step":
             return toolset.step(spec_id=spec_id, remote=remote)
         if action == "claim":
@@ -1713,7 +1713,7 @@ def create_mcp_server(
             Field(description="Treat warnings as failing errors."),
         ] = False,
     ) -> dict[str, Any]:
-        """Run workspace health diagnostics (config, constitution, hooks, runners, secrets, Incubator) or remote_only=true to ping Incubator/DB. Parameters: remote_only=false (default) honors skip_remote (offline) and strict (warnings fail); remote_only=true ignores those and honors db_only (direct DB ping); timeout defaults to 5.0s. Strictly read-only (never mutates files or DB), checks secret presence without echoing secret values, and surfaces failures as structured JSON."""
+        """Operational setup and connectivity diagnostics (config, constitution, hooks, runners, required env vars, Incubator/DB reachability); remote_only=true pings Incubator/DB only (db_only, timeout=5.0s). Strictly read-only without echoing secret values, and never scans code for leaks or CVEs (use spechatch_security for vulnerability scanning)."""
         if remote_only:
             return toolset.healthcheck(db_only=db_only, timeout=timeout)
         return toolset.doctor(skip_remote=skip_remote, timeout=timeout, strict=strict)
@@ -1745,7 +1745,7 @@ def create_mcp_server(
             Field(description="(scan/all) Warn on missing binaries."),
         ] = False,
     ) -> dict[str, Any]:
-        """Run security checks: Layer 1 static SDD/AI-rule audit (mode='audit', default), Layer 2 external scanners ('scan'), or both ('all'). Parameters: category (all|secrets|ai-rules|workspace|ci, default 'all') applies to audit; scanners (omit=all) and allow_missing apply to scan/all; fail_on (critical|high|medium|low, default 'high') sets threshold. Read-only on files; scan/all run local subprocesses, mask secret previews, and return structured findings."""
+        """Threat and vulnerability scanner across repo files: Layer 1 static leak/AI-rule prompt-injection/CI audit (mode='audit', category), Layer 2 external SARIF/CVE scanners ('scan', scanners, allow_missing), or both ('all'), gated by fail_on. Never checks setup or Incubator connectivity (use spechatch_doctor). Masks secret previews in JSON."""
         if mode == "audit":
             return toolset.security_audit(category=category, fail_on=fail_on or "high")
         if mode == "scan":

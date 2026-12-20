@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.102.1] - 2026-12-20
+
+### Bug Fixes
+
+- **HF-0018**: Sharpen MCP Tool Disambiguation for Glama TDQS ([HF-0018](specs/hotfixes/HF-0018-sharpen-mcp-tool-disambiguation-for-glama-tdqs.md))
+
 ## [0.102.0] - 2026-12-20
 
 ### Features
