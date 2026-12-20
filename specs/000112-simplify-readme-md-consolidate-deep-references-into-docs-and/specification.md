@@ -5,7 +5,7 @@ title: Simplify README.md, Consolidate Deep References into docs/, and Improve P
 status: done
 version: 0.101.1
 created: 2026-12-19 12:47
-updated: '2026-12-19 13:56'
+updated: '2026-12-20 11:28'
 tests:
   required: true
   paths:
@@ -69,3 +69,4 @@ Streamlining `README.md` into a welcoming, scannable ~200–250 line landing pag
 - **v0.101.3 fix:** Replaced bare `https://spechatch.dev/guides/` link (404 on Starlight) in `README.md` with `https://spechatch.dev`, added a regression guard in `tests/test_readme_docs.py`, removed the looping demo GIF, upgraded `your-repo/` tree visuals with folder/file icons, and promoted **Built with SpecHatch (Live Example)** into a dedicated standout section.
 - **v0.101.4 fix:** Fixed GitHub monospace alignment and line-width clipping in the `your-repo/` tree (`<= 79` chars, exact column alignment) and prevented emoji/link and command-flag wrapping in `Built with SpecHatch` and `Everyday Commands` tables using `&nbsp;` and `<br>`.
 - **v0.101.5 addition:** Added dedicated `docs/agent-security-and-prompt-injection.md` guide (Project Overview, 4-layer defense-in-depth approach, supporting evidence/test suites, and known limitations) and linked it from `README.md`.
+- **v0.101.7 addition:** Added the Skills Directory (`Grade A 100/100`) badge and `specdriven.ai` methodology attribution in `README.md`.
