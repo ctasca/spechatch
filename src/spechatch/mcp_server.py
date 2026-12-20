@@ -516,10 +516,13 @@ class SpechatchMCPToolset:
         self,
         *,
         staged: bool = False,
+        diff_base: str | None = None,
+        spec_id: str | None = None,
+        strict_scope: bool = False,
         run_linked: bool = False,
         check_roadmap: bool = True,
     ) -> dict[str, Any]:
-        """Run repository spec validation, roadmap drift, and optional staged drift checks."""
+        """Run repository spec validation, roadmap drift, and optional staged/diff drift checks."""
         try:
             config = self._load_config()
             active_locale = self._resolve_locale(config)
@@ -527,6 +530,9 @@ class SpechatchMCPToolset:
                 config,
                 self.cwd,
                 staged=staged,
+                diff_base=diff_base,
+                spec_id=spec_id,
+                strict_scope=strict_scope,
                 run_linked=run_linked,
                 check_roadmap=check_roadmap,
                 locale=active_locale,
@@ -1432,6 +1438,14 @@ def create_mcp_server(
             bool,
             Field(description="(verify) Check staged Git files for drift & decisions."),
         ] = False,
+        diff_base: Annotated[
+            str | None,
+            Field(description="(verify) Git base ref for merge-base diff."),
+        ] = None,
+        strict_scope: Annotated[
+            bool,
+            Field(description="(verify) Treat spec_scope_creep as errors."),
+        ] = False,
         run_linked: Annotated[
             bool,
             Field(description="(verify) Run configured tests for linked spec paths."),
@@ -1442,7 +1456,7 @@ def create_mcp_server(
         ] = True,
         spec_id: Annotated[
             str | None,
-            Field(description="(inspect) Single spec ID (e.g. '000042'); omit=all."),
+            Field(description="Single spec ID for verify/inspect; omit=all."),
         ] = None,
         kind: Annotated[
             str | None,
@@ -1461,10 +1475,13 @@ def create_mcp_server(
             Field(description="(inspect) BCP 47 locale override for headings."),
         ] = None,
     ) -> dict[str, Any]:
-        """Validate repo specs, roadmap sync, decisions, and staged drift (mode='verify', default), check template conformance ('inspect'), or run both ('all'). Parameters: staged, run_linked, and check_roadmap (default true) apply to verify/all; spec_id (omit=all), kind (ignored when spec_id is set), active_only, strict, and locale (BCP 47) apply to inspect/all. Read-only on files (run_linked=true runs local test subprocesses); surfaces failures in structured JSON."""
+        """Validate specs, roadmap sync, decisions, and staged/diff drift (mode='verify'), check templates ('inspect'), or both ('all'). Verify uses staged, diff_base, strict_scope, spec_id, run_linked, check_roadmap; inspect uses spec_id, kind, active_only, strict, locale. Read-only on files; returns JSON."""
         if mode == "verify":
             return toolset.verify(
                 staged=staged,
+                diff_base=diff_base,
+                spec_id=spec_id,
+                strict_scope=strict_scope,
                 run_linked=run_linked,
                 check_roadmap=check_roadmap,
             )
@@ -1479,6 +1496,9 @@ def create_mcp_server(
         if mode == "all":
             verify_res = toolset.verify(
                 staged=staged,
+                diff_base=diff_base,
+                spec_id=spec_id,
+                strict_scope=strict_scope,
                 run_linked=run_linked,
                 check_roadmap=check_roadmap,
             )

@@ -243,6 +243,28 @@ def test_config_validate_and_manpage(
     assert r"spechatch\-config" in capsys.readouterr().out.lower()
 
 
+def test_config_verify_live_spec_drift_and_strict_scope(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """000113 (AC-5): verify.live_spec_drift and verify.strict_scope default false and toggle via CLI."""
+    assert run_cli(["init", "--project", "cfgver"], cwd=tmp_path) == 0
+    capsys.readouterr()
+
+    assert run_cli(["config", "get", "verify.live_spec_drift"], cwd=tmp_path) == 0
+    assert capsys.readouterr().out.strip() == "false"
+
+    assert run_cli(["config", "set", "verify.live_spec_drift", "true"], cwd=tmp_path) == 0
+    assert run_cli(["config", "set", "verify.strict_scope", "true"], cwd=tmp_path) == 0
+    capsys.readouterr()
+
+    assert run_cli(["config", "get", "verify.live_spec_drift"], cwd=tmp_path) == 0
+    assert capsys.readouterr().out.strip() == "true"
+    assert run_cli(["config", "get", "verify.strict_scope"], cwd=tmp_path) == 0
+    assert capsys.readouterr().out.strip() == "true"
+    assert run_cli(["config", "validate"], cwd=tmp_path) == 0
+
+
 def test_config_sandbox_mutations_unset_validation_and_schema_keys(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],

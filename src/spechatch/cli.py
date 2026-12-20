@@ -1284,6 +1284,9 @@ def _cmd_verify(args: argparse.Namespace, cwd: Path, *, global_env: Path | None 
                 config,
                 cwd,
                 staged=args.staged,
+                diff_base=args.diff_base,
+                spec_id=args.spec_id,
+                strict_scope=args.strict_scope,
                 run_linked=args.run_linked,
                 check_roadmap=not args.no_roadmap,
                 locale=active_locale,
@@ -5820,6 +5823,26 @@ def build_parser() -> argparse.ArgumentParser:
         "--staged",
         action="store_true",
         help="Inspect staged Git files for spec-to-implementation drift.",
+    )
+    verify_parser.add_argument(
+        "--diff",
+        dest="diff_base",
+        default=None,
+        metavar="BASE",
+        help="Inspect files changed on HEAD relative to merge-base with BASE (e.g. origin/main).",
+    )
+    verify_parser.add_argument(
+        "--spec",
+        dest="spec_id",
+        default=None,
+        metavar="SPEC_ID",
+        help="Evaluate scope-creep guard strictly against this spec ID (e.g. 000042).",
+    )
+    verify_parser.add_argument(
+        "--strict-scope",
+        dest="strict_scope",
+        action="store_true",
+        help="Elevate spec_scope_creep findings from warning to error.",
     )
     verify_parser.add_argument(
         "--run-linked",

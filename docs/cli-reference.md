@@ -2861,15 +2861,18 @@ spechatch understand 000090 --format markdown --no-git
 
 ## `spechatch verify`
 
-Run the complete pre-commit / CI verification gate: validates all specs, checks specs/ROADMAP.md for drift (unless --no-roadmap), optionally runs linked tests (--run-linked), and when --staged is passed detects spec-to-implementation drift (code edits to files owned by completed specs without a spec revision).
+Run the complete pre-commit / CI verification gate: validates all specs, checks specs/ROADMAP.md for drift (unless --no-roadmap), optionally runs linked tests (--run-linked), and when --staged or --diff <base> is passed detects spec-to-code drift, opt-in living-spec drift / scope-creep (verify.live_spec_drift), and active architectural decision scope matches.
 
 ```bash
-spechatch verify [--staged] [--run-linked] [--no-roadmap] [--json]
+spechatch verify [--staged] [--diff BASE] [--spec SPEC_ID] [--strict-scope] [--run-linked] [--no-roadmap] [--json]
 ```
 
 | Argument / Option | Description |
 | :--- | :--- |
 | `--staged` | Inspect staged Git files for spec-to-implementation drift. |
+| `--diff` `BASE` | Inspect files changed on HEAD relative to merge-base with BASE (e.g. origin/main). |
+| `--spec` `SPEC_ID` | Evaluate scope-creep guard strictly against this spec ID (e.g. 000042). |
+| `--strict-scope` | Elevate spec_scope_creep findings from warning to error. |
 | `--run-linked` | Execute linked test commands declared in spec frontmatter. |
 | `--no-roadmap` | Skip roadmap drift verification. |
 | `--json` | Emit machine-readable JSON verification report. |
@@ -2882,6 +2885,9 @@ spechatch verify
 
 # Run staged Git drift detection and emit a structured JSON VerifyReport.
 spechatch verify --staged --json
+
+# Verify branch changes relative to origin/main and fail on spec_scope_creep.
+spechatch verify --diff origin/main --strict-scope
 ```
 
 **Exit Codes:** `0` Verification passed (or mode=advisory emitted warnings only). · `1` One or more error findings in mode=strict.

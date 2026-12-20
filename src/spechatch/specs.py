@@ -61,6 +61,7 @@ class SpecFrontmatter(BaseModel):
     tests: dict[str, Any] | None = None
     files: list[str] = Field(default_factory=list)
     contracts: list[str] = Field(default_factory=list)
+    scope: list[str] = Field(default_factory=list)
     decisions: list[Any] | None = None
     promoted_from: str | None = None
     promoted_to: str | None = None
@@ -98,7 +99,9 @@ class SpecFrontmatter(BaseModel):
         cleaned = str(v).strip()
         return cleaned or None
 
-    @field_validator("depends_on", "authors", "files", "contracts", "hatched_from", mode="before")
+    @field_validator(
+        "depends_on", "authors", "files", "contracts", "scope", "hatched_from", mode="before"
+    )
     @classmethod
     def _coerce_str_list(cls, v: Any) -> list[str]:
         if v is None:
@@ -193,6 +196,7 @@ class SpecRecord(BaseModel):
     linked_tests: dict[str, list[str]] = Field(default_factory=dict)
     files: list[str] = Field(default_factory=list)
     contracts: list[str] = Field(default_factory=list)
+    scope: list[str] = Field(default_factory=list)
     decisions: list[DecisionRecord] = Field(default_factory=list)
     tasks_done: int = 0
     tasks_total: int = 0
@@ -381,6 +385,7 @@ def _parse_spec_file(
         linked_tests=linked_tests,
         files=validated.files,
         contracts=validated.contracts,
+        scope=validated.scope,
         decisions=decisions,
         tasks_done=tasks_done,
         tasks_total=tasks_total,

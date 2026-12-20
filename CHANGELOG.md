@@ -4,7 +4,13 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
-## [0.101.1] - 2026-12-19
+## [0.102.0] - 2026-12-20
+
+### Features
+
+- **000113**: Spec-to-Code Scope Guard and Living-Spec Drift Detection ([000113](specs/000113-spec-to-code-scope-guard-and-living-spec-drift-detection/specification.md))
+
+## [0.101.1] - 2026-12-20
 
 ### Features
 

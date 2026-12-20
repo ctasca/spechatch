@@ -235,3 +235,6 @@ sandbox:
   deny_env_vars: []
   allowed_executables: []
   targets: []
+verify:
+  live_spec_drift: false
+  strict_scope: false

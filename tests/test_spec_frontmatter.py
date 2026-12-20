@@ -150,3 +150,32 @@ def test_dogfood_all_repo_specs_pass_strict_frontmatter_validation() -> None:
     records, errors = discover_specs(config, REPO_ROOT)
     assert errors == []
     assert len(records) >= 130
+
+
+def test_frontmatter_accepts_optional_scope_globs() -> None:
+    """000113: SpecFrontmatter accepts optional `scope:` list of path globs."""
+    model, errors = validate_spec_frontmatter(
+        {
+            "id": "000113",
+            "kind": "spec",
+            "title": "Scope Guard",
+            "status": "in_progress",
+            "scope": ["src/payments/**", "src/billing/core.py"],
+        }
+    )
+    assert errors == []
+    assert model is not None
+    assert model.scope == ["src/payments/**", "src/billing/core.py"]
+
+    # Non-list scope fails cleanly
+    bad_model, bad_errors = validate_spec_frontmatter(
+        {
+            "id": "000113",
+            "kind": "spec",
+            "title": "Scope Guard",
+            "status": "in_progress",
+            "scope": "src/payments/**",
+        }
+    )
+    assert bad_model is None
+    assert bad_errors

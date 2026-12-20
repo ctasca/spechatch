@@ -148,6 +148,7 @@ def test_setup_wizard_incubator_secrets_stored_and_redacted(tmp_path: Path) -> N
             False,  # scaffold blueprint
             False,  # enable compiler
             False,  # install git hooks
+            False,  # enable live_spec_drift
             True,  # configure incubator
             True,  # enable auto_sync
         ],
@@ -262,6 +263,7 @@ def test_setup_wizard_incubator_superuser_bootstrap_idempotent(tmp_path: Path) -
             False,  # scaffold blueprint
             False,  # enable compiler
             False,  # install git hooks
+            False,  # enable live_spec_drift
             True,  # configure incubator
             False,  # auto_sync
             True,  # create superuser
@@ -291,6 +293,7 @@ def test_setup_wizard_incubator_superuser_bootstrap_idempotent(tmp_path: Path) -
             False,  # scaffold blueprint
             False,  # enable compiler
             False,  # install git hooks
+            False,  # enable live_spec_drift
             True,  # configure incubator
             False,  # auto_sync
             True,  # create superuser -> exists, skipped cleanly
@@ -463,6 +466,7 @@ def test_setup_wizard_brownfield_hatch_tip_and_interactive_confirm(tmp_path: Pat
             False,  # scaffold blueprint
             False,  # enable compiler
             False,  # install git hooks
+            False,  # enable live_spec_drift
             False,  # configure incubator
             True,  # hatch brownfield starter specs
         ],
@@ -502,6 +506,7 @@ def test_wizard_warns_when_incubator_already_running_before_superuser_init(
             False,  # scaffold blueprint
             False,  # enable compiler
             False,  # install git hooks
+            False,  # enable live_spec_drift
             True,  # configure incubator
             False,  # auto_sync
             False,  # decline superuser init after seeing warning
@@ -536,6 +541,7 @@ def test_setup_wizard_optional_sandbox_policy_compile_and_dry_run(tmp_path: Path
             True,  # generate constitution
             False,  # scaffold blueprint
             False,  # enable compiler
+            False,  # enable live_spec_drift
             False,  # configure incubator
             True,  # configure sandbox
         ],
@@ -565,6 +571,7 @@ def test_setup_wizard_optional_sandbox_policy_compile_and_dry_run(tmp_path: Path
             True,  # generate constitution
             False,  # scaffold blueprint
             False,  # enable compiler
+            False,  # enable live_spec_drift
             False,  # configure incubator
             True,  # configure sandbox
         ],
@@ -605,6 +612,7 @@ def test_setup_wizard_makefile_append_overwrite_skip_and_dry_run(tmp_path: Path)
             True,  # generate constitution
             False,  # scaffold blueprint
             False,  # enable compiler
+            False,  # enable live_spec_drift
             False,  # configure incubator
             False,  # configure sandbox
             True,  # generate/append shortcuts
@@ -632,7 +640,7 @@ def test_setup_wizard_makefile_append_overwrite_skip_and_dry_run(tmp_path: Path)
     (repo / "Makefile").write_text(orig_mk, encoding="utf-8")
     prompter_append = _ScriptedPrompter(
         texts=["mkappend"],
-        confirms=[True, False, False, False, False, True],
+        confirms=[True, False, False, False, False, False, True],
         selects=["en-US", "strict", "full", "both", "append"],
         multi_selects=[["antigravity"], []],
     )
@@ -663,7 +671,7 @@ def test_setup_wizard_makefile_append_overwrite_skip_and_dry_run(tmp_path: Path)
     (skip_repo / "Makefile").write_text(orig_mk, encoding="utf-8")
     prompter_skip = _ScriptedPrompter(
         texts=["mkskip"],
-        confirms=[True, False, False, False, False, True],
+        confirms=[True, False, False, False, False, False, True],
         selects=["en-US", "strict", "full", "makefile", "skip"],
         multi_selects=[["antigravity"], []],
     )
@@ -684,7 +692,7 @@ def test_setup_wizard_makefile_append_overwrite_skip_and_dry_run(tmp_path: Path)
     (ov_repo / "Makefile").write_text(orig_mk, encoding="utf-8")
     prompter_ov = _ScriptedPrompter(
         texts=["mkoverwrite"],
-        confirms=[True, False, False, False, False, True],
+        confirms=[True, False, False, False, False, False, True],
         selects=["en-US", "strict", "full", "makefile", "overwrite"],
         multi_selects=[["antigravity"], []],
     )
@@ -714,7 +722,7 @@ def test_setup_wizard_makefile_malformed_markers_warns_without_crashing(tmp_path
 
     prompter = _ScriptedPrompter(
         texts=["mkbad"],
-        confirms=[True, False, False, False, False, True],
+        confirms=[True, False, False, False, False, False, True],
         selects=["en-US", "strict", "full", "makefile", "append"],
         multi_selects=[["antigravity"], []],
     )
@@ -732,3 +740,50 @@ def test_setup_wizard_makefile_malformed_markers_warns_without_crashing(tmp_path
     assert warnings[0].applied is False
     assert "Malformed spechatch managed markers" in warnings[0].detail
     assert (repo / "Makefile").read_text(encoding="utf-8") == bad_mk
+
+
+def test_setup_wizard_opt_in_live_spec_drift_prompt(tmp_path: Path) -> None:
+    """000113 (AC-5): Setup wizard defaults verify.live_spec_drift to false and enables it on opt-in."""
+    from spechatch.config import load_project_config
+
+    # Default --yes keeps verify.live_spec_drift=false
+    repo_default = tmp_path / "drift_default"
+    repo_default.mkdir()
+    run_setup_wizard(
+        repo_default,
+        prompter=_ScriptedPrompter(),
+        yes=True,
+        dry_run=False,
+        global_env=tmp_path / "empty.env",
+        output=io.StringIO(),
+    )
+    assert (
+        load_project_config(repo_default / "spechatch.project.yml").verify.live_spec_drift is False
+    )
+
+    # Interactive opt-in enables verify.live_spec_drift=true
+    repo_opt_in = tmp_path / "drift_opt_in"
+    repo_opt_in.mkdir()
+    prompter = _ScriptedPrompter(
+        texts=["drift-opt-in"],
+        confirms=[
+            True,  # generate constitution
+            False,  # scaffold blueprint
+            False,  # enable compiler
+            True,  # enable live_spec_drift
+            False,  # configure incubator
+            False,  # configure sandbox
+        ],
+        selects=["en-US", "strict", "full"],
+        multi_selects=[["antigravity"], []],
+    )
+    res = run_setup_wizard(
+        repo_opt_in,
+        prompter=prompter,
+        dry_run=False,
+        yes=False,
+        global_env=tmp_path / "empty.env",
+        output=io.StringIO(),
+    )
+    assert any(a.action == "configure_live_spec_drift" and a.applied for a in res.actions)
+    assert load_project_config(repo_opt_in / "spechatch.project.yml").verify.live_spec_drift is True
