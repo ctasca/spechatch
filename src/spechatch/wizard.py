@@ -792,6 +792,25 @@ def run_setup_wizard(
     else:
         _emit("  No .git directory found — skipping pre-commit hook installation.")
 
+    enable_live_drift = prompter.confirm(
+        "Enable opt-in living-spec drift & scope-creep guard (verify.live_spec_drift)?",
+        default=config.verify.live_spec_drift,
+    )
+    if enable_live_drift != config.verify.live_spec_drift:
+        config.verify.live_spec_drift = enable_live_drift
+        if not dry_run:
+            config_path.write_text(
+                render_project_config_yaml(config), encoding="utf-8", newline="\n"
+            )
+        actions.append(
+            WizardAction(
+                step=5,
+                action="configure_live_spec_drift",
+                detail=f"verify.live_spec_drift={str(enable_live_drift).lower()}",
+                applied=not dry_run,
+            )
+        )
+
     mcp_profile = prompter.select("MCP server tool profile:", _MCP_PROFILE_OPTIONS, default="full")
     mcp_snippet = render_mcp_snippet(profile=mcp_profile)
     _emit("\n  Copy-paste MCP server config for your AI IDE:")

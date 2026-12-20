@@ -2,13 +2,13 @@
 id: NTH-0004
 kind: nice-to-have
 title: Spec-to-Code Scope Guard and Living-Spec Drift Detection
-status: draft
+status: done
 created: 2026-12-14 15:33
-updated: 2026-12-14 15:33
+updated: 2026-12-20 12:02
 tests:
   required: false
+promoted_to: '000113'
 ---
-
 # NTH-0004 — Spec-to-Code Scope Guard and Living-Spec Drift Detection
 
 ## 1. Desire
@@ -37,3 +37,5 @@ Promote via `spechatch promote NTH-0004 --to spec` when:
 - [ ] **AC-2:** **GIVEN** the same diff also revises `000042` or introduces/updates a linked bugfix/hotfix/spec, **WHEN** `spechatch verify --diff <base>` runs, **THEN** no `living_spec_drift` finding is emitted.
 - [ ] **AC-3:** **GIVEN** an active spec with `scope: ["src/payments/refund.py"]` and a diff that also edits an unrelated module `src/auth/tokens.py`, **WHEN** `spechatch verify --diff <base>` runs, **THEN** it reports a `spec_scope_creep` finding listing `src/auth/tokens.py`.
 - [ ] **AC-4:** **GIVEN** existing specs without a `scope:` field, **WHEN** `spechatch verify` runs, **THEN** existing verification passes with zero breaking regressions.
+
+> Promoted to `000113` ([specs/000113-spec-to-code-scope-guard-and-living-spec-drift-detection/specification.md](specs/000113-spec-to-code-scope-guard-and-living-spec-drift-detection/specification.md)) on 2026-12-20 12:02.

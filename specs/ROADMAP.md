@@ -131,6 +131,7 @@
 | `000110` | [Bundled Core Skill for Local Spec and Decision Search (spechatch-search)](000110-bundled-core-skill-for-local-spec-and-decision-search-specha/specification.md) | `done` | - | `0.100.0` | 4/4 | 2026-12-19 11:41 |
 | `000111` | [Include Parent Epic Reference on Child Specs in Generated CHANGELOG.md](000111-include-parent-epic-reference-on-child-specs-in-generated-ch/specification.md) | `done` | - | `0.101.0` | 3/3 | 2026-12-19 12:24 |
 | `000112` | [Simplify README.md, Consolidate Deep References into docs/, and Improve PyPI SEO Keywords](000112-simplify-readme-md-consolidate-deep-references-into-docs-and/specification.md) | `done` | - | `0.101.1` | 4/4 | 2026-12-20 11:28 |
+| `000113` | [Spec-to-Code Scope Guard and Living-Spec Drift Detection](000113-spec-to-code-scope-guard-and-living-spec-drift-detection/specification.md) | `done` | - | `0.102.0` | 4/4 | 2026-12-20 13:05 |
 
 ## Bugfixes
 
@@ -192,5 +193,5 @@
 | `NTH-0001` | [Batched Webhook Digest Mode for Multi-Spec Test Regressions and Recoveries](nice-to-have/NTH-0001-batched-webhook-digest-mode-for-multi-spec-test-regressions.md) | `done` | 2026-12-14 15:00 |
 | `NTH-0002` | [Defense-in-depth secret redaction and masked previews in security audit and scan outputs](nice-to-have/NTH-0002-defense-in-depth-secret-redaction-and-masked-previews-in-sec.md) | `done` | 2026-12-14 14:28 |
 | `NTH-0003` | [AC-Level Test Traceability and Acceptance Criteria Coverage Matrix](nice-to-have/NTH-0003-ac-level-test-traceability-and-acceptance-criteria-coverage.md) | `wont_fix` | 2026-12-19 10:50 |
-| `NTH-0004` | [Spec-to-Code Scope Guard and Living-Spec Drift Detection](nice-to-have/NTH-0004-spec-to-code-scope-guard-and-living-spec-drift-detection.md) | `draft` | 2026-12-14 15:33 |
+| `NTH-0004` | [Spec-to-Code Scope Guard and Living-Spec Drift Detection](nice-to-have/NTH-0004-spec-to-code-scope-guard-and-living-spec-drift-detection.md) | `done` | 2026-12-20 12:02 |
 | `NTH-0005` | [Opt-In Automatic CHANGELOG.md Sync on Roadmap Sync and Version Bump](nice-to-have/NTH-0005-opt-in-automatic-changelog-md-sync-on-roadmap-sync-and-versi.md) | `draft` | 2026-12-19 11:32 |

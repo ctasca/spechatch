@@ -283,6 +283,13 @@ class SandboxPolicyConfig(BaseModel):
     targets: list[SandboxTarget] = Field(default_factory=list)
 
 
+class VerifyConfig(BaseModel):
+    """Optional `verify:` configuration block in `spechatch.project.yml`."""
+
+    live_spec_drift: bool = False
+    strict_scope: bool = False
+
+
 class ProjectConfig(BaseModel):
     """Top-level spechatch.project.yml configuration model."""
 
@@ -303,6 +310,7 @@ class ProjectConfig(BaseModel):
     commands: CommandsConfig = Field(default_factory=CommandsConfig)
     security: SecurityConfig = Field(default_factory=SecurityConfig)
     sandbox: SandboxPolicyConfig = Field(default_factory=SandboxPolicyConfig)
+    verify: VerifyConfig = Field(default_factory=VerifyConfig)
 
     @model_validator(mode="after")
     def _validate_counters(self) -> ProjectConfig:

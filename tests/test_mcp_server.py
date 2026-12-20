@@ -664,6 +664,19 @@ def test_mcp_schema_token_budget_stays_compact(tmp_path: Path) -> None:
     assert core_chars <= 8_500, f"core MCP schema grew to {core_chars} chars (limit 8,500)"
 
 
+def test_mcp_verify_accepts_diff_base_spec_id_and_strict_scope(tmp_path: Path) -> None:
+    """000113 (AC-8): spechatch_verify MCP tool supports diff_base, spec_id, and strict_scope."""
+    assert run_cli(["init", "--project", "mcpver"], cwd=tmp_path) == 0
+    assert run_cli(["roadmap", "sync"], cwd=tmp_path) == 0
+    toolset = SpechatchMCPToolset(cwd=tmp_path)
+    res = toolset.verify(staged=False, diff_base=None, spec_id=None, strict_scope=False)
+    assert res["passed"] is True
+
+    # Invalid diff_base returns structured error JSON cleanly
+    err_res = toolset.verify(diff_base="nonexistent-ref-xyz")
+    assert "error" in err_res
+
+
 def test_mcp_profile_core_vs_full_and_env_precedence(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

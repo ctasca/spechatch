@@ -1170,8 +1170,9 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
         description=(
             "Run the complete pre-commit / CI verification gate: validates all specs, checks "
             "specs/ROADMAP.md for drift (unless --no-roadmap), optionally runs linked tests "
-            "(--run-linked), and when --staged is passed detects spec-to-implementation drift "
-            "(code edits to files owned by completed specs without a spec revision)."
+            "(--run-linked), and when --staged or --diff <base> is passed detects spec-to-code "
+            "drift, opt-in living-spec drift / scope-creep (verify.live_spec_drift), and active "
+            "architectural decision scope matches."
         ),
         examples=(
             (
@@ -1181,6 +1182,10 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
             (
                 "spechatch verify --staged --json",
                 "Run staged Git drift detection and emit a structured JSON VerifyReport.",
+            ),
+            (
+                "spechatch verify --diff origin/main --strict-scope",
+                "Verify branch changes relative to origin/main and fail on spec_scope_creep.",
             ),
         ),
         exit_codes=(
