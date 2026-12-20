@@ -677,6 +677,24 @@ def test_mcp_verify_accepts_diff_base_spec_id_and_strict_scope(tmp_path: Path) -
     assert "error" in err_res
 
 
+def test_mcp_tdqs_disambiguation_boundaries(tmp_path: Path) -> None:
+    """HF-0018 (AC-1): Tool descriptions state sharp, non-overlapping boundaries."""
+    pytest.importorskip("mcp")
+    assert run_cli(["init", "--project", "tdqs"], cwd=tmp_path) == 0
+    server = create_mcp_server(tmp_path)
+    tools = {t.name: (t.description or "") for t in asyncio.run(server.list_tools())}
+
+    assert "Never checks drift" in tools["spechatch_context"]
+    assert "Drafting-phase ambiguity editor" in tools["spechatch_clarify"]
+    assert "pre-commit/CI pass-fail gate" in tools["spechatch_verify"]
+    assert "Single-spec state transitions" in tools["spechatch_spec_lifecycle"]
+    assert "Repository-wide ROADMAP.md regenerator" in tools["spechatch_roadmap_sync"]
+    assert "Operational setup and connectivity diagnostics" in tools["spechatch_doctor"]
+    assert "spechatch_security" in tools["spechatch_doctor"]
+    assert "Threat and vulnerability scanner" in tools["spechatch_security"]
+    assert "spechatch_doctor" in tools["spechatch_security"]
+
+
 def test_mcp_profile_core_vs_full_and_env_precedence(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
