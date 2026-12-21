@@ -2,11 +2,17 @@
 id: E-0008
 kind: epic
 title: External Spec Linking (Jira, GitHub, Linear, Trackers & Incubator Sync)
-status: approved
+status: done
+version: '0.106.0'
 created: 2026-12-20 10:38
-updated: '2026-12-20 11:14'
+updated: '2026-12-21 13:40'
 tests:
   required: true
+  paths:
+    - tests/test_links_and_cli.py
+    - tests/test_links_surfaces.py
+    - tests/test_incubator_spec_links.py
+    - tests/test_spec_link_webhooks.py
 ---
 
 # E-0008 — External Spec Linking (Jira, GitHub, Linear, Trackers & Incubator Sync)
@@ -107,10 +113,10 @@ trackers:
 
 ## 4. Acceptance Criteria
 
-- [ ] **AC-1:** **GIVEN** a project using SpecHatch in local-only mode (no Incubator, no external API keys), **WHEN** a user runs `spechatch link add 000001 000002 <url_or_ref>` for any of the 13 built-in providers or a `custom` URL, **THEN** each target spec's frontmatter `links:` list is updated idempotently with auto-detected `provider`, `kind`, `ref`, and validated `url` (expanding configured `trackers.<provider>.base_url` shorthands when provided).
-- [ ] **AC-2:** **GIVEN** specs with linked external references, **WHEN** a user runs `spechatch link list --ref <ref>` or `spechatch search "<ref>"`, **THEN** SpecHatch returns every matching spec with its link metadata, and `spechatch link remove` cleanly removes matching links without corrupting frontmatter.
-- [ ] **AC-3:** **GIVEN** specs with `links:`, **WHEN** `spechatch roadmap sync`, `spechatch roadmap summarize`, `spechatch understand <id>`, and `spechatch changelog` execute, **THEN** clickable external link references are rendered accurately across `specs/ROADMAP.md`, summaries, understand briefs, and `CHANGELOG.md`.
-- [ ] **AC-4:** **GIVEN** a spec containing an invalid URL scheme (e.g., `javascript:...`) or credentials/tokens in a link query string, **WHEN** `spechatch verify` or `spechatch security audit` runs, **THEN** the unsafe link is flagged and fails strict verification.
-- [ ] **AC-5:** **GIVEN** a project connected to the Incubator server, **WHEN** `spechatch link add|remove --remote` or `spechatch roadmap sync --remote` runs, **THEN** `<table_prefix>spec_links` is reconciled atomically via the Incubator REST API, `POST /api/spechatch/v1/projects/{slug}/links/query` returns matching specs across branches via JSON body without query parameters, and RBAC (`developer+` write / `viewer+` read) is enforced.
-- [ ] **AC-6:** **GIVEN** team webhooks subscribed to `spec.linked`, `spec.unlinked`, or wildcard `*`, **WHEN** a developer links or unlinks an external reference via the Incubator API or `spechatch link --remote`, **THEN** matching webhooks receive HMAC-SHA256 signed notifications formatted for `json`, `slack`, `discord`, or `teams` (including spec ID, provider, ref, URL, relation, and actor) while non-subscribed webhooks are skipped.
-- [ ] **AC-7:** **GIVEN** the bundled core skill catalog and native MCP server, **WHEN** `spechatch agents sync` and `spechatch mcp` run, **THEN** `spechatch-link-spec` is installed as a core skill in all 5 locales and the MCP server remains within its `11` (`full`) / `5` (`core`) tool count and character budgets while surfacing `links` in `spechatch_context`.
+- [x] **AC-1:** **GIVEN** a project using SpecHatch in local-only mode (no Incubator, no external API keys), **WHEN** a user runs `spechatch link add 000001 000002 <url_or_ref>` for any of the 13 built-in providers or a `custom` URL, **THEN** each target spec's frontmatter `links:` list is updated idempotently with auto-detected `provider`, `kind`, `ref`, and validated `url` (expanding configured `trackers.<provider>.base_url` shorthands when provided).
+- [x] **AC-2:** **GIVEN** specs with linked external references, **WHEN** a user runs `spechatch link list --ref <ref>` or `spechatch search "<ref>"`, **THEN** SpecHatch returns every matching spec with its link metadata, and `spechatch link remove` cleanly removes matching links without corrupting frontmatter.
+- [x] **AC-3:** **GIVEN** specs with `links:`, **WHEN** `spechatch roadmap sync`, `spechatch roadmap summarize`, `spechatch understand <id>`, and `spechatch changelog` execute, **THEN** clickable external link references are rendered accurately across `specs/ROADMAP.md`, summaries, understand briefs, and `CHANGELOG.md`.
+- [x] **AC-4:** **GIVEN** a spec containing an invalid URL scheme (e.g., `javascript:...`) or credentials/tokens in a link query string, **WHEN** `spechatch verify` or `spechatch security audit` runs, **THEN** the unsafe link is flagged and fails strict verification.
+- [x] **AC-5:** **GIVEN** a project connected to the Incubator server, **WHEN** `spechatch link add|remove --remote` or `spechatch roadmap sync --remote` runs, **THEN** `<table_prefix>spec_links` is reconciled atomically via the Incubator REST API, `POST /api/spechatch/v1/projects/{slug}/links/query` returns matching specs across branches via JSON body without query parameters, and RBAC (`developer+` write / `viewer+` read) is enforced.
+- [x] **AC-6:** **GIVEN** team webhooks subscribed to `spec.linked`, `spec.unlinked`, or wildcard `*`, **WHEN** a developer links or unlinks an external reference via the Incubator API or `spechatch link --remote`, **THEN** matching webhooks receive HMAC-SHA256 signed notifications formatted for `json`, `slack`, `discord`, or `teams` (including spec ID, provider, ref, URL, relation, and actor) while non-subscribed webhooks are skipped.
+- [x] **AC-7:** **GIVEN** the bundled core skill catalog and native MCP server, **WHEN** `spechatch agents sync` and `spechatch mcp` run, **THEN** `spechatch-link-spec` is installed as a core skill in all 5 locales and the MCP server remains within its `11` (`full`) / `5` (`core`) tool count and character budgets while surfacing `links` in `spechatch_context`.

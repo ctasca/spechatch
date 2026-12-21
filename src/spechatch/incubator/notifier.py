@@ -226,6 +226,10 @@ def _build_template_context(event: IncubatorEvent) -> dict[str, str]:
         "previous_status": prev_status,
         "status_transition": transition,
         "version": str(data.get("version") or ""),
+        "provider": str(data.get("provider") or ""),
+        "ref": str(data.get("ref") or ""),
+        "url": str(data.get("url") or ""),
+        "relation": str(data.get("relation") or ""),
         "actor": event.actor or "",
         "next_action": event.next_action or "",
         "timestamp": (
@@ -296,6 +300,11 @@ def _format_human_summary(event: IncubatorEvent) -> str:
     sup_by = (event.data or {}).get("superseded_by")
     if sup_by:
         extra_lines.append(f"Superseded by: {sup_by}")
+    if ctx["provider"] or ctx["ref"] or ctx["url"]:
+        link_bits = [bit for bit in (ctx["provider"], ctx["ref"]) if bit]
+        rel_part = f" ({ctx['relation']})" if ctx["relation"] else ""
+        url_part = f": {ctx['url']}" if ctx["url"] else ""
+        extra_lines.append(f"Link: {' '.join(link_bits)}{rel_part}{url_part}")
     if event.next_action:
         extra_lines.append(f"Next: {event.next_action}")
     out_lines = [header]
@@ -387,6 +396,14 @@ def _build_teams_adaptive_card(
             sup_by = data.get("superseded_by")
             if sup_by:
                 facts.append({"title": "Superseded By", "value": str(sup_by)})
+            if ctx["provider"]:
+                facts.append({"title": "Provider", "value": ctx["provider"]})
+            if ctx["ref"]:
+                facts.append({"title": "Ref", "value": ctx["ref"]})
+            if ctx["relation"]:
+                facts.append({"title": "Relation", "value": ctx["relation"]})
+            if ctx["url"]:
+                facts.append({"title": "URL", "value": ctx["url"]})
             if ctx["next_action"]:
                 facts.append({"title": "Next", "value": ctx["next_action"]})
 
