@@ -136,6 +136,7 @@
 | `000115` | [Local External Spec Linking, Tracker Config, CLI, Reports, and Core Skill](000115-local-external-spec-linking-tracker-config-cli-reports-and-c/specification.md) | `done` | `E-0008` | `0.104.0` | 6/6 | 2026-12-21 12:46 |
 | `000116` | [Incubator spec_links Table, REST API, Reverse Lookup, and Remote Sync](000116-incubator-spec-links-table-rest-api-reverse-lookup-and-remot/specification.md) | `done` | `E-0008` | `0.105.0` | 5/5 | 2026-12-21 13:11 |
 | `000117` | [Webhook Notifications for External Spec Linking (spec.linked and spec.unlinked)](000117-webhook-notifications-for-external-spec-linking-spec-linked/specification.md) | `done` | `E-0008` | `0.106.0` | 4/4 | 2026-12-21 13:35 |
+| `000118` | [Dedicated Guides for External Spec Linking and Truth-Driven Lifecycle Engineering (TDLE) with Multi-Locale Site and llms.txt Sync](000118-dedicated-guides-for-external-spec-linking-and-truth-driven/specification.md) | `done` | - | `0.107.0` | 4/4 | 2026-12-21 14:02 |
 
 ## Bugfixes
 

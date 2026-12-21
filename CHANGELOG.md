@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.107.0] - 2026-12-21
+
+### Features
+
+- **000118**: Dedicated Guides for External Spec Linking and Truth-Driven Lifecycle Engineering (TDLE) with Multi-Locale Site and llms.txt Sync ([000118](specs/000118-dedicated-guides-for-external-spec-linking-and-truth-driven/specification.md))
+
 ## [0.106.0] - 2026-12-21
 
 ### Features

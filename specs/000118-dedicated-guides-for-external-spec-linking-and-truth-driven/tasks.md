@@ -1,0 +1,6 @@
+# 000118 — Atomic Tasks
+
+- [x] **T1 — Author `docs/external-spec-linking.md`:** Write the complete 100%-coverage guide for External Spec Linking (13 providers, 6 relations, `trackers:` config, CLI, cross-surface integration, 5 Incubator REST endpoints, `spec.linked`/`spec.unlinked` webhooks, and `spechatch-link-spec` skill).
+- [x] **T2 — Author `docs/truth-driven-lifecycle-engineering.md`:** Write the complete 100%-coverage guide for TDLE in SpecHatch (8-pillar alignment matrix, polyglot anti-fake-green test linter across 5 languages, escape hatch, `--staged`/`--diff` team-safe scoping, `spechatch attest`/`--verify`, and CI recipes).
+- [x] **T3 — Cross-links & automated tests (`README.md`, `tests/test_readme_docs.py`, `tests/test_ask.py`):** Link both guides in `README.md` (`<= 320` lines) and existing guides, enforce coverage in `tests/test_readme_docs.py`, and add offline `spechatch ask` ranking tests in `tests/test_ask.py`.
+- [x] **T4 — Sync `../spechatch-site` across all 4 locales (`en`, `it`, `es`, `fr`) & rebuild `guides/index.json` + `llms.txt`:** Register both guides in `sync-docs.mjs`, `generate-guides-index.mjs`, and `astro.config.mjs`, sync English + translate into `it`/`es`/`fr`, run `npm run build`, and verify all 4 locale `guides/index.json` and `llms.txt` files.
