@@ -13,7 +13,7 @@
 | `E-0005` | [Guided Setup, Onboarding Summary, and Safe Self-Update (spechatch setup)](epics/E-0005-guided-setup-onboarding-summary-and-safe-self-update-spechat/EPIC.md) | 3/3 done | `done` | `0.76.0` | 2026-12-14 09:55 |
 | `E-0006` | [Brownfield Spec Bootstrapping (spechatch hatch)](epics/E-0006-brownfield-spec-bootstrapping-spechatch-extract/EPIC.md) | 3/3 done | `done` | `0.83.0` | 2026-12-14 16:20 |
 | `E-0007` | [Universal Agent Sandbox Policy Compiler, Audit, and IDE Diagnostics](epics/E-0007-universal-agent-sandbox-policy-compiler-audit-and-ide-diagno/EPIC.md) | 4/4 done | `done` | `0.91.0` | 2026-12-16 16:58 |
-| `E-0008` | [External Spec Linking (Jira, GitHub, Linear, Trackers & Incubator Sync)](epics/E-0008-external-spec-linking-jira-github-linear-trackers-incubator/EPIC.md) | 0/0 done | `approved` | - | 2026-12-20 11:14 |
+| `E-0008` | [External Spec Linking (Jira, GitHub, Linear, Trackers & Incubator Sync)](epics/E-0008-external-spec-linking-jira-github-linear-trackers-incubator/EPIC.md) | 1/1 done | `approved` | - | 2026-12-20 11:14 |
 
 ## Specs
 
@@ -133,6 +133,7 @@
 | `000112` | [Simplify README.md, Consolidate Deep References into docs/, and Improve PyPI SEO Keywords](000112-simplify-readme-md-consolidate-deep-references-into-docs-and/specification.md) | `done` | - | `0.101.1` | 4/4 | 2026-12-20 11:28 |
 | `000113` | [Spec-to-Code Scope Guard and Living-Spec Drift Detection](000113-spec-to-code-scope-guard-and-living-spec-drift-detection/specification.md) | `done` | - | `0.102.0` | 4/4 | 2026-12-20 13:05 |
 | `000114` | [TDLE Anti-Fake-Green Test Linting and Release Truth Bundle Attestation](000114-tdle-anti-fake-green-test-linting-and-release-truth-bundle-a/specification.md) | `done` | - | `0.103.0` | 6/6 | 2026-12-21 11:01 |
+| `000115` | [Local External Spec Linking, Tracker Config, CLI, Reports, and Core Skill](000115-local-external-spec-linking-tracker-config-cli-reports-and-c/specification.md) | `done` | `E-0008` | `0.104.0` | 6/6 | 2026-12-21 12:46 |
 
 ## Bugfixes
 

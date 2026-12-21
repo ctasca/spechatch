@@ -39,6 +39,7 @@ class ChangelogEntry:
     date: str | None = None
     epic_id: str | None = None
     epic_link: str | None = None
+    links: tuple[tuple[str, str], ...] = field(default_factory=tuple)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -51,6 +52,7 @@ class ChangelogEntry:
             "date": self.date,
             "epic_id": self.epic_id,
             "epic_link": self.epic_link,
+            "links": [{"ref": ref, "url": url} for ref, url in self.links],
         }
 
 
@@ -174,6 +176,7 @@ def build_changelog(
             date=_extract_date(spec),
             epic_id=parent_epic_id,
             epic_link=epic_links.get(parent_epic_id) if parent_epic_id else None,
+            links=tuple((lnk.ref, lnk.url) for lnk in spec.links),
         )
 
         if category == "complete" and spec.version and spec.version.strip():
@@ -237,8 +240,13 @@ def _render_entries(entries: tuple[ChangelogEntry, ...]) -> list[str]:
                 epic_badge = f" ({entry.epic_id})"
             else:
                 epic_badge = ""
+            ext_suffix = (
+                " · " + ", ".join(f"[{ref}]({url})" for ref, url in entry.links)
+                if entry.links
+                else ""
+            )
             lines.append(
-                f"- **{entry.spec_id}**{epic_badge}: {entry.title} ([{entry.spec_id}]({entry.link}))"
+                f"- **{entry.spec_id}**{epic_badge}: {entry.title} ([{entry.spec_id}]({entry.link})){ext_suffix}"
             )
         lines.append("")
     return lines

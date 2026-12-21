@@ -1222,6 +1222,39 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
         ),
         see_also=("verify", "test", "security", "changelog"),
     ),
+    "link": CommandDoc(
+        description=(
+            "Link one or more SpecHatch specs to external issue trackers, pull/merge requests, "
+            "GitHub Projects, design docs, or incident records directly in Git Markdown "
+            "frontmatter (`links:`) with zero external API keys required. Auto-detects 13 built-in "
+            "providers (jira, github, gitlab, linear, azure-devops, shortcut, bitbucket, youtrack, "
+            "confluence, notion, figma, sentry, pagerduty) plus custom URLs and expands "
+            "`trackers.<provider>.base_url` shorthands configured in spechatch.project.yml."
+        ),
+        examples=(
+            (
+                "spechatch link add 000042 https://github.com/acme/app/issues/17",
+                "Link spec 000042 to a GitHub issue with auto-detected provider, kind, and ref.",
+            ),
+            (
+                "spechatch link add 000042 000043 PROJ-123 --relation implements",
+                "Link two specs at once using a configured Jira shorthand key.",
+            ),
+            (
+                "spechatch link list --ref PROJ-123",
+                "Reverse-lookup all local specs linked to Jira ticket PROJ-123.",
+            ),
+            (
+                "spechatch link remove 000042 PROJ-123",
+                "Remove PROJ-123 from spec 000042 frontmatter.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "Link added, removed, or listed cleanly."),
+            ("1", "Unknown spec ID, unsafe URL, or unmatched tracker shorthand."),
+        ),
+        see_also=("new", "config", "search", "roadmap", "understand"),
+    ),
     "version": CommandDoc(
         description=(
             "Inspect or bump the project's version across all discovered manifests "

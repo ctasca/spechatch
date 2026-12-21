@@ -17,6 +17,7 @@ from spechatch.decisions import (
     scope_matches_path,
     validate_decisions_integrity,
 )
+from spechatch.links import find_unsafe_link_issues
 from spechatch.roadmap import diff_roadmap
 from spechatch.runner import validate_specs
 from spechatch.specs import SpecRecord, discover_specs
@@ -399,6 +400,19 @@ def verify_repository(
             )
 
     specs, _ = discover_specs(config, cwd)
+    for spec in specs:
+        for lnk in spec.links:
+            for issue_msg in find_unsafe_link_issues(lnk.url):
+                findings.append(
+                    VerifyFinding(
+                        code="unsafe_external_link",
+                        message=issue_msg,
+                        severity=default_severity,
+                        spec_id=spec.id,
+                        path=str(spec.primary_file),
+                    )
+                )
+
     for code, message, spec_id, path in validate_decisions_integrity(specs, config=config, cwd=cwd):
         findings.append(
             VerifyFinding(

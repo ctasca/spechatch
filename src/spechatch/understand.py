@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from spechatch.config import ProjectConfig
 from spechatch.hatch import _extractor_by_extension, _is_in_test_dir, _read_text_safe
+from spechatch.links import ExternalLink
 from spechatch.specs import SpecRecord, discover_specs, parse_frontmatter
 
 AudienceMode = Literal["technical", "non-technical"]
@@ -103,6 +104,7 @@ class UnderstandingReport(BaseModel):
     closed_reason: str | None = None
     version: str | None = None
     epic_id: str | None = None
+    links: list[ExternalLink] = Field(default_factory=list)
     depends_on: list[str] = Field(default_factory=list)
     authors: list[str] = Field(default_factory=list)
     summary: str = ""
@@ -476,6 +478,7 @@ def understand_spec(
         closed_reason=target.closed_reason,
         version=target.version,
         epic_id=target.epic_id,
+        links=list(target.links),
         depends_on=list(target.depends_on),
         authors=list(target.authors),
         summary=summary,
@@ -528,6 +531,14 @@ def _render_non_technical(report: UnderstandingReport, *, markdown: bool) -> str
         lines.append(report.plain_summary)
         lines.append("")
 
+    if report.links:
+        lines.append(f"{h2}External Links")
+        for lnk in report.links:
+            label = f" — {lnk.title}" if lnk.title else ""
+            link_str = lnk.markdown_link() if markdown else f"{lnk.ref} ({lnk.url})"
+            lines.append(f"- [{lnk.provider}/{lnk.kind}] {link_str}{label}")
+        lines.append("")
+
     if report.children:
         lines.append(f"{h2}Delivered Capabilities")
         for child in report.children:
@@ -573,6 +584,14 @@ def _render_technical(report: UnderstandingReport, *, markdown: bool) -> str:
     if report.summary:
         lines.append(f"{h2}Summary")
         lines.append(report.plain_summary)
+        lines.append("")
+
+    if report.links:
+        lines.append(f"{h2}External Links")
+        for lnk in report.links:
+            label = f" — {lnk.title}" if lnk.title else ""
+            link_str = lnk.markdown_link() if markdown else f"{lnk.ref} ({lnk.url})"
+            lines.append(f"- [{lnk.provider}/{lnk.kind}] {link_str} ({lnk.relation}){label}")
         lines.append("")
 
     if report.children:

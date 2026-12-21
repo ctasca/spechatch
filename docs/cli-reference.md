@@ -21,7 +21,7 @@ spechatch [--version] [--config PATH] [--lang LOCALE] <command> [options]
 
 ## Commands Index
 
-- **Local SDD Commands:** [`agents`](#spechatch-agents) · [`ask`](#spechatch-ask) · [`attest`](#spechatch-attest) · [`changelog`](#spechatch-changelog) · [`ci`](#spechatch-ci) · [`clarify`](#spechatch-clarify) · [`completion`](#spechatch-completion) · [`config`](#spechatch-config) · [`constitute`](#spechatch-constitute) · [`create`](#spechatch-create) · [`decisions`](#spechatch-decisions) · [`doctor`](#spechatch-doctor) · [`hatch`](#spechatch-hatch) · [`init`](#spechatch-init) · [`inspect`](#spechatch-inspect) · [`install-hooks`](#spechatch-install-hooks) · [`man`](#spechatch-man) · [`mcp`](#spechatch-mcp) · [`new`](#spechatch-new) · [`promote`](#spechatch-promote) · [`resolve`](#spechatch-resolve) · [`roadmap`](#spechatch-roadmap) · [`rules`](#spechatch-rules) · [`sandbox`](#spechatch-sandbox) · [`search`](#spechatch-search) · [`secret`](#spechatch-secret) · [`security`](#spechatch-security) · [`setup`](#spechatch-setup) · [`skills`](#spechatch-skills) · [`status`](#spechatch-status) · [`step`](#spechatch-step) · [`test`](#spechatch-test) · [`understand`](#spechatch-understand) · [`verify`](#spechatch-verify) · [`version`](#spechatch-version)
+- **Local SDD Commands:** [`agents`](#spechatch-agents) · [`ask`](#spechatch-ask) · [`attest`](#spechatch-attest) · [`changelog`](#spechatch-changelog) · [`ci`](#spechatch-ci) · [`clarify`](#spechatch-clarify) · [`completion`](#spechatch-completion) · [`config`](#spechatch-config) · [`constitute`](#spechatch-constitute) · [`create`](#spechatch-create) · [`decisions`](#spechatch-decisions) · [`doctor`](#spechatch-doctor) · [`hatch`](#spechatch-hatch) · [`init`](#spechatch-init) · [`inspect`](#spechatch-inspect) · [`install-hooks`](#spechatch-install-hooks) · [`link`](#spechatch-link) · [`man`](#spechatch-man) · [`mcp`](#spechatch-mcp) · [`new`](#spechatch-new) · [`promote`](#spechatch-promote) · [`resolve`](#spechatch-resolve) · [`roadmap`](#spechatch-roadmap) · [`rules`](#spechatch-rules) · [`sandbox`](#spechatch-sandbox) · [`search`](#spechatch-search) · [`secret`](#spechatch-secret) · [`security`](#spechatch-security) · [`setup`](#spechatch-setup) · [`skills`](#spechatch-skills) · [`status`](#spechatch-status) · [`step`](#spechatch-step) · [`test`](#spechatch-test) · [`understand`](#spechatch-understand) · [`verify`](#spechatch-verify) · [`version`](#spechatch-version)
 - **Incubator & Team Commands (optional):** [`admin`](#spechatch-admin) · [`approve`](#spechatch-approve) · [`bootstrap`](#spechatch-bootstrap) · [`claim`](#spechatch-claim) · [`context`](#spechatch-context) · [`epic`](#spechatch-epic) · [`healthcheck`](#spechatch-healthcheck) · [`incubator`](#spechatch-incubator) · [`ping`](#spechatch-ping) · [`revise`](#spechatch-revise) · [`serve`](#spechatch-serve) · [`sync`](#spechatch-sync) · [`webhook`](#spechatch-webhook)
 
 ---
@@ -1737,6 +1737,82 @@ spechatch install-hooks --uninstall
 
 ---
 
+## `spechatch link`
+
+Link one or more SpecHatch specs to external issue trackers, pull/merge requests, GitHub Projects, design docs, or incident records directly in Git Markdown frontmatter (`links:`) with zero external API keys required. Auto-detects 13 built-in providers (jira, github, gitlab, linear, azure-devops, shortcut, bitbucket, youtrack, confluence, notion, figma, sentry, pagerduty) plus custom URLs and expands `trackers.<provider>.base_url` shorthands configured in spechatch.project.yml.
+
+```bash
+spechatch link <add|list|remove>
+```
+
+### `spechatch link add`
+
+Link one or more specs to an external URL or configured tracker shorthand.
+
+```bash
+spechatch link add <SPEC_ID... URL_OR_REF...> [--provider {azure-devops|bitbucket|confluence|custom|figma|github|gitlab|jira|linear|notion|pagerduty|sentry|shortcut|youtrack}] [--kind {custom|design|doc|incident|issue|mr|pr|project}] [--relation {blocks|fixes|implements|references|tracks}] [--title TITLE] [--json]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `SPEC_ID... URL_OR_REF` | One or more spec IDs followed by the external URL or configured shorthand key. |
+| `--provider` `azure-devops`/`bitbucket`/`confluence`/`custom`/`figma`/`github`/`gitlab`/`jira`/`linear`/`notion`/`pagerduty`/`sentry`/`shortcut`/`youtrack` | Override detected external provider (e.g. jira, github, linear, custom). |
+| `--kind` `custom`/`design`/`doc`/`incident`/`issue`/`mr`/`pr`/`project` | Override detected link kind (issue, pr, mr, project, doc, design, incident, custom). |
+| `--relation` `blocks`/`fixes`/`implements`/`references`/`tracks` | Semantic relation to the spec (default: tracks). |
+| `--title` `TITLE` | Optional human-readable title for the external reference. |
+| `--json` | Emit machine-readable JSON output. |
+
+### `spechatch link list`
+
+List external links for a spec or reverse-lookup specs by external ref.
+
+```bash
+spechatch link list [spec_id] [--provider {azure-devops|bitbucket|confluence|custom|figma|github|gitlab|jira|linear|notion|pagerduty|sentry|shortcut|youtrack}] [--kind {custom|design|doc|incident|issue|mr|pr|project}] [--ref REF] [--json]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `spec_id` | Optional spec ID to filter by (omit to list/reverse-lookup across all specs). |
+| `--provider` `azure-devops`/`bitbucket`/`confluence`/`custom`/`figma`/`github`/`gitlab`/`jira`/`linear`/`notion`/`pagerduty`/`sentry`/`shortcut`/`youtrack` | Filter links by provider. |
+| `--kind` `custom`/`design`/`doc`/`incident`/`issue`/`mr`/`pr`/`project` | Filter links by kind. |
+| `--ref` `REF` | Reverse-lookup specs linked to a specific external ref (e.g. PROJ-123, #42). |
+| `--json` | Emit machine-readable JSON output. |
+
+### `spechatch link remove`
+
+Remove a linked external reference (by ref or URL) from one or more specs.
+
+```bash
+spechatch link remove <SPEC_ID... REF_OR_URL...> [--json]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `SPEC_ID... REF_OR_URL` | One or more spec IDs followed by the external ref or URL to remove. |
+| `--json` | Emit machine-readable JSON output. |
+
+**Examples:**
+
+```bash
+# Link spec 000042 to a GitHub issue with auto-detected provider, kind, and ref.
+spechatch link add 000042 https://github.com/acme/app/issues/17
+
+# Link two specs at once using a configured Jira shorthand key.
+spechatch link add 000042 000043 PROJ-123 --relation implements
+
+# Reverse-lookup all local specs linked to Jira ticket PROJ-123.
+spechatch link list --ref PROJ-123
+
+# Remove PROJ-123 from spec 000042 frontmatter.
+spechatch link remove 000042 PROJ-123
+```
+
+**Exit Codes:** `0` Link added, removed, or listed cleanly. · `1` Unknown spec ID, unsafe URL, or unmatched tracker shorthand.
+
+**See also:** [`spechatch new`](#spechatch-new), [`spechatch config`](#spechatch-config), [`spechatch search`](#spechatch-search), [`spechatch roadmap`](#spechatch-roadmap), [`spechatch understand`](#spechatch-understand)
+
+---
+
 ## `spechatch man`
 
 Dynamically render, view, install, or export Unix roff/troff manual pages (spechatch(1) and spechatch-<command>(1)) or GitHub-Flavored Markdown (--markdown) derived directly from the live CLI parser and SpechatchSettings so documentation never drifts out of sync with the installed version.
@@ -1827,7 +1903,7 @@ spechatch mcp --transport streamable-http --host 127.0.0.1 --port 8788
 Scaffold a new specification (spec, epic, bugfix, hotfix, brainstorm, nice-to-have, or code-review) using configured counters, active BCP 47 locale, optional .spechatch/templates/ overrides, and SPECHATCH_AUTHOR default handle. Allocates sequential IDs locally by default, atomically via the Incubator with --remote, or collision-free DRAFT-* IDs with --offline.
 
 ```bash
-spechatch new <kind> <title> [--epic EPIC] [--depends-on DEPENDS_ON] [--version SPEC_VERSION] [--author AUTHOR] [--offline] [--remote] [--local] [--id ID] [--no-hooks]
+spechatch new <kind> <title> [--epic EPIC] [--depends-on DEPENDS_ON] [--version SPEC_VERSION] [--author AUTHOR] [--offline] [--remote] [--local] [--id ID] [--link URL_OR_REF] [--no-hooks]
 ```
 
 | Argument / Option | Description |
@@ -1842,6 +1918,7 @@ spechatch new <kind> <title> [--epic EPIC] [--depends-on DEPENDS_ON] [--version 
 | `--remote` | Allocate the spec ID atomically from the configured incubator server. |
 | `--local` | Force local-only creation even when SPECHATCH_INCUBATOR_AUTO_SYNC=true. |
 | `--id` `ID` | Explicit spec ID override. |
+| `--link` `URL_OR_REF` | Attach an external tracker/PR/doc URL or configured shorthand (repeatable). |
 | `--no-hooks` | Skip configured before-spec and after-spec hooks. |
 
 **Examples:**

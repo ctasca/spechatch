@@ -73,6 +73,7 @@ class SpecAttestation(BaseModel):
     ac_total: int = 0
     tests_required: bool = False
     tests_paths: list[str] = Field(default_factory=list)
+    links: list[str] = Field(default_factory=list)
 
 
 class SpecsSummary(BaseModel):
@@ -381,6 +382,7 @@ def build_truth_bundle(
                 ac_total=ac_total,
                 tests_required=bool(spec.tests_required),
                 tests_paths=linked_targets,
+                links=[f"{lnk.provider}:{lnk.ref}" for lnk in spec.links],
             )
         )
 
