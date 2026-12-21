@@ -46,7 +46,7 @@ from spechatch.incubator.models import (
     UpsertRoadmapRequest,
 )
 from spechatch.incubator.notifier import schedule_webhook_dispatch
-from spechatch.incubator.routes_links import reconcile_spec_links
+from spechatch.incubator.routes_links import publish_spec_link_event, reconcile_spec_links
 from spechatch.versioning import VersionError, compute_next_calver, compute_next_semver
 
 router = APIRouter(prefix="/api/spechatch/v1/projects/{slug}", tags=["ledger"])
@@ -373,7 +373,7 @@ def upsert_roadmap(
     prev_version = existing.version if existing is not None else None
 
     row = _upsert_roadmap_row(session, project.id, payload, default_owner=principal.username)
-    if payload.links is not None:
+    linked_rows, unlinked_rows = (
         reconcile_spec_links(
             session,
             project.id,
@@ -381,8 +381,45 @@ def upsert_roadmap(
             payload.links,
             actor=principal.username,
         )
+        if payload.links is not None
+        else ([], [])
+    )
     session.commit()
     session.refresh(row)
+    for lnk in linked_rows:
+        publish_spec_link_event(
+            session,
+            background_tasks,
+            project_id=project.id,
+            project_slug=project.slug,
+            event_name="spec.linked",
+            link_id=lnk.id,
+            spec_id=lnk.spec_id,
+            provider=lnk.provider,
+            kind=lnk.kind,
+            ref=lnk.ref,
+            url=lnk.url,
+            relation=lnk.relation,
+            link_title=lnk.title,
+            actor=principal.username,
+        )
+    for lnk in unlinked_rows:
+        publish_spec_link_event(
+            session,
+            background_tasks,
+            project_id=project.id,
+            project_slug=project.slug,
+            event_name="spec.unlinked",
+            link_id=lnk.id,
+            spec_id=lnk.spec_id,
+            provider=lnk.provider,
+            kind=lnk.kind,
+            ref=lnk.ref,
+            url=lnk.url,
+            relation=lnk.relation,
+            link_title=lnk.title,
+            actor=principal.username,
+        )
     ev = get_event_bus().publish(
         event="roadmap.upserted",
         project_slug=project.slug,
@@ -498,6 +535,7 @@ def bulk_upsert_roadmap(
     unchanged = 0
     dirty_counters: set[str] = set()
     events_to_emit: list[tuple[SpecLedgerRow, bool, str | None, str | None]] = []
+    link_events_to_emit: list[tuple[str, tuple[str, str, str, str, str, str, str, str | None]]] = []
 
     for item in deduped:
         deps_json = json.dumps(item.depends_on)
@@ -580,13 +618,45 @@ def bulk_upsert_roadmap(
 
         # Reconcile spec links atomically when explicitly provided on the row
         if item.links is not None:
-            reconcile_spec_links(
+            added_links, removed_links = reconcile_spec_links(
                 session,
                 project.id,
                 item.spec_id,
                 item.links,
                 actor=principal.username,
             )
+            for lnk in added_links:
+                link_events_to_emit.append(
+                    (
+                        "spec.linked",
+                        (
+                            lnk.id,
+                            lnk.spec_id,
+                            lnk.provider,
+                            lnk.kind,
+                            lnk.ref,
+                            lnk.url,
+                            lnk.relation,
+                            lnk.title,
+                        ),
+                    )
+                )
+            for lnk in removed_links:
+                link_events_to_emit.append(
+                    (
+                        "spec.unlinked",
+                        (
+                            lnk.id,
+                            lnk.spec_id,
+                            lnk.provider,
+                            lnk.kind,
+                            lnk.ref,
+                            lnk.url,
+                            lnk.relation,
+                            lnk.title,
+                        ),
+                    )
+                )
 
         # Advance matching counters in memory
         for counter in counters:
@@ -603,7 +673,7 @@ def bulk_upsert_roadmap(
         if counter.id in dirty_counters:
             session.add(counter)
 
-    if created > 0 or updated > 0 or dirty_counters:
+    if created > 0 or updated > 0 or dirty_counters or link_events_to_emit:
         session.commit()
 
     for ev_row, is_new, ev_prev_status, ev_prev_version in events_to_emit:
@@ -625,6 +695,24 @@ def bulk_upsert_roadmap(
         )
         if is_new or ev_prev_status != ev_row.status or ev_prev_version != ev_row.version:
             schedule_webhook_dispatch(background_tasks, session, project.id, ev)
+
+    for ev_name, snap in link_events_to_emit:
+        publish_spec_link_event(
+            session,
+            background_tasks,
+            project_id=project.id,
+            project_slug=project.slug,
+            event_name=ev_name,
+            link_id=snap[0],
+            spec_id=snap[1],
+            provider=snap[2],
+            kind=snap[3],
+            ref=snap[4],
+            url=snap[5],
+            relation=snap[6],
+            link_title=snap[7],
+            actor=principal.username,
+        )
 
     return BulkUpsertRoadmapResponse(
         project_slug=project.slug,

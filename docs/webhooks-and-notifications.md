@@ -16,6 +16,7 @@ The Incubator dispatches **HMAC-SHA256 signed**, event-filtered webhooks asynchr
 | `spec.claimed` / `spec.released` | Developer or agent acquires or releases a soft advisory TTL lease. |
 | `spec.approved` | Human checkpoint approval recorded (`spechatch approve`). |
 | `spec.revised` | Living revision opened with a Change Delta (`spechatch revise`). |
+| `spec.linked` / `spec.unlinked` | External tracker, PR, GitHub Project, or doc link attached to or removed from a spec (`spechatch link add/remove --remote`, `POST /roadmap/bulk`, or the `/links` API). |
 | `spec.regressed` / `spec.recovered` | CI/local JUnit ingestion detects a failing spec or a subsequent fix (batched when count ≥ `SPECHATCH_WEBHOOK_BATCH_THRESHOLD`). |
 | `spec.abandoned` | Spec explicitly marked `abandoned`. |
 | `version.bumped` | Atomic project version bumped via `spechatch version bump --remote` or `spechatch_version`. |
@@ -88,7 +89,7 @@ Need custom Slack Block Kit layouts, Teams Adaptive Card buttons, or custom JSON
 Available template placeholders:
 - `{{event}}`, `{{project}}`, `{{spec_id}}`, `{{title}}`, `{{kind}}`
 - `{{status}}`, `{{previous_status}}`, `{{status_transition}}`
-- `{{version}}`, `{{actor}}`, `{{next_action}}`, `{{timestamp}}`
+- `{{version}}`, `{{provider}}`, `{{ref}}`, `{{url}}`, `{{relation}}`, `{{actor}}`, `{{next_action}}`, `{{timestamp}}`
 
 Example custom JSON template (`webhook-card.json`):
 

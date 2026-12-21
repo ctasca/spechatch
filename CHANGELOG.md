@@ -4,6 +4,13 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.106.0] - 2026-12-21
+
+### Features
+
+- **000117** ([E-0008](specs/epics/E-0008-external-spec-linking-jira-github-linear-trackers-incubator/EPIC.md)): Webhook Notifications for External Spec Linking (spec.linked and spec.unlinked) ([000117](specs/000117-webhook-notifications-for-external-spec-linking-spec-linked/specification.md))
+- **E-0008**: External Spec Linking (Jira, GitHub, Linear, Trackers & Incubator Sync) ([E-0008](specs/epics/E-0008-external-spec-linking-jira-github-linear-trackers-incubator/EPIC.md))
+
 ## [0.105.0] - 2026-12-21
 
 ### Features
