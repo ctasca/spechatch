@@ -238,3 +238,4 @@ sandbox:
 verify:
   live_spec_drift: false
   strict_scope: false
+  lint_tests: true

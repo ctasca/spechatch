@@ -251,3 +251,54 @@ def test_verify_cli_lint_tests_opt_in_and_flag(tmp_path: Path, capsys) -> None: 
     assert run_cli(["verify", "--json"], cwd=tmp_path) == 1
     out_cfg = json.loads(capsys.readouterr().out)
     assert any(f["code"] == "fake_green_empty_test" for f in out_cfg["findings"])
+
+
+def test_team_safe_diff_scoped_test_lint_and_opt_out_hints(tmp_path: Path) -> None:
+    from spechatch.config import load_project_config
+    from spechatch.verify import verify_repository
+
+    tests_dir = tmp_path / "tests"
+    tests_dir.mkdir()
+    (tests_dir / "test_legacy.py").write_text(
+        "import pytest\n\n"
+        "@pytest.mark.skip(reason='JIRA-123: legacy flake')\n"
+        "def test_old_flake():\n"
+        "    assert 1 + 1 == 2\n",
+        encoding="utf-8",
+    )
+    (tests_dir / "test_new.py").write_text(
+        "def test_clean_feature():\n    assert 2 + 2 == 4\n",
+        encoding="utf-8",
+    )
+    _init_project(
+        tmp_path,
+        lint_tests=True,
+        test_paths=["tests/test_legacy.py", "tests/test_new.py"],
+    )
+    cfg = load_project_config(tmp_path / "spechatch.project.yml")
+
+    # Teammate PR touching only tests/test_new.py is NOT blocked by untouched test_legacy.py
+    pr_report = verify_repository(
+        cfg,
+        tmp_path,
+        changed_files=["tests/test_new.py"],
+    )
+    assert pr_report.passed is True
+    assert pr_report.findings == []
+
+    # Touching test_legacy.py OR running a full repo audit DOES flag it with opt-out hint
+    legacy_pr_report = verify_repository(
+        cfg,
+        tmp_path,
+        changed_files=["tests/test_legacy.py"],
+    )
+    assert legacy_pr_report.passed is False
+    skip_findings = [
+        f for f in legacy_pr_report.findings if f.code == "fake_green_unconditional_skip"
+    ]
+    assert len(skip_findings) == 1
+    assert "spechatch: allow-fake-green" in skip_findings[0].message
+
+    full_report = verify_repository(cfg, tmp_path)
+    assert full_report.passed is False
+    assert any(f.code == "fake_green_unconditional_skip" for f in full_report.findings)

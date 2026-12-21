@@ -454,7 +454,14 @@ def verify_repository(
 
     effective_lint_tests = config.verify.lint_tests if lint_tests is None else lint_tests
     if effective_lint_tests:
-        for tl_finding in lint_linked_tests(config, specs, cwd, spec_id=spec_id):
+        diff_scope = set(staged_list) if (staged_list and spec_id is None) else None
+        for tl_finding in lint_linked_tests(
+            config,
+            specs,
+            cwd,
+            spec_id=spec_id,
+            only_files=diff_scope,
+        ):
             findings.append(
                 VerifyFinding(
                     code=tl_finding.code,
