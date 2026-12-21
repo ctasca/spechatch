@@ -592,6 +592,13 @@ verify:
   live_spec_drift: false   # opt-in living_spec_drift & spec_scope_creep checks (default: false)
   strict_scope: false      # elevate spec_scope_creep warnings to errors (default: false)
   lint_tests: false        # opt-in polyglot anti-fake-green test linting (Python, JS/TS, Go, Rust, PHP)
+
+trackers:                  # optional external tracker shorthand templates for `spechatch link`
+  jira:
+    base_url: "https://acme.atlassian.net/browse/{ref}"
+    ref_pattern: "^[A-Z][A-Z0-9_]+-\\d+$"   # optional; sensible defaults per provider
+  linear:
+    base_url: "https://linear.app/acme/issue/{ref}"
 ```
 
 ---

@@ -256,6 +256,7 @@ class SpechatchMCPToolset:
                 "version": matched.version,
                 "tasks_done": matched.tasks_done,
                 "tasks_total": matched.tasks_total,
+                "links": [lnk.model_dump(mode="json") for lnk in matched.links],
                 "path": str(matched.path),
             }
 

@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 
 from spechatch.config import CounterConfig, ProjectConfig
 from spechatch.decisions import DecisionRecord, parse_decisions_from_frontmatter
+from spechatch.links import ExternalLink
 from spechatch.templates import TemplateContext, render_spec_artifacts
 
 _FRONTMATTER_RE = re.compile(r"\A---\s*\n(.*?)\n---\s*(?:\n|\Z)", re.DOTALL)
@@ -63,6 +64,7 @@ class SpecFrontmatter(BaseModel):
     contracts: list[str] = Field(default_factory=list)
     scope: list[str] = Field(default_factory=list)
     decisions: list[Any] | None = None
+    links: list[ExternalLink] = Field(default_factory=list)
     promoted_from: str | None = None
     promoted_to: str | None = None
     closed_reason: str | None = None
@@ -198,6 +200,7 @@ class SpecRecord(BaseModel):
     contracts: list[str] = Field(default_factory=list)
     scope: list[str] = Field(default_factory=list)
     decisions: list[DecisionRecord] = Field(default_factory=list)
+    links: list[ExternalLink] = Field(default_factory=list)
     tasks_done: int = 0
     tasks_total: int = 0
     content_hash: str = ""
@@ -387,6 +390,7 @@ def _parse_spec_file(
         contracts=validated.contracts,
         scope=validated.scope,
         decisions=decisions,
+        links=validated.links,
         tasks_done=tasks_done,
         tasks_total=tasks_total,
         content_hash=compute_content_hash(spec_path),

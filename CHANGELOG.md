@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.104.0] - 2026-12-21
+
+### Features
+
+- **000115** ([E-0008](specs/epics/E-0008-external-spec-linking-jira-github-linear-trackers-incubator/EPIC.md)): Local External Spec Linking, Tracker Config, CLI, Reports, and Core Skill ([000115](specs/000115-local-external-spec-linking-tracker-config-cli-reports-and-c/specification.md))
+
 ## [0.103.1] - 2026-12-21
 
 ### Bug Fixes

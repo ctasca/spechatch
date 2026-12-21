@@ -169,6 +169,7 @@ agents:
   - spechatch-decisions
   - spechatch-ask
   - spechatch-search
+  - spechatch-link-spec
   rule_packs:
   - spechatch-core
   - acceptance-criteria

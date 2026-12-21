@@ -222,6 +222,14 @@ def _build_spec_document(spec: SpecRecord, cwd: Path) -> _IndexedDocument:
         meta_parts.append("Contracts: " + ", ".join(spec.contracts))
     if spec.depends_on:
         meta_parts.append("Depends on: " + ", ".join(spec.depends_on))
+    if spec.links:
+        link_tokens = [
+            " ".join(
+                part for part in (lnk.provider, lnk.kind, lnk.ref, lnk.title or "", lnk.url) if part
+            )
+            for lnk in spec.links
+        ]
+        meta_parts.append("External links: " + "; ".join(link_tokens))
     if meta_parts:
         sections.append(
             _IndexedSection(

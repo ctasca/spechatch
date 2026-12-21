@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from spechatch.i18n import DEFAULT_LOCALE, LocaleError, normalize_locale
 
@@ -195,6 +195,7 @@ class AgentsConfig(BaseModel):
             "spechatch-decisions",
             "spechatch-ask",
             "spechatch-search",
+            "spechatch-link-spec",
         ]
     )
     rule_packs: list[str] = Field(default_factory=lambda: ["spechatch-core"])
@@ -283,6 +284,39 @@ class SandboxPolicyConfig(BaseModel):
     targets: list[SandboxTarget] = Field(default_factory=list)
 
 
+class TrackerConfig(BaseModel):
+    """External tracker shorthand expansion config under `trackers.<provider>`."""
+
+    base_url: str
+    ref_pattern: str | None = None
+
+    @field_validator("base_url", mode="before")
+    @classmethod
+    def _validate_base_url(cls, v: Any) -> str:
+        if not isinstance(v, str) or not v.strip():
+            raise ValueError("trackers.<provider>.base_url must be a non-empty URL template")
+        cleaned = v.strip()
+        if not (cleaned.startswith("http://") or cleaned.startswith("https://")):
+            raise ValueError("trackers.<provider>.base_url must start with http:// or https://")
+        if "{ref}" not in cleaned:
+            raise ValueError("trackers.<provider>.base_url must include the '{ref}' placeholder")
+        return cleaned
+
+    @field_validator("ref_pattern", mode="before")
+    @classmethod
+    def _validate_ref_pattern(cls, v: Any) -> str | None:
+        if v is None:
+            return None
+        if not isinstance(v, str) or not v.strip():
+            return None
+        cleaned = v.strip()
+        try:
+            re.compile(cleaned)
+        except re.error as exc:
+            raise ValueError(f"Invalid tracker ref_pattern regex '{cleaned}': {exc}") from exc
+        return cleaned
+
+
 class VerifyConfig(BaseModel):
     """Optional `verify:` configuration block in `spechatch.project.yml`."""
 
@@ -312,6 +346,7 @@ class ProjectConfig(BaseModel):
     security: SecurityConfig = Field(default_factory=SecurityConfig)
     sandbox: SandboxPolicyConfig = Field(default_factory=SandboxPolicyConfig)
     verify: VerifyConfig = Field(default_factory=VerifyConfig)
+    trackers: dict[str, TrackerConfig] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def _validate_counters(self) -> ProjectConfig:

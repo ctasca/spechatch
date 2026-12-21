@@ -91,6 +91,12 @@ SKILL_CATALOG: tuple[CatalogEntry, ...] = (
         summary="Search local specs, bugfixes, epics, and DEC-* decisions deterministically grounded in spechatch search and spechatch_context(query=...).",
     ),
     CatalogEntry(
+        name="spechatch-link-spec",
+        kind="skill",
+        tier="core",
+        summary="Link one or more specs to external trackers, PRs, GitHub Projects, or docs via spechatch link and resolve reverse lookups locally or with Incubator.",
+    ),
+    CatalogEntry(
         name="spechatch-code-review",
         kind="skill",
         tier="methodology",
@@ -609,6 +615,7 @@ def render_skill(
             "spechatch-decisions",
             "spechatch-ask",
             "spechatch-search",
+            "spechatch-link-spec",
         )
         or name in _LOCALIZED_SKILLS
     ):

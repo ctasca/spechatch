@@ -107,6 +107,16 @@ from spechatch.junit import (
     run_configured_runners,
 )
 from spechatch.justfile_gen import JustfileGenError, create_justfile
+from spechatch.links import (
+    VALID_LINK_KINDS,
+    VALID_LINK_PROVIDERS,
+    VALID_LINK_RELATIONS,
+    LinkError,
+    add_link_to_spec_file,
+    parse_external_link,
+    query_local_links,
+    remove_link_from_spec_file,
+)
 from spechatch.makefile_gen import MakefileGenError, create_makefile
 from spechatch.manpage import (
     COMMAND_DOCS,
@@ -932,8 +942,166 @@ def _cmd_new(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = N
         rel = record.path.relative_to(cwd)
     except ValueError:
         rel = record.path
+
+    raw_links = getattr(args, "links", None) or []
+    if raw_links:
+        for raw_link in raw_links:
+            try:
+                parsed_link = parse_external_link(raw_link, trackers=config.trackers)
+                add_link_to_spec_file(record.primary_file, parsed_link)
+            except LinkError as exc:
+                print(f"Error attaching link '{raw_link}': {exc}", file=sys.stderr)
+                return 1
+
     print(f"Created {record.kind} {record.id} at {rel}")
     return 0
+
+
+def _cmd_link(args: argparse.Namespace, cwd: Path) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    sub = getattr(args, "link_command", None)
+    as_json = bool(getattr(args, "as_json", False))
+    specs, parse_errors = discover_specs(config, cwd)
+    if parse_errors and not specs:
+        for err in parse_errors:
+            print(f"Error: {err}", file=sys.stderr)
+        return 1
+    by_id = {s.id: s for s in specs}
+
+    if sub == "add":
+        targets: list[str] = list(args.targets)
+        if len(targets) < 2:
+            print(
+                "Error: usage: spechatch link add <spec_id...> <url_or_ref>",
+                file=sys.stderr,
+            )
+            return 1
+        spec_ids = targets[:-1]
+        raw_url_or_ref = targets[-1]
+        missing = [sid for sid in spec_ids if sid not in by_id]
+        if missing:
+            print(f"Error: unknown spec ID(s): {', '.join(missing)}", file=sys.stderr)
+            return 1
+        try:
+            parsed_link = parse_external_link(
+                raw_url_or_ref,
+                trackers=config.trackers,
+                provider=args.provider,
+                kind=args.kind,
+                relation=args.relation,
+                title=args.title,
+            )
+        except LinkError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+        results: list[dict[str, Any]] = []
+        for sid in spec_ids:
+            spec = by_id[sid]
+            try:
+                changed, saved = add_link_to_spec_file(spec.primary_file, parsed_link)
+            except LinkError as exc:
+                print(f"Error updating {sid}: {exc}", file=sys.stderr)
+                return 1
+            results.append(
+                {
+                    "spec_id": sid,
+                    "changed": changed,
+                    "link": saved.model_dump(mode="json"),
+                }
+            )
+
+        if as_json:
+            print(json.dumps({"action": "add", "results": results}, indent=2))
+        else:
+            for item in results:
+                verb = "Linked" if item["changed"] else "Already linked"
+                lnk = item["link"]
+                print(
+                    f"{verb} {item['spec_id']} -> [{lnk['provider']}] {lnk['ref']} ({lnk['url']})"
+                )
+        return 0
+
+    if sub == "remove":
+        targets = list(args.targets)
+        if len(targets) < 2:
+            print(
+                "Error: usage: spechatch link remove <spec_id...> <ref_or_url>",
+                file=sys.stderr,
+            )
+            return 1
+        spec_ids = targets[:-1]
+        ref_or_url = targets[-1]
+        missing = [sid for sid in spec_ids if sid not in by_id]
+        if missing:
+            print(f"Error: unknown spec ID(s): {', '.join(missing)}", file=sys.stderr)
+            return 1
+
+        removed_rows: list[dict[str, Any]] = []
+        for sid in spec_ids:
+            spec = by_id[sid]
+            try:
+                removed = remove_link_from_spec_file(spec.primary_file, ref_or_url)
+            except LinkError as exc:
+                print(f"Error updating {sid}: {exc}", file=sys.stderr)
+                return 1
+            removed_rows.append(
+                {
+                    "spec_id": sid,
+                    "removed": [lnk.model_dump(mode="json") for lnk in removed],
+                }
+            )
+
+        if as_json:
+            print(json.dumps({"action": "remove", "results": removed_rows}, indent=2))
+        else:
+            for row in removed_rows:
+                count = len(row["removed"])
+                print(f"Removed {count} link(s) matching '{ref_or_url}' from {row['spec_id']}.")
+        return 0
+
+    if sub == "list":
+        target_spec_id = getattr(args, "spec_id", None)
+        if target_spec_id and target_spec_id not in by_id:
+            print(f"Error: unknown spec ID '{target_spec_id}'.", file=sys.stderr)
+            return 1
+        matches = query_local_links(
+            specs,
+            spec_id=target_spec_id,
+            provider=args.provider,
+            kind=args.kind,
+            ref=args.ref,
+        )
+        payload = [
+            {
+                "spec_id": spec.id,
+                "spec_title": spec.title,
+                "spec_status": spec.status,
+                **lnk.model_dump(mode="json"),
+            }
+            for spec, lnk in matches
+        ]
+        if as_json:
+            print(json.dumps({"count": len(payload), "links": payload}, indent=2))
+        elif not payload:
+            print("No matching external links found.")
+        else:
+            for item in payload:
+                title_part = f" — {item['title']}" if item.get("title") else ""
+                print(
+                    f"{item['spec_id']} [{item['provider']}/{item['kind']}] "
+                    f"{item['ref']} ({item['relation']}): {item['url']}{title_part}"
+                )
+        return 0
+
+    print("Error: specify a subcommand: add, remove, or list.", file=sys.stderr)
+    return 1
 
 
 def _cmd_promote(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
@@ -3273,6 +3441,7 @@ LOCAL_COMMANDS: frozenset[str] = frozenset(
         "init",
         "inspect",
         "install-hooks",
+        "link",
         "man",
         "mcp",
         "new",
@@ -5775,9 +5944,114 @@ def build_parser() -> argparse.ArgumentParser:
     )
     new_parser.add_argument("--id", default=None, help="Explicit spec ID override.")
     new_parser.add_argument(
+        "--link",
+        dest="links",
+        action="append",
+        default=[],
+        metavar="URL_OR_REF",
+        help="Attach an external tracker/PR/doc URL or configured shorthand (repeatable).",
+    )
+    new_parser.add_argument(
         "--no-hooks",
         action="store_true",
         help="Skip configured before-spec and after-spec hooks.",
+    )
+
+    link_parser = subparsers.add_parser(
+        "link",
+        help="Link specs to external trackers, PRs, GitHub Projects, or docs locally in frontmatter.",
+    )
+    link_sub = link_parser.add_subparsers(dest="link_command", metavar="<add|remove|list>")
+
+    link_add_p = link_sub.add_parser(
+        "add",
+        help="Link one or more specs to an external URL or configured tracker shorthand.",
+    )
+    link_add_p.add_argument(
+        "targets",
+        nargs="+",
+        metavar="SPEC_ID... URL_OR_REF",
+        help="One or more spec IDs followed by the external URL or configured shorthand key.",
+    )
+    link_add_p.add_argument(
+        "--provider",
+        choices=sorted(VALID_LINK_PROVIDERS),
+        default=None,
+        help="Override detected external provider (e.g. jira, github, linear, custom).",
+    )
+    link_add_p.add_argument(
+        "--kind",
+        choices=sorted(VALID_LINK_KINDS),
+        default=None,
+        help="Override detected link kind (issue, pr, mr, project, doc, design, incident, custom).",
+    )
+    link_add_p.add_argument(
+        "--relation",
+        choices=sorted(VALID_LINK_RELATIONS),
+        default=None,
+        help="Semantic relation to the spec (default: tracks).",
+    )
+    link_add_p.add_argument(
+        "--title",
+        default=None,
+        help="Optional human-readable title for the external reference.",
+    )
+    link_add_p.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit machine-readable JSON output.",
+    )
+
+    link_rm_p = link_sub.add_parser(
+        "remove",
+        help="Remove a linked external reference (by ref or URL) from one or more specs.",
+    )
+    link_rm_p.add_argument(
+        "targets",
+        nargs="+",
+        metavar="SPEC_ID... REF_OR_URL",
+        help="One or more spec IDs followed by the external ref or URL to remove.",
+    )
+    link_rm_p.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit machine-readable JSON output.",
+    )
+
+    link_ls_p = link_sub.add_parser(
+        "list",
+        help="List external links for a spec or reverse-lookup specs by external ref.",
+    )
+    link_ls_p.add_argument(
+        "spec_id",
+        nargs="?",
+        default=None,
+        help="Optional spec ID to filter by (omit to list/reverse-lookup across all specs).",
+    )
+    link_ls_p.add_argument(
+        "--provider",
+        choices=sorted(VALID_LINK_PROVIDERS),
+        default=None,
+        help="Filter links by provider.",
+    )
+    link_ls_p.add_argument(
+        "--kind",
+        choices=sorted(VALID_LINK_KINDS),
+        default=None,
+        help="Filter links by kind.",
+    )
+    link_ls_p.add_argument(
+        "--ref",
+        default=None,
+        help="Reverse-lookup specs linked to a specific external ref (e.g. PROJ-123, #42).",
+    )
+    link_ls_p.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit machine-readable JSON output.",
     )
 
     promote_parser = subparsers.add_parser(
@@ -7954,6 +8228,8 @@ def _dispatch_cli(
         return _cmd_agent_group(args.command, args, work_dir)
     if args.command == "new":
         return _cmd_new(args, work_dir, global_env=global_env)
+    if args.command == "link":
+        return _cmd_link(args, work_dir)
     if args.command == "promote":
         return _cmd_promote(args, work_dir, global_env=global_env)
     if args.command == "step":

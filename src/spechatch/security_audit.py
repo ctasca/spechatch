@@ -13,6 +13,8 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from spechatch.config import ProjectConfig
+from spechatch.links import find_unsafe_link_issues
+from spechatch.specs import discover_specs
 
 Severity = Literal["critical", "high", "medium", "low"]
 Category = Literal["secrets", "ai-rules", "workspace", "ci", "scanner"]
@@ -942,6 +944,28 @@ def run_security_audit(
         if "secrets" not in active_categories:
             scanned_files += ws_count
         findings.extend(ws_findings)
+        specs_for_links, _ = discover_specs(config, cwd)
+        for spec in specs_for_links:
+            for lnk in spec.links:
+                for issue_msg in find_unsafe_link_issues(lnk.url):
+                    try:
+                        rel_spec = spec.primary_file.resolve().relative_to(cwd.resolve()).as_posix()
+                    except ValueError:
+                        rel_spec = str(spec.primary_file)
+                    findings.append(
+                        SecurityFinding(
+                            code="unsafe_external_link",
+                            category="workspace",
+                            severity="high",
+                            file=rel_spec,
+                            line=1,
+                            message=issue_msg,
+                            remediation=(
+                                "Use clean http:// or https:// tracker URLs without embedded "
+                                "credentials or secret query tokens."
+                            ),
+                        )
+                    )
 
     if "ci" in active_categories:
         ci_findings, ci_count = _scan_ci_workflows(cwd)

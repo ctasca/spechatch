@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 
 from spechatch.config import ProjectConfig
 from spechatch.decisions import collect_decisions
+from spechatch.links import ExternalLink
 from spechatch.specs import SpecRecord, discover_specs
 
 SummaryAudience = Literal["engineering", "stakeholders"]
@@ -60,6 +61,7 @@ class SummaryItem(BaseModel):
     files_count: int = 0
     tests_count: int = 0
     files: list[str] = Field(default_factory=list)
+    links: list[ExternalLink] = Field(default_factory=list)
     excerpt: str = ""
 
 
@@ -329,6 +331,7 @@ def build_roadmap_summary(
             files_count=len(spec.files),
             tests_count=_count_linked_tests(spec),
             files=list(spec.files),
+            links=list(spec.links),
             excerpt=extract_spec_excerpt(spec.primary_file),
         )
 
@@ -519,8 +522,11 @@ def render_summary_markdown(report: RoadmapSummaryReport) -> str:
             tasks = f"{item.tasks_done}/{item.tasks_total}" if item.tasks_total else "—"
             ft = f"{item.files_count}f / {item.tests_count}t"
             auth = ", ".join(item.authors) if item.authors else "—"
+            link_suffix = (
+                " · " + ", ".join(lnk.markdown_link() for lnk in item.links) if item.links else ""
+            )
             lines.append(
-                f"| `{item.id}` | `{item.kind}` | {item.title} | {ver} | {dt} | {tasks} | {ft} | {auth} |"
+                f"| `{item.id}` | `{item.kind}` | {item.title}{link_suffix} | {ver} | {dt} | {tasks} | {ft} | {auth} |"
             )
         lines.append("")
 
@@ -537,8 +543,11 @@ def render_summary_markdown(report: RoadmapSummaryReport) -> str:
             tasks = f"{item.tasks_done}/{item.tasks_total}" if item.tasks_total else "—"
             ep = f"`{item.epic_id}`" if item.epic_id else "—"
             auth = ", ".join(item.authors) if item.authors else "—"
+            link_suffix = (
+                " · " + ", ".join(lnk.markdown_link() for lnk in item.links) if item.links else ""
+            )
             lines.append(
-                f"| `{item.id}` | `{item.kind}` | `{item.status}` | {item.title} | {tasks} | {ep} | {auth} |"
+                f"| `{item.id}` | `{item.kind}` | `{item.status}` | {item.title}{link_suffix} | {tasks} | {ep} | {auth} |"
             )
         lines.append("")
 
@@ -625,9 +634,10 @@ def render_summary_text(report: RoadmapSummaryReport) -> str:
             ver = f"v{item.version}" if item.version else "-"
             dt = item.effective_date or "-"
             tasks = f"{item.tasks_done}/{item.tasks_total}" if item.tasks_total else "-"
+            link_part = f", links={','.join(lnk.ref for lnk in item.links)}" if item.links else ""
             lines.append(
                 f"  - {item.id} [{item.kind}] {item.title} "
-                f"({ver}, {dt}, tasks={tasks}, files={item.files_count}, tests={item.tests_count})"
+                f"({ver}, {dt}, tasks={tasks}, files={item.files_count}, tests={item.tests_count}{link_part})"
             )
         lines.append("")
 

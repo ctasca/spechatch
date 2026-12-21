@@ -16,6 +16,7 @@ __pycache__/
 !.agents/skills/spechatch-decisions/
 !.agents/skills/spechatch-ask/
 !.agents/skills/spechatch-search/
+!.agents/skills/spechatch-link-spec/
 spechatch-incubator-blueprint.md
 .cursor/*
 !.cursor/rules/
