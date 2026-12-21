@@ -7,7 +7,7 @@ on:
     branches: [main, develop]
   workflow_dispatch:
   schedule:
-    - cron: "0 6 * * 1"
+    - cron: "23 6 * * 1"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -28,8 +28,14 @@ jobs:
             python-version: "3.11"
           - os: ubuntu-latest
             python-version: "3.12"
+          - os: ubuntu-latest
+            python-version: "3.13"
           - os: windows-latest
             python-version: "3.11"
+          - os: windows-latest
+            python-version: "3.12"
+          - os: windows-latest
+            python-version: "3.13"
 
     steps:
       - name: Checkout repository
@@ -78,9 +84,13 @@ jobs:
         run: uv build
 
   macos-check:
-    name: macos-latest (Python 3.11)
+    name: macos-latest (Python ${{ matrix.python-version }})
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
 
     steps:
       - name: Checkout repository
@@ -90,7 +100,7 @@ jobs:
         uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
-          python-version: "3.11"
+          python-version: ${{ matrix.python-version }}
 
       - name: Sync dependencies (all extras)
         run: uv sync --all-extras --frozen

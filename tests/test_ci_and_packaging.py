@@ -48,11 +48,21 @@ def test_github_workflows_ci_and_release_are_valid() -> None:
     oses = {entry["os"] for entry in matrix_entries}
     assert {"ubuntu-latest", "windows-latest"}.issubset(oses)
     assert "macos-latest" not in oses
+    ubuntu_versions = {
+        str(entry["python-version"]) for entry in matrix_entries if entry["os"] == "ubuntu-latest"
+    }
+    windows_versions = {
+        str(entry["python-version"]) for entry in matrix_entries if entry["os"] == "windows-latest"
+    }
+    assert {"3.11", "3.12", "3.13"}.issubset(ubuntu_versions)
+    assert {"3.11", "3.12", "3.13"}.issubset(windows_versions)
 
     macos_job = ci["jobs"]["macos-check"]
     assert macos_job["runs-on"] == "macos-latest"
     assert "workflow_dispatch" in macos_job["if"]
     assert "schedule" in macos_job["if"]
+    macos_versions = {str(v) for v in macos_job["strategy"]["matrix"]["python-version"]}
+    assert {"3.11", "3.12", "3.13"}.issubset(macos_versions)
     macos_steps_run = "\n".join(str(s.get("run", "")) for s in macos_job["steps"])
     for expected in (
         "ruff check",
