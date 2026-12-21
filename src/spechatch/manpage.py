@@ -1170,9 +1170,10 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
         description=(
             "Run the complete pre-commit / CI verification gate: validates all specs, checks "
             "specs/ROADMAP.md for drift (unless --no-roadmap), optionally runs linked tests "
-            "(--run-linked), and when --staged or --diff <base> is passed detects spec-to-code "
-            "drift, opt-in living-spec drift / scope-creep (verify.live_spec_drift), and active "
-            "architectural decision scope matches."
+            "(--run-linked) or polyglot anti-fake-green static test linting (--lint-tests / "
+            "verify.lint_tests across Python, JS/TS, Go, Rust, and PHP), and when --staged or "
+            "--diff <base> is passed detects spec-to-code drift, opt-in living-spec drift / "
+            "scope-creep (verify.live_spec_drift), and active architectural decision scope matches."
         ),
         examples=(
             (
@@ -1180,8 +1181,8 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
                 "Validate all specs and verify specs/ROADMAP.md is up to date.",
             ),
             (
-                "spechatch verify --staged --json",
-                "Run staged Git drift detection and emit a structured JSON VerifyReport.",
+                "spechatch verify --staged --lint-tests",
+                "Run staged drift detection plus polyglot anti-fake-green test linting.",
             ),
             (
                 "spechatch verify --diff origin/main --strict-scope",
@@ -1192,7 +1193,34 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
             ("0", "Verification passed (or mode=advisory emitted warnings only)."),
             ("1", "One or more error findings in mode=strict."),
         ),
-        see_also=("test", "install-hooks", "revise", "roadmap"),
+        see_also=("attest", "test", "install-hooks", "revise", "roadmap"),
+    ),
+    "attest": CommandDoc(
+        description=(
+            "Generate or verify a deterministic, SHA-256-hashed Release Truth Bundle JSON "
+            "manifest capturing the repository's Single Source of Truth (Git commit/branch, "
+            "constitution SHA-256, roadmap drift, DEC-* decision hashes, spec content hashes "
+            "and AC completion counts, verification findings, and optional JUnit/SARIF summaries)."
+        ),
+        examples=(
+            (
+                "spechatch attest -o truth-bundle.json",
+                "Emit a deterministic Truth Bundle JSON manifest for the current commit.",
+            ),
+            (
+                "spechatch attest -o release-truth.json --junit report.xml --sarif scan.sarif --lint-tests",
+                "Include JUnit test results, SARIF security results, and anti-fake-green lint status.",
+            ),
+            (
+                "spechatch attest --verify truth-bundle.json",
+                "Verify bundle SHA-256 integrity and assert zero constitution or spec drift.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "Truth Bundle generated cleanly or --verify passed with zero mismatches."),
+            ("1", "Invalid JUnit/SARIF input, tampered bundle SHA-256, or repository drift."),
+        ),
+        see_also=("verify", "test", "security", "changelog"),
     ),
     "version": CommandDoc(
         description=(

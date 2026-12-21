@@ -35,6 +35,7 @@ from spechatch.agents import (
     sync_rules,
     sync_skills,
 )
+from spechatch.attest import AttestError, build_truth_bundle, verify_truth_bundle
 from spechatch.blueprint import BlueprintError, create_blueprint
 from spechatch.changelog import (
     ChangelogError,
@@ -1287,6 +1288,7 @@ def _cmd_verify(args: argparse.Namespace, cwd: Path, *, global_env: Path | None 
                 diff_base=args.diff_base,
                 spec_id=args.spec_id,
                 strict_scope=args.strict_scope,
+                lint_tests=True if args.lint_tests else None,
                 run_linked=args.run_linked,
                 check_roadmap=not args.no_roadmap,
                 locale=active_locale,
@@ -1310,6 +1312,67 @@ def _cmd_verify(args: argparse.Namespace, cwd: Path, *, global_env: Path | None 
         f"{len(report.findings)} finding(s) (mode={report.mode})."
     )
     return 0 if report.passed else 1
+
+
+def _cmd_attest(args: argparse.Namespace, cwd: Path) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if args.verify_path:
+        target = Path(args.verify_path)
+        if not target.is_absolute():
+            target = (cwd / target).resolve()
+        result = verify_truth_bundle(target, config, cwd)
+        if args.as_json:
+            print(result.model_dump_json(indent=2))
+        elif result.passed:
+            print(
+                f"Attestation PASSED: {result.bundle_path} "
+                f"(sha256={result.bundle_sha256[:12] if result.bundle_sha256 else 'n/a'})."
+            )
+        else:
+            for msg in result.mismatches:
+                print(f"[FAIL] {msg}", file=sys.stderr)
+            print(f"Attestation FAILED: {len(result.mismatches)} mismatch(es).", file=sys.stderr)
+        return 0 if result.passed else 1
+
+    junit_paths = [
+        Path(p) if Path(p).is_absolute() else (cwd / p).resolve() for p in (args.junit_paths or [])
+    ]
+    sarif_paths = [
+        Path(p) if Path(p).is_absolute() else (cwd / p).resolve() for p in (args.sarif_paths or [])
+    ]
+    try:
+        bundle = build_truth_bundle(
+            config,
+            cwd,
+            junit_paths=junit_paths or None,
+            sarif_paths=sarif_paths or None,
+            lint_tests=True if args.lint_tests else None,
+            version_override=args.version,
+        )
+    except (AttestError, SpecError, VerifyError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    rendered = bundle.model_dump_json(indent=2) + "\n"
+    if args.output:
+        out_path = Path(args.output)
+        if not out_path.is_absolute():
+            out_path = (cwd / out_path).resolve()
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(rendered, encoding="utf-8")
+        print(
+            f"Wrote Truth Bundle to {out_path} "
+            f"(specs={bundle.specs.total}, sha256={bundle.bundle_sha256[:12]})."
+        )
+    else:
+        print(rendered, end="")
+    return 0
 
 
 def _cmd_bootstrap(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
@@ -3196,6 +3259,7 @@ LOCAL_COMMANDS: frozenset[str] = frozenset(
     {
         "agents",
         "ask",
+        "attest",
         "changelog",
         "ci",
         "clarify",
@@ -5845,6 +5909,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="Elevate spec_scope_creep findings from warning to error.",
     )
     verify_parser.add_argument(
+        "--lint-tests",
+        dest="lint_tests",
+        action="store_true",
+        help=(
+            "Run polyglot anti-fake-green static test linting (Python, JS/TS, Go, Rust, PHP) "
+            "across linked tests.paths."
+        ),
+    )
+    verify_parser.add_argument(
         "--run-linked",
         action="store_true",
         help="Execute linked test commands declared in spec frontmatter.",
@@ -5859,6 +5932,61 @@ def build_parser() -> argparse.ArgumentParser:
         dest="as_json",
         action="store_true",
         help="Emit machine-readable JSON verification report.",
+    )
+
+    attest_parser = subparsers.add_parser(
+        "attest",
+        help="Generate or verify a deterministic SHA-256 Release Truth Bundle JSON manifest.",
+    )
+    attest_parser.add_argument(
+        "-o",
+        "--output",
+        dest="output",
+        default=None,
+        metavar="PATH",
+        help="Write the Truth Bundle JSON to PATH (default: print to stdout).",
+    )
+    attest_parser.add_argument(
+        "--junit",
+        dest="junit_paths",
+        action="append",
+        default=[],
+        metavar="XML",
+        help="Include JUnit XML test summary in the Truth Bundle (repeatable).",
+    )
+    attest_parser.add_argument(
+        "--sarif",
+        dest="sarif_paths",
+        action="append",
+        default=[],
+        metavar="SARIF",
+        help="Include SARIF 2.1.0 security scan summary in the Truth Bundle (repeatable).",
+    )
+    attest_parser.add_argument(
+        "--lint-tests",
+        dest="lint_tests",
+        action="store_true",
+        help="Include polyglot anti-fake-green test linting in the bundle verification section.",
+    )
+    attest_parser.add_argument(
+        "--version",
+        dest="version",
+        default=None,
+        metavar="VER",
+        help="Override the recorded project version in the Truth Bundle.",
+    )
+    attest_parser.add_argument(
+        "--verify",
+        dest="verify_path",
+        default=None,
+        metavar="BUNDLE_JSON",
+        help="Verify an existing Truth Bundle JSON for SHA-256 tampering and repo drift.",
+    )
+    attest_parser.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit machine-readable JSON output when running --verify.",
     )
 
     changelog_parser = subparsers.add_parser(
@@ -7834,6 +7962,8 @@ def _dispatch_cli(
         return _cmd_install_hooks(args, work_dir)
     if args.command == "verify":
         return _cmd_verify(args, work_dir, global_env=global_env)
+    if args.command == "attest":
+        return _cmd_attest(args, work_dir)
     if args.command == "version":
         return _cmd_version(args, work_dir, global_env=global_env)
     if args.command == "incubator":

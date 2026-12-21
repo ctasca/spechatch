@@ -20,6 +20,7 @@ from spechatch.decisions import (
 from spechatch.roadmap import diff_roadmap
 from spechatch.runner import validate_specs
 from spechatch.specs import SpecRecord, discover_specs
+from spechatch.test_lint import lint_linked_tests
 
 
 class VerifyError(Exception):
@@ -357,6 +358,7 @@ def verify_repository(
     diff_base: str | None = None,
     spec_id: str | None = None,
     strict_scope: bool = False,
+    lint_tests: bool | None = None,
     run_linked: bool = False,
     check_roadmap: bool = True,
     changed_files: list[str] | None = None,
@@ -449,6 +451,19 @@ def verify_repository(
             )
         )
         findings.extend(detect_active_decision_scopes(specs, staged_list, config=config, cwd=cwd))
+
+    effective_lint_tests = config.verify.lint_tests if lint_tests is None else lint_tests
+    if effective_lint_tests:
+        for tl_finding in lint_linked_tests(config, specs, cwd, spec_id=spec_id):
+            findings.append(
+                VerifyFinding(
+                    code=tl_finding.code,
+                    message=tl_finding.message,
+                    severity=default_severity,
+                    spec_id=tl_finding.spec_id,
+                    path=f"{tl_finding.path}:{tl_finding.line}",
+                )
+            )
 
     if config.agents.compiler.enabled and not config.agents.compiler.gitignore_targets:
         drifted_targets = check_agent_compiler_drift(config, cwd)
