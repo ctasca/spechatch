@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.103.1] - 2026-12-21
+
+### Bug Fixes
+
+- **HF-0020**: Scope anti-fake-green test linting to changed files on staged/diff and surface opt-out hints ([HF-0020](specs/hotfixes/HF-0020-scope-anti-fake-green-test-linting-to-changed-files-on-stage.md))
+
 ## [0.103.0] - 2026-12-21
 
 ### Features

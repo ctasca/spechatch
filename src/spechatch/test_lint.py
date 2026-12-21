@@ -174,7 +174,7 @@ def _lint_python_source(
                         code="fake_green_unconditional_skip",
                         message=(
                             f"Test '{node.name}' in '{rel_path}:{node.lineno}' uses an "
-                            "unconditional skip decorator."
+                            "unconditional skip decorator (or add '# spechatch: allow-fake-green')."
                         ),
                         path=rel_path,
                         line=dec.lineno,
@@ -209,7 +209,7 @@ def _lint_python_source(
                         code="fake_green_unconditional_skip",
                         message=(
                             f"Test '{node.name}' in '{rel_path}:{stmt.lineno}' calls "
-                            "pytest.skip() unconditionally."
+                            "pytest.skip() unconditionally (or add '# spechatch: allow-fake-green')."
                         ),
                         path=rel_path,
                         line=stmt.lineno,
@@ -229,7 +229,8 @@ def _lint_python_source(
                             code="fake_green_trivial_assert",
                             message=(
                                 f"Test '{node.name}' in '{rel_path}:{child.lineno}' contains a "
-                                "trivial constant-truth assertion."
+                                "trivial constant-truth assertion "
+                                "(or add '# spechatch: allow-fake-green')."
                             ),
                             path=rel_path,
                             line=child.lineno,
@@ -411,7 +412,10 @@ def _lint_js_ts_source(
         findings.append(
             TestLintFinding(
                 code="fake_green_unconditional_skip",
-                message=f"Unconditional skipped test in '{rel_path}:{ln}'.",
+                message=(
+                    f"Unconditional skipped test in '{rel_path}:{ln}' "
+                    "(or add '// spechatch: allow-fake-green')."
+                ),
                 path=rel_path,
                 line=ln,
                 spec_id=spec_id,
@@ -451,7 +455,7 @@ def _lint_js_ts_source(
                     code="fake_green_trivial_assert",
                     message=(
                         f"Test '{name}' in '{rel_path}:{t_ln}' contains a trivial "
-                        "constant-truth assertion."
+                        "constant-truth assertion (or add '// spechatch: allow-fake-green')."
                     ),
                     path=rel_path,
                     line=t_ln,
@@ -537,7 +541,7 @@ def _lint_go_source(
                     code="fake_green_unconditional_skip",
                     message=(
                         f"Go test '{name}' in '{rel_path}:{start_ln}' calls t.Skip() "
-                        "unconditionally."
+                        "unconditionally (or add '// spechatch: allow-fake-green')."
                     ),
                     path=rel_path,
                     line=start_ln,
@@ -553,7 +557,7 @@ def _lint_go_source(
                     code="fake_green_trivial_assert",
                     message=(
                         f"Go test '{name}' in '{rel_path}:{t_ln}' contains a trivial "
-                        "constant-truth assertion."
+                        "constant-truth assertion (or add '// spechatch: allow-fake-green')."
                     ),
                     path=rel_path,
                     line=t_ln,
@@ -626,7 +630,10 @@ def _lint_rust_source(
             findings.append(
                 TestLintFinding(
                     code="fake_green_unconditional_skip",
-                    message=(f"Rust test '{name}' in '{rel_path}:{start_ln}' is marked #[ignore]."),
+                    message=(
+                        f"Rust test '{name}' in '{rel_path}:{start_ln}' is marked #[ignore] "
+                        "(or add '// spechatch: allow-fake-green')."
+                    ),
                     path=rel_path,
                     line=start_ln,
                     spec_id=spec_id,
@@ -655,7 +662,7 @@ def _lint_rust_source(
                     code="fake_green_trivial_assert",
                     message=(
                         f"Rust test '{name}' in '{rel_path}:{t_ln}' contains a trivial "
-                        "constant-truth assertion."
+                        "constant-truth assertion (or add '// spechatch: allow-fake-green')."
                     ),
                     path=rel_path,
                     line=t_ln,
@@ -754,7 +761,7 @@ def _lint_php_source(
                     code="fake_green_unconditional_skip",
                     message=(
                         f"PHP test '{name}' in '{rel_path}:{start_ln}' calls "
-                        "markTestSkipped() unconditionally."
+                        "markTestSkipped() unconditionally (or add '// spechatch: allow-fake-green')."
                     ),
                     path=rel_path,
                     line=start_ln,
@@ -770,7 +777,7 @@ def _lint_php_source(
                     code="fake_green_trivial_assert",
                     message=(
                         f"PHP test '{name}' in '{rel_path}:{t_ln}' contains a trivial "
-                        "constant-truth assertion."
+                        "constant-truth assertion (or add '// spechatch: allow-fake-green')."
                     ),
                     path=rel_path,
                     line=t_ln,
@@ -855,9 +862,16 @@ def lint_linked_tests(
     cwd: Path,
     *,
     spec_id: str | None = None,
+    only_files: set[str] | None = None,
 ) -> list[TestLintFinding]:
-    """Lint all supported test files referenced by `tests.paths` across specs."""
+    """Lint all supported test files referenced by `tests.paths` across specs.
+
+    When ``only_files`` is provided (e.g. from ``--staged`` or ``--diff <base>``),
+    only candidate test files whose normalized POSIX path is in ``only_files`` are linted
+    so untouched legacy test files never block unrelated team PRs.
+    """
     del config  # Reserved for future per-project lint rule configuration
+    normalized_filter = {_normalize_rel(p) for p in only_files} if only_files is not None else None
     findings: list[TestLintFinding] = []
     seen_files: set[str] = set()
 
@@ -886,6 +900,8 @@ def lint_linked_tests(
                     rel = file_path.relative_to(cwd.resolve()).as_posix()
                 except ValueError:
                     rel = _normalize_rel(str(file_path))
+                if normalized_filter is not None and rel not in normalized_filter:
+                    continue
                 if rel in seen_files:
                     continue
                 seen_files.add(rel)

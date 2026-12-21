@@ -178,6 +178,7 @@
 | `HF-0017` | [Default Git pre-commit hook prompt to No in setup wizard](hotfixes/HF-0017-default-git-pre-commit-hook-prompt-to-no-in-setup-wizard.md) | `done` | `0.99.1` | 2026-12-19 11:10 |
 | `HF-0018` | [Sharpen MCP Tool Disambiguation for Glama TDQS](hotfixes/HF-0018-sharpen-mcp-tool-disambiguation-for-glama-tdqs.md) | `done` | `0.102.1` | 2026-12-20 13:21 |
 | `HF-0019` | [Add Python 3.13 to GitHub Actions CI matrix](hotfixes/HF-0019-add-python-3-13-to-github-actions-ci-matrix.md) | `done` | `0.102.4` | 2026-12-21 10:37 |
+| `HF-0020` | [Scope anti-fake-green test linting to changed files on staged/diff and surface opt-out hints](hotfixes/HF-0020-scope-anti-fake-green-test-linting-to-changed-files-on-stage.md) | `done` | `0.103.1` | 2026-12-21 11:34 |
 
 ## Brainstorms
 
