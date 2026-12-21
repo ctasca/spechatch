@@ -110,6 +110,8 @@ def test_docs_guides_and_images_integrity() -> None:
     expected_guides = (
         "docs/methodology-and-philosophy.md",
         "docs/getting-started.md",
+        "docs/external-spec-linking.md",
+        "docs/truth-driven-lifecycle-engineering.md",
         "docs/project-config-reference.md",
         "docs/ai-agents-and-mcp.md",
         "docs/universal-agent-compiler.md",
@@ -366,3 +368,82 @@ def test_narrative_docs_freshness_v096() -> None:
     gs_doc = (docs_dir / "getting-started.md").read_text(encoding="utf-8")
     for required in ("spechatch doctor --tokens", "spechatch understand", "spechatch ask"):
         assert required in gs_doc, f"Missing '{required}' in docs/getting-started.md"
+
+
+def test_external_spec_linking_and_tdle_guides_full_coverage() -> None:
+    """000118 (AC-1, AC-2, AC-3): Dedicated guides cover all providers, routes, lint codes, and attest."""
+    docs_dir = REPO_ROOT / "docs"
+
+    linking_doc = (docs_dir / "external-spec-linking.md").read_text(encoding="utf-8")
+    for required in (
+        "jira",
+        "github",
+        "gitlab",
+        "linear",
+        "azure-devops",
+        "shortcut",
+        "bitbucket",
+        "youtrack",
+        "confluence",
+        "notion",
+        "figma",
+        "sentry",
+        "pagerduty",
+        "custom",
+        "GitHub Projects",
+        "implements",
+        "tracks",
+        "fixes",
+        "blocks",
+        "references",
+        "spechatch link add",
+        "spechatch link remove",
+        "spechatch link list",
+        "spechatch new",
+        "--link",
+        "/links/query",
+        "spec.linked",
+        "spec.unlinked",
+        "{{provider}}",
+        "{{ref}}",
+        "{{url}}",
+        "{{relation}}",
+        "spechatch-link-spec",
+    ):
+        assert required in linking_doc, f"Missing '{required}' in docs/external-spec-linking.md"
+
+    tdle_doc = (docs_dir / "truth-driven-lifecycle-engineering.md").read_text(encoding="utf-8")
+    for required in (
+        "Truth-Driven Lifecycle Engineering",
+        "Python",
+        "JavaScript / TypeScript",
+        "Go",
+        "Rust",
+        "PHP",
+        "fake_green_empty_test",
+        "fake_green_trivial_assert",
+        "fake_green_unconditional_skip",
+        "fake_green_no_assertions",
+        "fake_green_syntax_error",
+        "spechatch: allow-fake-green",
+        "allow-no-assert",
+        "verify.lint_tests",
+        "--lint-tests",
+        "--staged",
+        "--diff",
+        "spechatch attest",
+        "--verify",
+        "bundle_sha256",
+        "schema_version",
+    ):
+        assert required in tdle_doc, (
+            f"Missing '{required}' in docs/truth-driven-lifecycle-engineering.md"
+        )
+
+    # Verify zero broken relative ./slug.md links in both new guides
+    for guide_name in ("external-spec-linking.md", "truth-driven-lifecycle-engineering.md"):
+        content = (docs_dir / guide_name).read_text(encoding="utf-8")
+        for rel_target in re.findall(r"\]\(\./([a-z0-9-]+\.md)(?:#[^)]+)?\)", content):
+            assert (docs_dir / rel_target).is_file(), (
+                f"Broken relative link './{rel_target}' in docs/{guide_name}"
+            )

@@ -353,3 +353,103 @@ def test_ask_cli_json_text_fallback_and_validation(
         )
     )
     assert "No matching guide sections found" in empty_text
+
+
+def _sections_from_markdown(slug: str, title: str, md_path: Path) -> GuideEntry:
+    """Parse H2/H3 sections from a real docs/*.md guide into a GuideEntry for offline ask tests."""
+    import re
+
+    text = md_path.read_text(encoding="utf-8")
+    sections: list[GuideSection] = []
+    cur_heading = title
+    cur_level = 2
+    cur_lines: list[str] = []
+
+    def _flush() -> None:
+        body = "\n".join(cur_lines).strip()
+        if not body:
+            return
+        anchor = "#" + re.sub(r"[^a-z0-9]+", "-", cur_heading.lower()).strip("-")
+        sections.append(
+            GuideSection(
+                heading=cur_heading,
+                level=cur_level,
+                anchor=anchor,
+                url=f"https://spechatch.dev/guides/{slug}/{anchor}",
+                content=body,
+            )
+        )
+
+    for line in text.splitlines():
+        m = re.match(r"^(#{2,3})\s+(.+)$", line)
+        if m:
+            _flush()
+            cur_level = len(m.group(1))
+            cur_heading = m.group(2).strip()
+            cur_lines = []
+        else:
+            cur_lines.append(line)
+    _flush()
+    return GuideEntry(
+        slug=slug,
+        title=title,
+        url=f"https://spechatch.dev/guides/{slug}/",
+        summary=title,
+        sections=sections,
+    )
+
+
+def test_ask_ranks_external_spec_linking_and_tdle_guides_first(tmp_path: Path) -> None:
+    """000118 (AC-4): spechatch ask ranks the dedicated linking & TDLE guides #1."""
+    repo_root = Path(__file__).resolve().parents[1]
+    base = _sample_en_payload()
+    linking_entry = _sections_from_markdown(
+        "external-spec-linking",
+        "External Spec Linking",
+        repo_root / "docs/external-spec-linking.md",
+    )
+    tdle_entry = _sections_from_markdown(
+        "truth-driven-lifecycle-engineering",
+        "Truth-Driven Lifecycle Engineering (TDLE)",
+        repo_root / "docs/truth-driven-lifecycle-engineering.md",
+    )
+    guides = [*base.guides, linking_entry, tdle_entry]
+    payload = GuidesIndexPayload(
+        schema_version=1,
+        locale="en",
+        site="https://spechatch.dev",
+        generated_at="2026-12-21T14:00:00Z",
+        locales=base.locales,
+        guide_count=len(guides),
+        section_count=sum(len(g.sections) for g in guides),
+        guides=guides,
+    )
+
+    payload_bytes = payload.model_dump_json().encode("utf-8")
+
+    def _http_get(
+        _url: str, *, headers: dict[str, str], timeout: float
+    ) -> tuple[int, dict[str, str], bytes]:
+        return 200, {"etag": '"v1"'}, payload_bytes
+
+    for query in (
+        "how do I link a spec to GitHub Projects or Jira?",
+        "spec.linked webhook placeholders",
+    ):
+        res = ask_guides(query, cache_dir=tmp_path, http_get=_http_get)
+        assert res.results, f"Expected matches for {query!r}"
+        assert res.results[0].guide_slug == "external-spec-linking", (
+            f"Expected external-spec-linking #1 for {query!r}, got {res.results[0].guide_slug}"
+        )
+
+    for query in (
+        "Truth-Driven Lifecycle Engineering",
+        "spechatch attest --verify bundle_sha256",
+        "verify.lint_tests allow-fake-green",
+    ):
+        res = ask_guides(query, cache_dir=tmp_path, http_get=_http_get)
+        assert res.results, f"Expected matches for {query!r}"
+        assert res.results[0].guide_slug == "truth-driven-lifecycle-engineering", (
+            f"Expected truth-driven-lifecycle-engineering #1 for {query!r}, "
+            f"got {res.results[0].guide_slug}"
+        )

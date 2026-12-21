@@ -208,4 +208,6 @@ spechatch attest --verify release-truth.json
 ## Ready to Start?
 
 - **[Getting Started (Local SDD)](./getting-started.md)** — Initialize your first repository in 5 minutes.
+- **[Truth-Driven Lifecycle Engineering (TDLE)](./truth-driven-lifecycle-engineering.md)** — Full reference for polyglot anti-fake-green test linting (`verify.lint_tests`) and SHA-256 Release Truth Bundles (`spechatch attest`).
+- **[External Spec Linking](./external-spec-linking.md)** — Connect specs to Jira, GitHub Issues/PRs/Projects, Linear, and 10+ trackers with Incubator sync and webhooks.
 - **[AI Agents & Native MCP](./ai-agents-and-mcp.md)** — Sync the 36-pack catalog and connect the 11-tool MCP server.
