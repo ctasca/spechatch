@@ -1750,7 +1750,7 @@ spechatch link <add|list|remove>
 Link one or more specs to an external URL or configured tracker shorthand.
 
 ```bash
-spechatch link add <SPEC_ID... URL_OR_REF...> [--provider {azure-devops|bitbucket|confluence|custom|figma|github|gitlab|jira|linear|notion|pagerduty|sentry|shortcut|youtrack}] [--kind {custom|design|doc|incident|issue|mr|pr|project}] [--relation {blocks|fixes|implements|references|tracks}] [--title TITLE] [--json]
+spechatch link add <SPEC_ID... URL_OR_REF...> [--provider {azure-devops|bitbucket|confluence|custom|figma|github|gitlab|jira|linear|notion|pagerduty|sentry|shortcut|youtrack}] [--kind {custom|design|doc|incident|issue|mr|pr|project}] [--relation {blocks|fixes|implements|references|tracks}] [--title TITLE] [--remote] [--local] [--json]
 ```
 
 | Argument / Option | Description |
@@ -1760,6 +1760,8 @@ spechatch link add <SPEC_ID... URL_OR_REF...> [--provider {azure-devops|bitbucke
 | `--kind` `custom`/`design`/`doc`/`incident`/`issue`/`mr`/`pr`/`project` | Override detected link kind (issue, pr, mr, project, doc, design, incident, custom). |
 | `--relation` `blocks`/`fixes`/`implements`/`references`/`tracks` | Semantic relation to the spec (default: tracks). |
 | `--title` `TITLE` | Optional human-readable title for the external reference. |
+| `--remote` | Sync added link(s) to the configured Incubator server. |
+| `--local` | Force local-only update even when SPECHATCH_INCUBATOR_AUTO_SYNC=true. |
 | `--json` | Emit machine-readable JSON output. |
 
 ### `spechatch link list`
@@ -1767,7 +1769,7 @@ spechatch link add <SPEC_ID... URL_OR_REF...> [--provider {azure-devops|bitbucke
 List external links for a spec or reverse-lookup specs by external ref.
 
 ```bash
-spechatch link list [spec_id] [--provider {azure-devops|bitbucket|confluence|custom|figma|github|gitlab|jira|linear|notion|pagerduty|sentry|shortcut|youtrack}] [--kind {custom|design|doc|incident|issue|mr|pr|project}] [--ref REF] [--json]
+spechatch link list [spec_id] [--provider {azure-devops|bitbucket|confluence|custom|figma|github|gitlab|jira|linear|notion|pagerduty|sentry|shortcut|youtrack}] [--kind {custom|design|doc|incident|issue|mr|pr|project}] [--ref REF] [--remote] [--local] [--json]
 ```
 
 | Argument / Option | Description |
@@ -1776,6 +1778,8 @@ spechatch link list [spec_id] [--provider {azure-devops|bitbucket|confluence|cus
 | `--provider` `azure-devops`/`bitbucket`/`confluence`/`custom`/`figma`/`github`/`gitlab`/`jira`/`linear`/`notion`/`pagerduty`/`sentry`/`shortcut`/`youtrack` | Filter links by provider. |
 | `--kind` `custom`/`design`/`doc`/`incident`/`issue`/`mr`/`pr`/`project` | Filter links by kind. |
 | `--ref` `REF` | Reverse-lookup specs linked to a specific external ref (e.g. PROJ-123, #42). |
+| `--remote` | Query links across all branches via the configured Incubator server. |
+| `--local` | Query local Git frontmatter only (default). |
 | `--json` | Emit machine-readable JSON output. |
 
 ### `spechatch link remove`
@@ -1783,12 +1787,14 @@ spechatch link list [spec_id] [--provider {azure-devops|bitbucket|confluence|cus
 Remove a linked external reference (by ref or URL) from one or more specs.
 
 ```bash
-spechatch link remove <SPEC_ID... REF_OR_URL...> [--json]
+spechatch link remove <SPEC_ID... REF_OR_URL...> [--remote] [--local] [--json]
 ```
 
 | Argument / Option | Description |
 | :--- | :--- |
 | `SPEC_ID... REF_OR_URL` | One or more spec IDs followed by the external ref or URL to remove. |
+| `--remote` | Delete matching link(s) on the configured Incubator server. |
+| `--local` | Force local-only removal even when SPECHATCH_INCUBATOR_AUTO_SYNC=true. |
 | `--json` | Emit machine-readable JSON output. |
 
 **Examples:**

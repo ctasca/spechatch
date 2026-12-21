@@ -231,6 +231,7 @@ class IncubatorClient:
             "tasks_done": spec.tasks_done,
             "tasks_total": spec.tasks_total,
             "closed_reason": spec.closed_reason,
+            "links": [lnk.to_frontmatter_dict() for lnk in spec.links],
         }
 
     def upsert_roadmap(
@@ -954,5 +955,91 @@ class IncubatorClient:
         result: list[dict[str, Any]] = self._request(
             "GET",
             f"/api/spechatch/v1/projects/{project_slug}/decisions?status={status}",
+        )
+        return result
+
+    def upsert_spec_link(
+        self,
+        project_slug: str,
+        spec_id: str,
+        *,
+        provider: str,
+        kind: str,
+        ref: str,
+        url: str,
+        title: str | None = None,
+        relation: str = "tracks",
+    ) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "provider": provider,
+            "kind": kind,
+            "ref": ref,
+            "url": url,
+            "relation": relation,
+        }
+        if title is not None:
+            payload["title"] = title
+        result: dict[str, Any] = self._request(
+            "POST",
+            f"/api/spechatch/v1/projects/{project_slug}/specs/{spec_id}/links",
+            payload=payload,
+        )
+        return result
+
+    def list_spec_links(
+        self,
+        project_slug: str,
+        spec_id: str,
+    ) -> dict[str, Any]:
+        result: dict[str, Any] = self._request(
+            "GET",
+            f"/api/spechatch/v1/projects/{project_slug}/specs/{spec_id}/links",
+        )
+        return result
+
+    def delete_spec_link(
+        self,
+        project_slug: str,
+        spec_id: str,
+        link_id: str,
+    ) -> dict[str, Any]:
+        result: dict[str, Any] = self._request(
+            "DELETE",
+            f"/api/spechatch/v1/projects/{project_slug}/specs/{spec_id}/links/{link_id}",
+        )
+        return result
+
+    def list_project_links(self, project_slug: str) -> dict[str, Any]:
+        result: dict[str, Any] = self._request(
+            "GET",
+            f"/api/spechatch/v1/projects/{project_slug}/links",
+        )
+        return result
+
+    def query_project_links(
+        self,
+        project_slug: str,
+        *,
+        ref: str | None = None,
+        provider: str | None = None,
+        kind: str | None = None,
+        spec_id: str | None = None,
+        url: str | None = None,
+    ) -> dict[str, Any]:
+        payload: dict[str, Any] = {}
+        if ref is not None:
+            payload["ref"] = ref
+        if provider is not None:
+            payload["provider"] = provider
+        if kind is not None:
+            payload["kind"] = kind
+        if spec_id is not None:
+            payload["spec_id"] = spec_id
+        if url is not None:
+            payload["url"] = url
+        result: dict[str, Any] = self._request(
+            "POST",
+            f"/api/spechatch/v1/projects/{project_slug}/links/query",
+            payload=payload,
         )
         return result

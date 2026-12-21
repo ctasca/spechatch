@@ -46,6 +46,7 @@ from spechatch.incubator.models import (
     UpsertRoadmapRequest,
 )
 from spechatch.incubator.notifier import schedule_webhook_dispatch
+from spechatch.incubator.routes_links import reconcile_spec_links
 from spechatch.versioning import VersionError, compute_next_calver, compute_next_semver
 
 router = APIRouter(prefix="/api/spechatch/v1/projects/{slug}", tags=["ledger"])
@@ -372,6 +373,14 @@ def upsert_roadmap(
     prev_version = existing.version if existing is not None else None
 
     row = _upsert_roadmap_row(session, project.id, payload, default_owner=principal.username)
+    if payload.links is not None:
+        reconcile_spec_links(
+            session,
+            project.id,
+            payload.spec_id,
+            payload.links,
+            actor=principal.username,
+        )
     session.commit()
     session.refresh(row)
     ev = get_event_bus().publish(
@@ -568,6 +577,16 @@ def bulk_upsert_roadmap(
                 updated += 1
                 if prev_status != row.status or prev_version != row.version:
                     events_to_emit.append((row, False, prev_status, prev_version))
+
+        # Reconcile spec links atomically when explicitly provided on the row
+        if item.links is not None:
+            reconcile_spec_links(
+                session,
+                project.id,
+                item.spec_id,
+                item.links,
+                actor=principal.username,
+            )
 
         # Advance matching counters in memory
         for counter in counters:

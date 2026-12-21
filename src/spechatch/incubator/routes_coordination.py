@@ -41,6 +41,7 @@ from spechatch.incubator.models import (
     RoadmapRowView,
     SpecApproval,
     SpecLedgerRow,
+    SpecLink,
     SpecRevision,
     SpecTestRun,
     WebhookCreateRequest,
@@ -618,6 +619,34 @@ def get_project_context(
         )
         for d in decision_rows
     ]
+
+    if focus_view is not None:
+        focus_link_rows = list(
+            session.exec(
+                select(SpecLink)
+                .where(
+                    SpecLink.project_id == project.id,
+                    SpecLink.spec_id == focus_view.spec_id,
+                )
+                .order_by(SpecLink.created_at, SpecLink.id)  # type: ignore[arg-type]
+            ).all()
+        )
+        focus_view = focus_view.model_copy(
+            update={
+                "links": [
+                    {
+                        "id": lnk.id,
+                        "provider": lnk.provider,
+                        "kind": lnk.kind,
+                        "ref": lnk.ref,
+                        "url": lnk.url,
+                        "title": lnk.title,
+                        "relation": lnk.relation,
+                    }
+                    for lnk in focus_link_rows
+                ]
+            }
+        )
 
     return ContextResponse(
         project_slug=project.slug,
