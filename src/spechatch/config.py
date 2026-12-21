@@ -288,6 +288,7 @@ class VerifyConfig(BaseModel):
 
     live_spec_drift: bool = False
     strict_scope: bool = False
+    lint_tests: bool = False
 
 
 class ProjectConfig(BaseModel):

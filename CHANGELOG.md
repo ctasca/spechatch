@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.103.0] - 2026-12-21
+
+### Features
+
+- **000114**: TDLE Anti-Fake-Green Test Linting and Release Truth Bundle Attestation ([000114](specs/000114-tdle-anti-fake-green-test-linting-and-release-truth-bundle-a/specification.md))
+
 ## [0.102.4] - 2026-12-21
 
 ### Bug Fixes

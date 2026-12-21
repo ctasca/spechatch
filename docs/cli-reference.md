@@ -21,7 +21,7 @@ spechatch [--version] [--config PATH] [--lang LOCALE] <command> [options]
 
 ## Commands Index
 
-- **Local SDD Commands:** [`agents`](#spechatch-agents) · [`ask`](#spechatch-ask) · [`changelog`](#spechatch-changelog) · [`ci`](#spechatch-ci) · [`clarify`](#spechatch-clarify) · [`completion`](#spechatch-completion) · [`config`](#spechatch-config) · [`constitute`](#spechatch-constitute) · [`create`](#spechatch-create) · [`decisions`](#spechatch-decisions) · [`doctor`](#spechatch-doctor) · [`hatch`](#spechatch-hatch) · [`init`](#spechatch-init) · [`inspect`](#spechatch-inspect) · [`install-hooks`](#spechatch-install-hooks) · [`man`](#spechatch-man) · [`mcp`](#spechatch-mcp) · [`new`](#spechatch-new) · [`promote`](#spechatch-promote) · [`resolve`](#spechatch-resolve) · [`roadmap`](#spechatch-roadmap) · [`rules`](#spechatch-rules) · [`sandbox`](#spechatch-sandbox) · [`search`](#spechatch-search) · [`secret`](#spechatch-secret) · [`security`](#spechatch-security) · [`setup`](#spechatch-setup) · [`skills`](#spechatch-skills) · [`status`](#spechatch-status) · [`step`](#spechatch-step) · [`test`](#spechatch-test) · [`understand`](#spechatch-understand) · [`verify`](#spechatch-verify) · [`version`](#spechatch-version)
+- **Local SDD Commands:** [`agents`](#spechatch-agents) · [`ask`](#spechatch-ask) · [`attest`](#spechatch-attest) · [`changelog`](#spechatch-changelog) · [`ci`](#spechatch-ci) · [`clarify`](#spechatch-clarify) · [`completion`](#spechatch-completion) · [`config`](#spechatch-config) · [`constitute`](#spechatch-constitute) · [`create`](#spechatch-create) · [`decisions`](#spechatch-decisions) · [`doctor`](#spechatch-doctor) · [`hatch`](#spechatch-hatch) · [`init`](#spechatch-init) · [`inspect`](#spechatch-inspect) · [`install-hooks`](#spechatch-install-hooks) · [`man`](#spechatch-man) · [`mcp`](#spechatch-mcp) · [`new`](#spechatch-new) · [`promote`](#spechatch-promote) · [`resolve`](#spechatch-resolve) · [`roadmap`](#spechatch-roadmap) · [`rules`](#spechatch-rules) · [`sandbox`](#spechatch-sandbox) · [`search`](#spechatch-search) · [`secret`](#spechatch-secret) · [`security`](#spechatch-security) · [`setup`](#spechatch-setup) · [`skills`](#spechatch-skills) · [`status`](#spechatch-status) · [`step`](#spechatch-step) · [`test`](#spechatch-test) · [`understand`](#spechatch-understand) · [`verify`](#spechatch-verify) · [`version`](#spechatch-version)
 - **Incubator & Team Commands (optional):** [`admin`](#spechatch-admin) · [`approve`](#spechatch-approve) · [`bootstrap`](#spechatch-bootstrap) · [`claim`](#spechatch-claim) · [`context`](#spechatch-context) · [`epic`](#spechatch-epic) · [`healthcheck`](#spechatch-healthcheck) · [`incubator`](#spechatch-incubator) · [`ping`](#spechatch-ping) · [`revise`](#spechatch-revise) · [`serve`](#spechatch-serve) · [`sync`](#spechatch-sync) · [`webhook`](#spechatch-webhook)
 
 ---
@@ -404,6 +404,43 @@ spechatch ask "secret put" --offline
 **Exit Codes:** `0` Query completed (with zero or more ranked matches). · `1` Invalid query or out-of-range --limit.
 
 **See also:** [`spechatch man`](#spechatch-man), [`spechatch understand`](#spechatch-understand), [`spechatch doctor`](#spechatch-doctor), [`spechatch agents`](#spechatch-agents)
+
+---
+
+## `spechatch attest`
+
+Generate or verify a deterministic, SHA-256-hashed Release Truth Bundle JSON manifest capturing the repository's Single Source of Truth (Git commit/branch, constitution SHA-256, roadmap drift, DEC-* decision hashes, spec content hashes and AC completion counts, verification findings, and optional JUnit/SARIF summaries).
+
+```bash
+spechatch attest [--output PATH] [--junit XML] [--sarif SARIF] [--lint-tests] [--version VER] [--verify BUNDLE_JSON] [--json]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `-o`, `--output` `PATH` | Write the Truth Bundle JSON to PATH (default: print to stdout). |
+| `--junit` `XML` | Include JUnit XML test summary in the Truth Bundle (repeatable). |
+| `--sarif` `SARIF` | Include SARIF 2.1.0 security scan summary in the Truth Bundle (repeatable). |
+| `--lint-tests` | Include polyglot anti-fake-green test linting in the bundle verification section. |
+| `--version` `VER` | Override the recorded project version in the Truth Bundle. |
+| `--verify` `BUNDLE_JSON` | Verify an existing Truth Bundle JSON for SHA-256 tampering and repo drift. |
+| `--json` | Emit machine-readable JSON output when running --verify. |
+
+**Examples:**
+
+```bash
+# Emit a deterministic Truth Bundle JSON manifest for the current commit.
+spechatch attest -o truth-bundle.json
+
+# Include JUnit test results, SARIF security results, and anti-fake-green lint status.
+spechatch attest -o release-truth.json --junit report.xml --sarif scan.sarif --lint-tests
+
+# Verify bundle SHA-256 integrity and assert zero constitution or spec drift.
+spechatch attest --verify truth-bundle.json
+```
+
+**Exit Codes:** `0` Truth Bundle generated cleanly or --verify passed with zero mismatches. · `1` Invalid JUnit/SARIF input, tampered bundle SHA-256, or repository drift.
+
+**See also:** [`spechatch verify`](#spechatch-verify), [`spechatch test`](#spechatch-test), [`spechatch security`](#spechatch-security), [`spechatch changelog`](#spechatch-changelog)
 
 ---
 
@@ -2861,10 +2898,10 @@ spechatch understand 000090 --format markdown --no-git
 
 ## `spechatch verify`
 
-Run the complete pre-commit / CI verification gate: validates all specs, checks specs/ROADMAP.md for drift (unless --no-roadmap), optionally runs linked tests (--run-linked), and when --staged or --diff <base> is passed detects spec-to-code drift, opt-in living-spec drift / scope-creep (verify.live_spec_drift), and active architectural decision scope matches.
+Run the complete pre-commit / CI verification gate: validates all specs, checks specs/ROADMAP.md for drift (unless --no-roadmap), optionally runs linked tests (--run-linked) or polyglot anti-fake-green static test linting (--lint-tests / verify.lint_tests across Python, JS/TS, Go, Rust, and PHP), and when --staged or --diff <base> is passed detects spec-to-code drift, opt-in living-spec drift / scope-creep (verify.live_spec_drift), and active architectural decision scope matches.
 
 ```bash
-spechatch verify [--staged] [--diff BASE] [--spec SPEC_ID] [--strict-scope] [--run-linked] [--no-roadmap] [--json]
+spechatch verify [--staged] [--diff BASE] [--spec SPEC_ID] [--strict-scope] [--lint-tests] [--run-linked] [--no-roadmap] [--json]
 ```
 
 | Argument / Option | Description |
@@ -2873,6 +2910,7 @@ spechatch verify [--staged] [--diff BASE] [--spec SPEC_ID] [--strict-scope] [--r
 | `--diff` `BASE` | Inspect files changed on HEAD relative to merge-base with BASE (e.g. origin/main). |
 | `--spec` `SPEC_ID` | Evaluate scope-creep guard strictly against this spec ID (e.g. 000042). |
 | `--strict-scope` | Elevate spec_scope_creep findings from warning to error. |
+| `--lint-tests` | Run polyglot anti-fake-green static test linting (Python, JS/TS, Go, Rust, PHP) across linked tests.paths. |
 | `--run-linked` | Execute linked test commands declared in spec frontmatter. |
 | `--no-roadmap` | Skip roadmap drift verification. |
 | `--json` | Emit machine-readable JSON verification report. |
@@ -2883,8 +2921,8 @@ spechatch verify [--staged] [--diff BASE] [--spec SPEC_ID] [--strict-scope] [--r
 # Validate all specs and verify specs/ROADMAP.md is up to date.
 spechatch verify
 
-# Run staged Git drift detection and emit a structured JSON VerifyReport.
-spechatch verify --staged --json
+# Run staged drift detection plus polyglot anti-fake-green test linting.
+spechatch verify --staged --lint-tests
 
 # Verify branch changes relative to origin/main and fail on spec_scope_creep.
 spechatch verify --diff origin/main --strict-scope
@@ -2892,7 +2930,7 @@ spechatch verify --diff origin/main --strict-scope
 
 **Exit Codes:** `0` Verification passed (or mode=advisory emitted warnings only). · `1` One or more error findings in mode=strict.
 
-**See also:** [`spechatch test`](#spechatch-test), [`spechatch install-hooks`](#spechatch-install-hooks), [`spechatch revise`](#spechatch-revise), [`spechatch roadmap`](#spechatch-roadmap)
+**See also:** [`spechatch attest`](#spechatch-attest), [`spechatch test`](#spechatch-test), [`spechatch install-hooks`](#spechatch-install-hooks), [`spechatch revise`](#spechatch-revise), [`spechatch roadmap`](#spechatch-roadmap)
 
 ---
 

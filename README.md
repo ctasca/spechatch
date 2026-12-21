@@ -17,7 +17,7 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-0.102.4-6366f1)
+![Version](https://img.shields.io/badge/version-0.103.0-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
@@ -93,7 +93,7 @@ Plain Markdown + YAML frontmatter — easy to diff, review, and version alongsid
 
 | Capability | What It Solves |
 | :--- | :--- |
-| **Enforceable SDD Lifecycle** | Catches `[NEEDS CLARIFICATION]` markers, template drift, dead test links, and `ROADMAP.md` drift before commit (`clarify`, `inspect`, `verify`). |
+| **Enforceable SDD & TDLE Lifecycle** | Full Truth-Driven Lifecycle Engineering (TDLE) & SDD governance: catches `[NEEDS CLARIFICATION]` markers, template drift, dead test links, polyglot anti-"fake-green" test shortcuts (`--lint-tests` across Python, JS/TS, Go, Rust & PHP), `ROADMAP.md` drift, and emits SHA-256 Release Truth Bundles (`spechatch attest`). |
 | **Architectural Decision Memory (`DEC-*`)** | Records *why* you chose X and explicitly rejected Y — auto-injected into every fresh agent session via `spechatch_context` so agents stop reverting deliberate decisions. |
 | **Native 11-Tool MCP Server** | Compact `full` (11 tools) and `core` (5 tools) profiles with strict schema token budgets and read-only guardrails (`spechatch mcp`). |
 | **9-IDE Rules, Skills & Sandbox Compiler** | Write once → compile rules, skills, and IDE sandbox policies across Antigravity, Cursor, Claude Code, Codex, Copilot, Windsurf, Cline, Roo & Continue. |
@@ -120,9 +120,10 @@ Plain Markdown + YAML frontmatter — easy to diff, review, and version alongsid
 | | `spechatch status --board`<br>`spechatch status --graph` | Terminal cockpit, Kanban board, or epic dependency tree |
 | | `spechatch ask "<question>"` | Zero-LLM deterministic Q&A over official `spechatch.dev` guides |
 | 🛡️ **Verify** | `spechatch test run` | Run configured test runners and attribute JUnit results to specs |
-| | `spechatch verify --staged` | Pre-commit drift, decision-scope & test-link guard |
+| | `spechatch verify --staged --lint-tests` | Pre-commit drift, decision-scope, test-link & polyglot anti-fake-green guard |
 | | `spechatch security audit`<br>`spechatch security scan` | Layer 1 static SDD/sandbox audit + Layer 2 SARIF scanners |
 | 📦 **Ship** | `spechatch roadmap sync`<br>`spechatch changelog` | Regenerate `specs/ROADMAP.md` and Keep a Changelog `CHANGELOG.md` |
+| | `spechatch attest -o truth.json` | Emit or `--verify` a deterministic SHA-256 Release Truth Bundle |
 | 🤖 **MCP** | `spechatch mcp` | Start the native stdio MCP server (`--profile full\|core`) |
 
 > See every command, subcommand, flag, and exit code in the **[Complete CLI Reference](https://github.com/ctasca/spechatch/blob/main/docs/cli-reference.md)** or on **[spechatch.dev/guides/cli-reference](https://spechatch.dev/guides/cli-reference/)**.
