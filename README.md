@@ -17,7 +17,7 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-0.103.1-6366f1)
+![Version](https://img.shields.io/badge/version-0.103.2-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
@@ -101,6 +101,21 @@ Plain Markdown + YAML frontmatter — easy to diff, review, and version alongsid
 | **Zero-LLM Local Intelligence** | Deterministic `search`, `understand`, `ask`, `hatch` (brownfield onboarding), `status` cockpit, `security audit/scan` (SARIF 2.1.0), and Keep a Changelog `changelog`. |
 | **Optional Team Incubator** | Stateless FastAPI + PostgreSQL (Neon) / MySQL / SQLite server with auth enabled by default, atomic cross-branch IDs, advisory leases, human-only approvals, JUnit attribution & webhooks. |
 
+## Truth-Driven Lifecycle Engineering (TDLE)
+
+**SpecHatch** provides end-to-end support for **Truth-Driven Lifecycle Engineering (TDLE)** — disciplined Spec-Driven Development framed around a Git-backed Single Source of Truth (SSOT), multi-harness agent governance, anti-drift & polyglot anti-"fake-green" verification, and tamper-evident release attestations:
+
+| TDLE Pillar | How SpecHatch Implements It |
+| :--- | :--- |
+| **Git-First Single Source of Truth (SSOT)** | `spechatch.project.yml`, SHA-256-hashed `specs/constitution.md`, strict Pydantic frontmatter, `DEC-*` Architectural Decision Memory (with rejected alternatives), and auto-generated `specs/ROADMAP.md`. |
+| **Multi-Harness Governance** | 9-IDE compiler (`spechatch agents sync` / `compile`), canonical command entrypoints, IDE sandbox policies, and the native 11-tool MCP server (`spechatch mcp`). |
+| **Drift & Scope Guards** | `spechatch clarify`, `spechatch inspect`, and `spechatch verify --staged` / `--diff <base>` (living-spec drift, `scope:` creep guard, `DEC-*` governed-file checks, dead `tests.paths`, and roadmap drift). |
+| **Polyglot Anti-"Fake-Green" Test Linting** | Opt-in `verify.lint_tests: true` / `spechatch verify --lint-tests` statically flags empty tests, trivial constant assertions (`assert True`, `expect(true).toBe(true)`), unconditional skips, and zero-assertion tests across **Python, JS/TS, Go, Rust, and PHP** — automatically diff-scoped on `--staged`/`--diff` so legacy tests never block unrelated team PRs. |
+| **Verification & Lifecycle Gates** | Human-gated checkpoints (`approved`, `done`), post-merge living revisions (`spechatch revise`), and `spechatch test run` JUnit XML attribution + regression tracking in the Incubator. |
+| **Release Truth Bundle Attestation** | `spechatch attest -o truth-bundle.json [--junit ...] [--sarif ...] [--lint-tests]` emits a deterministic SHA-256 JSON manifest of constitution, specs, decisions, verification, and test/security summaries; `spechatch attest --verify` detects both JSON tampering and repo drift. |
+
+> Deep dive into TDLE architecture, inline opt-outs, and CI release workflows in **[Methodology & Philosophy — TDLE](https://github.com/ctasca/spechatch/blob/main/docs/methodology-and-philosophy.md#8-truth-driven-lifecycle-engineering-tdle)**.
+
 ## 90-Second Demo
 
 ▶ **[Watch the 90-second captioned product demo (MP4)](https://spechatch.dev/clips/spechatch-demo-captioned.mp4)** · **[Try SpecHatch MCP on Glama](https://glama.ai/mcp/servers/ctasca/spechatch)**
@@ -136,7 +151,7 @@ Read the full interactive docs on **[spechatch.dev](https://spechatch.dev)** or 
 | :--- | :--- |
 | **[Complete Step-by-Step Guide](https://github.com/ctasca/spechatch/blob/main/docs/step-by-step-guide.md)** | Linear 8-stage walkthrough from install and shell completions to a verified release |
 | **[Getting Started (Local SDD)](https://github.com/ctasca/spechatch/blob/main/docs/getting-started.md)** | Repo scanning, spec authoring & promotion, `ROADMAP.md`, versioning & `CHANGELOG.md` |
-| **[Methodology & Philosophy](https://github.com/ctasca/spechatch/blob/main/docs/methodology-and-philosophy.md)** | SDD + TDD + BDD (`GIVEN / WHEN / THEN`), human checkpoints & canonical entrypoints |
+| **[Methodology & Philosophy](https://github.com/ctasca/spechatch/blob/main/docs/methodology-and-philosophy.md)** | SDD + TDLE + TDD + BDD (`GIVEN / WHEN / THEN`), anti-fake-green linting, Truth Bundles & canonical entrypoints |
 | **[`spechatch.project.yml` & `SPECHATCH_*` Env Reference](https://github.com/ctasca/spechatch/blob/main/docs/project-config-reference.md)** | Full project config schema, multi-language test runners & every `SPECHATCH_*` variable |
 | **[AI Agents & Native MCP](https://github.com/ctasca/spechatch/blob/main/docs/ai-agents-and-mcp.md)** | Bundled skills/rules catalog, custom packs, IDE integration & 11-tool MCP server |
 | **[AI Agent Security & Prompt-Injection Defense](https://github.com/ctasca/spechatch/blob/main/docs/agent-security-and-prompt-injection.md)** | Defense-in-depth architecture, static/pre-install rule scanning, IDE sandboxing, SARIF 2.1.0 & known limitations |

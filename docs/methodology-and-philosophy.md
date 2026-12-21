@@ -143,6 +143,68 @@ spechatch create justfile --append   # Cross-platform (macOS / Linux / Windows)
 
 ---
 
+## 8. Truth-Driven Lifecycle Engineering (TDLE)
+
+**Truth-Driven Lifecycle Engineering (TDLE)** extends Spec-Driven Development with strict, deterministic governance over the entire software lifecycle: treating Git-versioned specifications and decisions as the authoritative **Single Source of Truth (SSOT)**, governing multiple AI coding harnesses from one canonical source, blocking both specification drift and "fake-green" tests, and producing tamper-evident release attestations.
+
+### How SpecHatch Maps to Every TDLE Pillar
+
+| TDLE Pillar | SpecHatch Capability |
+| :--- | :--- |
+| **Git-First Single Source of Truth (SSOT)** | `spechatch.project.yml`, SHA-256-hashed `specs/constitution.md`, strict Pydantic frontmatter validation, standalone `DEC-*` Architectural Decision Memory (including rejected alternatives), and auto-generated `specs/ROADMAP.md`. |
+| **Multi-Harness Agent Governance** | Universal 9-IDE compiler (`spechatch agents sync` / `compile`), canonical command entrypoints (`forbid_raw` + `require_confirmation`), IDE sandbox policies, and the compact 11-tool (`full`) / 5-tool (`core`) MCP server (`spechatch mcp`). |
+| **Anti-Drift & Scope Guards** | `spechatch clarify`, `spechatch inspect`, and `spechatch verify --staged` / `--diff <base>` catching `[NEEDS CLARIFICATION]` blockers, template drift, `ROADMAP.md` drift, dead `tests.paths`, governed `DEC-*` file touches, and opt-in `verify.live_spec_drift` / `spec_scope_creep`. |
+| **Polyglot Anti-"Fake-Green" Test Linting** | Zero-dependency static analyzer (`verify.lint_tests: true` or `spechatch verify --lint-tests`) inspecting linked test files across **Python (`ast`), JavaScript/TypeScript, Go, Rust, and PHP** for empty tests, trivial constant assertions, unconditional skips, and zero-assertion tests. |
+| **Verification & Lifecycle Gates** | Human-only approval checkpoints (`approved`, `done`), living post-merge revisions (`spechatch revise`), and `spechatch test run` JUnit XML attribution + regression tracking in the Incubator. |
+| **Release Truth Bundle Attestation** | `spechatch attest` emits and verifies deterministic SHA-256 JSON Truth Bundles combining Git metadata, constitution hash, spec & decision content hashes, AC completion counts, verification findings, and optional JUnit/SARIF summaries. |
+
+### Polyglot Anti-"Fake-Green" Test Linting (`--lint-tests`)
+
+When AI agents write tests under pressure, they can accidentally produce **"fake-green"** suites that pass CI without asserting real behavior. Enable opt-in static test linting in `spechatch.project.yml` (or pass `--lint-tests` to `spechatch verify`):
+
+```yaml
+verify:
+  lint_tests: true
+```
+
+```bash
+# Audit all linked tests across the repository
+spechatch verify --lint-tests
+
+# Team-safe pre-commit / PR CI: automatically scopes linting to changed test files
+spechatch verify --staged --lint-tests
+spechatch verify --diff origin/main --lint-tests
+```
+
+**What it catches (zero external dependencies across Python, JS/TS, Go, Rust, and PHP):**
+- `fake_green_empty_test` — Test functions whose body is empty (only `pass`, `...`, comments, or a docstring).
+- `fake_green_trivial_assert` — Constant-truth assertions (`assert True`, `assert 1`, `expect(true).toBe(true)`, `assert!(true)`, `$this->assertTrue(true)`).
+- `fake_green_unconditional_skip` — Unconditional skips (`@pytest.mark.skip`, unguarded `pytest.skip()`, `test.skip` / `it.skip` / `xit`, unguarded `t.Skip()`, `#[ignore]`, unguarded `markTestSkipped()`). Conditional guards like `@pytest.mark.skipif(...)` are allowed.
+- `fake_green_no_assertions` — Test functions containing zero recognized assertion calls (`assert`, `pytest.raises`/`warns`/`fail`, `expect(...)`, `t.Errorf`/`t.Fatalf`, `assert_eq!`, `#[should_panic]`, `$this->assert*`, or helper calls named with `assert`/`verify`/`check`/`expect`).
+
+**Team Safety & Escape Hatches:**
+- **Diff-scoped on `--staged` / `--diff <base>`:** Untouched legacy tests authored by other teammates never block unrelated PRs; bare `spechatch verify --lint-tests` performs a full repository audit.
+- **Explicit inline opt-outs:** For intentional smoke tests or temporary ticketed quarantines, add `# spechatch: allow-no-assert` / `# spechatch: allow-fake-green` (Python) or `// spechatch: allow-no-assert` / `// spechatch: allow-fake-green` (JS/TS, Go, Rust, PHP).
+
+### Release Truth Bundle Attestation (`spechatch attest`)
+
+Generate a single, content-addressable JSON Truth Bundle (`schema_version: 1`) at release time in CI:
+
+```bash
+# Emit a deterministic Truth Bundle including JUnit + SARIF + anti-fake-green status
+spechatch attest -o release-truth.json \
+  --junit reports/junit.xml \
+  --sarif reports/security.sarif \
+  --lint-tests
+
+# Verify SHA-256 integrity (tamper detection) and zero constitution/spec drift
+spechatch attest --verify release-truth.json
+```
+
+**Team Best Practice:** Treat `release-truth.json` as a **CI / release-tag artifact** (attached to GitHub Releases or uploaded as a build artifact) rather than committing it on parallel feature branches where concurrent specs would cause merge conflicts and drift.
+
+---
+
 ## Ready to Start?
 
 - **[Getting Started (Local SDD)](./getting-started.md)** — Initialize your first repository in 5 minutes.
