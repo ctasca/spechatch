@@ -432,6 +432,37 @@ class DecisionLedgerRow(SQLModel, table=True):
     )
 
 
+class SpecLink(SQLModel, table=True):
+    """Normalized external tracker/PR/doc link attached to a spec in the Incubator."""
+
+    __tablename__: ClassVar[Any] = prefixed_table_name("spec_links")
+    __logical_name__: ClassVar[str] = "spec_links"
+    __table_args__ = (
+        UniqueConstraint("project_id", "spec_id", "url", name="uq_spec_links_project_spec_url"),
+    )
+
+    id: str = Field(primary_key=True, max_length=64)
+    project_id: str = Field(
+        foreign_key=f"{prefixed_table_name('projects')}.id",
+        index=True,
+        max_length=64,
+        nullable=False,
+    )
+    spec_id: str = Field(index=True, max_length=64, nullable=False)
+    provider: str = Field(default="custom", max_length=32, nullable=False)
+    kind: str = Field(default="custom", max_length=32, nullable=False)
+    ref: str = Field(max_length=128, nullable=False)
+    url: str = Field(max_length=512, nullable=False)
+    title: str | None = Field(default=None, max_length=512, nullable=True)
+    relation: str = Field(default="tracks", max_length=32, nullable=False)
+    created_by: str | None = Field(default=None, max_length=128, nullable=True)
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(UTC),
+        sa_type=DateTime(timezone=True),
+        nullable=False,
+    )
+
+
 _PREFIXED_MODELS: tuple[tuple[type[SQLModel], str], ...] = (
     (User, "users"),
     (ApiKey, "api_keys"),
@@ -449,6 +480,7 @@ _PREFIXED_MODELS: tuple[tuple[type[SQLModel], str], ...] = (
     (ProjectSettings, "project_settings"),
     (OrgAgentPack, "org_agent_packs"),
     (DecisionLedgerRow, "decisions"),
+    (SpecLink, "spec_links"),
 )
 
 
@@ -610,6 +642,7 @@ class UpsertRoadmapRequest(BaseModel):
     tasks_done: int = PydanticField(default=0, ge=0)
     tasks_total: int = PydanticField(default=0, ge=0)
     closed_reason: str | None = None
+    links: list[dict[str, Any]] | None = None
 
 
 class RoadmapRowView(BaseModel):
@@ -637,6 +670,7 @@ class RoadmapRowView(BaseModel):
     last_regression_test: str | None = None
     closed_reason: str | None = None
     abandoned_at: datetime | None = None
+    links: list[dict[str, Any]] = PydanticField(default_factory=list)
     created_at: datetime
     updated_at: datetime
 

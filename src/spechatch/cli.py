@@ -957,7 +957,7 @@ def _cmd_new(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = N
     return 0
 
 
-def _cmd_link(args: argparse.Namespace, cwd: Path) -> int:
+def _cmd_link(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
     config_path = _resolve_config_path(args.config, cwd)
     try:
         config = load_project_config(config_path)
@@ -967,6 +967,45 @@ def _cmd_link(args: argparse.Namespace, cwd: Path) -> int:
 
     sub = getattr(args, "link_command", None)
     as_json = bool(getattr(args, "as_json", False))
+    settings = load_settings(cwd=cwd, global_env=global_env)
+    use_remote, is_auto = _resolve_cli_remote(args, settings)
+
+    if sub == "list" and bool(getattr(args, "remote", False)):
+        client = IncubatorClient(base_url=settings.url, api_key=settings.effective_api_key)
+        try:
+            target_spec_id = getattr(args, "spec_id", None)
+            if target_spec_id or args.provider or args.kind or args.ref:
+                remote_res = client.query_project_links(
+                    config.project,
+                    spec_id=target_spec_id,
+                    provider=args.provider,
+                    kind=args.kind,
+                    ref=args.ref,
+                )
+            else:
+                remote_res = client.list_project_links(config.project)
+        except IncubatorClientError as exc:
+            print(f"Error querying Incubator links: {exc}", file=sys.stderr)
+            return 1
+        links_list = remote_res.get("links", [])
+        if as_json:
+            print(
+                json.dumps(
+                    {"count": len(links_list), "remote": True, "links": links_list},
+                    indent=2,
+                )
+            )
+        elif not links_list:
+            print("No matching remote external links found.")
+        else:
+            for item in links_list:
+                title_part = f" — {item['title']}" if item.get("title") else ""
+                print(
+                    f"{item['spec_id']} [{item['provider']}/{item['kind']}] "
+                    f"{item['ref']} ({item['relation']}): {item['url']}{title_part}"
+                )
+        return 0
+
     specs, parse_errors = discover_specs(config, cwd)
     if parse_errors and not specs:
         for err in parse_errors:
@@ -1017,8 +1056,41 @@ def _cmd_link(args: argparse.Namespace, cwd: Path) -> int:
                 }
             )
 
+        remote_synced = False
+        if use_remote:
+            client = IncubatorClient(base_url=settings.url, api_key=settings.effective_api_key)
+            try:
+                for item in results:
+                    lnk = item["link"]
+                    client.upsert_spec_link(
+                        config.project,
+                        item["spec_id"],
+                        provider=lnk["provider"],
+                        kind=lnk["kind"],
+                        ref=lnk["ref"],
+                        url=lnk["url"],
+                        title=lnk.get("title"),
+                        relation=lnk.get("relation", "tracks"),
+                    )
+                remote_synced = True
+            except IncubatorClientError as exc:
+                if is_auto:
+                    print(
+                        f"Warning: auto-sync failed to push link(s) to Incubator ({exc}); "
+                        "local frontmatter updated.",
+                        file=sys.stderr,
+                    )
+                else:
+                    print(f"Error syncing link(s) to Incubator: {exc}", file=sys.stderr)
+                    return 1
+
         if as_json:
-            print(json.dumps({"action": "add", "results": results}, indent=2))
+            print(
+                json.dumps(
+                    {"action": "add", "remote_synced": remote_synced, "results": results},
+                    indent=2,
+                )
+            )
         else:
             for item in results:
                 verb = "Linked" if item["changed"] else "Already linked"
@@ -1058,8 +1130,37 @@ def _cmd_link(args: argparse.Namespace, cwd: Path) -> int:
                 }
             )
 
+        remote_synced = False
+        if use_remote:
+            client = IncubatorClient(base_url=settings.url, api_key=settings.effective_api_key)
+            try:
+                needle = ref_or_url.strip().lower()
+                for sid in spec_ids:
+                    remote_list = client.list_spec_links(config.project, sid).get("links", [])
+                    for rlnk in remote_list:
+                        r_ref = str(rlnk.get("ref", "")).lower()
+                        r_url = str(rlnk.get("url", "")).rstrip("/").lower()
+                        if r_ref == needle or r_url == needle.rstrip("/"):
+                            client.delete_spec_link(config.project, sid, str(rlnk["id"]))
+                remote_synced = True
+            except IncubatorClientError as exc:
+                if is_auto:
+                    print(
+                        f"Warning: auto-sync failed to delete link(s) on Incubator ({exc}); "
+                        "local frontmatter updated.",
+                        file=sys.stderr,
+                    )
+                else:
+                    print(f"Error deleting link(s) on Incubator: {exc}", file=sys.stderr)
+                    return 1
+
         if as_json:
-            print(json.dumps({"action": "remove", "results": removed_rows}, indent=2))
+            print(
+                json.dumps(
+                    {"action": "remove", "remote_synced": remote_synced, "results": removed_rows},
+                    indent=2,
+                )
+            )
         else:
             for row in removed_rows:
                 count = len(row["removed"])
@@ -1088,7 +1189,7 @@ def _cmd_link(args: argparse.Namespace, cwd: Path) -> int:
             for spec, lnk in matches
         ]
         if as_json:
-            print(json.dumps({"count": len(payload), "links": payload}, indent=2))
+            print(json.dumps({"count": len(payload), "remote": False, "links": payload}, indent=2))
         elif not payload:
             print("No matching external links found.")
         else:
@@ -5996,6 +6097,18 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Optional human-readable title for the external reference.",
     )
+    link_add_sync = link_add_p.add_mutually_exclusive_group()
+    link_add_sync.add_argument(
+        "--remote",
+        action="store_true",
+        help="Sync added link(s) to the configured Incubator server.",
+    )
+    link_add_sync.add_argument(
+        "--local",
+        dest="local_only",
+        action="store_true",
+        help="Force local-only update even when SPECHATCH_INCUBATOR_AUTO_SYNC=true.",
+    )
     link_add_p.add_argument(
         "--json",
         dest="as_json",
@@ -6012,6 +6125,18 @@ def build_parser() -> argparse.ArgumentParser:
         nargs="+",
         metavar="SPEC_ID... REF_OR_URL",
         help="One or more spec IDs followed by the external ref or URL to remove.",
+    )
+    link_rm_sync = link_rm_p.add_mutually_exclusive_group()
+    link_rm_sync.add_argument(
+        "--remote",
+        action="store_true",
+        help="Delete matching link(s) on the configured Incubator server.",
+    )
+    link_rm_sync.add_argument(
+        "--local",
+        dest="local_only",
+        action="store_true",
+        help="Force local-only removal even when SPECHATCH_INCUBATOR_AUTO_SYNC=true.",
     )
     link_rm_p.add_argument(
         "--json",
@@ -6046,6 +6171,18 @@ def build_parser() -> argparse.ArgumentParser:
         "--ref",
         default=None,
         help="Reverse-lookup specs linked to a specific external ref (e.g. PROJ-123, #42).",
+    )
+    link_ls_sync = link_ls_p.add_mutually_exclusive_group()
+    link_ls_sync.add_argument(
+        "--remote",
+        action="store_true",
+        help="Query links across all branches via the configured Incubator server.",
+    )
+    link_ls_sync.add_argument(
+        "--local",
+        dest="local_only",
+        action="store_true",
+        help="Query local Git frontmatter only (default).",
     )
     link_ls_p.add_argument(
         "--json",
@@ -8229,7 +8366,7 @@ def _dispatch_cli(
     if args.command == "new":
         return _cmd_new(args, work_dir, global_env=global_env)
     if args.command == "link":
-        return _cmd_link(args, work_dir)
+        return _cmd_link(args, work_dir, global_env=global_env)
     if args.command == "promote":
         return _cmd_promote(args, work_dir, global_env=global_env)
     if args.command == "step":

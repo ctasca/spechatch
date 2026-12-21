@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.105.0] - 2026-12-21
+
+### Features
+
+- **000116** ([E-0008](specs/epics/E-0008-external-spec-linking-jira-github-linear-trackers-incubator/EPIC.md)): Incubator spec_links Table, REST API, Reverse Lookup, and Remote Sync ([000116](specs/000116-incubator-spec-links-table-rest-api-reverse-lookup-and-remot/specification.md))
+
 ## [0.104.0] - 2026-12-21
 
 ### Features

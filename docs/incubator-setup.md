@@ -188,7 +188,9 @@ All endpoints live under `/api/spechatch/v1` (interactive Swagger UI available a
 | | `GET /projects/{slug}/settings`, `PATCH /projects/{slug}/settings` | `viewer+` / `owner` | Read or update DB-authoritative project governance settings (enforcement mode, human approvals, lease TTL caps, constitution hash). |
 | | `GET /projects/{slug}/version`, `POST /projects/{slug}/version/bump` | `viewer+` / `developer+` | Read or atomically bump monotonic SemVer/CalVer project version (`FOR UPDATE`, `Idempotency-Key`, dispatches `version.bumped` webhooks). |
 | **Ledger** | `POST /projects/{slug}/ids` | `developer+` | Atomic monotonic ID allocation (requires `Idempotency-Key` header). |
-| | `POST /projects/{slug}/roadmap`, `POST /projects/{slug}/roadmap/bulk`, `GET /projects/{slug}/roadmap` | `developer+` / `viewer+` | Upsert (single or bulk with DAG cycle detection) or list live roadmap rows (including `closed_reason`). |
+| | `POST /projects/{slug}/roadmap`, `POST /projects/{slug}/roadmap/bulk`, `GET /projects/{slug}/roadmap` | `developer+` / `viewer+` | Upsert (single or bulk with DAG cycle detection and atomic `spec_links` reconciliation) or list live roadmap rows (including `closed_reason`). |
+| **Spec Links** | `POST /projects/{slug}/specs/{id}/links`, `GET .../specs/{id}/links`, `DELETE .../specs/{id}/links/{link_id}` | `developer+` / `viewer+` | Idempotently upsert, list, or delete normalized external tracker/PR/Project/doc links for a spec (validates safe `http(s)` URLs). |
+| | `GET /projects/{slug}/links`, `POST /projects/{slug}/links/query` | `viewer+` | List all project links or run cross-branch reverse lookup via JSON body (`ref`, `provider`, `kind`, `spec_id`, `url`) with zero query parameters. |
 | | `POST /projects/{slug}/specs/{id}/tests` | `developer+` | Record a spec test run bound to `content_hash`. |
 | | `POST /projects/{slug}/specs/{id}/abandon` | `developer+` | Mark a spec `abandoned` without ever reusing its ID. |
 | | `POST /projects/{slug}/bootstrap` | `maintainer+` | Idempotently seed counters & ledger rows from an existing repo. |
