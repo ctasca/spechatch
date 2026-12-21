@@ -193,6 +193,7 @@
 | `BS-0003` | [Completing Actionable Webhooks and CLI Management](brainstorms/BS-0003-completing-actionable-webhooks-and-cli-management.md) | `done` | 2026-12-01 13:22 |
 | `BS-0004` | [User Emails and Per-Project Notification Preferences](brainstorms/BS-0004-user-emails-and-per-project-notification-preferences.md) | `deferred` | 2026-12-01 14:15 |
 | `BS-0005` | [Universal Agent Rules and Skills Compiler](brainstorms/BS-0005-universal-agent-rules-and-skills-compiler.md) | `done` | 2026-12-06 10:38 |
+| `BS-0006` | [Lessons Learned Memory (LL-*) for Git-First Retrospective Learning](brainstorms/BS-0006-lessons-learned-memory-ll-for-git-first-retrospective-learni.md) | `draft` | 2026-12-21 14:52 |
 
 ## Nice-to-Have
 
