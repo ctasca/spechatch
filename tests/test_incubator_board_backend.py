@@ -274,6 +274,9 @@ def test_board_session_ticket_redeem_safari_cookie_csp_and_isolation(
     # Static asset allowlist (board.js/board.css ok, traversal & unlisted files 404)
     assert anon_client.get("/ui/static/board.js").status_code == 200
     assert anon_client.get("/ui/static/board.css").status_code == 200
+    icon_resp = anon_client.get("/ui/static/spechatch-icon.svg")
+    assert icon_resp.status_code == 200
+    assert "image/svg+xml" in icon_resp.headers["content-type"]
     assert anon_client.get("/ui/static/board.html").status_code == 404
     assert anon_client.get("/ui/static/..%2Fmodels.py").status_code == 404
 

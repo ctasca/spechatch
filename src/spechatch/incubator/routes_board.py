@@ -64,6 +64,7 @@ _STATIC_DIR = Path(__file__).resolve().parent / "static"
 _STATIC_ALLOWLIST: dict[str, str] = {
     "board.js": "application/javascript; charset=utf-8",
     "board.css": "text/css; charset=utf-8",
+    "spechatch-icon.svg": "image/svg+xml",
 }
 
 _DEFAULT_STATUS_ORDER: tuple[str, ...] = (

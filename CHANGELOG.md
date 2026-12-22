@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.111.1] - 2026-12-22
+
+### Bug Fixes
+
+- **HF-0022**: Use Bundled spechatch-icon.svg as Spec Board Header Logo and Favicon ([HF-0022](specs/hotfixes/HF-0022-use-bundled-spechatch-icon-svg-as-spec-board-header-logo-and.md))
+
 ## [0.111.0] - 2026-12-22
 
 ### Features

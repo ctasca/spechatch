@@ -91,11 +91,20 @@ def test_board_static_assets_zero_xss_and_enterprise_features() -> None:
     assert not re.search(r"\son[a-z]+\s*=", html_text, re.IGNORECASE)
     assert re.search(r'<script\s+src="/ui/static/board\.js"', html_text)
     assert re.search(r'<link\s+rel="stylesheet"\s+href="/ui/static/board\.css"', html_text)
+    assert re.search(
+        r'<link\s+rel="icon"\s+type="image/svg\+xml"\s+href="/ui/static/spechatch-icon\.svg"',
+        html_text,
+    )
+    assert "/ui/static/spechatch-icon.svg" in js_text
 
     # Enterprise features & security hygiene present in board.js / board.css
     for token in (
         "createElementNS",
         "EventSource",
+        "roadmap.upserted",
+        "spec.claimed",
+        "spec.regressed",
+        "version.bumped",
         "X-SpecHatch-Board",
         "noopener noreferrer",
         "renderBoardView",
@@ -212,6 +221,11 @@ def test_local_board_data_and_loopback_server_security_headers(tmp_path: Path) -
 
         with urllib.request.urlopen(f"{base}/ui/static/board.js", timeout=5) as resp:
             assert resp.status == 200
+
+        with urllib.request.urlopen(f"{base}/ui/static/spechatch-icon.svg", timeout=5) as resp:
+            assert resp.status == 200
+            assert "image/svg+xml" in resp.headers["Content-Type"]
+            assert b"<svg" in resp.read()
 
         with pytest.raises(urllib.error.HTTPError) as exc_info:
             urllib.request.urlopen(f"{base}/ui/static/board.html", timeout=5)

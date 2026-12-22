@@ -89,16 +89,19 @@ body {
 }
 
 .sh-logo-mark {
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   border-radius: 6px;
-  background: var(--accent-soft);
-  border: 1px solid rgba(99, 102, 241, 0.35);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--accent);
   flex-shrink: 0;
+}
+
+.sh-logo-img {
+  width: 24px;
+  height: 24px;
+  display: block;
 }
 
 .sh-project-name {
