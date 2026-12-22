@@ -1644,6 +1644,69 @@ def _cmd_attest(args: argparse.Namespace, cwd: Path) -> int:
     return 0
 
 
+def _cmd_board(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    import webbrowser
+
+    from spechatch.board_local import create_local_board_server
+
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    view: str = getattr(args, "view", "board")
+    no_open: bool = bool(getattr(args, "no_open", False))
+    as_json: bool = bool(getattr(args, "json_output", False))
+
+    if getattr(args, "local", False):
+        port: int = int(getattr(args, "port", 0))
+        server = create_local_board_server(config, cwd, port=port)
+        actual_port = server.server_address[1]
+        frag = "#view=graph" if view == "graph" else ""
+        url = f"http://127.0.0.1:{actual_port}/ui/projects/{config.project}/board{frag}"
+        if as_json:
+            print(json.dumps({"mode": "local", "project": config.project, "url": url}))
+        else:
+            print(f"Local Spec Board ready at {url} (press Ctrl+C to stop)")
+        if not no_open:
+            webbrowser.open(url)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            server.server_close()
+        return 0
+
+    ttl: int = int(getattr(args, "ttl", 7200))
+    slug = getattr(args, "project", None) or config.project
+    try:
+        client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+        res = client.create_board_session(slug, ttl_seconds=ttl, view=view)
+    except IncubatorClientError as exc:
+        print(
+            f"Error: {exc}\n"
+            "Hint: Configure SPECHATCH_URL & SPECHATCH_API_KEY, or run 'spechatch board --local' "
+            "for an offline local preview.",
+            file=sys.stderr,
+        )
+        return 1
+
+    launch_url = str(res["launch_url"])
+    if as_json:
+        print(json.dumps(res, indent=2))
+    else:
+        print(
+            f"Spec Board launch URL (single-use, expires in {res['expires_in_seconds']}s):\n"
+            f"  {launch_url}"
+        )
+    if not no_open:
+        webbrowser.open(launch_url)
+    return 0
+
+
 def _cmd_bootstrap(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
     config_path = _resolve_config_path(args.config, cwd)
     try:
@@ -3529,6 +3592,7 @@ LOCAL_COMMANDS: frozenset[str] = frozenset(
         "agents",
         "ask",
         "attest",
+        "board",
         "changelog",
         "ci",
         "clarify",
@@ -7003,6 +7067,52 @@ def build_parser() -> argparse.ArgumentParser:
     )
     wh_upd.add_argument("--project", default=None, help="Override project slug.")
 
+    board_parser = subparsers.add_parser(
+        "board",
+        help="Open the live interactive Spec Board & Dependency Graph in your browser.",
+    )
+    board_parser.add_argument(
+        "--view",
+        choices=("board", "graph"),
+        default="board",
+        help="Initial view to open (default: board).",
+    )
+    board_parser.add_argument(
+        "--no-open",
+        dest="no_open",
+        action="store_true",
+        help="Print the launch URL without automatically opening a browser.",
+    )
+    board_parser.add_argument(
+        "--ttl",
+        type=int,
+        default=7200,
+        help="Browser session duration in seconds (300..86400, default: 7200).",
+    )
+    board_parser.add_argument(
+        "--local",
+        dest="local",
+        action="store_true",
+        help="Serve the Spec Board locally on 127.0.0.1 with zero Incubator server required.",
+    )
+    board_parser.add_argument(
+        "--port",
+        type=int,
+        default=0,
+        help="TCP port for --local mode (default: 0 for an automatic free port).",
+    )
+    board_parser.add_argument(
+        "--project",
+        default=None,
+        help="Override target Incubator project slug.",
+    )
+    board_parser.add_argument(
+        "--json",
+        dest="json_output",
+        action="store_true",
+        help="Emit machine-readable JSON output.",
+    )
+
     subparsers.add_parser(
         "bootstrap",
         help="Seed incubator counters and ledger rows from existing specs on disk.",
@@ -8377,6 +8487,8 @@ def _dispatch_cli(
         return _cmd_verify(args, work_dir, global_env=global_env)
     if args.command == "attest":
         return _cmd_attest(args, work_dir)
+    if args.command == "board":
+        return _cmd_board(args, work_dir, global_env=global_env)
     if args.command == "version":
         return _cmd_version(args, work_dir, global_env=global_env)
     if args.command == "incubator":

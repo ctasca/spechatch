@@ -17,7 +17,7 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-0.110.0-6366f1)
+![Version](https://img.shields.io/badge/version-0.111.0-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
@@ -132,6 +132,7 @@ your-repo/
 | **Explore** | `spechatch search "<query>"` | Fast local BM25 search across specs, `closed_reason`, and `DEC-*` decisions |
 | | `spechatch understand <id>` | Technical or non-technical brief of what actually shipped |
 | | `spechatch status --board`<br>`spechatch status --graph` | Terminal cockpit, Kanban board, or epic dependency tree |
+| | `spechatch board` (`--local`) | Live interactive browser Spec Board & Dependency Graph (`[ Board \| Graph \| Decisions ]`) |
 | | `spechatch ask "<question>"` | Zero-LLM deterministic Q&A over official `spechatch.dev` guides |
 | **Verify** | `spechatch test run` | Run configured test runners and attribute JUnit results to specs |
 | | `spechatch verify --staged --lint-tests` | Pre-commit drift, decision-scope, test-link & polyglot anti-fake-green guard |

@@ -14,7 +14,7 @@
 | `E-0006` | [Brownfield Spec Bootstrapping (spechatch hatch)](epics/E-0006-brownfield-spec-bootstrapping-spechatch-extract/EPIC.md) | 3/3 done | `done` | `0.83.0` | 2026-12-14 16:20 |
 | `E-0007` | [Universal Agent Sandbox Policy Compiler, Audit, and IDE Diagnostics](epics/E-0007-universal-agent-sandbox-policy-compiler-audit-and-ide-diagno/EPIC.md) | 4/4 done | `done` | `0.91.0` | 2026-12-16 16:58 |
 | `E-0008` | [External Spec Linking (Jira, GitHub, Linear, Trackers & Incubator Sync)](epics/E-0008-external-spec-linking-jira-github-linear-trackers-incubator/EPIC.md) | 3/3 done | `done` | `0.106.0` | 2026-12-21 13:40 |
-| `E-0009` | [Live Interactive Spec Board (spechatch board — Board and Graph Views, Project-Scoped Auth and Real-Time SSE)](epics/E-0009-live-interactive-specs-graph-cli-launched-project-scoped-aut/EPIC.md) | 1/1 done | `approved` | - | 2026-12-22 12:19 |
+| `E-0009` | [Live Interactive Spec Board (spechatch board — Board and Graph Views, Project-Scoped Auth and Real-Time SSE)](epics/E-0009-live-interactive-specs-graph-cli-launched-project-scoped-aut/EPIC.md) | 2/2 done | `done` | `0.111.0` | 2026-12-22 12:48 |
 
 ## Specs
 
@@ -141,6 +141,7 @@
 | `000119` | [Bundled Core Skills for TDLE Release Readiness (spechatch-release) and Spec-Grounded PR Review (spechatch-review)](000119-bundled-core-skills-for-tdle-release-readiness-spechatch-rel/specification.md) | `done` | - | `0.108.0` | 4/4 | 2026-12-22 09:53 |
 | `000120` | [Bundled Core Skills for Security Hardening (spechatch-security), Bug/Incident Triage (spechatch-triage), and Repo Onboarding (spechatch-onboard)](000120-bundled-core-skills-for-security-hardening-spechatch-securit/specification.md) | `done` | - | `0.109.0` | 4/4 | 2026-12-22 10:06 |
 | `000121` | [Incubator Spec Board Auth Handshake, Project-Scoped Cookie Sessions, Data API, and Cookie-Authenticated SSE](000121-incubator-spec-board-auth-handshake-project-scoped-cookie-se/specification.md) | `done` | `E-0009` | `0.110.0` | 4/4 | 2026-12-22 12:31 |
+| `000122` | [Enterprise Live Spec Board and Dependency Graph UI (board.html/js/css) and spechatch board CLI](000122-enterprise-live-spec-board-and-dependency-graph-ui-board-htm/specification.md) | `done` | `E-0009` | `0.111.0` | 4/4 | 2026-12-22 12:43 |
 
 ## Bugfixes
 

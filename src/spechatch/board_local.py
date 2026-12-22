@@ -1,0 +1,215 @@
+"""Local offline Spec Board data builder and loopback 127.0.0.1 preview server (E-0009 / 000122)."""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+from spechatch.config import ProjectConfig
+from spechatch.decisions import collect_decisions
+from spechatch.specs import discover_specs
+from spechatch.versioning import VersionError, detect_project_version
+
+_STATIC_DIR = Path(__file__).resolve().parent / "incubator" / "static"
+_STATIC_ALLOWLIST: dict[str, str] = {
+    "board.js": "application/javascript; charset=utf-8",
+    "board.css": "text/css; charset=utf-8",
+}
+
+LOCAL_BOARD_CSP = (
+    "default-src 'none'; "
+    "script-src 'self'; "
+    "style-src 'self'; "
+    "img-src 'self' data:; "
+    "connect-src 'self'; "
+    "font-src 'self'; "
+    "object-src 'none'; "
+    "base-uri 'none'; "
+    "form-action 'none'; "
+    "frame-ancestors 'none'"
+)
+
+
+def build_local_board_data(config: ProjectConfig, cwd: Path) -> dict[str, Any]:
+    """Build a BoardDataResponse-compatible payload directly from local specs & decisions."""
+    specs, _parse_errors = discover_specs(config, cwd)
+    decisions = collect_decisions(specs, status="all", config=config, cwd=cwd)
+    now_iso = datetime.now(UTC).isoformat()
+
+    known_ids = {s.id for s in specs}
+    nodes: list[dict[str, Any]] = []
+    edges: list[dict[str, Any]] = []
+    observed_statuses: list[str] = []
+
+    done_count = 0
+    in_progress_count = 0
+
+    for spec in specs:
+        if spec.status not in observed_statuses:
+            observed_statuses.append(spec.status)
+        if spec.status == "done":
+            done_count += 1
+        elif spec.status == "in_progress":
+            in_progress_count += 1
+
+        links_payload = [
+            {
+                "provider": lk.provider,
+                "kind": lk.kind,
+                "ref": lk.ref,
+                "url": lk.url,
+                "title": lk.title,
+                "relation": lk.relation,
+            }
+            for lk in spec.links
+        ]
+
+        nodes.append(
+            {
+                "id": spec.id,
+                "kind": spec.kind,
+                "title": spec.title,
+                "status": spec.status,
+                "epic_id": spec.epic_id,
+                "version": spec.version,
+                "owner": spec.authors[0] if spec.authors else None,
+                "depends_on": list(spec.depends_on),
+                "tasks_done": spec.tasks_done,
+                "tasks_total": spec.tasks_total,
+                "test_status": "none",
+                "health": "untested",
+                "closed_reason": spec.closed_reason,
+                "lease": None,
+                "links": links_payload,
+                "updated_at": now_iso,
+            }
+        )
+
+        if spec.epic_id and spec.epic_id in known_ids:
+            edges.append({"source": spec.epic_id, "target": spec.id, "kind": "epic"})
+        for dep_id in spec.depends_on:
+            if dep_id in known_ids:
+                edges.append({"source": dep_id, "target": spec.id, "kind": "depends_on"})
+
+    ordered_statuses = list(config.statuses.definitions.keys())
+    for st in observed_statuses:
+        if st not in ordered_statuses:
+            ordered_statuses.append(st)
+
+    dec_views = [
+        {
+            "id": d.id,
+            "status": d.status,
+            "choice": d.choice,
+            "rejected": list(d.rejected),
+            "reason": d.reason,
+            "scope": list(d.scope),
+            "specs": [d.spec_id] if d.spec_id else [],
+            "version": d.version,
+            "superseded_by": d.superseded_by,
+        }
+        for d in decisions
+    ]
+
+    try:
+        current_version: str | None = detect_project_version(cwd).version
+    except VersionError:
+        current_version = None
+
+    return {
+        "local_mode": True,
+        "project": {
+            "slug": config.project,
+            "name": config.project,
+            "current_version": current_version,
+        },
+        "statuses": ordered_statuses,
+        "summary": {
+            "total": len(nodes),
+            "done": done_count,
+            "in_progress": in_progress_count,
+            "regressed": 0,
+            "active_leases": 0,
+        },
+        "nodes": nodes,
+        "edges": edges,
+        "decisions": dec_views,
+    }
+
+
+def create_local_board_server(
+    config: ProjectConfig,
+    cwd: Path,
+    *,
+    port: int = 0,
+) -> ThreadingHTTPServer:
+    """Create a loopback-only (127.0.0.1) HTTP server serving the static Spec Board locally."""
+    slug = config.project
+
+    class _LocalBoardHandler(BaseHTTPRequestHandler):
+        def log_message(self, format: str, *args: object) -> None:  # noqa: A002
+            return
+
+        def _send_security_headers(self, *, csp: bool = False) -> None:
+            if csp:
+                self.send_header("Content-Security-Policy", LOCAL_BOARD_CSP)
+                self.send_header("X-Frame-Options", "DENY")
+                self.send_header("Referrer-Policy", "no-referrer")
+                self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+                self.send_header(
+                    "Permissions-Policy",
+                    "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+                )
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+            self.send_header("Cache-Control", "no-store")
+
+        def _write_bytes(
+            self,
+            status_code: int,
+            body: bytes,
+            content_type: str,
+            *,
+            csp: bool = False,
+        ) -> None:
+            self.send_response(status_code)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            self._send_security_headers(csp=csp)
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self) -> None:
+            path = urlparse(self.path).path
+            if path in ("/", f"/ui/projects/{slug}/board"):
+                html_path = _STATIC_DIR / "board.html"
+                self._write_bytes(
+                    HTTPStatus.OK,
+                    html_path.read_bytes(),
+                    "text/html; charset=utf-8",
+                    csp=True,
+                )
+                return
+
+            if path == f"/api/spechatch/v1/projects/{slug}/board/data":
+                payload = json.dumps(build_local_board_data(config, cwd)).encode("utf-8")
+                self._write_bytes(HTTPStatus.OK, payload, "application/json; charset=utf-8")
+                return
+
+            if path.startswith("/ui/static/"):
+                asset = path[len("/ui/static/") :]
+                media_type = _STATIC_ALLOWLIST.get(asset)
+                if media_type is not None:
+                    asset_path = _STATIC_DIR / asset
+                    if asset_path.is_file():
+                        self._write_bytes(HTTPStatus.OK, asset_path.read_bytes(), media_type)
+                        return
+
+            self._write_bytes(HTTPStatus.NOT_FOUND, b"Not found", "text/plain; charset=utf-8")
+
+    return ThreadingHTTPServer(("127.0.0.1", port), _LocalBoardHandler)

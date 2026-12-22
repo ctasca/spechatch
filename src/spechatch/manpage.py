@@ -1222,6 +1222,34 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
         ),
         see_also=("verify", "test", "security", "changelog"),
     ),
+    "board": CommandDoc(
+        description=(
+            "Open the live interactive Spec Board & Dependency Graph ([ Board | Graph | Decisions ]) "
+            "in your browser. In Incubator mode, exchanges your project-scoped API key for a "
+            "single-use 30-second launch ticket that sets a project-scoped HttpOnly session cookie "
+            "(never placing API keys in URLs) and streams real-time SSE updates. Pass --local to "
+            "preview the exact same zero-XSS static board locally on 127.0.0.1 with zero server."
+        ),
+        examples=(
+            (
+                "spechatch board",
+                "Mint a single-use launch ticket on the Incubator and open the live Spec Board.",
+            ),
+            (
+                "spechatch board --view graph --no-open --json",
+                "Print a one-time launch URL opening directly in the Dependency Graph view.",
+            ),
+            (
+                "spechatch board --local",
+                "Serve the interactive Spec Board & Dependency Graph locally on 127.0.0.1.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "Launch URL generated/opened or local preview server exited cleanly."),
+            ("1", "Missing project config, unreachable Incubator, or unauthorized API key."),
+        ),
+        see_also=("status", "serve", "context", "link"),
+    ),
     "link": CommandDoc(
         description=(
             "Link one or more SpecHatch specs to external issue trackers, pull/merge requests, "

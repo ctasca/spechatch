@@ -3,11 +3,16 @@ id: E-0009
 kind: epic
 title: Live Interactive Spec Board (spechatch board — Board and Graph Views, Project-Scoped
   Auth and Real-Time SSE)
-status: approved
+status: done
+version: '0.111.0'
 created: 2026-12-22 12:13
-updated: 2026-12-22 12:19
+updated: 2026-12-22 12:48
 tests:
   required: true
+  paths:
+  - tests/test_incubator_board_backend.py
+  - tests/test_incubator_migrations.py
+  - tests/test_board_ui_and_cli.py
 ---
 
 # E-0009 — Live Interactive Spec Board (`spechatch board` — Board & Graph Views, Project-Scoped Auth & Real-Time SSE)
@@ -74,9 +79,9 @@ flowchart LR
 
 ## 4. Acceptance Criteria (BDD)
 
-- [ ] **AC-1:** **GIVEN** an authenticated Incubator project `{slug}` and a valid project-scoped API key (`viewer`+ role), **WHEN** calling `POST /api/spechatch/v1/projects/{slug}/board/session`, **THEN** the Incubator returns a single-use `launch_url` with a `30s` ticket that does not contain the API key; calling it with an invalid key or a key for a different project returns `401`/`403`.
-- [ ] **AC-2:** **GIVEN** a freshly minted single-use launch ticket for `{slug}`, **WHEN** the browser requests `/ui/projects/{slug}/board/redeem?ticket=...`, **THEN** the Incubator burns the ticket, sets an `HttpOnly; SameSite=Strict` project-scoped session cookie, and redirects (`303`) to `/ui/projects/{slug}/board`; replaying the same ticket or visiting `/ui/projects/{slug}/board` without a valid cookie for `{slug}` returns `401 Unauthorized`.
-- [ ] **AC-3:** **GIVEN** a valid project-scoped board session cookie for `{slug}`, **WHEN** fetching `GET /api/spechatch/v1/projects/{slug}/board/data` and `GET /api/spechatch/v1/projects/{slug}/events`, **THEN** both succeed with the project's full typed board/graph payload (statuses, epics, specs, bugfixes, hotfixes, `DEC-*` decisions, `epic_id`/`depends_on` edges, test health, active leases, external links) and live SSE updates, while attempting to use that cookie on any other project returns `401`/`403`.
-- [ ] **AC-4:** **GIVEN** the bundled static `board.html`, `board.js`, and `board.css` served with strict CSP (`default-src 'none'; script-src 'self'; style-src 'self'`), `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and `Cache-Control: no-store`, **WHEN** loaded in a browser with board JSON and live SSE events, **THEN** it renders a Kanban Board by default (with collapsible `done`, status pills, epic badges, test health, live leases, external link chips), a `[ Board | Graph ]` switcher to the dependency DAG, search/filters, a click-to-inspect drawer, and live SSE auto-updates with zero Jinja2, zero external CDNs, and an automated test confirming zero unsafe DOM sinks (`innerHTML`, `eval`, `insertAdjacentHTML`, `document.write`, inline `on*=`).
-- [ ] **AC-5:** **GIVEN** a configured workspace, **WHEN** running `spechatch board` (with optional `--view board|graph`, `--no-open`, or `--ttl`), **THEN** the CLI exchanges its project API key for a one-time launch URL and opens the browser (or prints the URL when `--no-open` is passed); when running `spechatch board --local`, it renders the local repository's board & graph on `127.0.0.1` without requiring an Incubator server.
-- [ ] **AC-6:** **GIVEN** all child specs of `E-0009` are complete, **WHEN** running `make lint`, `make typecheck`, `uv run spechatch verify`, and `spechatch test run`, **THEN** all checks pass with zero errors, zero new runtime dependencies, and zero MCP tool count regressions (`11` full / `5` core).
+- [x] **AC-1:** **GIVEN** an authenticated Incubator project `{slug}` and a valid project-scoped API key (`viewer`+ role), **WHEN** calling `POST /api/spechatch/v1/projects/{slug}/board/session`, **THEN** the Incubator returns a single-use `launch_url` with a `30s` ticket that does not contain the API key; calling it with an invalid key or a key for a different project returns `401`/`403`.
+- [x] **AC-2:** **GIVEN** a freshly minted single-use launch ticket for `{slug}`, **WHEN** the browser requests `/ui/projects/{slug}/board/redeem?ticket=...`, **THEN** the Incubator burns the ticket, sets an `HttpOnly; SameSite=Strict` project-scoped session cookie, and redirects (`303`) to `/ui/projects/{slug}/board`; replaying the same ticket or visiting `/ui/projects/{slug}/board` without a valid cookie for `{slug}` returns `401 Unauthorized`.
+- [x] **AC-3:** **GIVEN** a valid project-scoped board session cookie for `{slug}`, **WHEN** fetching `GET /api/spechatch/v1/projects/{slug}/board/data` and `GET /api/spechatch/v1/projects/{slug}/events`, **THEN** both succeed with the project's full typed board/graph payload (statuses, epics, specs, bugfixes, hotfixes, `DEC-*` decisions, `epic_id`/`depends_on` edges, test health, active leases, external links) and live SSE updates, while attempting to use that cookie on any other project returns `401`/`403`.
+- [x] **AC-4:** **GIVEN** the bundled static `board.html`, `board.js`, and `board.css` served with strict CSP (`default-src 'none'; script-src 'self'; style-src 'self'`), `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and `Cache-Control: no-store`, **WHEN** loaded in a browser with board JSON and live SSE events, **THEN** it renders a Kanban Board by default (with collapsible `done`, status pills, epic badges, test health, live leases, external link chips), a `[ Board | Graph ]` switcher to the dependency DAG, search/filters, a click-to-inspect drawer, and live SSE auto-updates with zero Jinja2, zero external CDNs, and an automated test confirming zero unsafe DOM sinks (`innerHTML`, `eval`, `insertAdjacentHTML`, `document.write`, inline `on*=`).
+- [x] **AC-5:** **GIVEN** a configured workspace, **WHEN** running `spechatch board` (with optional `--view board|graph`, `--no-open`, or `--ttl`), **THEN** the CLI exchanges its project API key for a one-time launch URL and opens the browser (or prints the URL when `--no-open` is passed); when running `spechatch board --local`, it renders the local repository's board & graph on `127.0.0.1` without requiring an Incubator server.
+- [x] **AC-6:** **GIVEN** all child specs of `E-0009` are complete, **WHEN** running `make lint`, `make typecheck`, `uv run spechatch verify`, and `spechatch test run`, **THEN** all checks pass with zero errors, zero new runtime dependencies, and zero MCP tool count regressions (`11` full / `5` core).
