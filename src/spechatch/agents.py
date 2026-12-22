@@ -97,6 +97,18 @@ SKILL_CATALOG: tuple[CatalogEntry, ...] = (
         summary="Link one or more specs to external trackers, PRs, GitHub Projects, or docs via spechatch link and resolve reverse lookups locally or with Incubator.",
     ),
     CatalogEntry(
+        name="spechatch-release",
+        kind="skill",
+        tier="core",
+        summary="Run end-to-end TDLE release readiness: verify --lint-tests, test run, security audit, SemVer bump, ROADMAP/CHANGELOG sync, and SHA-256 spechatch attest bundle.",
+    ),
+    CatalogEntry(
+        name="spechatch-review",
+        kind="skill",
+        tier="core",
+        summary="Perform a spec-grounded PR/diff review using spechatch verify --diff --lint-tests, BDD AC coverage, active DEC-* decisions, security audit, and ci summary.",
+    ),
+    CatalogEntry(
         name="spechatch-code-review",
         kind="skill",
         tier="methodology",
@@ -616,6 +628,8 @@ def render_skill(
             "spechatch-ask",
             "spechatch-search",
             "spechatch-link-spec",
+            "spechatch-release",
+            "spechatch-review",
         )
         or name in _LOCALIZED_SKILLS
     ):

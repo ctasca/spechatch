@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.108.0] - 2026-12-22
+
+### Features
+
+- **000119**: Bundled Core Skills for TDLE Release Readiness (spechatch-release) and Spec-Grounded PR Review (spechatch-review) ([000119](specs/000119-bundled-core-skills-for-tdle-release-readiness-spechatch-rel/specification.md))
+
 ## [0.107.2] - 2026-12-22
 
 ### Bug Fixes
