@@ -17,10 +17,10 @@ from spechatch.specs import discover_specs
 from spechatch.versioning import VersionError, detect_project_version
 
 _STATIC_DIR = Path(__file__).resolve().parent / "incubator" / "static"
-_STATIC_ALLOWLIST: dict[str, str] = {
-    "board.js": "application/javascript; charset=utf-8",
-    "board.css": "text/css; charset=utf-8",
-    "spechatch-icon.svg": "image/svg+xml",
+_STATIC_ASSETS: dict[str, tuple[Path, str]] = {
+    "board.js": (_STATIC_DIR / "board.js", "application/javascript; charset=utf-8"),
+    "board.css": (_STATIC_DIR / "board.css", "text/css; charset=utf-8"),
+    "spechatch-icon.svg": (_STATIC_DIR / "spechatch-icon.svg", "image/svg+xml"),
 }
 
 LOCAL_BOARD_CSP = (
@@ -242,9 +242,9 @@ def create_local_board_server(
 
             if path.startswith("/ui/static/"):
                 asset = path[len("/ui/static/") :]
-                media_type = _STATIC_ALLOWLIST.get(asset)
-                if media_type is not None:
-                    asset_path = _STATIC_DIR / asset
+                entry = _STATIC_ASSETS.get(asset)
+                if entry is not None:
+                    asset_path, media_type = entry
                     if asset_path.is_file():
                         self._write_bytes(HTTPStatus.OK, asset_path.read_bytes(), media_type)
                         return

@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.114.3] - 2026-12-22
+
+### Bug Fixes
+
+- **HF-0023**: Eliminate CodeQL Path-Expression Taint in Spec Board Static Asset Handlers ([HF-0023](specs/hotfixes/HF-0023-eliminate-codeql-path-expression-taint-in-spec-board-static.md))
+
 ## [0.114.1] - 2026-12-22
 
 ### Bug Fixes
