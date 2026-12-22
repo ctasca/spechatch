@@ -206,6 +206,39 @@ All endpoints live under `/api/spechatch/v1` (interactive Swagger UI available a
 
 ---
 
+## 7. Live Interactive Spec Board & Dependency Graph (`spechatch board`)
+
+Launch the real-time browser Spec Board directly from your terminal — authenticated via a single-use `30s` launch ticket exchanged for a project-scoped `HttpOnly` session cookie (or `--local` for an offline loopback preview with automatic stat-fingerprint live refresh):
+
+```bash
+# Open the Live Spec Board backed by your Incubator (SSE real-time updates)
+spechatch board
+
+# Open directly in the interactive Dependency Graph view
+spechatch board --view graph
+
+# Run offline against local specs/ on 127.0.0.1 with automatic live refresh
+spechatch board --local
+```
+
+- **Kanban Board & Slide-Out Inspector:** Track specs across workflow columns with collapsible `Done`, `Deferred`, and `Wont Fix` columns, `ID ↓` / `ID ↑` Spec ID sorting on `Done`, live KPIs, and a slide-out detail drawer showing task progress, test health, owner, leases, and clickable dependencies:
+
+![Live Spec Board showing workflow columns, expanded Done column, and slide-out Spec Inspector drawer](images/live-spec-board-drawer.png)
+
+- **Compact Collapsed Columns:** Keep active workflow columns front and center by collapsing `Done`, `Deferred`, and `Wont Fix` into vertical count strips (one click to expand):
+
+![Live Spec Board with the Done column collapsed into a vertical strip](images/live-spec-board-collapsed.png)
+
+- **Interactive Dependency Graph & Lineage Highlighting:** Pan, zoom, and hover over any epic or spec node to highlight its upstream/downstream dependency lineage across the entire repository:
+
+![Interactive Dependency Graph highlighting E-0004 epic lineage and child specs](images/live-spec-graph-lineage.png)
+
+- **Focused Epic & Kind Filtering:** Filter the board or dependency graph by search query, epic ID, spec kind, regressed status, or active lease:
+
+![Dependency Graph filtered to epic E-0005 showing its layered child spec DAG](images/live-spec-graph-epic.png)
+
+---
+
 ## Next Steps
 
 - **[Webhooks & Notifications](./webhooks-and-notifications.md)** — Receive rich Slack, Discord, or Microsoft Teams cards whenever specs transition, regress, or bump versions.
