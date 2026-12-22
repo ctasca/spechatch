@@ -1009,6 +1009,20 @@ class IncubatorClient:
         )
         return result
 
+    def create_board_session(
+        self,
+        project_slug: str,
+        *,
+        ttl_seconds: int = 7200,
+        view: str = "board",
+    ) -> dict[str, Any]:
+        result: dict[str, Any] = self._request(
+            "POST",
+            f"/api/spechatch/v1/projects/{project_slug}/board/session",
+            payload={"ttl_seconds": ttl_seconds, "view": view},
+        )
+        return result
+
     def list_project_links(self, project_slug: str) -> dict[str, Any]:
         result: dict[str, Any] = self._request(
             "GET",

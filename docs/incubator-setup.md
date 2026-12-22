@@ -199,7 +199,8 @@ All endpoints live under `/api/spechatch/v1` (interactive Swagger UI available a
 | | `POST /projects/{slug}/specs/{id}/claim`, `DELETE .../claim` | `developer+` | Acquire/renew (`409` on active foreign lease) or release soft TTL lease. |
 | | `GET /projects/{slug}/epics/{id}`, `GET .../epics/{id}/next` | `viewer+` | Dynamic epic progress roll-up & unblocked, unleased child queue. |
 | | `GET /projects/{slug}/context?spec_id=...` | `viewer+` | Agent orientation context (active specs, leases, regressed specs, active decisions, epic/upstream deps). |
-| | `GET /projects/{slug}/events` | `viewer+` | Typed Server-Sent Events (`text/event-stream`). |
+| | `GET /projects/{slug}/events` | `viewer+` | Typed Server-Sent Events (`text/event-stream`; accepts Bearer API key or project-scoped board cookie). |
+| **Live Spec Board** | `POST /projects/{slug}/board/session`, `GET /ui/projects/{slug}/board/redeem`, `GET /ui/projects/{slug}/board`, `GET /projects/{slug}/board/data`, `POST /projects/{slug}/board/logout` | `viewer+` / Cookie | CLI-launched (`spechatch board`) interactive Kanban Board & Dependency Graph with single-use `30s` tickets, project-scoped `HttpOnly` cookies, strict zero-`unsafe-inline` CSP, and live SSE auto-updates. |
 | **CI & Webhooks** | `POST /projects/{slug}/tests/ingest` | `developer+` | Ingest JUnit attribution results, update live `health`, emit `spec.regressed` / `spec.recovered` (with optional batch digest). |
 | | `POST /projects/{slug}/webhooks`, `GET .../webhooks`, `PATCH .../webhooks/{id}`, `POST .../webhooks/{id}/test`, `GET .../webhooks/{id}/deliveries`, `DELETE .../webhooks/{id}` | `maintainer+` / `viewer+` | Register (`json`/`slack`/`discord`/`teams`), list (masked), toggle, ping-test, inspect delivery logs, and delete filtered HMAC-SHA256 webhooks. |
 

@@ -4,6 +4,13 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.111.0] - 2026-12-22
+
+### Features
+
+- **000122** ([E-0009](specs/epics/E-0009-live-interactive-specs-graph-cli-launched-project-scoped-aut/EPIC.md)): Enterprise Live Spec Board and Dependency Graph UI (board.html/js/css) and spechatch board CLI ([000122](specs/000122-enterprise-live-spec-board-and-dependency-graph-ui-board-htm/specification.md))
+- **E-0009**: Live Interactive Spec Board (spechatch board — Board and Graph Views, Project-Scoped Auth and Real-Time SSE) ([E-0009](specs/epics/E-0009-live-interactive-specs-graph-cli-launched-project-scoped-aut/EPIC.md))
+
 ## [0.110.0] - 2026-12-22
 
 ### Features
