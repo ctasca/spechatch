@@ -11,9 +11,10 @@ from typing import Any, Literal
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
-from sqlmodel import col, select
+from sqlmodel import Session, col, select
 
 from spechatch.incubator.crypto import new_id
+from spechatch.incubator.database import get_db_engine
 from spechatch.incubator.dependencies import (
     PrincipalDep,
     SessionDep,
@@ -673,18 +674,20 @@ def get_project_context(
 async def stream_events(
     slug: str,
     request: Request,
-    session: SessionDep,
     replay: int = Query(default=10, ge=0, le=50),
     max_events: int | None = Query(default=None, ge=1, le=100),
 ) -> StreamingResponse:
     """Stream typed Server-Sent Events (SSE) for a project's coordination mutations."""
-    project = resolve_board_read_project(request, session, slug)
+    # Release the DB connection before StreamingResponse starts so idle-in-transaction
+    # connections are never held across long-lived SSE streams (BUG-0018).
+    with Session(get_db_engine()) as session:
+        project_slug = resolve_board_read_project(request, session, slug).slug
     bus = get_event_bus()
 
     async def _event_generator() -> AsyncIterator[str]:
         sent = 0
         if replay > 0:
-            for item in bus.recent(project.slug, limit=replay):
+            for item in bus.recent(project_slug, limit=replay):
                 yield f"event: {item.event}\ndata: {item.model_dump_json()}\n\n"
                 sent += 1
                 if max_events is not None and sent >= max_events:
@@ -693,7 +696,7 @@ async def stream_events(
         if max_events is not None and sent >= max_events:
             return
 
-        queue = bus.subscribe(project.slug)
+        queue = bus.subscribe(project_slug)
         try:
             while not bus.is_shutting_down:
                 try:
@@ -711,7 +714,7 @@ async def stream_events(
         except asyncio.CancelledError:
             return
         finally:
-            bus.unsubscribe(project.slug, queue)
+            bus.unsubscribe(project_slug, queue)
 
     return StreamingResponse(_event_generator(), media_type="text/event-stream")
 
