@@ -250,9 +250,11 @@ def test_board_session_ticket_redeem_safari_cookie_csp_and_isolation(
     assert anon_client.get("/ui/projects/alpha/board").status_code == 401
 
     # AC-3: Authenticated with alpha cookie -> 200 + strict CSP & security headers
+    cookie_hdr = {"Cookie": f"{BOARD_COOKIE_NAME}={cookie_val}"}
+
     page_resp = anon_client.get(
         "/ui/projects/alpha/board",
-        cookies={BOARD_COOKIE_NAME: cookie_val},
+        headers=cookie_hdr,
     )
     assert page_resp.status_code == 200
     assert page_resp.headers["content-security-policy"] == BOARD_CSP
@@ -266,7 +268,7 @@ def test_board_session_ticket_redeem_safari_cookie_csp_and_isolation(
     assert (
         anon_client.get(
             "/ui/projects/beta/board",
-            cookies={BOARD_COOKIE_NAME: cookie_val},
+            headers=cookie_hdr,
         ).status_code
         == 401
     )
@@ -283,7 +285,7 @@ def test_board_session_ticket_redeem_safari_cookie_csp_and_isolation(
     # AC-4: Board Data API succeeds with alpha cookie & returns typed nodes/edges/links
     data_resp = anon_client.get(
         "/api/spechatch/v1/projects/alpha/board/data",
-        cookies={BOARD_COOKIE_NAME: cookie_val},
+        headers=cookie_hdr,
     )
     assert data_resp.status_code == 200
     data = data_resp.json()
@@ -296,14 +298,14 @@ def test_board_session_ticket_redeem_safari_cookie_csp_and_isolation(
     assert (
         anon_client.get(
             "/api/spechatch/v1/projects/beta/board/data",
-            cookies={BOARD_COOKIE_NAME: cookie_val},
+            headers=cookie_hdr,
         ).status_code
         == 401
     )
     assert (
         anon_client.get(
             "/api/spechatch/v1/projects/beta/events?replay=1&max_events=1",
-            cookies={BOARD_COOKIE_NAME: cookie_val},
+            headers=cookie_hdr,
         ).status_code
         == 401
     )
@@ -318,7 +320,7 @@ def test_board_session_ticket_redeem_safari_cookie_csp_and_isolation(
     )
     sse_resp = anon_client.get(
         "/api/spechatch/v1/projects/alpha/events?replay=1&max_events=1",
-        cookies={BOARD_COOKIE_NAME: cookie_val},
+        headers=cookie_hdr,
     )
     assert sse_resp.status_code == 200
     assert "event: spec.updated" in sse_resp.text
@@ -328,7 +330,7 @@ def test_board_session_ticket_redeem_safari_cookie_csp_and_isolation(
         anon_client.post(
             "/api/spechatch/v1/projects/alpha/roadmap",
             json={"spec_id": "000099", "kind": "spec", "title": "Hack", "status": "draft"},
-            cookies={BOARD_COOKIE_NAME: cookie_val},
+            headers=cookie_hdr,
         ).status_code
         == 401
     )
@@ -336,7 +338,7 @@ def test_board_session_ticket_redeem_safari_cookie_csp_and_isolation(
         anon_client.post(
             "/api/spechatch/v1/projects/alpha/specs/000001/links",
             json={"provider": "custom", "kind": "custom", "ref": "x", "url": "https://example.com"},
-            cookies={BOARD_COOKIE_NAME: cookie_val},
+            headers=cookie_hdr,
         ).status_code
         == 401
     )
@@ -345,14 +347,13 @@ def test_board_session_ticket_redeem_safari_cookie_csp_and_isolation(
     assert (
         anon_client.post(
             "/api/spechatch/v1/projects/alpha/board/logout",
-            cookies={BOARD_COOKIE_NAME: cookie_val},
+            headers=cookie_hdr,
         ).status_code
         == 403
     )
     logout_resp = anon_client.post(
         "/api/spechatch/v1/projects/alpha/board/logout",
-        headers={"X-SpecHatch-Board": "1"},
-        cookies={BOARD_COOKIE_NAME: cookie_val},
+        headers={"X-SpecHatch-Board": "1", **cookie_hdr},
     )
     assert logout_resp.status_code == 200
     assert logout_resp.json()["revoked"] is True
@@ -361,14 +362,14 @@ def test_board_session_ticket_redeem_safari_cookie_csp_and_isolation(
     assert (
         anon_client.get(
             "/ui/projects/alpha/board",
-            cookies={BOARD_COOKIE_NAME: cookie_val},
+            headers=cookie_hdr,
         ).status_code
         == 401
     )
     assert (
         anon_client.get(
             "/api/spechatch/v1/projects/alpha/board/data",
-            cookies={BOARD_COOKIE_NAME: cookie_val},
+            headers=cookie_hdr,
         ).status_code
         == 401
     )
