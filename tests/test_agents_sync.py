@@ -113,7 +113,7 @@ def test_sync_skills_non_destructive_and_dry_run(tmp_path: Path) -> None:
 
     # Dry run writes nothing
     dry_report = sync_skills(cfg, tmp_path, dry_run=True, show_diff=True)
-    assert len(dry_report.items) == 11
+    assert len(dry_report.items) == 14
     assert all(item.action == "create" for item in dry_report.items)
     assert all(item.diff for item in dry_report.items)
     assert not (tmp_path / ".agents").exists()
@@ -376,3 +376,53 @@ def test_core_release_and_review_skills_all_locales_and_sync(tmp_path: Path) -> 
     assert "spechatch-review" in synced_names
     assert (tmp_path / ".agents" / "skills" / "spechatch-release" / "SKILL.md").is_file()
     assert (tmp_path / ".agents" / "skills" / "spechatch-review" / "SKILL.md").is_file()
+
+
+def test_core_security_triage_and_onboard_skills_all_locales_and_sync(tmp_path: Path) -> None:
+    """000120 (AC-1, AC-2, AC-3): spechatch-security, triage & onboard core skills across 5 locales."""
+    from spechatch.agents import SKILL_CATALOG
+    from spechatch.config import AgentsConfig
+    from spechatch.i18n import SUPPORTED_LOCALES
+
+    catalog_by_name = {entry.name: entry for entry in SKILL_CATALOG}
+    for name in ("spechatch-security", "spechatch-triage", "spechatch-onboard"):
+        assert catalog_by_name[name].tier == "core"
+    assert catalog_by_name["spechatch-security-review"].tier == "methodology"
+    assert catalog_by_name["spechatch-bug-triage"].tier == "methodology"
+
+    defaults = AgentsConfig().skills
+    assert len(defaults) == 14
+    for name in ("spechatch-security", "spechatch-triage", "spechatch-onboard"):
+        assert name in defaults
+
+    cfg = default_project_config("demo-app")
+    for loc in SUPPORTED_LOCALES:
+        sec_md = render_skill("spechatch-security", cfg, locale=loc)
+        assert "name: spechatch-security" in sec_md
+        assert MANAGED_MARKER in sec_md
+        assert "spechatch security audit" in sec_md
+        assert "spechatch security scan" in sec_md
+        assert "spechatch sandbox compile --dry-run" in sec_md
+        assert "spechatch doctor --tokens" in sec_md
+
+        tri_md = render_skill("spechatch-triage", cfg, locale=loc)
+        assert "name: spechatch-triage" in tri_md
+        assert MANAGED_MARKER in tri_md
+        assert "spechatch search" in tri_md
+        assert "spechatch link list" in tri_md
+        assert "spechatch verify --staged --lint-tests" in tri_md
+        assert "spechatch test run" in tri_md
+
+        onb_md = render_skill("spechatch-onboard", cfg, locale=loc)
+        assert "name: spechatch-onboard" in onb_md
+        assert MANAGED_MARKER in onb_md
+        assert "spechatch setup summarize" in onb_md
+        assert "spechatch status --board" in onb_md
+        assert "spechatch doctor" in onb_md
+        assert "spechatch hatch --dry-run" in onb_md
+
+    report = sync_skills(cfg, tmp_path)
+    synced_names = {item.path.parent.name for item in report.items}
+    for name in ("spechatch-security", "spechatch-triage", "spechatch-onboard"):
+        assert name in synced_names
+        assert (tmp_path / ".agents" / "skills" / name / "SKILL.md").is_file()

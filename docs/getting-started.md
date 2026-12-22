@@ -217,6 +217,6 @@ spechatch ask "how do I send a roadmap summary to Teams?"
 
 ## Where to Go Next
 
-- **[AI Agents & Native MCP](./ai-agents-and-mcp.md)** — Sync the 40-pack catalog (including core `spechatch-understand`, `spechatch-roadmap-summarize`, `spechatch-decisions`, `spechatch-ask`, `spechatch-search`, `spechatch-link-spec`, `spechatch-release`, `spechatch-review`, and optional `spechatch-hatch`) across Antigravity, Cursor, Claude Code, Codex, and Copilot, configure zero-token IDE sandboxes, and connect the 11-tool native MCP server.
+- **[AI Agents & Native MCP](./ai-agents-and-mcp.md)** — Sync the 43-pack catalog (including 14 core skills such as `spechatch-understand`, `spechatch-roadmap-summarize`, `spechatch-decisions`, `spechatch-ask`, `spechatch-search`, `spechatch-link-spec`, `spechatch-release`, `spechatch-review`, `spechatch-security`, `spechatch-triage`, `spechatch-onboard`, and optional `spechatch-hatch`) across Antigravity, Cursor, Claude Code, Codex, and Copilot, configure zero-token IDE sandboxes, and connect the 11-tool native MCP server.
 - **[Incubator Server Setup](./incubator-setup.md)** — Run the multi-project FastAPI Incubator with Neon PostgreSQL / MySQL / SQLite for atomic IDs, human checkpoints, and team coordination.
 - **[Webhooks & Notifications](./webhooks-and-notifications.md)** — Stream real-time spec lifecycle, regression digests, and `roadmap.summarized` cards to Slack, Discord, or Microsoft Teams.

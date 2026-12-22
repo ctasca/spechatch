@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.109.0] - 2026-12-22
+
+### Features
+
+- **000120**: Bundled Core Skills for Security Hardening (spechatch-security), Bug/Incident Triage (spechatch-triage), and Repo Onboarding (spechatch-onboard) ([000120](specs/000120-bundled-core-skills-for-security-hardening-spechatch-securit/specification.md))
+
 ## [0.108.0] - 2026-12-22
 
 ### Features

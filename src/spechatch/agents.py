@@ -109,6 +109,24 @@ SKILL_CATALOG: tuple[CatalogEntry, ...] = (
         summary="Perform a spec-grounded PR/diff review using spechatch verify --diff --lint-tests, BDD AC coverage, active DEC-* decisions, security audit, and ci summary.",
     ),
     CatalogEntry(
+        name="spechatch-security",
+        kind="skill",
+        tier="core",
+        summary="Run SpecHatch's defense-in-depth security & sandbox workflow: security audit, security scan (SARIF), sandbox compile --dry-run, and doctor --tokens.",
+    ),
+    CatalogEntry(
+        name="spechatch-triage",
+        kind="skill",
+        tier="core",
+        summary="Triage bugs and incidents using spechatch search, spechatch link list, bugfix/hotfix allocation, failing regression tests (--lint-tests), and test attribution.",
+    ),
+    CatalogEntry(
+        name="spechatch-onboard",
+        kind="skill",
+        tier="core",
+        summary="Give a new teammate or brownfield repo a 5-minute SDD tour via setup summarize, status --board, doctor, decisions list, and hatch --dry-run.",
+    ),
+    CatalogEntry(
         name="spechatch-code-review",
         kind="skill",
         tier="methodology",
@@ -630,6 +648,9 @@ def render_skill(
             "spechatch-link-spec",
             "spechatch-release",
             "spechatch-review",
+            "spechatch-security",
+            "spechatch-triage",
+            "spechatch-onboard",
         )
         or name in _LOCALIZED_SKILLS
     ):
