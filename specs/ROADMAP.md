@@ -142,6 +142,7 @@
 | `000120` | [Bundled Core Skills for Security Hardening (spechatch-security), Bug/Incident Triage (spechatch-triage), and Repo Onboarding (spechatch-onboard)](000120-bundled-core-skills-for-security-hardening-spechatch-securit/specification.md) | `done` | - | `0.109.0` | 4/4 | 2026-12-22 10:06 |
 | `000121` | [Incubator Spec Board Auth Handshake, Project-Scoped Cookie Sessions, Data API, and Cookie-Authenticated SSE](000121-incubator-spec-board-auth-handshake-project-scoped-cookie-se/specification.md) | `done` | `E-0009` | `0.110.0` | 4/4 | 2026-12-22 12:31 |
 | `000122` | [Enterprise Live Spec Board and Dependency Graph UI (board.html/js/css) and spechatch board CLI](000122-enterprise-live-spec-board-and-dependency-graph-ui-board-htm/specification.md) | `done` | `E-0009` | `0.111.0` | 4/4 | 2026-12-22 12:43 |
+| `000123` | [Done Column Spec ID Ascending and Descending Sort on Spec Board](000123-done-column-spec-id-ascending-and-descending-sort-on-spec-bo/specification.md) | `done` | - | `0.112.0` | 2/2 | 2026-12-22 13:46 |
 
 ## Bugfixes
 

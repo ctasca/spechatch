@@ -49,6 +49,7 @@
     onlyRegressed: false,
     onlyLeased: false,
     doneCollapsed: null,
+    doneSort: "desc",
     selectedId: null,
     pulsedIds: new Set(),
     sseState: "connecting",
@@ -244,6 +245,16 @@
     return card;
   }
 
+  function compareSpecIds(a, b, direction) {
+    const idA = String(a && a.id != null ? a.id : "");
+    const idB = String(b && b.id != null ? b.id : "");
+    let cmp = idA.localeCompare(idB, undefined, { numeric: true, sensitivity: "base" });
+    if (cmp === 0 && idA !== idB) {
+      cmp = idA < idB ? -1 : 1;
+    }
+    return direction === "asc" ? cmp : -cmp;
+  }
+
   function renderBoardView(container, nodes) {
     const board = el("div", "sh-board");
     if (!nodes.length) {
@@ -278,6 +289,29 @@
       head.appendChild(titleWrap);
 
       if (isDone) {
+        const colActions = el("div", "sh-col-actions");
+        if (!collapsed) {
+          const isAsc = state.doneSort === "asc";
+          const sortBtn = el("button", "sh-btn sh-col-sort-btn", isAsc ? "ID \u2191" : "ID \u2193");
+          sortBtn.type = "button";
+          sortBtn.setAttribute("data-sort-dir", state.doneSort);
+          sortBtn.setAttribute(
+            "aria-label",
+            isAsc
+              ? "Sort Done column by Spec ID descending"
+              : "Sort Done column by Spec ID ascending"
+          );
+          sortBtn.title = isAsc
+            ? "Sorted by Spec ID ascending (click for descending)"
+            : "Sorted by Spec ID descending (click for ascending)";
+          sortBtn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            state.doneSort = state.doneSort === "asc" ? "desc" : "asc";
+            render();
+          });
+          colActions.appendChild(sortBtn);
+        }
+
         const toggleBtn = el("button", "sh-btn", collapsed ? "+" : "-");
         toggleBtn.type = "button";
         toggleBtn.title = collapsed ? "Expand Done column" : "Collapse Done column";
@@ -286,7 +320,8 @@
           state.doneCollapsed = !state.doneCollapsed;
           render();
         });
-        head.appendChild(toggleBtn);
+        colActions.appendChild(toggleBtn);
+        head.appendChild(colActions);
         if (collapsed) {
           col.addEventListener("click", () => {
             state.doneCollapsed = false;
@@ -296,8 +331,12 @@
       }
       col.appendChild(head);
 
+      const orderedItems = isDone
+        ? items.slice().sort((a, b) => compareSpecIds(a, b, state.doneSort))
+        : items;
+
       const body = el("div", "sh-col-body");
-      for (const item of items) {
+      for (const item of orderedItems) {
         body.appendChild(buildCard(item));
       }
       col.appendChild(body);

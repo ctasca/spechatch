@@ -383,6 +383,24 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.sh-col-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.sh-col.collapsed .sh-col-actions {
+  flex-direction: column;
+}
+
+.sh-col-sort-btn {
+  padding: 3px 7px;
+  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  white-space: nowrap;
+}
+
 .sh-col-body {
   flex: 1;
   overflow-y: auto;

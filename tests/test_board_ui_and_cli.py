@@ -3,6 +3,8 @@ from __future__ import annotations
 import io
 import json
 import re
+import shutil
+import subprocess
 import threading
 import urllib.error
 import urllib.request
@@ -234,3 +236,101 @@ def test_local_board_data_and_loopback_server_security_headers(tmp_path: Path) -
         server.shutdown()
         server.server_close()
         thread.join(timeout=3)
+
+
+def test_board_done_column_spec_id_sort_assets_and_comparator(tmp_path: Path) -> None:
+    """000123 (AC-1..AC-5): Done column ASC/DESC Spec ID sort assets, CSS, and natural ordering."""
+    js_text = (STATIC_DIR / "board.js").read_text(encoding="utf-8")
+    css_text = (STATIC_DIR / "board.css").read_text(encoding="utf-8")
+
+    # AC-1, AC-2, AC-3, AC-4: State, non-mutating natural comparator, and header sort controls
+    for token in (
+        'doneSort: "desc"',
+        "function compareSpecIds(a, b, direction)",
+        'localeCompare(idB, undefined, { numeric: true, sensitivity: "base" })',
+        "sh-col-actions",
+        "sh-col-sort-btn",
+        'sortBtn.setAttribute("data-sort-dir", state.doneSort)',
+        "Sort Done column by Spec ID ascending",
+        "Sort Done column by Spec ID descending",
+        "items.slice().sort((a, b) => compareSpecIds(a, b, state.doneSort))",
+    ):
+        assert token in js_text, f"Missing expected Done-sort token '{token}' in board.js"
+
+    for css_token in (
+        ".sh-col-actions",
+        ".sh-col.collapsed .sh-col-actions",
+        ".sh-col-sort-btn",
+    ):
+        assert css_token in css_text, f"Missing expected Done-sort CSS token '{css_token}'"
+
+    # AC-5: Served cleanly by local loopback board server with strict CSP
+    cfg = default_project_config("sort-demo")
+    (tmp_path / "spechatch.project.yml").write_text(
+        render_project_config_yaml(cfg), encoding="utf-8"
+    )
+    server = create_local_board_server(cfg, tmp_path, port=0)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        base = f"http://127.0.0.1:{port}"
+        with urllib.request.urlopen(f"{base}/ui/projects/sort-demo/board", timeout=5) as resp:
+            assert resp.status == 200
+            assert resp.headers["Content-Security-Policy"] == LOCAL_BOARD_CSP
+        with urllib.request.urlopen(f"{base}/ui/static/board.js", timeout=5) as resp:
+            assert resp.status == 200
+            assert resp.headers["X-Content-Type-Options"] == "nosniff"
+            served_js = resp.read().decode("utf-8")
+            assert "compareSpecIds" in served_js
+            assert "sh-col-sort-btn" in served_js
+        with urllib.request.urlopen(f"{base}/ui/static/board.css", timeout=5) as resp:
+            assert resp.status == 200
+            assert ".sh-col-sort-btn" in resp.read().decode("utf-8")
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=3)
+
+    # AC-1, AC-2, AC-4: Execute compareSpecIds directly in Node.js when available
+    node_bin = shutil.which("node")
+    if node_bin:
+        match = re.search(
+            r"function compareSpecIds\(a, b, direction\)\s*\{.*?\n  \}",
+            js_text,
+            re.DOTALL,
+        )
+        assert match is not None, "Could not extract compareSpecIds from board.js"
+        script = (
+            match.group(0)
+            + "\n"
+            + """
+const items = [
+  { id: "000001" },
+  { id: "BUG-0010" },
+  { id: "000122" },
+  { id: "BUG-0002" },
+  { id: "HF-0022" },
+  { id: "E-0001" },
+  { id: "" },
+];
+const asc = items.slice().sort((a, b) => compareSpecIds(a, b, "asc")).map((x) => x.id);
+const desc = items.slice().sort((a, b) => compareSpecIds(a, b, "desc")).map((x) => x.id);
+console.log(JSON.stringify({ asc, desc }));
+"""
+        )
+        proc = subprocess.run(
+            [node_bin, "-e", script],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=10,
+        )
+        result = json.loads(proc.stdout)
+        asc = result["asc"]
+        desc = result["desc"]
+        assert asc.index("000001") < asc.index("000122")
+        assert asc.index("BUG-0002") < asc.index("BUG-0010")
+        assert desc.index("000122") < desc.index("000001")
+        assert desc.index("BUG-0010") < desc.index("BUG-0002")
+        assert desc == list(reversed(asc))
