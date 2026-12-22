@@ -1581,7 +1581,7 @@ wheels = [
 
 [[package]]
 name = "spechatch"
-version = "0.111.1"
+version = "0.111.2"
 source = { editable = "." }
 dependencies = [
     { name = "pydantic-settings" },

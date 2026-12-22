@@ -695,15 +695,21 @@ async def stream_events(
 
         queue = bus.subscribe(project.slug)
         try:
-            while True:
+            while not bus.is_shutting_down:
                 try:
-                    item = await asyncio.wait_for(queue.get(), timeout=15.0)
-                    yield f"event: {item.event}\ndata: {item.model_dump_json()}\n\n"
+                    queued_item = await asyncio.wait_for(queue.get(), timeout=15.0)
+                    if queued_item is None:
+                        return
+                    yield f"event: {queued_item.event}\ndata: {queued_item.model_dump_json()}\n\n"
                     sent += 1
                     if max_events is not None and sent >= max_events:
                         return
                 except TimeoutError:
+                    if bus.is_shutting_down or await request.is_disconnected():
+                        return
                     yield ": keep-alive\n\n"
+        except asyncio.CancelledError:
+            return
         finally:
             bus.unsubscribe(project.slug, queue)
 

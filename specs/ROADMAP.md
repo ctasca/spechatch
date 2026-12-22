@@ -163,6 +163,7 @@
 | `BUG-0014` | [Fix Windows path separator assertion in test_setup_self_update.py](bugfixes/BUG-0014-fix-windows-path-separator-assertion-in-test-setup-self-upda.md) | `done` | `0.77.1` | 2026-12-14 10:32 |
 | `BUG-0015` | [Verify Incubator API key auth in doctor and guard against relative SQLite DB split](bugfixes/BUG-0015-verify-incubator-api-key-auth-in-doctor-and-guard-against-re.md) | `done` | `0.83.3` | 2026-12-15 10:13 |
 | `BUG-0016` | [Align spechatch-roadmap-summarize skill CLI flags across all locales](bugfixes/BUG-0016-align-spechatch-roadmap-summarize-skill-cli-flags-across-all.md) | `done` | `0.92.1` | 2026-12-17 10:27 |
+| `BUG-0017` | [Graceful CTRL+C shutdown for Incubator server with active SSE connections](bugfixes/BUG-0017-graceful-ctrl-c-shutdown-for-incubator-server-with-active-ss.md) | `done` | `0.111.2` | 2026-12-22 13:17 |
 
 ## Hotfixes
 

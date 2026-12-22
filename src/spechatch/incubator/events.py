@@ -19,8 +19,32 @@ class ProjectEventBus:
         self._history_limit = history_limit
         self._history: dict[str, deque[IncubatorEvent]] = {}
         self._subscribers: dict[
-            str, list[tuple[asyncio.AbstractEventLoop, asyncio.Queue[IncubatorEvent]]]
+            str, list[tuple[asyncio.AbstractEventLoop, asyncio.Queue[IncubatorEvent | None]]]
         ] = {}
+        self._shutting_down = False
+
+    @property
+    def is_shutting_down(self) -> bool:
+        """Return True once `close_all()` has signaled server shutdown."""
+        with self._lock:
+            return self._shutting_down
+
+    def reopen(self) -> None:
+        """Reset shutdown state when the Incubator server starts up."""
+        with self._lock:
+            self._shutting_down = False
+
+    def close_all(self) -> None:
+        """Signal all active SSE subscribers to close immediately on server shutdown."""
+        with self._lock:
+            self._shutting_down = True
+            all_subs = [sub for subs in self._subscribers.values() for sub in subs]
+
+        for loop, queue in all_subs:
+            try:
+                loop.call_soon_threadsafe(queue.put_nowait, None)
+            except RuntimeError:
+                pass
 
     def publish(
         self,
@@ -63,15 +87,18 @@ class ProjectEventBus:
             items = list(buf)
         return items[-limit:] if limit > 0 else []
 
-    def subscribe(self, project_slug: str) -> asyncio.Queue[IncubatorEvent]:
+    def subscribe(self, project_slug: str) -> asyncio.Queue[IncubatorEvent | None]:
         """Register an async queue for live events on `project_slug`."""
         loop = asyncio.get_running_loop()
-        queue: asyncio.Queue[IncubatorEvent] = asyncio.Queue()
+        queue: asyncio.Queue[IncubatorEvent | None] = asyncio.Queue()
         with self._lock:
+            if self._shutting_down:
+                queue.put_nowait(None)
+                return queue
             self._subscribers.setdefault(project_slug, []).append((loop, queue))
         return queue
 
-    def unsubscribe(self, project_slug: str, queue: asyncio.Queue[IncubatorEvent]) -> None:
+    def unsubscribe(self, project_slug: str, queue: asyncio.Queue[IncubatorEvent | None]) -> None:
         """Remove a subscriber queue."""
         with self._lock:
             subs = self._subscribers.get(project_slug)
@@ -80,10 +107,11 @@ class ProjectEventBus:
             self._subscribers[project_slug] = [(lp, q) for lp, q in subs if q is not queue]
 
     def clear(self) -> None:
-        """Clear buffered history and subscribers (used in test teardown)."""
+        """Clear buffered history, subscribers, and shutdown flag (used in test teardown)."""
         with self._lock:
             self._history.clear()
             self._subscribers.clear()
+            self._shutting_down = False
 
 
 _EVENT_BUS = ProjectEventBus()
