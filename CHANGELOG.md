@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.114.1] - 2026-12-22
+
+### Bug Fixes
+
+- **BUG-0018**: Release DB Session Before Streaming SSE Events in Incubator ([BUG-0018](specs/bugfixes/BUG-0018-release-db-session-before-streaming-sse-events-in-incubator.md))
+
 ## [0.114.0] - 2026-12-22
 
 ### Features

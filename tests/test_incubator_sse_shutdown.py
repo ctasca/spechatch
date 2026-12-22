@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import inspect
 import signal
 import threading
 import time
@@ -12,11 +13,13 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import event
 
 from spechatch.cli import _build_incubator_server, _cmd_serve
 from spechatch.incubator.app import create_app
-from spechatch.incubator.database import clear_engine_cache
+from spechatch.incubator.database import clear_engine_cache, get_db_engine
 from spechatch.incubator.events import ProjectEventBus, get_event_bus
+from spechatch.incubator.routes_coordination import stream_events
 from spechatch.settings import get_settings
 
 
@@ -159,3 +162,64 @@ def test_cmd_serve_returns_zero_on_keyboard_interrupt(
         assert _cmd_serve(args) == 0
     finally:
         get_settings.cache_clear()
+
+
+def test_sse_stream_releases_db_connection_before_streaming(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """BUG-0018 (AC-1, AC-2): /events must not hold a DB session/connection while streaming."""
+    # AC-1: stream_events must not accept a FastAPI SessionDep generator dependency
+    assert "session" not in inspect.signature(stream_events).parameters
+
+    with _setup_incubator(tmp_path, monkeypatch) as client:
+        resp = client.post(
+            "/api/spechatch/v1/projects",
+            json={"slug": "sse-pool-proj", "name": "SSE Pool Project"},
+        )
+        assert resp.status_code in (200, 201)
+
+        engine = get_db_engine()
+        active_checkouts = 0
+        checkins_before_event: list[int] = []
+
+        @event.listens_for(engine, "checkout")
+        def _on_checkout(_dbapi_conn: Any, _conn_record: Any, _conn_proxy: Any) -> None:
+            nonlocal active_checkouts
+            active_checkouts += 1
+
+        @event.listens_for(engine, "checkin")
+        def _on_checkin(_dbapi_conn: Any, _conn_record: Any) -> None:
+            nonlocal active_checkouts
+            active_checkouts -= 1
+
+        def _publish_and_record() -> None:
+            time.sleep(0.15)
+            # While the SSE stream is open, zero DB connections may remain checked out
+            checkins_before_event.append(active_checkouts)
+            get_event_bus().publish(event="spec.status_changed", project_slug="sse-pool-proj")
+
+        t = threading.Thread(target=_publish_and_record, daemon=True)
+        t.start()
+
+        with client.stream(
+            "GET",
+            "/api/spechatch/v1/projects/sse-pool-proj/events?replay=0&max_events=1",
+        ) as stream_resp:
+            assert stream_resp.status_code == 200
+            lines = [line for line in stream_resp.iter_lines() if line]
+        t.join(timeout=2.0)
+
+        assert checkins_before_event == [0], (
+            f"Expected 0 checked-out DB connections while SSE stream is open, got {checkins_before_event}"
+        )
+        assert active_checkouts == 0
+        assert any("event: spec.status_changed" in line for line in lines)
+
+        # AC-2: Unknown project still returns 404 cleanly
+        missing = client.get("/api/spechatch/v1/projects/no-such-project/events?replay=0")
+        assert missing.status_code == 404
+        assert active_checkouts == 0
+
+    clear_engine_cache()
+    get_settings.cache_clear()
+    get_event_bus().clear()
