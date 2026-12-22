@@ -694,7 +694,12 @@
     const header = el("header", "sh-header");
     const brand = el("div", "sh-brand");
     const mark = el("span", "sh-logo-mark");
-    mark.appendChild(makeIcon(ICONS.board, 14));
+    const logoImg = el("img", "sh-logo-img");
+    logoImg.src = "/ui/static/spechatch-icon.svg";
+    logoImg.alt = "SpecHatch";
+    logoImg.width = 24;
+    logoImg.height = 24;
+    mark.appendChild(logoImg);
     brand.appendChild(mark);
     const projName = state.data ? state.data.project.name : state.slug || "SpecHatch";
     brand.appendChild(el("span", "sh-project-name", projName));
@@ -940,17 +945,25 @@
       render();
     };
     const refreshEvents = [
+      "roadmap.upserted",
       "spec.created",
       "spec.updated",
       "spec.status_changed",
+      "spec.approved",
+      "spec.revised",
+      "spec.claimed",
+      "spec.released",
+      "spec.tested",
+      "spec.regressed",
+      "spec.recovered",
+      "spec.abandoned",
       "spec.linked",
       "spec.unlinked",
-      "lease.claimed",
-      "lease.released",
-      "test.run",
-      "test.regressed",
+      "version.bumped",
       "decision.created",
       "decision.updated",
+      "decision.superseded",
+      "decision.deprecated",
     ];
     for (const evName of refreshEvents) {
       es.addEventListener(evName, (msg) => {
