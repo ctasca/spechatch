@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.112.0] - 2026-12-22
+
+### Features
+
+- **000123**: Done Column Spec ID Ascending and Descending Sort on Spec Board ([000123](specs/000123-done-column-spec-id-ascending-and-descending-sort-on-spec-bo/specification.md))
+
 ## [0.111.2] - 2026-12-22
 
 ### Bug Fixes
