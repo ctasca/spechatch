@@ -195,6 +195,7 @@
 | `HF-0020` | [Scope anti-fake-green test linting to changed files on staged/diff and surface opt-out hints](hotfixes/HF-0020-scope-anti-fake-green-test-linting-to-changed-files-on-stage.md) | `done` | `0.103.1` | 2026-12-21 11:34 |
 | `HF-0021` | [Remove Emojis from README.md in Favor of Clean Typography](hotfixes/HF-0021-remove-emojis-from-readme-md-in-favor-of-clean-typography.md) | `done` | `0.107.2` | 2026-12-22 08:55 |
 | `HF-0022` | [Use Bundled spechatch-icon.svg as Spec Board Header Logo and Favicon](hotfixes/HF-0022-use-bundled-spechatch-icon-svg-as-spec-board-header-logo-and.md) | `done` | `0.111.1` | 2026-12-22 13:02 |
+| `HF-0023` | [Eliminate CodeQL Path-Expression Taint in Spec Board Static Asset Handlers](hotfixes/HF-0023-eliminate-codeql-path-expression-taint-in-spec-board-static.md) | `done` | `0.114.3` | 2026-12-22 15:28 |
 
 ## Brainstorms
 

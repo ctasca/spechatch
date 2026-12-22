@@ -61,10 +61,10 @@ BOARD_CSP = (
 )
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
-_STATIC_ALLOWLIST: dict[str, str] = {
-    "board.js": "application/javascript; charset=utf-8",
-    "board.css": "text/css; charset=utf-8",
-    "spechatch-icon.svg": "image/svg+xml",
+_STATIC_ASSETS: dict[str, tuple[Path, str]] = {
+    "board.js": (_STATIC_DIR / "board.js", "application/javascript; charset=utf-8"),
+    "board.css": (_STATIC_DIR / "board.css", "text/css; charset=utf-8"),
+    "spechatch-icon.svg": (_STATIC_DIR / "spechatch-icon.svg", "image/svg+xml"),
 }
 
 _DEFAULT_STATUS_ORDER: tuple[str, ...] = (
@@ -412,11 +412,11 @@ def serve_board_page(
 
 @router.get("/ui/static/{asset}")
 def serve_board_static_asset(asset: str) -> Response:
-    """Serve allowlisted static board assets (board.js, board.css) with zero path traversal."""
-    media_type = _STATIC_ALLOWLIST.get(asset)
-    if media_type is None:
+    """Serve allowlisted static board assets from constant paths with zero path-expression taint."""
+    entry = _STATIC_ASSETS.get(asset)
+    if entry is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Asset not found.")
-    asset_path = _STATIC_DIR / asset
+    asset_path, media_type = entry
     if not asset_path.is_file():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Asset not found.")
     resp = Response(content=asset_path.read_text(encoding="utf-8"), media_type=media_type)

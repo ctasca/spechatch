@@ -448,3 +448,14 @@ def test_board_collapsible_wont_fix_and_deferred_columns(tmp_path: Path) -> None
         server.shutdown()
         server.server_close()
         thread.join(timeout=3)
+
+
+def test_board_static_asset_handlers_use_constant_path_map() -> None:
+    """HF-0023 (AC-1, AC-2): Static asset handlers never join user input into _STATIC_DIR / asset."""
+    repo_root = Path(__file__).resolve().parents[1]
+    for rel_path in ("src/spechatch/board_local.py", "src/spechatch/incubator/routes_board.py"):
+        src = (repo_root / rel_path).read_text(encoding="utf-8")
+        assert "_STATIC_ASSETS" in src, f"Expected _STATIC_ASSETS constant map in {rel_path}"
+        assert "_STATIC_DIR / asset" not in src, (
+            f"CodeQL path-injection taint pattern '_STATIC_DIR / asset' found in {rel_path}"
+        )
