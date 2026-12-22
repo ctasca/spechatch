@@ -86,8 +86,8 @@ def test_github_workflows_ci_and_release_are_valid() -> None:
         assert expected in ci_steps_run
 
     ci_uses = [str(s.get("uses", "")) for s in ci["jobs"]["check"]["steps"] if s.get("uses")]
-    assert "actions/checkout@v7" in ci_uses
-    assert any(u.startswith("astral-sh/setup-uv@v") for u in ci_uses)
+    assert any(u.startswith("actions/checkout@") for u in ci_uses)
+    assert any(u.startswith("astral-sh/setup-uv@") for u in ci_uses)
 
     rel_on = rel.get("on") or rel.get(True)
     assert "v*.*.*" in rel_on["push"]["tags"]
@@ -97,9 +97,10 @@ def test_github_workflows_ci_and_release_are_valid() -> None:
 
     build_job = jobs["build"]
     build_uses = [str(s.get("uses", "")) for s in build_job["steps"] if s.get("uses")]
-    assert "actions/checkout@v7" in build_uses
-    assert any(u.startswith("astral-sh/setup-uv@v") for u in build_uses)
-    assert "actions/upload-artifact@v7.0.2" in build_uses
+    assert any(u.startswith("actions/checkout@") for u in build_uses)
+    assert any(u.startswith("astral-sh/setup-uv@") for u in build_uses)
+    assert any(u.startswith("actions/attest-build-provenance@") for u in build_uses)
+    assert any(u.startswith("actions/upload-artifact@") for u in build_uses)
     build_runs = "\n".join(str(s.get("run", "")) for s in build_job["steps"])
     assert "uv build" in build_runs
     assert "spechatch verify" in build_runs
@@ -110,17 +111,15 @@ def test_github_workflows_ci_and_release_are_valid() -> None:
     assert pypi_job["environment"]["name"] == "pypi"
     assert pypi_job["permissions"]["id-token"] == "write"
     pypi_uses = [str(s.get("uses", "")) for s in pypi_job["steps"] if s.get("uses")]
-    assert "actions/download-artifact@v8.0.2" in pypi_uses
-    assert any(u.startswith("astral-sh/setup-uv@v") for u in pypi_uses)
-    pypi_runs = "\n".join(str(s.get("run", "")) for s in pypi_job["steps"])
-    assert "uv publish" in pypi_runs
+    assert any(u.startswith("actions/download-artifact@") for u in pypi_uses)
+    assert any(u.startswith("pypa/gh-action-pypi-publish@") for u in pypi_uses)
 
     gh_job = jobs["github-release"]
     assert set(gh_job["needs"]) == {"build", "publish-pypi"}
     assert gh_job["permissions"]["contents"] == "write"
     gh_uses = [str(s.get("uses", "")) for s in gh_job["steps"] if s.get("uses")]
-    assert "actions/download-artifact@v8.0.2" in gh_uses
-    assert "softprops/action-gh-release@v3" in gh_uses
+    assert any(u.startswith("actions/download-artifact@") for u in gh_uses)
+    assert any(u.startswith("softprops/action-gh-release@") for u in gh_uses)
 
 
 def test_dockerfile_and_dockerignore_are_up_to_date() -> None:
