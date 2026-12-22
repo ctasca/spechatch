@@ -19,6 +19,9 @@ __pycache__/
 !.agents/skills/spechatch-link-spec/
 !.agents/skills/spechatch-release/
 !.agents/skills/spechatch-review/
+!.agents/skills/spechatch-security/
+!.agents/skills/spechatch-triage/
+!.agents/skills/spechatch-onboard/
 spechatch-incubator-blueprint.md
 .cursor/*
 !.cursor/rules/

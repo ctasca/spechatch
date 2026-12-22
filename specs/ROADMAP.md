@@ -138,6 +138,7 @@
 | `000117` | [Webhook Notifications for External Spec Linking (spec.linked and spec.unlinked)](000117-webhook-notifications-for-external-spec-linking-spec-linked/specification.md) | `done` | `E-0008` | `0.106.0` | 4/4 | 2026-12-21 13:35 |
 | `000118` | [Dedicated Guides for External Spec Linking and Truth-Driven Lifecycle Engineering (TDLE) with Multi-Locale Site and llms.txt Sync](000118-dedicated-guides-for-external-spec-linking-and-truth-driven/specification.md) | `done` | - | `0.107.0` | 4/4 | 2026-12-21 14:02 |
 | `000119` | [Bundled Core Skills for TDLE Release Readiness (spechatch-release) and Spec-Grounded PR Review (spechatch-review)](000119-bundled-core-skills-for-tdle-release-readiness-spechatch-rel/specification.md) | `done` | - | `0.108.0` | 4/4 | 2026-12-22 09:53 |
+| `000120` | [Bundled Core Skills for Security Hardening (spechatch-security), Bug/Incident Triage (spechatch-triage), and Repo Onboarding (spechatch-onboard)](000120-bundled-core-skills-for-security-hardening-spechatch-securit/specification.md) | `done` | - | `0.109.0` | 4/4 | 2026-12-22 10:06 |
 
 ## Bugfixes
 

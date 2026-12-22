@@ -172,6 +172,9 @@ agents:
   - spechatch-link-spec
   - spechatch-release
   - spechatch-review
+  - spechatch-security
+  - spechatch-triage
+  - spechatch-onboard
   rule_packs:
   - spechatch-core
   - acceptance-criteria

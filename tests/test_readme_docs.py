@@ -356,7 +356,7 @@ def test_narrative_docs_freshness_v096() -> None:
 
     ai_doc = (docs_dir / "ai-agents-and-mcp.md").read_text(encoding="utf-8")
     for required in (
-        "40 bundled packs",
+        "43 bundled packs",
         "spechatch-understand",
         "spechatch-roadmap-summarize",
         "spechatch-decisions",
@@ -364,6 +364,9 @@ def test_narrative_docs_freshness_v096() -> None:
         "spechatch-link-spec",
         "spechatch-release",
         "spechatch-review",
+        "spechatch-security",
+        "spechatch-triage",
+        "spechatch-onboard",
         "spechatch-hatch",
     ):
         assert required in ai_doc, f"Missing '{required}' in docs/ai-agents-and-mcp.md"

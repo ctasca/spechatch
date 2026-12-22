@@ -17,7 +17,7 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-0.108.0-6366f1)
+![Version](https://img.shields.io/badge/version-0.109.0-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
@@ -54,7 +54,7 @@ Then open your AI editor (**Cursor, Claude Code, Codex, GitHub Copilot, Antigrav
 
 1. **`/spechatch-context`** — Load your project constitution, active specs, and active `DEC-*` architectural decisions.
 2. **`/spechatch-driven-development`** — Specify (BDD `GIVEN / WHEN / THEN` ACs) → Clarify → Plan → Tasks → Human approval → Implement → Verify.
-3. **`/spechatch-review`** · **`/spechatch-release`** · **`/spechatch-search`** · **`/spechatch-understand`** · **`/spechatch-decisions`** · **`/spechatch-ask`** — Run spec-grounded PR reviews and TDLE release gates (`attest` + `--lint-tests`), search local specs & `DEC-*` memory, explain shipped specs, and query official guides deterministically with zero extra LLM calls.
+3. **`/spechatch-review`** · **`/spechatch-release`** · **`/spechatch-security`** · **`/spechatch-triage`** · **`/spechatch-onboard`** · **`/spechatch-search`** · **`/spechatch-understand`** · **`/spechatch-decisions`** · **`/spechatch-ask`** — Run spec-grounded PR reviews, TDLE release gates, security/sandbox audits, bug/hotfix triage, 5-minute onboarding, and zero-LLM local search & Q&A.
 
 ## What Gets Created in Git
 

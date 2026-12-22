@@ -29,9 +29,9 @@ from spechatch.i18n import SUPPORTED_LOCALES
 
 
 def test_catalog_contains_all_core_methodology_and_tooling_entries() -> None:
-    assert len(SKILL_CATALOG) == 21
+    assert len(SKILL_CATALOG) == 24
     assert len(RULE_PACK_CATALOG) == 19
-    assert len(list_catalog(kind_filter="all")) == 40
+    assert len(list_catalog(kind_filter="all")) == 43
     assert "spechatch-understand" in AVAILABLE_SKILLS
     assert "spechatch-roadmap-summarize" in AVAILABLE_SKILLS
     assert "spechatch-decisions" in AVAILABLE_SKILLS
@@ -40,6 +40,9 @@ def test_catalog_contains_all_core_methodology_and_tooling_entries() -> None:
     assert "spechatch-link-spec" in AVAILABLE_SKILLS
     assert "spechatch-release" in AVAILABLE_SKILLS
     assert "spechatch-review" in AVAILABLE_SKILLS
+    assert "spechatch-security" in AVAILABLE_SKILLS
+    assert "spechatch-triage" in AVAILABLE_SKILLS
+    assert "spechatch-onboard" in AVAILABLE_SKILLS
     assert "spechatch-hatch" in AVAILABLE_SKILLS
     assert "spechatch-semver" in AVAILABLE_SKILLS
     assert "spechatch-architecture-design" in AVAILABLE_SKILLS
