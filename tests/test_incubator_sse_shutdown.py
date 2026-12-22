@@ -79,8 +79,16 @@ def test_sse_stream_closes_cleanly_on_event_bus_shutdown(
         )
         assert resp.status_code in (200, 201)
 
+        def _wait_for_subscriber(slug: str, timeout: float = 5.0) -> bool:
+            deadline = time.monotonic() + timeout
+            while time.monotonic() < deadline:
+                if get_event_bus()._subscribers.get(slug):
+                    return True
+                time.sleep(0.01)
+            return False
+
         def _trigger_shutdown() -> None:
-            time.sleep(0.15)
+            _wait_for_subscriber("sse-proj")
             get_event_bus().close_all()
 
         t = threading.Thread(target=_trigger_shutdown, daemon=True)
@@ -193,10 +201,17 @@ def test_sse_stream_releases_db_connection_before_streaming(
             active_checkouts -= 1
 
         def _publish_and_record() -> None:
-            time.sleep(0.15)
+            deadline = time.monotonic() + 5.0
+            while time.monotonic() < deadline:
+                if get_event_bus()._subscribers.get("sse-pool-proj"):
+                    break
+                time.sleep(0.01)
             # While the SSE stream is open, zero DB connections may remain checked out
             checkins_before_event.append(active_checkouts)
-            get_event_bus().publish(event="spec.status_changed", project_slug="sse-pool-proj")
+            if get_event_bus()._subscribers.get("sse-pool-proj"):
+                get_event_bus().publish(event="spec.status_changed", project_slug="sse-pool-proj")
+            else:
+                get_event_bus().close_all()
 
         t = threading.Thread(target=_publish_and_record, daemon=True)
         t.start()
