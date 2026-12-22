@@ -1119,6 +1119,30 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
         exit_codes=_STD_EXIT_CODES,
         see_also=("roadmap", "verify", "claim"),
     ),
+    "transition": CommandDoc(
+        description=(
+            "Validate and transition a specification's lifecycle status (e.g., approved, "
+            "in_progress, in_review, done), update its YAML frontmatter and updated timestamp, "
+            "regenerate specs/ROADMAP.md, and auto-sync to the Incubator so the Live Spec Board "
+            "moves the card in real time."
+        ),
+        examples=(
+            (
+                "spechatch transition 000124 in_progress",
+                "Transition spec 000124 to in_progress, sync ROADMAP.md, and upsert to Incubator.",
+            ),
+            (
+                "spechatch transition 000124 approved --no-remote --json",
+                "Transition locally without remote Incubator sync and emit JSON output.",
+            ),
+            (
+                "spechatch transition 000124 in_progress --force",
+                "Override configured statuses.transitions or requires_no_ambiguity guards.",
+            ),
+        ),
+        exit_codes=_STD_EXIT_CODES,
+        see_also=("clarify", "step", "roadmap", "board"),
+    ),
     "sync": CommandDoc(
         description=(
             "Reconcile offline DRAFT-* specs against the Incubator server: atomically allocates "

@@ -54,6 +54,8 @@
     pulsedIds: new Set(),
     sseState: "connecting",
     localMode: false,
+    localFingerprint: null,
+    localPollTimer: null,
     graphTransform: { x: 24, y: 24, scale: 1 },
     hoveredId: null,
   };
@@ -936,6 +938,7 @@
       const payload = await resp.json();
       state.data = payload;
       if (payload.local_mode) state.localMode = true;
+      if (payload.fingerprint) state.localFingerprint = payload.fingerprint;
       if (pulseSpecId) {
         state.pulsedIds.add(pulseSpecId);
         window.setTimeout(() => {
@@ -968,6 +971,26 @@
         root.appendChild(box);
       }
     }
+  }
+
+  function startLocalPoll() {
+    if (!state.localMode || state.localPollTimer !== null) return;
+    const url =
+      "/api/spechatch/v1/projects/" + encodeURIComponent(state.slug) + "/board/fingerprint";
+    state.localPollTimer = window.setInterval(async () => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      try {
+        const resp = await fetch(url, { credentials: "same-origin" });
+        if (!resp.ok) return;
+        const payload = await resp.json();
+        if (payload.fingerprint && payload.fingerprint !== state.localFingerprint) {
+          state.localFingerprint = payload.fingerprint;
+          fetchBoardData(null);
+        }
+      } catch (_err) {
+        // Transient fetch failure; next poll will recover
+      }
+    }, 2000);
   }
 
   function connectSse() {
@@ -1035,6 +1058,10 @@
   }
   render();
   fetchBoardData(null).then(() => {
-    if (!state.localMode) connectSse();
+    if (state.localMode) {
+      startLocalPoll();
+    } else {
+      connectSse();
+    }
   });
 })();

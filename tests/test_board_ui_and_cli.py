@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 from spechatch.board_local import (
     LOCAL_BOARD_CSP,
     build_local_board_data,
+    compute_local_board_fingerprint,
     create_local_board_server,
 )
 from spechatch.cli import run_cli
@@ -334,3 +335,70 @@ console.log(JSON.stringify({ asc, desc }));
         assert desc.index("000122") < desc.index("000001")
         assert desc.index("BUG-0010") < desc.index("BUG-0002")
         assert desc == list(reversed(asc))
+
+
+def test_local_board_fingerprint_endpoint_and_live_poll_assets(tmp_path: Path) -> None:
+    """000124 (AC-5): Local board serves stat-only fingerprint endpoint and board.js polls it."""
+    js_text = (STATIC_DIR / "board.js").read_text(encoding="utf-8")
+    for token in (
+        "localFingerprint: null",
+        "function startLocalPoll()",
+        "/board/fingerprint",
+        "document.hidden",
+        "startLocalPoll();",
+    ):
+        assert token in js_text, f"Missing expected local live-refresh token '{token}' in board.js"
+
+    cfg = default_project_config("poll-demo")
+    (tmp_path / "spechatch.project.yml").write_text(
+        render_project_config_yaml(cfg), encoding="utf-8"
+    )
+
+    # Empty specs/ dir returns deterministic hex fingerprint without raising
+    empty_fp = compute_local_board_fingerprint(cfg, tmp_path)
+    assert len(empty_fp) == 64
+
+    spec_dir = tmp_path / "specs" / "000001-live"
+    spec_dir.mkdir(parents=True)
+    spec_file = spec_dir / "specification.md"
+    spec_file.write_text(
+        "---\nid: '000001'\nkind: spec\ntitle: Live Local Spec\nstatus: clarified\n"
+        "created: 2026-12-22 14:00\nupdated: 2026-12-22 14:00\n---\n# 000001\n",
+        encoding="utf-8",
+    )
+
+    server = create_local_board_server(cfg, tmp_path, port=0)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        base = f"http://127.0.0.1:{port}"
+        with urllib.request.urlopen(
+            f"{base}/api/spechatch/v1/projects/poll-demo/board/data", timeout=5
+        ) as resp:
+            assert resp.status == 200
+            data_body = json.loads(resp.read().decode("utf-8"))
+            fp_initial = data_body["fingerprint"]
+            assert fp_initial != empty_fp
+
+        with urllib.request.urlopen(
+            f"{base}/api/spechatch/v1/projects/poll-demo/board/fingerprint", timeout=5
+        ) as resp:
+            assert resp.status == 200
+            assert json.loads(resp.read().decode("utf-8"))["fingerprint"] == fp_initial
+
+        # Mutate spec status on disk -> fingerprint must change immediately
+        spec_file.write_text(
+            spec_file.read_text(encoding="utf-8").replace("clarified", "in_progress"),
+            encoding="utf-8",
+        )
+        with urllib.request.urlopen(
+            f"{base}/api/spechatch/v1/projects/poll-demo/board/fingerprint", timeout=5
+        ) as resp:
+            assert resp.status == 200
+            fp_after = json.loads(resp.read().decode("utf-8"))["fingerprint"]
+            assert fp_after != fp_initial
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=3)

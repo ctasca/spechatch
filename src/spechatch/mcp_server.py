@@ -42,6 +42,7 @@ from spechatch.specs import (
     next_local_counter_value,
     promote_spec,
     slugify,
+    transition_spec_status,
 )
 from spechatch.verify import VerifyError, verify_repository
 from spechatch.versioning import VersionError, bump_project_version, detect_project_version
@@ -512,6 +513,61 @@ class SpechatchMCPToolset:
         if warning:
             result["warning"] = warning
         return result
+
+    def transition(
+        self,
+        *,
+        spec_id: str,
+        status: str,
+        force: bool = False,
+        remote: bool | None = None,
+    ) -> dict[str, Any]:
+        """Transition a spec's lifecycle status locally, sync roadmap, and upsert to Incubator."""
+        try:
+            config = self._load_config()
+            outcome = transition_spec_status(
+                config,
+                self.cwd,
+                spec_id,
+                status,
+                force=force,
+            )
+        except (ConfigError, SpecError) as exc:
+            return {"error": str(exc)}
+
+        use_remote, is_auto = self._resolve_remote(remote)
+        synced_remote = False
+        warning: str | None = None
+        if use_remote:
+            try:
+                client = self._client(config)
+                client.upsert_roadmap(
+                    config.project,
+                    spec=outcome.spec,
+                    constitution_hash=compute_constitution_hash(config, self.cwd),
+                )
+                synced_remote = True
+            except IncubatorClientError as exc:
+                if is_auto:
+                    warning = f"Auto-sync skipped: {exc}"
+                else:
+                    return {"error": str(exc)}
+
+        payload: dict[str, Any] = {
+            "spec_id": outcome.spec.id,
+            "kind": outcome.spec.kind,
+            "previous_status": outcome.previous_status,
+            "status": outcome.status,
+            "changed": outcome.changed,
+            "requires_human_approval": outcome.requires_human_approval,
+            "roadmap_updated": outcome.roadmap_updated,
+            "synced_remote": synced_remote,
+        }
+        if is_auto:
+            payload["auto_synced"] = synced_remote
+        if warning:
+            payload["warning"] = warning
+        return payload
 
     def verify(
         self,
@@ -1553,16 +1609,20 @@ def create_mcp_server(
     )
     def spechatch_spec_lifecycle(
         action: Annotated[
-            Literal["step", "claim", "release", "revise", "promote"],
-            Field(description="Action: step, claim, release, revise, or promote."),
+            Literal["transition", "step", "claim", "release", "revise", "promote"],
+            Field(description="Action: transition, step, claim, release, revise, promote."),
         ],
         spec_id: Annotated[
             str,
             Field(description="Target spec ID (e.g. '000042', 'BS-0001')."),
         ],
+        status: Annotated[
+            str | None,
+            Field(description="(transition) Target status (e.g. 'in_progress', 'done')."),
+        ] = None,
         remote: Annotated[
             bool | None,
-            Field(description="(step, promote) Sync Incubator (null=auto_sync)."),
+            Field(description="(transition, step, promote) Sync Incubator (null=auto)."),
         ] = None,
         ttl_seconds: Annotated[
             int,
@@ -1617,7 +1677,16 @@ def create_mcp_server(
             Field(description="(promote) Author handle (or SPECHATCH_AUTHOR)."),
         ] = None,
     ) -> dict[str, Any]:
-        """Single-spec state transitions for one spec_id (e.g. '000042', 'BS-0001'): step, claim/release (ttl_seconds, force; Incubator auth), revise (summary, added/modified/removed, no_local_delta), or promote (to_kind, title, epic_id, depends_on, version, author, force, remote). Use spechatch_roadmap_sync for repo-wide roadmap regeneration."""
+        """Single-spec state transitions for one spec_id (e.g. '000042', 'BS-0001'): transition (status, force, remote), step, claim/release (ttl_seconds, force; Incubator auth), revise (summary, added/modified/removed, no_local_delta), or promote (to_kind, title, epic_id, depends_on, version, author, force, remote). Use spechatch_roadmap_sync for repo-wide roadmap regeneration."""
+        if action == "transition":
+            if not (status or "").strip():
+                raise ValueError("Parameter 'status' is required when action='transition'.")
+            return toolset.transition(
+                spec_id=spec_id,
+                status=(status or "").strip(),
+                force=force,
+                remote=remote,
+            )
         if action == "step":
             return toolset.step(spec_id=spec_id, remote=remote)
         if action == "claim":

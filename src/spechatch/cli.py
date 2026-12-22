@@ -165,6 +165,7 @@ from spechatch.specs import (
     promote_spec,
     rewrite_spec_id_on_disk,
     slugify,
+    transition_spec_status,
 )
 from spechatch.spinner import cli_spinner
 from spechatch.status_view import (
@@ -1504,6 +1505,79 @@ def _cmd_step(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = 
             f"{matched.tasks_done}/{matched.tasks_total} tasks complete"
         )
     return rc
+
+
+def _cmd_transition(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        result = transition_spec_status(
+            config,
+            cwd,
+            args.spec_id,
+            args.status,
+            force=bool(args.force),
+        )
+    except SpecError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    settings = load_settings(cwd=cwd, global_env=global_env)
+    use_remote, is_auto = _resolve_cli_remote(args, settings)
+    synced_remote = False
+    warning: str | None = None
+    if use_remote:
+        try:
+            client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+            client.upsert_roadmap(
+                config.project,
+                spec=result.spec,
+                constitution_hash=compute_constitution_hash(config, cwd),
+            )
+            synced_remote = True
+        except IncubatorClientError as exc:
+            if is_auto:
+                warning = f"Auto-sync skipped: {exc}"
+            else:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+
+    if args.json:
+        payload: dict[str, Any] = {
+            "spec_id": result.spec.id,
+            "kind": result.spec.kind,
+            "previous_status": result.previous_status,
+            "status": result.status,
+            "changed": result.changed,
+            "requires_human_approval": result.requires_human_approval,
+            "roadmap_updated": result.roadmap_updated,
+            "synced_remote": synced_remote,
+        }
+        if is_auto:
+            payload["auto_synced"] = synced_remote
+        if warning:
+            payload["warning"] = warning
+        print(json.dumps(payload, indent=2))
+        return 0
+
+    if warning:
+        print(f"Warning: {warning}", file=sys.stderr)
+    sync_note = " (synced to Incubator)" if synced_remote else ""
+    if result.changed:
+        print(
+            f"Transitioned {result.spec.id} ({result.spec.kind}): "
+            f"{result.previous_status} -> {result.status}{sync_note}"
+        )
+    else:
+        print(
+            f"{result.spec.id} ({result.spec.kind}) already in status '{result.status}'{sync_note}"
+        )
+    return 0
 
 
 def _cmd_install_hooks(args: argparse.Namespace, cwd: Path) -> int:
@@ -3676,6 +3750,7 @@ LOCAL_COMMANDS: frozenset[str] = frozenset(
         "status",
         "step",
         "test",
+        "transition",
         "understand",
         "verify",
         "version",
@@ -6392,6 +6467,44 @@ def build_parser() -> argparse.ArgumentParser:
         help="Skip remote upsert even when SPECHATCH_INCUBATOR_AUTO_SYNC=true.",
     )
 
+    transition_parser = subparsers.add_parser(
+        "transition",
+        help="Validate and transition a spec's lifecycle status, sync roadmap, and notify Incubator.",
+    )
+    transition_parser.add_argument(
+        "spec_id",
+        metavar="SPEC_ID",
+        help="Spec ID to transition (e.g. 000124, E-0009, BUG-0017).",
+    )
+    transition_parser.add_argument(
+        "status",
+        metavar="STATUS",
+        help="Target status declared in spechatch.project.yml (e.g. approved, in_progress, in_review, done).",
+    )
+    transition_parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Override statuses.transitions or requires_no_ambiguity guards.",
+    )
+    transition_parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Emit machine-readable JSON output.",
+    )
+    transition_sync_group = transition_parser.add_mutually_exclusive_group()
+    transition_sync_group.add_argument(
+        "--remote",
+        action="store_true",
+        help="Upsert updated status to the Incubator ledger.",
+    )
+    transition_sync_group.add_argument(
+        "--local",
+        "--no-remote",
+        dest="local_only",
+        action="store_true",
+        help="Skip remote upsert even when SPECHATCH_INCUBATOR_AUTO_SYNC=true.",
+    )
+
     install_hooks_parser = subparsers.add_parser(
         "install-hooks",
         help="Install or uninstall the managed .git/hooks/pre-commit shim.",
@@ -8534,6 +8647,8 @@ def _dispatch_cli(
         return _cmd_promote(args, work_dir, global_env=global_env)
     if args.command == "step":
         return _cmd_step(args, work_dir, global_env=global_env)
+    if args.command == "transition":
+        return _cmd_transition(args, work_dir, global_env=global_env)
     if args.command == "install-hooks":
         return _cmd_install_hooks(args, work_dir)
     if args.command == "verify":
