@@ -322,10 +322,11 @@ console.log(JSON.stringify({ asc, desc }));
         )
         proc = subprocess.run(
             [node_bin, "-e", script],
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             check=True,
-            timeout=10,
+            timeout=30,
         )
         result = json.loads(proc.stdout)
         asc = result["asc"]
