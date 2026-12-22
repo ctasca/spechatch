@@ -17,7 +17,7 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-0.107.1-6366f1)
+![Version](https://img.shields.io/badge/version-0.107.2-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
@@ -62,32 +62,32 @@ Then open your AI editor (**Cursor, Claude Code, Codex, GitHub Copilot, Antigrav
 Plain Markdown + YAML frontmatter — easy to diff, review, and version alongside your code:
 
 ```text
-📁 your-repo/
-├── ⚙️ spechatch.project.yml         # Paths, statuses, test runners & IDE targets
-├── 📁 specs/
-│   ├── 📜 constitution.md           # Stack, architecture & security guardrails
-│   ├── 🗺️ ROADMAP.md                # Auto-generated roadmap & decisions ledger
-│   ├── 📁 decisions/
-│   │   └── 🧠 DEC-0001-*.md         # Architectural choice & rejected alternatives
-│   └── 📁 000001-add-oauth-login/
-│       ├── 📝 specification.md      # Intent, scope & BDD GIVEN/WHEN/THEN ACs
-│       ├── 📐 plan.md               # Architecture, contracts & test strategy
-│       └── ☑️ tasks.md              # Atomic, checkable implementation slices
-└── 📁 .agents/ .cursor/ .claude/    # Synced rules, skills & IDE sandbox policies
+your-repo/
+├── spechatch.project.yml         # Paths, statuses, test runners & IDE targets
+├── specs/
+│   ├── constitution.md           # Stack, architecture & security guardrails
+│   ├── ROADMAP.md                # Auto-generated roadmap & decisions ledger
+│   ├── decisions/
+│   │   └── DEC-0001-*.md         # Architectural choice & rejected alternatives
+│   └── 000001-add-oauth-login/
+│       ├── specification.md      # Intent, scope & BDD GIVEN/WHEN/THEN ACs
+│       ├── plan.md               # Architecture, contracts & test strategy
+│       └── tasks.md              # Atomic, checkable implementation slices
+└── .agents/ .cursor/ .claude/    # Synced rules, skills & IDE sandbox policies
 ```
 
 ## Built with SpecHatch (Live Example)
 
-> 🚀 **SpecHatch is built end-to-end with SpecHatch itself** following the **[specdriven.ai](https://specdriven.ai)** methodology — every feature, bugfix, hotfix, and architectural decision across **160+ shipped specs** lives right inside this repository.
+> **SpecHatch is built end-to-end with SpecHatch itself** following the **[specdriven.ai](https://specdriven.ai)** methodology — every feature, bugfix, hotfix, and architectural decision across **160+ shipped specs** lives right inside this repository.
 
 | Artifact in This Repo | What You Can Inspect |
 | :--- | :--- |
-| 📁 [**`specs/`**](https://github.com/ctasca/spechatch/tree/main/specs) | 160+ real specs, epics, bugfixes, hotfixes & brainstorms |
-| 🗺️ [**`specs/ROADMAP.md`**](https://github.com/ctasca/spechatch/blob/main/specs/ROADMAP.md) | Live auto-generated roadmap & architectural decisions ledger |
-| 📜 [**`specs/constitution.md`**](https://github.com/ctasca/spechatch/blob/main/specs/constitution.md) | Real Phase 0 stack, architecture & security guardrails |
-| 🧠 [**`specs/decisions/`**](https://github.com/ctasca/spechatch/tree/main/specs/decisions) | Real `DEC-*` records with rationale & rejected alternatives |
-| ⚙️ [**`spechatch.project.yml`**](https://github.com/ctasca/spechatch/blob/main/spechatch.project.yml) | Real project config (runners, statuses, IDE targets & scanners) |
-| 📝 [**Spec `000112`**](https://github.com/ctasca/spechatch/tree/main/specs/000112-simplify-readme-md-consolidate-deep-references-into-docs-and) | The actual `specification.md`, `plan.md` & `tasks.md` that simplified this README |
+| [**`specs/`**](https://github.com/ctasca/spechatch/tree/main/specs) | 160+ real specs, epics, bugfixes, hotfixes & brainstorms |
+| [**`specs/ROADMAP.md`**](https://github.com/ctasca/spechatch/blob/main/specs/ROADMAP.md) | Live auto-generated roadmap & architectural decisions ledger |
+| [**`specs/constitution.md`**](https://github.com/ctasca/spechatch/blob/main/specs/constitution.md) | Real Phase 0 stack, architecture & security guardrails |
+| [**`specs/decisions/`**](https://github.com/ctasca/spechatch/tree/main/specs/decisions) | Real `DEC-*` records with rationale & rejected alternatives |
+| [**`spechatch.project.yml`**](https://github.com/ctasca/spechatch/blob/main/spechatch.project.yml) | Real project config (runners, statuses, IDE targets & scanners) |
+| [**Spec `000112`**](https://github.com/ctasca/spechatch/tree/main/specs/000112-simplify-readme-md-consolidate-deep-references-into-docs-and) | The actual `specification.md`, `plan.md` & `tasks.md` that simplified this README |
 
 ## Why SpecHatch?
 
@@ -118,28 +118,28 @@ Plain Markdown + YAML frontmatter — easy to diff, review, and version alongsid
 
 ## 90-Second Demo
 
-▶ **[Watch the 90-second captioned product demo (MP4)](https://spechatch.dev/clips/spechatch-demo-captioned.mp4)** · **[Try SpecHatch MCP on Glama](https://glama.ai/mcp/servers/ctasca/spechatch)**
+**[Watch the 90-second captioned product demo (MP4)](https://spechatch.dev/clips/spechatch-demo-captioned.mp4)** · **[Try SpecHatch MCP on Glama](https://glama.ai/mcp/servers/ctasca/spechatch)**
 
 ## Everyday Commands
 
-> 💡 **Hands-free with MCP:** Once the MCP server (`spechatch mcp`) is configured by `spechatch setup`, your AI coding agent runs most of these automatically — you rarely need to type them by hand.
+> **Hands-free with MCP:** Once the MCP server (`spechatch mcp`) is configured by `spechatch setup`, your AI coding agent runs most of these automatically — you rarely need to type them by hand.
 
 | Stage | Command | What It Does |
 | :--- | :--- | :--- |
-| 🚀 **Setup** | `spechatch setup` | Interactive onboarding wizard (`--yes` for defaults) |
-| 📝 **Author** | `spechatch new spec "..."` | Scaffold a spec, epic, bugfix, hotfix, brainstorm, or nice-to-have |
+| **Setup** | `spechatch setup` | Interactive onboarding wizard (`--yes` for defaults) |
+| **Author** | `spechatch new spec "..."` | Scaffold a spec, epic, bugfix, hotfix, brainstorm, or nice-to-have |
 | | `spechatch clarify <id>`<br>`spechatch inspect <id>` | Catch ambiguities and template drift before coding |
 | | `spechatch decisions add -i` | Record a `DEC-*` architectural decision and rejected alternatives |
-| 🔍 **Explore** | `spechatch search "<query>"` | Fast local BM25 search across specs, `closed_reason`, and `DEC-*` decisions |
+| **Explore** | `spechatch search "<query>"` | Fast local BM25 search across specs, `closed_reason`, and `DEC-*` decisions |
 | | `spechatch understand <id>` | Technical or non-technical brief of what actually shipped |
 | | `spechatch status --board`<br>`spechatch status --graph` | Terminal cockpit, Kanban board, or epic dependency tree |
 | | `spechatch ask "<question>"` | Zero-LLM deterministic Q&A over official `spechatch.dev` guides |
-| 🛡️ **Verify** | `spechatch test run` | Run configured test runners and attribute JUnit results to specs |
+| **Verify** | `spechatch test run` | Run configured test runners and attribute JUnit results to specs |
 | | `spechatch verify --staged --lint-tests` | Pre-commit drift, decision-scope, test-link & polyglot anti-fake-green guard |
 | | `spechatch security audit`<br>`spechatch security scan` | Layer 1 static SDD/sandbox audit + Layer 2 SARIF scanners |
-| 📦 **Ship** | `spechatch roadmap sync`<br>`spechatch changelog` | Regenerate `specs/ROADMAP.md` and Keep a Changelog `CHANGELOG.md` |
+| **Ship** | `spechatch roadmap sync`<br>`spechatch changelog` | Regenerate `specs/ROADMAP.md` and Keep a Changelog `CHANGELOG.md` |
 | | `spechatch attest -o truth.json` | Emit or `--verify` a deterministic SHA-256 Release Truth Bundle |
-| 🤖 **MCP** | `spechatch mcp` | Start the native stdio MCP server (`--profile full\|core`) |
+| **MCP** | `spechatch mcp` | Start the native stdio MCP server (`--profile full\|core`) |
 
 > See every command, subcommand, flag, and exit code in the **[Complete CLI Reference](https://github.com/ctasca/spechatch/blob/main/docs/cli-reference.md)** or on **[spechatch.dev/guides/cli-reference](https://spechatch.dev/guides/cli-reference/)**.
 

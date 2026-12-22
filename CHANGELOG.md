@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.107.2] - 2026-12-22
+
+### Bug Fixes
+
+- **HF-0021**: Remove Emojis from README.md in Favor of Clean Typography ([HF-0021](specs/hotfixes/HF-0021-remove-emojis-from-readme-md-in-favor-of-clean-typography.md))
+
 ## [0.107.0] - 2026-12-21
 
 ### Features
