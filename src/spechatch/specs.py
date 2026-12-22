@@ -5,6 +5,7 @@ from __future__ import annotations
 import difflib
 import hashlib
 import re
+from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -794,3 +795,116 @@ def promote_spec(
     if tgt_err is not None or updated_target is None:
         raise SpecError(f"Promoted target spec '{target.id}' failed validation: {tgt_err}")
     return updated_source, updated_target
+
+
+_FM_STATUS_LINE_RE = re.compile(r"^([ \t]*status[ \t]*:[ \t]*)(.*)$", re.MULTILINE)
+_FM_UPDATED_LINE_RE = re.compile(r"^([ \t]*updated[ \t]*:[ \t]*)(.*)$", re.MULTILINE)
+
+
+def set_frontmatter_status(text: str, new_status: str, updated_ts: str) -> str:
+    """Update `status:` and `updated:` in YAML frontmatter without disturbing body text."""
+    if not text.startswith("---"):
+        return text
+    end_idx = text.find("\n---", 3)
+    if end_idx == -1:
+        return text
+    fm = text[3:end_idx]
+    body = text[end_idx:]
+
+    if _FM_STATUS_LINE_RE.search(fm):
+        fm = _FM_STATUS_LINE_RE.sub(rf"\g<1>{new_status}", fm, count=1)
+    else:
+        fm = fm.rstrip() + f"\nstatus: {new_status}"
+
+    if _FM_UPDATED_LINE_RE.search(fm):
+        fm = _FM_UPDATED_LINE_RE.sub(rf"\g<1>'{updated_ts}'", fm, count=1)
+    else:
+        fm = fm.rstrip() + f"\nupdated: '{updated_ts}'"
+
+    return "---" + fm + body
+
+
+@dataclass(frozen=True)
+class TransitionResult:
+    """Outcome of transitioning a single specification's lifecycle status."""
+
+    spec: SpecRecord
+    previous_status: str
+    status: str
+    changed: bool
+    requires_human_approval: bool
+    roadmap_updated: bool
+
+
+def transition_spec_status(
+    config: ProjectConfig,
+    cwd: Path,
+    spec_id: str,
+    new_status: str,
+    *,
+    force: bool = False,
+) -> TransitionResult:
+    """Validate and transition a spec's status, updating frontmatter and `specs/ROADMAP.md`."""
+    target_status = new_status.strip()
+    status_def = config.statuses.definitions.get(target_status)
+    if status_def is None:
+        allowed = ", ".join(config.statuses.definitions.keys())
+        raise SpecError(f"Unknown status '{target_status}'. Allowed statuses: {allowed}.")
+
+    specs, _ = discover_specs(config, cwd)
+    spec = next((s for s in specs if s.id == spec_id), None)
+    if spec is None:
+        raise SpecError(f"Spec '{spec_id}' not found.")
+
+    allowed_for_kind = config.statuses.by_kind.get(spec.kind)
+    if allowed_for_kind is not None and target_status not in allowed_for_kind:
+        raise SpecError(
+            f"Status '{target_status}' is not allowed for kind '{spec.kind}' "
+            f"(allowed: {', '.join(allowed_for_kind)})."
+        )
+
+    previous_status = spec.status
+    changed = previous_status != target_status
+
+    if changed and not force and previous_status in config.statuses.transitions:
+        allowed_targets = config.statuses.transitions[previous_status]
+        if target_status not in allowed_targets:
+            allowed_str = ", ".join(allowed_targets) if allowed_targets else "none"
+            raise SpecError(
+                f"Transition '{previous_status}' -> '{target_status}' is not allowed by "
+                f"statuses.transitions (allowed: {allowed_str}). Pass --force to override."
+            )
+
+    if status_def.requires_no_ambiguity and not force:
+        from spechatch.clarify import audit_spec_clarity
+
+        clarity = audit_spec_clarity(config, cwd, spec.id)
+        if clarity.markers:
+            raise SpecError(
+                f"Cannot transition '{spec.id}' to '{target_status}': "
+                f"{len(clarity.markers)} unresolved [NEEDS CLARIFICATION] marker(s) remain. "
+                f"Resolve with 'spechatch clarify {spec.id}' or pass --force."
+            )
+
+    if changed:
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+        raw = spec.primary_file.read_text(encoding="utf-8")
+        updated_text = set_frontmatter_status(raw, target_status, now_str)
+        spec.primary_file.write_text(updated_text, encoding="utf-8", newline="\n")
+
+    updated_spec, parse_err = _parse_spec_file(spec.primary_file, spec.path)
+    if parse_err is not None or updated_spec is None:
+        raise SpecError(f"Updated spec '{spec.id}' failed validation: {parse_err}")
+
+    from spechatch.roadmap import sync_roadmap
+
+    _, roadmap_changed, _ = sync_roadmap(config, cwd, dry_run=False)
+
+    return TransitionResult(
+        spec=updated_spec,
+        previous_status=previous_status,
+        status=updated_spec.status,
+        changed=changed,
+        requires_human_approval=status_def.requires_human_approval,
+        roadmap_updated=roadmap_changed,
+    )

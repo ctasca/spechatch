@@ -6,6 +6,7 @@ trigger: always_on
 Follow the `spechatch` spec lifecycle for `spechatch` (enforcement mode: `strict`).
 
 ## Rules:
-- Prefer `spechatch_*` MCP tools over shell CLI commands whenever the MCP server is available (especially `spechatch_new_spec`, `spechatch_clarify`, `spechatch_roadmap_sync`, `spechatch_test_run`, and `spechatch_version`) so Incubator sync works reliably even from sandboxed terminals, and never invent ad-hoc IDs or edit generated tables by hand.
+- Prefer `spechatch_*` MCP tools over shell CLI commands whenever the MCP server is available (especially `spechatch_new_spec`, `spechatch_clarify`, `spechatch_spec_lifecycle`, `spechatch_roadmap_sync`, `spechatch_test_run`, and `spechatch_version`) so Incubator sync works reliably even from sandboxed terminals, and never invent ad-hoc IDs or edit generated tables by hand.
+- Always transition spec statuses via `spechatch_spec_lifecycle(action="transition", spec_id=..., status=...)` (or `spechatch transition <id> <status>`) — never hand-edit `status:` in frontmatter without syncing — so `specs/ROADMAP.md`, Incubator, and the Live Spec Board stay in sync in real time.
 - Respect human approval checkpoints before transitioning specs into human-gated statuses (`approved`, `done`).
 - Keep `spechatch.project.yml` as the single source of truth for paths, counters, statuses, and canonical commands.

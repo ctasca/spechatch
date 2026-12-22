@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.113.0] - 2026-12-22
+
+### Features
+
+- **000124**: Spec Status Transition Action, Skill Sync Guidance, and Local Board Live Refresh ([000124](specs/000124-spec-status-transition-action-skill-sync-guidance-and-local/specification.md))
+
 ## [0.112.0] - 2026-12-22
 
 ### Features

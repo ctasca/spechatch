@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import UTC, datetime
 from http import HTTPStatus
@@ -34,6 +35,35 @@ LOCAL_BOARD_CSP = (
     "form-action 'none'; "
     "frame-ancestors 'none'"
 )
+
+
+def compute_local_board_fingerprint(config: ProjectConfig, cwd: Path) -> str:
+    """Compute a lightweight SHA-256 stat fingerprint across local spec & decision markdown files."""
+    roots: list[Path] = []
+    specs_root = (cwd / config.paths.specs_dir).resolve()
+    roots.append(specs_root)
+    decisions_root = (cwd / config.resolved_decisions_dir()).resolve()
+    if decisions_root != specs_root and specs_root not in decisions_root.parents:
+        roots.append(decisions_root)
+
+    entries: list[str] = []
+    for root in roots:
+        if not root.is_dir():
+            continue
+        for md_path in root.rglob("*.md"):
+            try:
+                st = md_path.stat()
+            except OSError:
+                continue
+            try:
+                rel = md_path.resolve().relative_to(cwd.resolve()).as_posix()
+            except ValueError:
+                rel = md_path.as_posix()
+            entries.append(f"{rel}:{st.st_mtime_ns}:{st.st_size}")
+
+    entries.sort()
+    digest = hashlib.sha256("\n".join(entries).encode("utf-8")).hexdigest()
+    return digest
 
 
 def build_local_board_data(config: ProjectConfig, cwd: Path) -> dict[str, Any]:
@@ -124,6 +154,7 @@ def build_local_board_data(config: ProjectConfig, cwd: Path) -> dict[str, Any]:
 
     return {
         "local_mode": True,
+        "fingerprint": compute_local_board_fingerprint(config, cwd),
         "project": {
             "slug": config.project,
             "name": config.project,
@@ -199,6 +230,13 @@ def create_local_board_server(
 
             if path == f"/api/spechatch/v1/projects/{slug}/board/data":
                 payload = json.dumps(build_local_board_data(config, cwd)).encode("utf-8")
+                self._write_bytes(HTTPStatus.OK, payload, "application/json; charset=utf-8")
+                return
+
+            if path == f"/api/spechatch/v1/projects/{slug}/board/fingerprint":
+                payload = json.dumps(
+                    {"fingerprint": compute_local_board_fingerprint(config, cwd)}
+                ).encode("utf-8")
                 self._write_bytes(HTTPStatus.OK, payload, "application/json; charset=utf-8")
                 return
 
