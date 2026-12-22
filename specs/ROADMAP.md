@@ -14,6 +14,7 @@
 | `E-0006` | [Brownfield Spec Bootstrapping (spechatch hatch)](epics/E-0006-brownfield-spec-bootstrapping-spechatch-extract/EPIC.md) | 3/3 done | `done` | `0.83.0` | 2026-12-14 16:20 |
 | `E-0007` | [Universal Agent Sandbox Policy Compiler, Audit, and IDE Diagnostics](epics/E-0007-universal-agent-sandbox-policy-compiler-audit-and-ide-diagno/EPIC.md) | 4/4 done | `done` | `0.91.0` | 2026-12-16 16:58 |
 | `E-0008` | [External Spec Linking (Jira, GitHub, Linear, Trackers & Incubator Sync)](epics/E-0008-external-spec-linking-jira-github-linear-trackers-incubator/EPIC.md) | 3/3 done | `done` | `0.106.0` | 2026-12-21 13:40 |
+| `E-0009` | [Live Interactive Spec Board (spechatch board — Board and Graph Views, Project-Scoped Auth and Real-Time SSE)](epics/E-0009-live-interactive-specs-graph-cli-launched-project-scoped-aut/EPIC.md) | 0/0 done | `approved` | - | 2026-12-22 12:19 |
 
 ## Specs
 
