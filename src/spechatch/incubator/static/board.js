@@ -12,10 +12,12 @@
     "in_progress",
     "done",
     "blocked",
+    "deferred",
     "wont_fix",
     "abandoned",
     "superseded",
   ]);
+  const COLLAPSIBLE_STATUSES = new Set(["done", "deferred", "wont_fix"]);
   const KIND_CLASSES = new Set([
     "epic",
     "spec",
@@ -33,6 +35,7 @@
     in_progress: "#f59e0b",
     done: "#10b981",
     blocked: "#f43f5e",
+    deferred: "#64748b",
     wont_fix: "#64748b",
     abandoned: "#64748b",
     superseded: "#64748b",
@@ -49,6 +52,7 @@
     onlyRegressed: false,
     onlyLeased: false,
     doneCollapsed: null,
+    collapsedCols: {},
     doneSort: "desc",
     selectedId: null,
     pulsedIds: new Set(),
@@ -257,6 +261,22 @@
     return direction === "asc" ? cmp : -cmp;
   }
 
+  function isColumnCollapsed(st, items) {
+    if (!COLLAPSIBLE_STATUSES.has(st)) return false;
+    if (!Object.prototype.hasOwnProperty.call(state.collapsedCols, st)) {
+      const initial = st === "done" ? items.length > 10 : true;
+      state.collapsedCols[st] = initial;
+      if (st === "done") state.doneCollapsed = initial;
+    }
+    return Boolean(state.collapsedCols[st]);
+  }
+
+  function setColumnCollapsed(st, collapsed) {
+    const next = Boolean(collapsed);
+    state.collapsedCols[st] = next;
+    if (st === "done") state.doneCollapsed = next;
+  }
+
   function renderBoardView(container, nodes) {
     const board = el("div", "sh-board");
     if (!nodes.length) {
@@ -277,22 +297,21 @@
 
     for (const [st, items] of byStatus.entries()) {
       const isDone = st === "done";
-      if (isDone && state.doneCollapsed === null) {
-        state.doneCollapsed = items.length > 10;
-      }
-      const collapsed = isDone && Boolean(state.doneCollapsed);
+      const isCollapsible = COLLAPSIBLE_STATUSES.has(st);
+      const collapsed = isColumnCollapsed(st, items);
       const col = el("section", "sh-col" + (collapsed ? " collapsed" : ""));
+      const label = st.replace(/_/g, " ");
 
       const head = el("div", "sh-col-header");
       const titleWrap = el("div", "sh-col-title-wrap");
       titleWrap.appendChild(el("span", "sh-col-dot " + statusClass(st)));
-      titleWrap.appendChild(el("span", "sh-col-name", st.replace(/_/g, " ")));
+      titleWrap.appendChild(el("span", "sh-col-name", label));
       titleWrap.appendChild(el("span", "sh-col-count", items.length));
       head.appendChild(titleWrap);
 
-      if (isDone) {
+      if (isCollapsible) {
         const colActions = el("div", "sh-col-actions");
-        if (!collapsed) {
+        if (isDone && !collapsed) {
           const isAsc = state.doneSort === "asc";
           const sortBtn = el("button", "sh-btn sh-col-sort-btn", isAsc ? "ID \u2191" : "ID \u2193");
           sortBtn.type = "button";
@@ -314,19 +333,24 @@
           colActions.appendChild(sortBtn);
         }
 
-        const toggleBtn = el("button", "sh-btn", collapsed ? "+" : "-");
+        const toggleBtn = el("button", "sh-btn sh-col-collapse-btn", collapsed ? "+" : "-");
         toggleBtn.type = "button";
-        toggleBtn.title = collapsed ? "Expand Done column" : "Collapse Done column";
+        toggleBtn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+        toggleBtn.setAttribute(
+          "aria-label",
+          collapsed ? "Expand " + label + " column" : "Collapse " + label + " column"
+        );
+        toggleBtn.title = collapsed ? "Expand " + label + " column" : "Collapse " + label + " column";
         toggleBtn.addEventListener("click", (ev) => {
           ev.stopPropagation();
-          state.doneCollapsed = !state.doneCollapsed;
+          setColumnCollapsed(st, !collapsed);
           render();
         });
         colActions.appendChild(toggleBtn);
         head.appendChild(colActions);
         if (collapsed) {
           col.addEventListener("click", () => {
-            state.doneCollapsed = false;
+            setColumnCollapsed(st, false);
             render();
           });
         }

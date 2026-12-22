@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.114.0] - 2026-12-22
+
+### Features
+
+- **000125**: Collapsible Wont Fix and Deferred Columns on Spec Board ([000125](specs/000125-collapsible-wont-fix-and-deferred-columns-on-spec-board/specification.md))
+
 ## [0.113.0] - 2026-12-22
 
 ### Features

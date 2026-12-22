@@ -402,3 +402,49 @@ def test_local_board_fingerprint_endpoint_and_live_poll_assets(tmp_path: Path) -
         server.shutdown()
         server.server_close()
         thread.join(timeout=3)
+
+
+def test_board_collapsible_wont_fix_and_deferred_columns(tmp_path: Path) -> None:
+    """000125 (AC-1..AC-5): Collapsible done, deferred, and wont_fix columns & zero-XSS assets."""
+    js_text = (STATIC_DIR / "board.js").read_text(encoding="utf-8")
+    css_text = (STATIC_DIR / "board.css").read_text(encoding="utf-8")
+
+    for token in (
+        'COLLAPSIBLE_STATUSES = new Set(["done", "deferred", "wont_fix"])',
+        "collapsedCols: {}",
+        "function isColumnCollapsed(st, items)",
+        "function setColumnCollapsed(st, collapsed)",
+        "sh-col-collapse-btn",
+        'toggleBtn.setAttribute("aria-expanded"',
+        "if (isDone && !collapsed)",
+    ):
+        assert token in js_text, f"Missing expected collapsible-column token '{token}' in board.js"
+
+    assert ".st-deferred" in css_text, "Missing .st-deferred style rule in board.css"
+
+    # Verify local loopback board server serves updated board.js & board.css cleanly
+    cfg = default_project_config("collapse-demo")
+    (tmp_path / "spechatch.project.yml").write_text(
+        render_project_config_yaml(cfg), encoding="utf-8"
+    )
+    server = create_local_board_server(cfg, tmp_path, port=0)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        base = f"http://127.0.0.1:{port}"
+        with urllib.request.urlopen(f"{base}/ui/projects/collapse-demo/board", timeout=5) as resp:
+            assert resp.status == 200
+            assert resp.headers["Content-Security-Policy"] == LOCAL_BOARD_CSP
+        with urllib.request.urlopen(f"{base}/ui/static/board.js", timeout=5) as resp:
+            assert resp.status == 200
+            served_js = resp.read().decode("utf-8")
+            assert "COLLAPSIBLE_STATUSES" in served_js
+            assert "sh-col-collapse-btn" in served_js
+        with urllib.request.urlopen(f"{base}/ui/static/board.css", timeout=5) as resp:
+            assert resp.status == 200
+            assert ".st-deferred" in resp.read().decode("utf-8")
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=3)

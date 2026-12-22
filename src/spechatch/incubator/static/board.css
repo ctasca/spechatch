@@ -543,7 +543,7 @@ body {
 .st-in_progress { --st-color: var(--st-in_progress); }
 .st-done { --st-color: var(--st-done); }
 .st-blocked { --st-color: var(--st-blocked); }
-.st-wont_fix, .st-abandoned, .st-superseded { --st-color: var(--st-muted); }
+.st-deferred, .st-wont_fix, .st-abandoned, .st-superseded { --st-color: var(--st-muted); }
 .st-custom { --st-color: var(--accent); }
 
 .sh-card[class*="st-"] {
