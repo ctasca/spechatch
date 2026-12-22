@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.115.0] - 2026-12-22
+
+### Features
+
+- **000126**: OpenSSF Scorecard, Supply-Chain Hardening, and Governance Files ([000126](specs/000126-openssf-scorecard-supply-chain-hardening-and-governance-file/specification.md))
+
 ## [0.114.3] - 2026-12-22
 
 ### Bug Fixes
