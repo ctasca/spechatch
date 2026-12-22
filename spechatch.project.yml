@@ -170,6 +170,8 @@ agents:
   - spechatch-ask
   - spechatch-search
   - spechatch-link-spec
+  - spechatch-release
+  - spechatch-review
   rule_packs:
   - spechatch-core
   - acceptance-criteria

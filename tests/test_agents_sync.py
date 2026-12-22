@@ -113,7 +113,7 @@ def test_sync_skills_non_destructive_and_dry_run(tmp_path: Path) -> None:
 
     # Dry run writes nothing
     dry_report = sync_skills(cfg, tmp_path, dry_run=True, show_diff=True)
-    assert len(dry_report.items) == 9
+    assert len(dry_report.items) == 11
     assert all(item.action == "create" for item in dry_report.items)
     assert all(item.diff for item in dry_report.items)
     assert not (tmp_path / ".agents").exists()
@@ -333,3 +333,46 @@ def test_modernized_sync_cursor_release_and_spec_first() -> None:
     assert "specs/." not in spec_first
     assert "specs/decisions" in spec_first
     assert "spechatch decisions list" in spec_first
+
+
+def test_core_release_and_review_skills_all_locales_and_sync(tmp_path: Path) -> None:
+    """000119 (AC-1, AC-2, AC-3): spechatch-release & spechatch-review core skills across 5 locales."""
+    from spechatch.agents import SKILL_CATALOG
+    from spechatch.config import AgentsConfig
+    from spechatch.i18n import SUPPORTED_LOCALES
+
+    catalog_by_name = {entry.name: entry for entry in SKILL_CATALOG}
+    assert catalog_by_name["spechatch-release"].tier == "core"
+    assert catalog_by_name["spechatch-review"].tier == "core"
+    assert catalog_by_name["spechatch-code-review"].tier == "methodology"
+
+    defaults = AgentsConfig().skills
+    assert "spechatch-release" in defaults
+    assert "spechatch-review" in defaults
+
+    cfg = default_project_config("demo-app")
+    for loc in SUPPORTED_LOCALES:
+        rel_md = render_skill("spechatch-release", cfg, locale=loc)
+        assert "name: spechatch-release" in rel_md
+        assert MANAGED_MARKER in rel_md
+        assert "spechatch verify --lint-tests" in rel_md
+        assert "spechatch attest" in rel_md
+        assert "spechatch attest --verify" in rel_md
+        assert "spechatch security audit" in rel_md
+        assert "git tag" in rel_md
+
+        rev_md = render_skill("spechatch-review", cfg, locale=loc)
+        assert "name: spechatch-review" in rev_md
+        assert MANAGED_MARKER in rev_md
+        assert "spechatch verify --diff" in rev_md
+        assert "--lint-tests" in rev_md
+        assert "spechatch_context" in rev_md
+        assert "spechatch security audit" in rev_md
+        assert "spechatch ci summary" in rev_md
+
+    report = sync_skills(cfg, tmp_path)
+    synced_names = {item.path.parent.name for item in report.items}
+    assert "spechatch-release" in synced_names
+    assert "spechatch-review" in synced_names
+    assert (tmp_path / ".agents" / "skills" / "spechatch-release" / "SKILL.md").is_file()
+    assert (tmp_path / ".agents" / "skills" / "spechatch-review" / "SKILL.md").is_file()

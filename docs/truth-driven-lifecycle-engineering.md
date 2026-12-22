@@ -187,6 +187,8 @@ A complete TDLE GitHub Actions release job combines strict verification, anti-fa
 
 Upload `release/truth-bundle.json` as a build artifact (or attach it to your GitHub Release) so auditors, compliance teams, and downstream consumers have verifiable proof of every spec, decision, acceptance criterion, and test run behind the release.
 
+> **Bundled AI Agent Core Skills:** Use **`/spechatch-review`** for deterministic spec-grounded PR/diff reviews (`spechatch verify --diff <base> --lint-tests`, BDD `AC-*` coverage, active `DEC-*` compliance, and `spechatch security audit`) and **`/spechatch-release`** to run the full TDLE release gate (`verify --lint-tests`, `test run`, `security audit`, SemVer bump, `CHANGELOG.md`, and `spechatch attest` + `--verify`) with a human checkpoint before tagging or pushing.
+
 ---
 
 ## 5. Related Guides

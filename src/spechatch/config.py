@@ -196,6 +196,8 @@ class AgentsConfig(BaseModel):
             "spechatch-ask",
             "spechatch-search",
             "spechatch-link-spec",
+            "spechatch-release",
+            "spechatch-review",
         ]
     )
     rule_packs: list[str] = Field(default_factory=lambda: ["spechatch-core"])
