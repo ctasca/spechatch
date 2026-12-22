@@ -447,3 +447,17 @@ def test_external_spec_linking_and_tdle_guides_full_coverage() -> None:
             assert (docs_dir / rel_target).is_file(), (
                 f"Broken relative link './{rel_target}' in docs/{guide_name}"
             )
+
+
+def test_readme_contains_no_decorative_emojis() -> None:
+    """HF-0021 (AC-1, AC-2): README.md uses clean typography with zero decorative Unicode emojis."""
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    emoji_re = re.compile(
+        "["
+        "\U0001f300-\U0001faff"  # Misc Symbols & Pictographs, Emoticons, Transport, Supplemental
+        "\u2600-\u27bf"  # Misc Symbols & Dingbats
+        "\ufe0f"  # Emoji variation selector
+        "]"
+    )
+    matches = emoji_re.findall(readme)
+    assert matches == [], f"Decorative emojis found in README.md: {matches}"
