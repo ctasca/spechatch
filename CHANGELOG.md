@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.110.0] - 2026-12-22
+
+### Features
+
+- **000121** ([E-0009](specs/epics/E-0009-live-interactive-specs-graph-cli-launched-project-scoped-aut/EPIC.md)): Incubator Spec Board Auth Handshake, Project-Scoped Cookie Sessions, Data API, and Cookie-Authenticated SSE ([000121](specs/000121-incubator-spec-board-auth-handshake-project-scoped-cookie-se/specification.md))
+
 ## [0.109.0] - 2026-12-22
 
 ### Features
