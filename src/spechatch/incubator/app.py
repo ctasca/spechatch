@@ -11,6 +11,7 @@ from sqlmodel import Session
 from spechatch.incubator.database import get_db_engine, run_migrations
 from spechatch.incubator.dependencies import bootstrap_superuser
 from spechatch.incubator.routes_auth import router as auth_router
+from spechatch.incubator.routes_board import router as board_router
 from spechatch.incubator.routes_coordination import router as coordination_router
 from spechatch.incubator.routes_ledger import router as ledger_router
 from spechatch.incubator.routes_links import router as links_router
@@ -46,6 +47,7 @@ def create_app(*, run_startup: bool = True) -> FastAPI:
         lifespan=_lifespan if run_startup else None,
     )
     app.include_router(auth_router)
+    app.include_router(board_router)
     app.include_router(ledger_router)
     app.include_router(links_router)
     app.include_router(coordination_router)

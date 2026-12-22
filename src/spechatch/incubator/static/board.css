@@ -1,0 +1,8 @@
+/* SpecHatch Spec Board base shell styles (full enterprise UI delivered in Child Spec 2). */
+:root {
+  color-scheme: dark light;
+}
+body {
+  margin: 0;
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}

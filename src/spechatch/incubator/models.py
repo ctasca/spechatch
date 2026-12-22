@@ -463,6 +463,46 @@ class SpecLink(SQLModel, table=True):
     )
 
 
+class BoardSession(SQLModel, table=True):
+    """DB-backed single-use launch ticket & project-scoped HttpOnly Spec Board session."""
+
+    __tablename__: ClassVar[Any] = prefixed_table_name("board_sessions")
+    __logical_name__: ClassVar[str] = "board_sessions"
+
+    id: str = Field(primary_key=True, max_length=64)
+    project_id: str = Field(
+        foreign_key=f"{prefixed_table_name('projects')}.id",
+        index=True,
+        max_length=64,
+        nullable=False,
+    )
+    principal_id: str = Field(max_length=128, nullable=False)
+    principal_username: str = Field(max_length=128, nullable=False)
+    ticket_hash: str | None = Field(default=None, unique=True, max_length=64, nullable=True)
+    ticket_expires_at: datetime | None = Field(
+        default=None,
+        sa_type=DateTime(timezone=True),
+        nullable=True,
+    )
+    session_hash: str | None = Field(default=None, unique=True, max_length=64, nullable=True)
+    session_expires_at: datetime | None = Field(
+        default=None,
+        sa_type=DateTime(timezone=True),
+        nullable=True,
+    )
+    session_ttl_seconds: int = Field(default=7200, nullable=False)
+    revoked_at: datetime | None = Field(
+        default=None,
+        sa_type=DateTime(timezone=True),
+        nullable=True,
+    )
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(UTC),
+        sa_type=DateTime(timezone=True),
+        nullable=False,
+    )
+
+
 _PREFIXED_MODELS: tuple[tuple[type[SQLModel], str], ...] = (
     (User, "users"),
     (ApiKey, "api_keys"),
@@ -481,6 +521,7 @@ _PREFIXED_MODELS: tuple[tuple[type[SQLModel], str], ...] = (
     (OrgAgentPack, "org_agent_packs"),
     (DecisionLedgerRow, "decisions"),
     (SpecLink, "spec_links"),
+    (BoardSession, "board_sessions"),
 )
 
 

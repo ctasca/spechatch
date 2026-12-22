@@ -8,7 +8,7 @@ from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlmodel import col, select
@@ -58,6 +58,7 @@ from spechatch.incubator.notifier import (
     validate_webhook_template,
     validate_webhook_url,
 )
+from spechatch.incubator.routes_board import resolve_board_read_project
 from spechatch.incubator.routes_ledger import (
     is_lease_active,
     parse_json_list,
@@ -671,13 +672,13 @@ def get_project_context(
 @router.get("/events")
 async def stream_events(
     slug: str,
+    request: Request,
     session: SessionDep,
-    principal: PrincipalDep,
     replay: int = Query(default=10, ge=0, le=50),
     max_events: int | None = Query(default=None, ge=1, le=100),
 ) -> StreamingResponse:
     """Stream typed Server-Sent Events (SSE) for a project's coordination mutations."""
-    project = assert_project_access(session, principal, slug, min_role="viewer")
+    project = resolve_board_read_project(request, session, slug)
     bus = get_event_bus()
 
     async def _event_generator() -> AsyncIterator[str]:
