@@ -10,6 +10,7 @@ from sqlmodel import Session
 
 from spechatch.incubator.database import get_db_engine, run_migrations
 from spechatch.incubator.dependencies import bootstrap_superuser
+from spechatch.incubator.events import get_event_bus
 from spechatch.incubator.routes_auth import router as auth_router
 from spechatch.incubator.routes_board import router as board_router
 from spechatch.incubator.routes_coordination import router as coordination_router
@@ -35,8 +36,12 @@ def _startup_bootstrap() -> None:
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    get_event_bus().reopen()
     _startup_bootstrap()
-    yield
+    try:
+        yield
+    finally:
+        get_event_bus().close_all()
 
 
 def create_app(*, run_startup: bool = True) -> FastAPI:

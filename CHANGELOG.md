@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.111.2] - 2026-12-22
+
+### Bug Fixes
+
+- **BUG-0017**: Graceful CTRL+C shutdown for Incubator server with active SSE connections ([BUG-0017](specs/bugfixes/BUG-0017-graceful-ctrl-c-shutdown-for-incubator-server-with-active-ss.md))
+
 ## [0.111.1] - 2026-12-22
 
 ### Bug Fixes

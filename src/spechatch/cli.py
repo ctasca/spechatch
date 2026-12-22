@@ -1886,6 +1886,39 @@ def _cmd_config(args: argparse.Namespace, cwd: Path) -> int:
 _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 
 
+def _build_incubator_server(
+    *,
+    host: str,
+    port: int,
+    timeout_graceful_shutdown: int = 2,
+) -> Any:
+    """Create a Uvicorn Server that tears down active SSE streams immediately on SIGINT/SIGTERM."""
+    import signal
+
+    import uvicorn
+
+    from spechatch.incubator.events import get_event_bus
+
+    class _IncubatorServer(uvicorn.Server):
+        def handle_exit(self, sig: int, frame: Any) -> None:
+            get_event_bus().close_all()
+            super().handle_exit(sig, frame)
+            # Deduplicate repeated SIGINT so capture_signals() never fires a double
+            # signal inside asyncio.Runner._on_sigint and dumps a traceback.
+            if sig == signal.SIGINT and self._captured_signals.count(signal.SIGINT) > 1:
+                self._captured_signals = [s for s in self._captured_signals if s != signal.SIGINT]
+                self._captured_signals.append(signal.SIGINT)
+
+    config = uvicorn.Config(
+        "spechatch.incubator.app:create_app",
+        factory=True,
+        host=host,
+        port=port,
+        timeout_graceful_shutdown=timeout_graceful_shutdown,
+    )
+    return _IncubatorServer(config)
+
+
 def _cmd_serve(args: argparse.Namespace) -> int:
     auth_flag = bool(getattr(args, "auth", False))
     allow_insecure = bool(getattr(args, "allow_insecure_open_mode", False))
@@ -1930,13 +1963,33 @@ def _cmd_serve(args: argparse.Namespace) -> int:
         )
         return 1
 
-    uvicorn.run(
-        "spechatch.incubator.app:create_app",
-        factory=True,
-        host=args.host,
-        port=args.port,
-        reload=args.reload,
-    )
+    try:
+        if not args.reload and hasattr(uvicorn, "Server") and hasattr(uvicorn, "Config"):
+            server = _build_incubator_server(
+                host=args.host,
+                port=args.port,
+                timeout_graceful_shutdown=2,
+            )
+            server.run()
+        elif args.reload:
+            uvicorn.run(
+                "spechatch.incubator.app:create_app",
+                factory=True,
+                host=args.host,
+                port=args.port,
+                reload=True,
+                timeout_graceful_shutdown=2,
+            )
+        else:
+            uvicorn.run(
+                "spechatch.incubator.app:create_app",
+                factory=True,
+                host=args.host,
+                port=args.port,
+                reload=args.reload,
+            )
+    except KeyboardInterrupt:
+        return 0
     return 0
 
 
