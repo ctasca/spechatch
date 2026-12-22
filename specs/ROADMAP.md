@@ -144,6 +144,7 @@
 | `000122` | [Enterprise Live Spec Board and Dependency Graph UI (board.html/js/css) and spechatch board CLI](000122-enterprise-live-spec-board-and-dependency-graph-ui-board-htm/specification.md) | `done` | `E-0009` | `0.111.0` | 4/4 | 2026-12-22 12:43 |
 | `000123` | [Done Column Spec ID Ascending and Descending Sort on Spec Board](000123-done-column-spec-id-ascending-and-descending-sort-on-spec-bo/specification.md) | `done` | - | `0.112.0` | 2/2 | 2026-12-22 13:46 |
 | `000124` | [Spec Status Transition Action, Skill Sync Guidance, and Local Board Live Refresh](000124-spec-status-transition-action-skill-sync-guidance-and-local/specification.md) | `done` | - | `0.113.0` | 5/5 | 2026-12-22 14:12 |
+| `000125` | [Collapsible Wont Fix and Deferred Columns on Spec Board](000125-collapsible-wont-fix-and-deferred-columns-on-spec-board/specification.md) | `done` | - | `0.114.0` | 2/2 | 2026-12-22 14:29 |
 
 ## Bugfixes
 
