@@ -44,8 +44,31 @@ def test_github_workflows_pin_all_actions_by_commit_sha() -> None:
             )
 
 
+_PIP_HASH_RE = re.compile(r"--hash=sha256:[0-9a-f]{64}\b")
+
+
+def _extract_uv_install_block(dockerfile_text: str) -> str:
+    """Extract the `RUN printf ... | pip install --no-cache-dir --require-hashes ...` block."""
+    lines = dockerfile_text.splitlines()
+    start = next(
+        (i for i, line in enumerate(lines) if line.strip().startswith("RUN printf ")),
+        None,
+    )
+    assert start is not None, "Expected hash-pinned `RUN printf ...` uv install block"
+    end = next(
+        (
+            i
+            for i in range(start, len(lines))
+            if "pip install --no-cache-dir --require-hashes" in lines[i]
+        ),
+        None,
+    )
+    assert end is not None, "Expected `--require-hashes` in uv pip install block"
+    return "\n".join(lines[start : end + 1])
+
+
 def test_dockerfile_pins_all_images_by_sha256_digest() -> None:
-    """000126 (AC-2): Dockerfile pins FROM image by digest and pins uv version without ghcr.io."""
+    """000126 (AC-2) & 000131 (AC-1): Dockerfile pins FROM by digest and hash-pins uv without ghcr.io."""
     dockerfile = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
     from_lines = [
         line.strip() for line in dockerfile.splitlines() if line.strip().startswith("FROM ")
@@ -54,28 +77,31 @@ def test_dockerfile_pins_all_images_by_sha256_digest() -> None:
     for line in from_lines:
         assert _DOCKER_DIGEST_RE.search(line), f"Unpinned FROM image in Dockerfile: {line}"
 
-    assert "pip install --no-cache-dir uv==" in dockerfile
+    uv_block = _extract_uv_install_block(dockerfile)
+    assert "uv==0.10.4" in uv_block
+    assert "--require-hashes" in uv_block
+    hashes = _PIP_HASH_RE.findall(uv_block)
+    assert len(hashes) >= 4, f"Expected multi-arch PyPI SHA-256 hashes for uv, got {len(hashes)}"
     assert "ghcr.io" not in dockerfile
 
 
 def test_incubator_init_dockerfile_matches_root_dockerfile_pins() -> None:
-    """HF-0025 (AC-1, AC-2): Generated incubator Dockerfile shares root FROM digest and uv pin."""
+    """HF-0025 & 000131 (AC-2): Generated incubator Dockerfile shares root FROM digest and hash-pinned uv block."""
     from spechatch.incubator_init import render_incubator_dockerfile
 
-    root_lines = [
-        line.strip() for line in (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8").splitlines()
-    ]
+    root_text = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
+    root_lines = [line.strip() for line in root_text.splitlines()]
     root_from = next(line for line in root_lines if line.startswith("FROM "))
-    root_uv = next(line for line in root_lines if "pip install --no-cache-dir uv==" in line)
+    root_uv_block = _extract_uv_install_block(root_text)
 
     generated, _pkg = render_incubator_dockerfile()
     gen_lines = [line.strip() for line in generated.splitlines()]
     gen_from = next(line for line in gen_lines if line.startswith("FROM "))
-    gen_uv = next(line for line in gen_lines if "pip install --no-cache-dir uv==" in line)
+    gen_uv_block = _extract_uv_install_block(generated)
 
     assert _DOCKER_DIGEST_RE.search(gen_from), f"Unpinned FROM in incubator_init: {gen_from}"
     assert gen_from == root_from
-    assert gen_uv == root_uv
+    assert gen_uv_block == root_uv_block
     assert "ghcr.io" not in generated
 
 
