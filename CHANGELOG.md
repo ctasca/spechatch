@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.116.0] - 2026-12-23
+
+### Features
+
+- **000127**: Multi-Developer Concurrent MCP, Incubator, and Live Board Simulation ([000127](specs/000127-multi-developer-concurrent-mcp-incubator-and-live-board-simu/specification.md))
+
 ## [0.115.0] - 2026-12-22
 
 ### Features

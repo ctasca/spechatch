@@ -291,7 +291,7 @@ def allocate_id(
             SpecCounter.counter_name == payload.counter_name,
         )
         bind = session.get_bind()
-        if bind is not None and bind.dialect.name == "postgresql":
+        if bind is not None and bind.dialect.name in {"postgresql", "mysql"}:
             stmt = stmt.with_for_update()
 
         counter = session.exec(stmt).first()
@@ -953,7 +953,7 @@ def bump_project_version_endpoint(
 
         stmt = select(Project).where(Project.id == project.id)
         bind = session.get_bind()
-        if bind is not None and bind.dialect.name == "postgresql":
+        if bind is not None and bind.dialect.name in {"postgresql", "mysql"}:
             stmt = stmt.with_for_update()
         locked_project = session.exec(stmt).first() or project
 
