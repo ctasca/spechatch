@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.120.0] - 2026-12-23
+
+### Features
+
+- **000131**: Harden Dockerfile uv Hash Pinning and Add Hypothesis Property-Based Fuzz Tests ([000131](specs/000131-harden-dockerfile-uv-hash-pinning-and-add-hypothesis-propert/specification.md))
+
 ## [0.119.1] - 2026-12-23
 
 ### Bug Fixes
