@@ -72,8 +72,10 @@ _DEFAULT_STATUS_ORDER: tuple[str, ...] = (
     "clarified",
     "approved",
     "in_progress",
+    "in_review",
     "done",
     "wont_fix",
+    "deferred",
     "abandoned",
 )
 
@@ -531,7 +533,8 @@ def get_board_data(
     ordered_statuses = [
         s
         for s in _DEFAULT_STATUS_ORDER
-        if s in observed_statuses or s in ("draft", "clarified", "approved", "in_progress", "done")
+        if s in observed_statuses
+        or s in ("draft", "clarified", "approved", "in_progress", "in_review", "done")
     ]
     for s in observed_statuses:
         if s not in ordered_statuses:
