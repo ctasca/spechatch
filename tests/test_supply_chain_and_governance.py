@@ -30,7 +30,7 @@ def test_github_workflows_pin_all_actions_by_commit_sha() -> None:
     """000126 (AC-1): Every `uses:` in .github/workflows/*.yml is pinned to a 40-char commit SHA."""
     workflow_files = sorted(WORKFLOWS_DIR.glob("*.yml"))
     names = {p.name for p in workflow_files}
-    assert {"ci.yml", "release.yml", "codeql.yml"}.issubset(names)
+    assert {"ci.yml", "release.yml", "codeql.yml", "scorecard.yml"}.issubset(names)
 
     for wf in workflow_files:
         data = yaml.safe_load(wf.read_text(encoding="utf-8"))
@@ -96,6 +96,39 @@ def test_codeql_sast_and_release_provenance_workflows() -> None:
     assert release["jobs"]["build"]["permissions"]["attestations"] == "write"
     assert release["jobs"]["build"]["permissions"]["id-token"] == "write"
     assert release["jobs"]["publish-pypi"]["permissions"]["id-token"] == "write"
+
+
+def test_openssf_scorecard_workflow_publishes_and_uploads_sarif() -> None:
+    """000128 (AC-1, AC-2): scorecard.yml pins actions, publishes results, and uploads SARIF."""
+    sc_path = WORKFLOWS_DIR / "scorecard.yml"
+    assert sc_path.is_file(), "Missing .github/workflows/scorecard.yml"
+    sc = yaml.safe_load(sc_path.read_text(encoding="utf-8"))
+
+    # YAML 1.1 parses `on:` as boolean True
+    triggers = sc.get("on", sc.get(True, {}))
+    assert "main" in triggers["push"]["branches"]
+    assert "branch_protection_rule" in triggers
+    assert "schedule" in triggers
+    assert "workflow_dispatch" in triggers
+
+    job = sc["jobs"]["analysis"]
+    assert job["permissions"]["contents"] == "read"
+    assert job["permissions"]["id-token"] == "write"
+    assert job["permissions"]["security-events"] == "write"
+
+    steps = job["steps"]
+    checkout_step = next(s for s in steps if str(s.get("uses", "")).startswith("actions/checkout@"))
+    assert checkout_step.get("with", {}).get("persist-credentials") is False
+
+    sc_step = next(s for s in steps if str(s.get("uses", "")).startswith("ossf/scorecard-action@"))
+    assert sc_step["with"]["publish_results"] is True
+    assert sc_step["with"]["results_format"] == "sarif"
+    assert sc_step["with"]["results_file"] == "results.sarif"
+
+    upload_step = next(
+        s for s in steps if str(s.get("uses", "")).startswith("github/codeql-action/upload-sarif@")
+    )
+    assert upload_step["with"]["sarif_file"] == "results.sarif"
 
 
 def test_openssf_badge_and_governance_files_present() -> None:
