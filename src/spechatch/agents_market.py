@@ -329,6 +329,21 @@ def scan_skill_files(files_map: dict[str, bytes]) -> list[SecurityFinding]:
                         remediation="Inspect the script URL before enabling this skill.",
                     )
                 )
+            from spechatch.agent_compiler import _PROMPT_INJECTION_PATTERNS
+
+            for inj_code, inj_pattern, inj_message in _PROMPT_INJECTION_PATTERNS:
+                if inj_pattern.search(line):
+                    findings.append(
+                        SecurityFinding(
+                            code=inj_code,
+                            category="ai-rules",
+                            severity="high",
+                            message=f"Downloaded skill contains prompt-injection pattern: {inj_message}",
+                            file=rel_path,
+                            line=lineno,
+                            remediation="Refuse untrusted skill or remove the prompt-injection directive.",
+                        )
+                    )
             for code, severity, pattern, message, remediation in _SECRET_PATTERNS:
                 if pattern.search(line):
                     findings.append(
@@ -494,7 +509,12 @@ def install_market_skill(
 
     synced = False
     if sync:
-        sync_skills(config, cwd)
+        if config.agents.compiler.enabled:
+            from spechatch.agent_compiler import compile_and_sync_agents
+
+            compile_and_sync_agents(config, cwd)
+        else:
+            sync_skills(config, cwd)
         synced = True
 
     return MarketInstallResult(
@@ -560,7 +580,12 @@ def update_market_skills(
         results.append(res)
 
     if sync and any(r.files_installed > 0 for r in results):
-        sync_skills(config, cwd)
+        if config.agents.compiler.enabled:
+            from spechatch.agent_compiler import compile_and_sync_agents
+
+            compile_and_sync_agents(config, cwd)
+        else:
+            sync_skills(config, cwd)
         for r in results:
             if r.files_installed > 0:
                 r.synced = True

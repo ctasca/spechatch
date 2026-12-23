@@ -243,9 +243,21 @@ def render_decision_document(
     if not templates_dir.is_absolute():
         templates_dir = cwd / templates_dir
 
-    rejected_md = "\n".join(f"- {item}" for item in ctx.rejected) if ctx.rejected else "- None."
-    scope_md = ", ".join(f"`{pat}`" for pat in ctx.scope) if ctx.scope else "*(repository-wide)*"
-    specs_md = ", ".join(f"`{sid}`" for sid in ctx.specs) if ctx.specs else "*(none)*"
+    rejected_md = (
+        "\n".join(f"- {item}" for item in ctx.rejected)
+        if ctx.rejected
+        else t("decision.none_bullet", active_locale)
+    )
+    scope_md = (
+        ", ".join(f"`{pat}`" for pat in ctx.scope)
+        if ctx.scope
+        else t("decision.scope_all", active_locale)
+    )
+    specs_md = (
+        ", ".join(f"`{sid}`" for sid in ctx.specs)
+        if ctx.specs
+        else t("decision.specs_none", active_locale)
+    )
     frontmatter = render_decision_frontmatter(ctx)
 
     override_path = templates_dir / "decision.md"

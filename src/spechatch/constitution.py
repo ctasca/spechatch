@@ -104,6 +104,27 @@ def render_constitution_markdown(
             lines.append(f"- **{runner_name}:** `{runner_cfg.command}`")
         lines.append("")
 
+    if config.sandbox.enabled or config.security.scanners:
+        lines.append("### Active Security & Sandbox Configuration")
+        lines.append("")
+        if config.sandbox.enabled:
+            targets_str = (
+                ", ".join(f"`{tgt}`" for tgt in config.sandbox.targets)
+                if config.sandbox.targets
+                else "`auto`"
+            )
+            lines.append(
+                f"- **Sandbox Policy:** enabled (`network.mode: {config.sandbox.network.mode}`, "
+                f"targets: {targets_str}) — compile via `spechatch sandbox compile`"
+            )
+        if config.security.scanners:
+            scanners_str = ", ".join(f"`{s}`" for s in config.security.scanners)
+            lines.append(
+                f"- **Security Scanners (Layer 2):** {scanners_str} "
+                f"(fail_on: `{config.security.fail_on}`) — run via `spechatch security scan`"
+            )
+        lines.append("")
+
     governance = t(
         "constitution.governance",
         active_locale,

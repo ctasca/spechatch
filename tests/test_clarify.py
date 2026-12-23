@@ -311,3 +311,43 @@ Backoff strategy: [NEEDS CLARIFICATION: exponential with jitter?].
     assert resolved["resolved_count"] == 1
     assert resolved["transitioned_to_clarified"] is True
     assert resolved["status"] == "clarified"
+
+
+@pytest.mark.parametrize("locale", ["en-US", "de-DE", "es-ES", "fr-FR", "it-IT"])
+def test_newly_scaffolded_templates_pass_clarify_with_zero_findings(
+    locale: str,
+    tmp_path: Path,
+) -> None:
+    """000129 (AC-2, AC-3): Fresh spec/epic/bugfix/hotfix/code-review templates pass clarify in all 5 locales."""
+    assert run_cli(["init", "--project", "bddcheck", "--lang", locale], cwd=tmp_path) == 0
+    for kind, title in (
+        ("spec", "User Profile"),
+        ("epic", "Billing Epic"),
+        ("bugfix", "Fix Cache Key"),
+        ("hotfix", "Fix Prod Crash"),
+        ("code-review", "Review Auth PR"),
+    ):
+        assert run_cli(["new", kind, title], cwd=tmp_path) == 0
+
+    toolset = SpechatchMCPToolset(tmp_path)
+    for sid in ("000001", "E-0001", "BUG-0001", "HF-0001", "CR-0001"):
+        res = toolset.clarify(spec_id=sid)
+        assert res["ready_for_clarified"] is True, f"{locale} {sid} blocked: {res}"
+        assert res["findings"] == [], f"{locale} {sid} unexpected findings: {res['findings']}"
+
+
+def test_clarify_accepts_legacy_iac_prefix_for_epics(tmp_path: Path) -> None:
+    """000129 (AC-3): Legacy **IAC-1:** epic checklists remain accepted without blocking."""
+    assert run_cli(["init", "--project", "legacydemo"], cwd=tmp_path) == 0
+    epic_dir = tmp_path / "specs" / "epics" / "E-0001-legacy"
+    epic_dir.mkdir(parents=True)
+    (epic_dir / "EPIC.md").write_text(
+        "---\nid: E-0001\nkind: epic\ntitle: Legacy Epic\nstatus: draft\n---\n\n"
+        "# E-0001 — Legacy Epic\n\n## Out of Scope\n- None\n\n## Integration ACs\n"
+        "- [ ] **IAC-1:** **GIVEN** all children done, **WHEN** verified, **THEN** passes.\n",
+        encoding="utf-8",
+    )
+    toolset = SpechatchMCPToolset(tmp_path)
+    res = toolset.clarify(spec_id="E-0001")
+    assert res["ready_for_clarified"] is True
+    assert res["findings"] == []

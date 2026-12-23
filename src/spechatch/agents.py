@@ -112,7 +112,7 @@ SKILL_CATALOG: tuple[CatalogEntry, ...] = (
         name="spechatch-security",
         kind="skill",
         tier="core",
-        summary="Run SpecHatch's defense-in-depth security & sandbox workflow: security audit, security scan (SARIF), sandbox compile --dry-run, and doctor --tokens.",
+        summary="Run SpecHatch's defense-in-depth security & sandbox workflow: security audit, security scan (SARIF), sandbox compile --dry-run, and doctor/spechatch_doctor auth hygiene.",
     ),
     CatalogEntry(
         name="spechatch-triage",
@@ -124,7 +124,7 @@ SKILL_CATALOG: tuple[CatalogEntry, ...] = (
         name="spechatch-onboard",
         kind="skill",
         tier="core",
-        summary="Give a new teammate or brownfield repo a 5-minute SDD tour via setup summarize, status --board, doctor, decisions list, and hatch --dry-run.",
+        summary="Give a new teammate or brownfield repo a 5-minute SDD tour via setup summarize, config show, board/status, doctor, decisions list, incubator init, and hatch --dry-run.",
     ),
     CatalogEntry(
         name="spechatch-code-review",
@@ -543,8 +543,8 @@ Follow this phased SDD workflow for every feature, bugfix, hotfix, or architectu
 1. **Constitution & Decisions (Phase 0):** Read `{config.paths.constitution_file}` and call `spechatch_context` (or run `spechatch decisions list`) to load active architectural decisions and rejected alternatives before drafting or editing code.
 2. **Specify (Phase 1):** Allocate specs via `spechatch new` / `spechatch_new_spec` (never invent ad-hoc IDs) — or bootstrap starter draft specs on an existing brownfield codebase with `spechatch hatch --dry-run` / `spechatch hatch -i`; define clear intent, scope/non-goals, and testable BDD (`GIVEN / WHEN / THEN`) or EARS acceptance criteria in `{config.paths.specs_dir}`.
 3. **Clarify & Inspect (Phase 2):** Run `spechatch clarify <id>` / `spechatch_clarify` and `spechatch inspect <id>` / `spechatch_verify(mode="inspect")` — resolve edge cases, empty states, and error handling with zero unresolved `[NEEDS CLARIFICATION]` markers or template conformance errors.
-4. **Plan & Tasks (Phases 3–4):** Translate intent into `plan.md` (architecture, contracts, tests) and `tasks.md` (small, dependency-ordered chunks), then pause for human checkpoint approval.
-5. **Implement, Verify & Sync (Phases 5–6):** Always transition spec statuses via `spechatch_spec_lifecycle(action="transition", spec_id=..., status=...)` (or `spechatch transition <id> <status>`) — never hand-edit `status:` without syncing — so `{config.paths.roadmap_file}`, Incubator, and the Live Spec Board reflect every phase (`approved`, `in_progress`, `in_review`, `done`) in real time. Execute tasks on a feature branch; run `spechatch verify --staged` (or `spechatch verify --diff <base>` in CI/PRs; optional `scope:` globs enforce opt-in `verify.live_spec_drift` and `spec_scope_creep` checks alongside governed-file decision reminders); run `spechatch test run` / `spechatch_test_run` for test-required kinds ({req_tests}) so JUnit health is attributed; check off acceptance criteria; and regenerate `{config.paths.roadmap_file}` via `spechatch roadmap sync` / `spechatch_roadmap_sync` before committing.
+4. **Plan & Tasks (Phases 3–4):** Translate intent into `plan.md` (architecture, contracts, tests) and `tasks.md` (small, dependency-ordered chunks), then pause for human checkpoint approval. For multi-spec epics, inspect progress or claim the next unblocked child via `spechatch_epic(epic_id=..., action="status"|"next")`.
+5. **Implement, Verify & Sync (Phases 5–6):** Always transition spec statuses via `spechatch_spec_lifecycle(action="transition", spec_id=..., status=...)` (or `spechatch transition <id> <status>`) — never hand-edit `status:` without syncing — so `{config.paths.roadmap_file}`, Incubator, and the Live Spec Board (`spechatch board` / `spechatch board --local`) reflect every phase (`approved`, `in_progress`, `in_review`, `done`) in real time. Execute tasks on a feature branch; run `spechatch verify --staged --lint-tests` / `spechatch_verify(mode="verify", staged=True)` (or `spechatch verify --diff <base> --lint-tests` in CI/PRs; `scope:` globs enforce `verify.live_spec_drift`, `verify.strict_scope`, and `verify.lint_tests` alongside governed-file decision reminders); run `spechatch test run` / `spechatch_test_run` for test-required kinds ({req_tests}) so JUnit health is attributed; check off acceptance criteria; and regenerate `{config.paths.roadmap_file}` via `spechatch roadmap sync` / `spechatch_roadmap_sync` before committing.
 
 ## Canonical Project Commands
 {cmd_lines}
@@ -569,11 +569,11 @@ description: "Start-of-session Spec-Driven Development (SDD) orientation for {co
 
 Run this quick orientation checklist at the start of any work session:
 
-1. **Automated Orientation (MCP / CLI):** Call `spechatch_context` (passing `spec_id` or `touched_files` when known) — or run `spechatch status` if MCP is unavailable — to load constitution hash, active specs, active architectural decisions, and any parse errors in one step.
+1. **Automated Orientation (MCP / CLI):** Call `spechatch_context` (passing `spec_id` or `touched_files` when known) — or run `spechatch status` / `spechatch board --local` if MCP is unavailable — to load constitution hash, active specs, active architectural decisions, and any parse errors in one step.
 2. **Constitution Guardrails:** Read `{config.paths.constitution_file}` to load immutable stack, architecture, and security constraints.
 3. **Active Architectural Decisions:** Review `active_decisions` (or run `spechatch decisions list` / inspect `{decisions_dir}`) to respect deliberate choices, **rejected alternatives**, and governed file scopes before editing code.
 4. **Git State:** Run `git status` and `git branch` to confirm you are on an appropriate feature/chore/fix branch (not `main` or `develop`).
-5. **Active Specs, Roadmap & Health:** Inspect `{config.paths.roadmap_file}` (if present) and active spec folders under `{config.paths.specs_dir}`; run `spechatch verify` or `spechatch doctor` if drift, stale decision scopes, or parse errors are flagged.
+5. **Active Specs, Epics, Roadmap & Health:** Inspect `{config.paths.roadmap_file}` (if present) and active spec folders under `{config.paths.specs_dir}` (or call `spechatch_epic(epic_id=..., action="status"|"next")` for multi-spec epics); run `spechatch verify` / `spechatch_verify`, `spechatch doctor` / `spechatch_doctor`, or `spechatch config show` if drift, stale decision scopes, or connectivity issues are flagged.
 6. **Repository Rules:** Review active rules in `{rules_dir}` so all workflow gates (testing, branching, SemVer, command entrypoints) are respected.
 """
 

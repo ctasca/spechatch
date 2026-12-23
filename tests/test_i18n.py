@@ -310,3 +310,55 @@ def test_cli_init_new_constitute_blueprint_roadmap_and_precedence(
     rc_bad = run_cli(["--lang", "pt-BR", "roadmap", "diff"], cwd=tmp_path)
     assert rc_bad == 1
     assert "Unsupported locale" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("locale", "expected_none", "expected_scope"),
+    [
+        ("en-US", "- None.", "*(repository-wide)*"),
+        ("de-DE", "- Keine.", "*(gesamtes Repository)*"),
+        ("es-ES", "- Ninguna.", "*(todo el repositorio)*"),
+        ("fr-FR", "- Aucune.", "*(ensemble du dépôt)*"),
+        ("it-IT", "- Nessuna.", "*(intero repository)*"),
+    ],
+)
+def test_decision_document_localizes_empty_fallbacks_and_modernized_skills(
+    locale: str,
+    expected_none: str,
+    expected_scope: str,
+    tmp_path: Path,
+) -> None:
+    """000129 (AC-1, AC-6, AC-7): Decision fallbacks are localized and broken skill flags are fixed."""
+    from spechatch.agents import render_skill
+    from spechatch.config import load_project_config
+    from spechatch.templates import DecisionTemplateContext, render_decision_document
+
+    assert run_cli(["init", "--project", "locdemo", "--lang", locale], cwd=tmp_path) == 0
+    cfg = load_project_config(tmp_path / "spechatch.project.yml")
+
+    dec_md = render_decision_document(
+        cfg,
+        tmp_path,
+        DecisionTemplateContext(
+            id="DEC-0001",
+            choice="Use SQLite WAL",
+            reason="Offline first",
+            status="active",
+        ),
+        locale=locale,
+    )
+    assert expected_none in dec_md
+    assert expected_scope in dec_md
+
+    # Verify AC-1 corrected CLI flags across all 5 locales
+    rel_skill = render_skill("spechatch-release", cfg)
+    rev_skill = render_skill("spechatch-review", cfg)
+    sec_skill = render_skill("spechatch-security", cfg)
+    onb_skill = render_skill("spechatch-onboard", cfg)
+    assert "--audience release" not in rel_skill
+    assert "--audience stakeholders" in rel_skill
+    assert "ci summary --diff" not in rev_skill
+    assert "ci summary --base" in rev_skill
+    assert "spechatch_doctor" in sec_skill
+    assert "spechatch board" in onb_skill
+    assert "spechatch incubator init" in onb_skill

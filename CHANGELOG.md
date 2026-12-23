@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.118.0] - 2026-12-23
+
+### Features
+
+- **000129**: Modernize Bundled Skills, Generated Markdown Templates, Clarify i18n, and CI Scaffolding ([000129](specs/000129-modernize-bundled-skills-generated-markdown-templates-clarif/specification.md))
+
 ## [0.117.0] - 2026-12-23
 
 ### Features

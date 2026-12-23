@@ -15,7 +15,10 @@ from spechatch.verify import VerifyFinding, verify_repository
 PR_COMMENT_MARKER = "<!-- spechatch-ci-summary -->"
 DEFAULT_WORKFLOW_REL_PATH = Path(".github/workflows/spechatch-verify.yml")
 
-_AC_CHECKBOX_RE = re.compile(r"^\s*-\s*\[([ xX])\]\s+\*\*AC-", re.MULTILINE)
+_AC_CHECKBOX_RE = re.compile(r"^\s*-\s*\[([ xX])\]\s+\*\*(?:I)?AC-", re.MULTILINE)
+_CHECKOUT_ACTION = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7"
+_SETUP_UV_ACTION = "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2"
+_GITHUB_SCRIPT_ACTION = "actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0"
 
 
 class CIInitError(Exception):
@@ -77,30 +80,37 @@ def render_github_verify_workflow(
         "permissions:",
         *perm_lines,
         "",
+        "concurrency:",
+        "  group: ${{ github.workflow }}-${{ github.ref }}",
+        "  cancel-in-progress: true",
+        "",
         "jobs:",
         "  spechatch-verify:",
         "    name: Spec Verification & Summary",
         "    runs-on: ubuntu-latest",
         "    steps:",
         "      - name: Checkout repository",
-        "        uses: actions/checkout@v7",
+        f"        uses: {_CHECKOUT_ACTION}",
         "        with:",
         "          fetch-depth: 0",
         "",
         "      - name: Install uv",
-        "        uses: astral-sh/setup-uv@v10.4.0",
+        f"        uses: {_SETUP_UV_ACTION}",
         "        with:",
         f'          python-version: "{python_version}"',
         "",
         "      - name: Generate Spechatch PR summary & verify specs",
         "        id: spechatch",
         "        continue-on-error: true",
+        "        env:",
+        "          EVENT_NAME: ${{ github.event_name }}",
+        "          BASE_REF: ${{ github.base_ref }}",
         "        run: |",
-        '          BASE_ARG=""',
-        '          if [ "${{ github.event_name }}" = "pull_request" ] && [ -n "${{ github.base_ref }}" ]; then',
-        '            BASE_ARG="--base origin/${{ github.base_ref }}"',
+        '          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$BASE_REF" ]; then',
+        '            uvx spechatch ci summary --base "origin/$BASE_REF" --markdown -o spechatch-pr-summary.md',
+        "          else",
+        "            uvx spechatch ci summary --markdown -o spechatch-pr-summary.md",
         "          fi",
-        "          uvx spechatch ci summary $BASE_ARG --markdown -o spechatch-pr-summary.md",
         "",
     ]
 
@@ -139,7 +149,7 @@ def render_github_verify_workflow(
             [
                 "      - name: Post or update PR summary comment",
                 "        if: github.event_name == 'pull_request'",
-                "        uses: actions/github-script@v7",
+                f"        uses: {_GITHUB_SCRIPT_ACTION}",
                 "        with:",
                 "          script: |",
                 "            const fs = require('fs');",
@@ -247,8 +257,16 @@ def _select_touched_specs(
     specs: list[SpecRecord],
     cwd: Path,
     changed_files: list[str],
+    config: ProjectConfig | None = None,
 ) -> list[SpecRecord]:
     if not changed_files:
+        if config is not None:
+            closed_statuses = {
+                name
+                for name, defn in config.statuses.definitions.items()
+                if defn.category in ("complete", "closed")
+            }
+            return [s for s in specs if s.status not in closed_statuses]
         return [s for s in specs if s.status not in ("done", "deferred", "abandoned", "wont_fix")]
 
     changed_set = set(changed_files)
@@ -271,6 +289,7 @@ def build_ci_summary(
     *,
     base_ref: str | None = None,
     check_roadmap: bool = True,
+    lint_tests: bool | None = None,
     locale: str | None = None,
 ) -> CISummary:
     """Run workspace verification and collect touched spec & AC progress for CI."""
@@ -282,10 +301,11 @@ def build_ci_summary(
         run_linked=False,
         check_roadmap=check_roadmap,
         changed_files=changed_files or None,
+        lint_tests=lint_tests,
         locale=locale,
     )
     specs, _ = discover_specs(config, cwd)
-    selected = _select_touched_specs(specs, cwd, changed_files)
+    selected = _select_touched_specs(specs, cwd, changed_files, config=config)
 
     touched_rows: list[TouchedSpecSummary] = []
     for spec in selected:

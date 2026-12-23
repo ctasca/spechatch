@@ -15,13 +15,22 @@ from spechatch.specs import SpecRecord, discover_specs
 _CLARIFICATION_RE = re.compile(r"\[NEEDS CLARIFICATION(?:\s*:\s*([^\]]*))?\]", re.IGNORECASE)
 _INLINE_CODE_RE = re.compile(r"`[^`]*`")
 _TBD_TODO_RE = re.compile(r"\b(TBD|TODO)\b")
-_AC_LINE_RE = re.compile(r"^\s*-\s*\[[ xX]\]\s+\*\*AC-([^*]+)\*\*:?\s*(.*)$")
+_AC_LINE_RE = re.compile(r"^\s*-\s*\[[ xX]\]\s+\*\*(?:I)?AC-([^*]+)\*\*:?\s*(.*)$")
 _VAGUE_TERMS_RE = re.compile(
     r"\b(fast|quickly|easy|easily|appropriate|appropriately|user-friendly|intuitive|"
     r"handle properly|properly handled|reasonable|reasonably|efficient|efficiently|etc\.)\b",
     re.IGNORECASE,
 )
-_OUT_OF_SCOPE_RE = re.compile(r"^#{2,4}\s+.*(out of scope|non-goals)", re.IGNORECASE | re.MULTILINE)
+_OUT_OF_SCOPE_RE = re.compile(
+    r"^#{2,4}\s+.*("
+    r"out of scope|non-goals|"
+    r"außerhalb des umfangs|nicht-ziele|"
+    r"fuera de alcance|exclusiones|"
+    r"hors périmètre|hors perimetre|"
+    r"fuori ambito|esclusioni"
+    r")",
+    re.IGNORECASE | re.MULTILINE,
+)
 _STATUS_LINE_RE = re.compile(r"^(status\s*:\s*).*$", re.MULTILINE)
 _UPDATED_LINE_RE = re.compile(r"^(updated\s*:\s*).*$", re.MULTILINE)
 
@@ -141,7 +150,7 @@ def audit_spec_clarity(config: ProjectConfig, cwd: Path, spec_id: str) -> Clarif
             ac_match = _AC_LINE_RE.match(line)
             if ac_match:
                 ac_count += 1
-                ac_id = ac_match.group(1).rstrip(":")
+                ac_id = ac_match.group(1).rstrip(": ").strip()
                 ac_body = ac_match.group(2)
                 upper_body = ac_body.upper()
                 missing_clauses = [kw for kw in ("GIVEN", "WHEN", "THEN") if kw not in upper_body]
@@ -192,7 +201,7 @@ def audit_spec_clarity(config: ProjectConfig, cwd: Path, spec_id: str) -> Clarif
             )
         )
 
-    if not _OUT_OF_SCOPE_RE.search(primary_text):
+    if spec.kind in ("spec", "epic") and not _OUT_OF_SCOPE_RE.search(primary_text):
         findings.append(
             ClarifyFinding(
                 code="missing_out_of_scope",
