@@ -80,5 +80,6 @@
   "roadmap.decisions.col.scope": "Ambito",
   "decision.none_bullet": "- Nessuna.",
   "decision.scope_all": "*(intero repository)*",
-  "decision.specs_none": "*(nessuna)*"
+  "decision.specs_none": "*(nessuna)*",
+  "skill.spechatch-blueprint.body": "# Skill di Blueprint Architetturale ({{project}})\n\nGuida progetti greenfield e grandi iniziative multi-epic da un'idea iniziale fino a un `blueprint.md` strutturato, decisioni architetturali `DEC-*` durevoli ed Epic/Spec ordinate per dipendenze.\n\n## Flusso di Lavoro\n1. **Orientamento Iniziale:** Chiama `spechatch_context` (o verifica `specs/constitution.md` e `spechatch decisions list --json`) per rispettare stack, sicurezza e decisioni attive.\n2. **Genera il Blueprint:** Esegui `spechatch create blueprint \"<Nome>\"` (opzioni `--output` / `--template`; non usare mai `--force` per sovrascrivere un blueprint esistente senza conferma esplicita).\n3. **Progetta in Modo Collaborativo:** Compila Obiettivi/Esclusioni, Architettura, Modello Dati e Contratti, Struttura Repository e Sicurezza/Sandbox, annotando esplicitamente le domande aperte.\n4. **Registra le Decisioni (`DEC-*`):** Salva scelte durevoli e alternative scartate con `spechatch decisions add --choice \"...\" --reason \"...\" --rejected \"...\" --scope \"src/...\"`.\n5. **Scomponi in Epic e Spec:** Trasforma le fasi in Epic (`spechatch new epic \"...\"`) e Spec figlie (`spechatch new spec \"...\" --epic E-XXXX --depends-on ...`), poi sincronizza `specs/ROADMAP.md` (`spechatch_roadmap_sync`)."
 }

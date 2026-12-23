@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.119.0] - 2026-12-23
+
+### Features
+
+- **000130**: Add Optional spechatch-blueprint Skill Across All 5 Locales ([000130](specs/000130-add-optional-spechatch-blueprint-skill-across-all-5-locales/specification.md))
+
 ## [0.118.1] - 2026-12-23
 
 ### Bug Fixes

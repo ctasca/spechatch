@@ -80,5 +80,6 @@
   "roadmap.decisions.col.scope": "Périmètre",
   "decision.none_bullet": "- Aucune.",
   "decision.scope_all": "*(ensemble du dépôt)*",
-  "decision.specs_none": "*(aucune)*"
+  "decision.specs_none": "*(aucune)*",
+  "skill.spechatch-blueprint.body": "# Compétence Blueprint d'Architecture ({{project}})\n\nGuidez les projets greenfield et grandes initiatives multi-epics d'une idée initiale vers un `blueprint.md` structuré, des décisions `DEC-*` durables et des Epics/Specs ordonnées par dépendances.\n\n## Flux de Travail\n1. **S'orienter d'abord :** Appelez `spechatch_context` (ou consultez `specs/constitution.md` et `spechatch decisions list --json`) afin de respecter la stack, la sécurité et les décisions actives.\n2. **Générer le Blueprint :** Exécutez `spechatch create blueprint \"<Nom>\"` (options `--output` / `--template` ; n'utilisez jamais `--force` pour écraser un blueprint existant sans confirmation explicite).\n3. **Concevoir ensemble :** Complétez Objectifs/Hors Périmètre, Architecture, Modèle de Données & Contrats, Structure du Dépôt et Sécurité/Sandbox en consignant les questions ouvertes.\n4. **Consigner les Décisions (`DEC-*`) :** Enregistrez les choix durables et alternatives rejetées via `spechatch decisions add --choice \"...\" --reason \"...\" --rejected \"...\" --scope \"src/...\"`.\n5. **Décomposer en Epics et Specs :** Découpez les phases en Epics (`spechatch new epic \"...\"`) et Specs enfants (`spechatch new spec \"...\" --epic E-XXXX --depends-on ...`), puis synchronisez `specs/ROADMAP.md` (`spechatch_roadmap_sync`)."
 }

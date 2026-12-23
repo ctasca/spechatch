@@ -29,9 +29,9 @@ from spechatch.i18n import SUPPORTED_LOCALES
 
 
 def test_catalog_contains_all_core_methodology_and_tooling_entries() -> None:
-    assert len(SKILL_CATALOG) == 24
+    assert len(SKILL_CATALOG) == 25
     assert len(RULE_PACK_CATALOG) == 19
-    assert len(list_catalog(kind_filter="all")) == 43
+    assert len(list_catalog(kind_filter="all")) == 44
     assert "spechatch-understand" in AVAILABLE_SKILLS
     assert "spechatch-roadmap-summarize" in AVAILABLE_SKILLS
     assert "spechatch-decisions" in AVAILABLE_SKILLS
@@ -44,6 +44,7 @@ def test_catalog_contains_all_core_methodology_and_tooling_entries() -> None:
     assert "spechatch-triage" in AVAILABLE_SKILLS
     assert "spechatch-onboard" in AVAILABLE_SKILLS
     assert "spechatch-hatch" in AVAILABLE_SKILLS
+    assert "spechatch-blueprint" in AVAILABLE_SKILLS
     assert "spechatch-semver" in AVAILABLE_SKILLS
     assert "spechatch-architecture-design" in AVAILABLE_SKILLS
     assert "spechatch-accessibility-audit" in AVAILABLE_SKILLS
@@ -409,6 +410,47 @@ def test_optional_hatch_skill_all_locales_and_add_sync(tmp_path: Path) -> None:
     content = skill_md.read_text(encoding="utf-8")
     assert MANAGED_MARKER in content
     assert "hatchskill" in content
+
+
+def test_optional_blueprint_skill_all_locales_and_add_sync(tmp_path: Path) -> None:
+    """000130 (AC-1..AC-3): spechatch-blueprint is optional methodology, localized, and installs via agents add + sync."""
+    from spechatch.config import AgentsConfig
+
+    entry = next((e for e in SKILL_CATALOG if e.name == "spechatch-blueprint"), None)
+    assert entry is not None
+    assert entry.kind == "skill"
+    assert entry.tier == "methodology"
+    assert "spechatch-blueprint" not in AgentsConfig().skills
+
+    cfg = default_project_config("greenfieldapp")
+    for loc in SUPPORTED_LOCALES:
+        rendered = render_skill("spechatch-blueprint", cfg, locale=loc)
+        assert "name: spechatch-blueprint" in rendered
+        assert MANAGED_MARKER in rendered
+        assert "greenfieldapp" in rendered
+        for token in (
+            "spechatch create blueprint",
+            "spechatch decisions add",
+            "spechatch new epic",
+            "spechatch new spec",
+            "spechatch_roadmap_sync",
+        ):
+            assert token in rendered, f"Missing '{token}' in spechatch-blueprint ({loc})"
+
+    empty_env = tmp_path / "empty.env"
+    assert run_cli(["init", "--project", "bpskill"], cwd=tmp_path, global_env=empty_env) == 0
+    assert (
+        run_cli(["agents", "add", "spechatch-blueprint"], cwd=tmp_path, global_env=empty_env) == 0
+    )
+    loaded = load_project_config(tmp_path / "spechatch.project.yml")
+    assert "spechatch-blueprint" in loaded.agents.skills
+
+    assert run_cli(["agents", "sync"], cwd=tmp_path, global_env=empty_env) == 0
+    skill_md = tmp_path / ".agents" / "skills" / "spechatch-blueprint" / "SKILL.md"
+    assert skill_md.is_file()
+    content = skill_md.read_text(encoding="utf-8")
+    assert MANAGED_MARKER in content
+    assert "bpskill" in content
 
 
 def test_core_ask_skill_all_locales_and_sync(tmp_path: Path) -> None:

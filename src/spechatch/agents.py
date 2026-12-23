@@ -186,6 +186,12 @@ SKILL_CATALOG: tuple[CatalogEntry, ...] = (
         tier="methodology",
         summary="Brownfield SDD onboarding workflow: discover surfaces with spechatch hatch --dry-run --json, prioritize modules, scaffold draft specs, and resolve ambiguities with spechatch clarify.",
     ),
+    CatalogEntry(
+        name="spechatch-blueprint",
+        kind="skill",
+        tier="methodology",
+        summary="Greenfield & major-initiative architecture blueprinting: scaffold blueprint.md via spechatch create blueprint, record DEC-* trade-offs, and decompose phases into Epics and child Specs.",
+    ),
 )
 
 RULE_PACK_CATALOG: tuple[CatalogEntry, ...] = (
