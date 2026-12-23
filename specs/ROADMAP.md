@@ -204,6 +204,7 @@
 | `HF-0024` | [Place in_review column immediately after in_progress on Live Spec Board](hotfixes/HF-0024-place-in-review-column-immediately-after-in-progress-on-live.md) | `done` | `0.116.2` | 2026-12-23 12:29 |
 | `HF-0025` | [Pin base image digest and uv version in spechatch incubator init Dockerfile](hotfixes/HF-0025-pin-base-image-digest-and-uv-version-in-spechatch-incubator.md) | `done` | `0.116.3` | 2026-12-23 12:40 |
 | `HF-0026` | [Polish bundled link/semver rules, consolidated instructions, decision version prefix, and rule typos](hotfixes/HF-0026-polish-bundled-link-semver-rules-consolidated-instructions-d.md) | `done` | `0.118.1` | 2026-12-23 13:27 |
+| `HF-0027` | [Publish spec.regressed and spec.recovered SSE events strictly after DB commit in ingest_tests](hotfixes/HF-0027-publish-spec-regressed-and-spec-recovered-sse-events-strictl.md) | `done` | `0.119.1` | 2026-12-23 13:48 |
 
 ## Brainstorms
 

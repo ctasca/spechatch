@@ -762,7 +762,7 @@ def ingest_test_results(
     updated_count = 0
     regressed_ids: list[str] = []
     healthy_ids: list[str] = []
-    events_to_dispatch = []
+    pending_events: list[dict[str, Any]] = []
 
     for item in payload.results:
         row = session.exec(
@@ -796,46 +796,50 @@ def ingest_test_results(
             row.last_regression_branch = payload.branch
             row.last_regression_test = item.failed_tests[0] if item.failed_tests else None
             regressed_ids.append(item.spec_id)
-            events_to_dispatch.append(
-                get_event_bus().publish(
-                    event="spec.regressed",
-                    project_slug=project.slug,
-                    spec_id=item.spec_id,
-                    actor=principal.username,
-                    next_action=f"Investigate failing test on branch '{payload.branch or 'unknown'}'",
-                    data={
+            pending_events.append(
+                {
+                    "event": "spec.regressed",
+                    "project_slug": project.slug,
+                    "spec_id": item.spec_id,
+                    "actor": principal.username,
+                    "next_action": f"Investigate failing test on branch '{payload.branch or 'unknown'}'",
+                    "data": {
                         "commit_sha": payload.commit_sha,
                         "branch": payload.branch,
                         "failed_count": item.failed_count,
                         "failed_tests": item.failed_tests,
                     },
-                )
+                }
             )
         elif item.executed_count > 0:
             was_regressed = row.health == "regressed"
             row.health = "healthy"
             healthy_ids.append(item.spec_id)
             if was_regressed:
-                events_to_dispatch.append(
-                    get_event_bus().publish(
-                        event="spec.recovered",
-                        project_slug=project.slug,
-                        spec_id=item.spec_id,
-                        actor=principal.username,
-                        next_action="Spec tests are green again",
-                        data={
+                pending_events.append(
+                    {
+                        "event": "spec.recovered",
+                        "project_slug": project.slug,
+                        "spec_id": item.spec_id,
+                        "actor": principal.username,
+                        "next_action": "Spec tests are green again",
+                        "data": {
                             "commit_sha": payload.commit_sha,
                             "branch": payload.branch,
                             "executed_count": item.executed_count,
                         },
-                    )
+                    }
                 )
 
         session.add(run)
         session.add(row)
         updated_count += 1
 
+    # Commit strictly before publishing SSE events so Live Spec Board refreshes
+    # triggered by `spec.regressed` / `spec.recovered` always read committed health (HF-0027).
     session.commit()
+
+    events_to_dispatch = [get_event_bus().publish(**ev_kwargs) for ev_kwargs in pending_events]
 
     webhook_events = batch_webhook_events(
         events_to_dispatch,
