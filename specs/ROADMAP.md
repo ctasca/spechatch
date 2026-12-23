@@ -147,6 +147,7 @@
 | `000125` | [Collapsible Wont Fix and Deferred Columns on Spec Board](000125-collapsible-wont-fix-and-deferred-columns-on-spec-board/specification.md) | `done` | - | `0.114.0` | 2/2 | 2026-12-22 14:29 |
 | `000126` | [OpenSSF Scorecard, Supply-Chain Hardening, and Governance Files](000126-openssf-scorecard-supply-chain-hardening-and-governance-file/specification.md) | `done` | - | `0.115.0` | 3/3 | 2026-12-22 16:40 |
 | `000127` | [Multi-Developer Concurrent MCP, Incubator, and Live Board Simulation](000127-multi-developer-concurrent-mcp-incubator-and-live-board-simu/specification.md) | `done` | - | `0.116.0` | 10/10 | 2026-12-23 11:33 |
+| `000128` | [Add SHA-Pinned OpenSSF Scorecard GitHub Actions Workflow](000128-add-sha-pinned-openssf-scorecard-github-actions-workflow/specification.md) | `done` | - | `0.117.0` | 3/3 | 2026-12-23 12:51 |
 
 ## Bugfixes
 

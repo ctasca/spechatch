@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.117.0] - 2026-12-23
+
+### Features
+
+- **000128**: Add SHA-Pinned OpenSSF Scorecard GitHub Actions Workflow ([000128](specs/000128-add-sha-pinned-openssf-scorecard-github-actions-workflow/specification.md))
+
 ## [0.116.3] - 2026-12-23
 
 ### Bug Fixes
