@@ -24,7 +24,8 @@ def test_incubator_init_creates_dockerfile_and_dockerignore(
     assert b"\r\n" not in di.read_bytes()
 
     df_text = df.read_text(encoding="utf-8")
-    assert "pip install --no-cache-dir uv" in df_text
+    assert "FROM python:3.11-slim@sha256:" in df_text
+    assert "pip install --no-cache-dir uv==" in df_text
     assert "ghcr.io" not in df_text
     assert "spechatch[incubator,mysql]==" in df_text
     assert "USER spechatch" in df_text
