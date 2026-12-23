@@ -139,3 +139,28 @@ def test_ci_summary_markdown_json_and_ac_counts(
     rendered_fail = render_ci_summary_markdown(summary)
     assert "❌ Failed" in rendered_fail
     assert run_cli(["ci", "summary", "--markdown"], cwd=tmp_path) == 1
+
+
+def test_ci_init_pins_actions_by_sha_and_avoids_inline_base_ref(tmp_path: Path) -> None:
+    """000129 (AC-4): Generated CI workflow pins all actions by 40-char SHA, uses env:, and adds concurrency."""
+    import re
+
+    import yaml
+
+    assert run_cli(["init", "--project", "cidemo"], cwd=tmp_path) == 0
+    assert run_cli(["ci", "init"], cwd=tmp_path) == 0
+    wf_path = tmp_path / ".github" / "workflows" / "spechatch-verify.yml"
+    raw = wf_path.read_text(encoding="utf-8")
+    parsed = yaml.safe_load(raw)
+
+    assert "concurrency" in parsed
+    assert parsed["concurrency"]["cancel-in-progress"] is True
+    assert "${{ github.base_ref }}" not in raw.split("run: |", 1)[1].split("      - name:", 1)[0]
+    assert "BASE_REF: ${{ github.base_ref }}" in raw
+
+    sha_re = re.compile(r"^[^@\s]+@[0-9a-f]{40}$")
+    steps = parsed["jobs"]["spechatch-verify"]["steps"]
+    uses_refs = [s["uses"] for s in steps if "uses" in s]
+    assert len(uses_refs) == 3
+    for ref in uses_refs:
+        assert sha_re.match(ref), f"Unpinned action in generated workflow: {ref}"
