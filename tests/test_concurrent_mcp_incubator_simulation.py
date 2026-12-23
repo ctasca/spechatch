@@ -159,15 +159,16 @@ def _scaffold_dev_repo(
         "Path(sys.argv[1]).write_text(xml, encoding='utf-8')\n",
         encoding="utf-8",
     )
+    strict_verify = dev_index <= 3
     cfg_path = repo_dir / "spechatch.project.yml"
     cfg_data = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
     cfg_data.setdefault("tests", {})["runners"] = {
         "fast": {"command": f'"{sys.executable}" "{runner_script.as_posix()}" {{report}}'}
     }
     cfg_data["verify"] = {
-        "live_spec_drift": True,
-        "strict_scope": True,
-        "lint_tests": True,
+        "live_spec_drift": strict_verify,
+        "strict_scope": strict_verify,
+        "lint_tests": strict_verify,
     }
     cfg_path.write_text(yaml.safe_dump(cfg_data, sort_keys=False), encoding="utf-8")
 
@@ -180,12 +181,19 @@ def _scaffold_dev_repo(
     )
 
     (repo_dir / "tests").mkdir(exist_ok=True)
-    (repo_dir / test_rel).write_text(
-        f"from src.dev_{dev_index}.feature import dev_value\n\n\n"
-        f"def test_dev_{dev_index}_ok() -> None:\n"
-        f"    assert dev_value() == {dev_index}\n",
-        encoding="utf-8",
-    )
+    if strict_verify:
+        (repo_dir / test_rel).write_text(
+            f"from src.dev_{dev_index}.feature import dev_value\n\n\n"
+            f"def test_dev_{dev_index}_ok() -> None:\n"
+            f"    assert dev_value() == {dev_index}\n",
+            encoding="utf-8",
+        )
+    else:
+        # Deliberately vacuous stub to verify lint_tests=False does not fail
+        (repo_dir / test_rel).write_text(
+            f"def test_dev_{dev_index}_ok() -> None:\n    assert True\n",
+            encoding="utf-8",
+        )
     (repo_dir / "pyproject.toml").write_text(
         f'[project]\nname = "{project_slug}"\nversion = "0.1.0"\n',
         encoding="utf-8",
@@ -521,6 +529,7 @@ async def _simulate_developer(
 
         drift_detected = False
         scope_creep_detected = False
+        relaxed_unscoped_passed = False
         if dev.index == 1:
             # Mutate title on disk without syncing specs/ROADMAP.md -> must flag roadmap_drift
             drifted_md = spec_md.read_text(encoding="utf-8").replace(
@@ -598,6 +607,29 @@ async def _simulate_developer(
                 f"dev-2 failed to recover after unstaging rogue file: {verify_clean_again}"
             )
 
+        if dev.index == 4:
+            # Verify flags OFF (live_spec_drift=False, strict_scope=False, lint_tests=False):
+            # staging an out-of-scope file alongside a vacuous test must still pass cleanly.
+            relaxed_file = dev.repo_dir / "src" / "unscoped" / "relaxed.py"
+            relaxed_file.parent.mkdir(parents=True, exist_ok=True)
+            relaxed_file.write_text("RELAXED = True\n", encoding="utf-8")
+            subprocess.run(
+                ["git", "add", "src/unscoped/relaxed.py"],
+                cwd=dev.repo_dir,
+                env=git_env,
+                check=True,
+                capture_output=True,
+            )
+            verify_relaxed = await _call_mcp_json(
+                session,
+                "spechatch_verify",
+                {"mode": "verify", "staged": True, "check_roadmap": True},
+            )
+            assert verify_relaxed.get("passed") is True, (
+                f"dev-4 (verify flags OFF) should pass on out-of-scope file, got: {verify_relaxed}"
+            )
+            relaxed_unscoped_passed = True
+
         return {
             "dev": dev.username,
             "spec_id": spec_id,
@@ -605,6 +637,7 @@ async def _simulate_developer(
             "test_res": test_res,
             "drift_detected": drift_detected,
             "scope_creep_detected": scope_creep_detected,
+            "relaxed_unscoped_passed": relaxed_unscoped_passed,
         }
 
 
@@ -868,9 +901,10 @@ def test_five_concurrent_developers_mcp_and_live_board(
         assert board_data["summary"]["active_leases"] == 1
         assert board_data["summary"]["regressed"] == 0
 
-        # AC-10 & AC-11: Intentional drift (dev-1) and scope creep (dev-2) detected; remote /roadmap intact
+        # AC-10 & AC-11: Drift (dev-1), strict scope creep (dev-2, flags ON), and relaxed pass (dev-4, flags OFF)
         assert sum(1 for r in dev_results if r["drift_detected"]) == 1
         assert sum(1 for r in dev_results if r["scope_creep_detected"]) == 1
+        assert sum(1 for r in dev_results if r["relaxed_unscoped_passed"]) == 1
         st, roadmap_rows = _http_json(
             base_url,
             "GET",

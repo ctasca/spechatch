@@ -5,7 +5,7 @@ title: Multi-Developer Concurrent MCP, Incubator, and Live Board Simulation
 status: done
 version: 0.116.0
 created: 2026-12-23 10:46
-updated: '2026-12-23 11:23'
+updated: '2026-12-23 11:33'
 tests:
   required: true
   files:
@@ -50,7 +50,7 @@ This spec introduces an automated, deterministic **5-developer concurrent MCP, I
 - [x] **AC-8:** **GIVEN** `docker-compose.test.yml` and the `make test-incubator-concurrency` target in `Makefile`, **WHEN** a developer runs `make test-incubator-concurrency` locally with Docker available, **THEN** ephemeral `postgres:16-alpine` (`127.0.0.1:15432`) and `mysql:8.4` (`127.0.0.1:13306`) containers start, the full 5-developer simulation passes against SQLite, PostgreSQL, and MySQL, and all containers/volumes are torn down cleanly (`down -v`) on exit.
 - [x] **AC-9:** **GIVEN** `mariadb:11.4` configured in `docker-compose.test.yml` (`127.0.0.1:13307`), `Makefile`, and `.github/workflows/ci.yml` using the `mariadb://` URL scheme (`INCUBATOR_TEST_MARIADB_URL`), **WHEN** `make test-incubator-concurrency` or CI `incubator-concurrency` runs, **THEN** the full 5-developer concurrent MCP, Incubator, and Live Board simulation also passes live against MariaDB 11.4 (skipping cleanly when unset offline).
 - [x] **AC-10:** **GIVEN** all 5 concurrent developers running `spechatch_roadmap_sync(remote=True)` from isolated branches containing only their own newly allocated spec, **WHEN** all 5 simultaneously invoke `spechatch_verify(mode="verify", check_roadmap=True)` (Wave 5) and one developer introduces an unsynced local spec mutation before re-syncing, **THEN** all 5 branches initially report zero roadmap drift, the unsynced mutation is deterministically flagged as `roadmap_drift` without affecting sibling developers, and the Incubator ledger preserves all 5 developers' specs, statuses, leases, and test health without cross-branch clobbering.
-- [x] **AC-11:** **GIVEN** all 5 simulated developer repositories configured with `verify.live_spec_drift: true`, `verify.strict_scope: true`, and `verify.lint_tests: true` plus declared spec `scope:` globs and non-vacuous linked tests, **WHEN** all 5 developers stage in-scope changes and run `spechatch_verify(mode="verify", staged=True, check_roadmap=True)` concurrently while one developer (`dev-2`) stages an out-of-scope file before unstaging it, **THEN** all 5 in-scope verifications pass with zero findings, the out-of-scope staged file fails strictly with `spec_scope_creep`, and unstaging restores a passing verification across all 4 database backends.
+- [x] **AC-11:** **GIVEN** simulated developer repositories covering both strict verify flags ON (`dev-1`–`dev-3`: `verify.live_spec_drift: true`, `verify.strict_scope: true`, `verify.lint_tests: true` with declared `scope:` globs and non-vacuous tests) and OFF (`dev-4`–`dev-5`: all three flags `false`), **WHEN** all 5 developers run `spechatch_verify(mode="verify", staged=True, check_roadmap=True)` concurrently while `dev-2` (strict ON) and `dev-4` (strict OFF) each stage an out-of-scope file, **THEN** all in-scope verifications pass, `dev-2` fails strictly with `spec_scope_creep` (and recovers on unstaging), while `dev-4` passes with zero errors (confirming disabled flags do not block) across all 4 database backends.
 
 ## 4. Edge Cases, Empty States & Error Handling
 
