@@ -989,6 +989,7 @@ def _render_consolidated_instructions(
         "",
         f"- **Constitution:** `{config.paths.constitution_file}`",
         f"- **Specs Directory:** `{config.paths.specs_dir}`",
+        f"- **Decisions Directory:** `{config.resolved_decisions_dir()}`",
         f"- **Roadmap File:** `{config.paths.roadmap_file}`",
         f"- **Locale:** `{config.locale}`",
         f"- **Enforcement Mode:** `{config.mode}`",

@@ -99,7 +99,7 @@ def _format_decision_row(
     else:
         id_col = f"`{entry.id}`"
 
-    ver_col = f"`v{entry.version}`" if entry.version else "-"
+    ver_col = f"`v{entry.version.lstrip('vV')}`" if entry.version else "-"
     date_col = (entry.created or "")[:10] if entry.created else "-"
     if entry.status == "superseded" and entry.superseded_by:
         status_col = f"`superseded → {entry.superseded_by}`"
