@@ -198,6 +198,7 @@
 | `HF-0021` | [Remove Emojis from README.md in Favor of Clean Typography](hotfixes/HF-0021-remove-emojis-from-readme-md-in-favor-of-clean-typography.md) | `done` | `0.107.2` | 2026-12-22 08:55 |
 | `HF-0022` | [Use Bundled spechatch-icon.svg as Spec Board Header Logo and Favicon](hotfixes/HF-0022-use-bundled-spechatch-icon-svg-as-spec-board-header-logo-and.md) | `done` | `0.111.1` | 2026-12-22 13:02 |
 | `HF-0023` | [Eliminate CodeQL Path-Expression Taint in Spec Board Static Asset Handlers](hotfixes/HF-0023-eliminate-codeql-path-expression-taint-in-spec-board-static.md) | `done` | `0.114.3` | 2026-12-22 15:28 |
+| `HF-0024` | [Place in_review column immediately after in_progress on Live Spec Board](hotfixes/HF-0024-place-in-review-column-immediately-after-in-progress-on-live.md) | `done` | `0.116.2` | 2026-12-23 12:29 |
 
 ## Brainstorms
 

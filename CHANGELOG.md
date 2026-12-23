@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.116.2] - 2026-12-23
+
+### Bug Fixes
+
+- **HF-0024**: Place in_review column immediately after in_progress on Live Spec Board ([HF-0024](specs/hotfixes/HF-0024-place-in-review-column-immediately-after-in-progress-on-live.md))
+
 ## [0.116.0] - 2026-12-23
 
 ### Features

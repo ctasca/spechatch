@@ -394,3 +394,89 @@ def test_board_sessions_migration_upgrade_and_downgrade(
 
     run_migrations("head", database_url=db_url)
     assert "spechatch_board_sessions" in set(inspect(engine).get_table_names())
+
+
+def test_board_in_review_column_positioned_after_in_progress(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """HF-0024 (AC-1..AC-3): in_review appears immediately after in_progress and before done."""
+    client, admin_key, alice_key, _db_url = _setup_board_env(tmp_path, monkeypatch)
+    admin_hdr = {"Authorization": f"Bearer {admin_key}"}
+    alice_hdr = {"Authorization": f"Bearer {alice_key}"}
+
+    # Redeem board session cookie for alice on alpha
+    sess_resp = client.post("/api/spechatch/v1/projects/alpha/board/session", headers=alice_hdr)
+    assert sess_resp.status_code == 200
+    ticket = parse_qs(urlparse(sess_resp.json()["launch_url"]).query)["ticket"][0]
+    redeem_resp = client.get(
+        f"/ui/projects/alpha/board/redeem?ticket={ticket}",
+        follow_redirects=False,
+    )
+    assert redeem_resp.status_code == 303
+    cookie_hdr = {"Cookie": f"{BOARD_COOKIE_NAME}={redeem_resp.cookies[BOARD_COOKIE_NAME]}"}
+
+    # AC-2: Even with zero in_review specs, in_review is ordered right after in_progress & before done
+    empty_data = client.get("/api/spechatch/v1/projects/alpha/board/data", headers=cookie_hdr)
+    assert empty_data.status_code == 200
+    empty_statuses = empty_data.json()["statuses"]
+    assert empty_statuses == ["draft", "clarified", "approved", "in_progress", "in_review", "done"]
+
+    # AC-1: With specs across draft, in_progress, done, wont_fix, deferred, and in_review
+    assert (
+        client.post(
+            "/api/spechatch/v1/projects/alpha/roadmap/bulk",
+            json={
+                "specs": [
+                    {"spec_id": "000001", "kind": "spec", "title": "Done Spec", "status": "done"},
+                    {
+                        "spec_id": "000002",
+                        "kind": "spec",
+                        "title": "Wont Fix Spec",
+                        "status": "wont_fix",
+                    },
+                    {
+                        "spec_id": "000003",
+                        "kind": "spec",
+                        "title": "Deferred Spec",
+                        "status": "deferred",
+                    },
+                    {
+                        "spec_id": "000004",
+                        "kind": "spec",
+                        "title": "Review Spec",
+                        "status": "in_review",
+                    },
+                    {
+                        "spec_id": "000005",
+                        "kind": "spec",
+                        "title": "WIP Spec",
+                        "status": "in_progress",
+                    },
+                ]
+            },
+            headers=admin_hdr,
+        ).status_code
+        == 200
+    )
+
+    populated = client.get("/api/spechatch/v1/projects/alpha/board/data", headers=cookie_hdr)
+    assert populated.status_code == 200
+    statuses = populated.json()["statuses"]
+    assert statuses.index("in_review") == statuses.index("in_progress") + 1
+    assert statuses.index("in_review") < statuses.index("done")
+    assert statuses.index("done") < statuses.index("wont_fix")
+    assert statuses.index("wont_fix") < statuses.index("deferred")
+
+    # AC-3: Bundled board.js and board.css register in_review styling tokens
+    js_resp = client.get("/ui/static/board.js", headers=cookie_hdr)
+    css_resp = client.get("/ui/static/board.css", headers=cookie_hdr)
+    assert (
+        js_resp.status_code == 200
+        and '"in_review"' in js_resp.text
+        and "in_review:" in js_resp.text
+    )
+    assert (
+        css_resp.status_code == 200
+        and "--st-in_review" in css_resp.text
+        and ".st-in_review" in css_resp.text
+    )
