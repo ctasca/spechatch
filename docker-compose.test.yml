@@ -1,0 +1,47 @@
+# Ephemeral PostgreSQL + MySQL + MariaDB services for local multi-DB concurrency testing (`make test-incubator-concurrency`).
+# Binds strictly to 127.0.0.1 on non-conflicting high ports (15432 / 13306 / 13307).
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: spechatch
+      POSTGRES_PASSWORD: spechatch_test_password
+      POSTGRES_DB: spechatch_sim
+    ports:
+      - "127.0.0.1:15432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U spechatch -d spechatch_sim"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: spechatch_test_root
+      MYSQL_USER: spechatch
+      MYSQL_PASSWORD: spechatch_test_password
+      MYSQL_DATABASE: spechatch_sim
+    ports:
+      - "127.0.0.1:13306:3306"
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u spechatch -pspechatch_test_password"]
+      interval: 3s
+      timeout: 5s
+      retries: 25
+
+  mariadb:
+    image: mariadb:11.4
+    environment:
+      MARIADB_ROOT_PASSWORD: spechatch_test_root
+      MARIADB_USER: spechatch
+      MARIADB_PASSWORD: spechatch_test_password
+      MARIADB_DATABASE: spechatch_sim
+    ports:
+      - "127.0.0.1:13307:3306"
+    healthcheck:
+      test: ["CMD-SHELL", "healthcheck.sh --connect --innodb_initialized"]
+      interval: 3s
+      timeout: 5s
+      retries: 25

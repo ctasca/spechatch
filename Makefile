@@ -1,4 +1,4 @@
-.PHONY: help test lint format typecheck check bump-version build-wheel refresh-zsh-completion
+.PHONY: help test test-incubator-concurrency lint format typecheck check bump-version build-wheel refresh-zsh-completion
 
 WHEELS_DIR ?= dist/wheels
 
@@ -12,6 +12,7 @@ RESET   := \033[0m
 help:
 	@printf "$(YELLOW)spechatch$(RESET) - Available commands:\n\n"
 	@printf "  $(CYAN)%-24s$(RESET) %s\n" "make test" "Run unit tests with pytest"
+	@printf "  $(CYAN)%-24s$(RESET) %s\n" "make test-incubator-concurrency" "Run 5-dev MCP/Incubator/Board simulation on SQLite, Postgres, MySQL & MariaDB (Docker)"
 	@printf "  $(CYAN)%-24s$(RESET) %s\n" "make lint" "Check code style and lint with ruff"
 	@printf "  $(CYAN)%-24s$(RESET) %s\n" "make format" "Auto-fix lint issues and format code with ruff"
 	@printf "  $(CYAN)%-24s$(RESET) %s\n" "make typecheck" "Run type checking with mypy"
@@ -24,6 +25,18 @@ help:
 test:
 	@printf "$(BLUE)==> Running pytest...$(RESET)\n"
 	uv run --all-extras pytest
+
+test-incubator-concurrency:
+	@printf "$(BLUE)==> Starting ephemeral Postgres, MySQL & MariaDB containers (docker-compose.test.yml)...$(RESET)\n"
+	@docker compose -f docker-compose.test.yml up -d --wait && \
+	  INCUBATOR_TEST_POSTGRES_URL="postgresql://spechatch:spechatch_test_password@127.0.0.1:15432/spechatch_sim" \
+	  INCUBATOR_TEST_MYSQL_URL="mysql://spechatch:spechatch_test_password@127.0.0.1:13306/spechatch_sim?charset=utf8mb4" \
+	  INCUBATOR_TEST_MARIADB_URL="mariadb://spechatch:spechatch_test_password@127.0.0.1:13307/spechatch_sim?charset=utf8mb4" \
+	  uv run --all-extras pytest tests/test_concurrent_mcp_incubator_simulation.py -v; \
+	  status=$$?; \
+	  printf "$(BLUE)==> Tearing down ephemeral test containers...$(RESET)\n"; \
+	  docker compose -f docker-compose.test.yml down -v; \
+	  exit $$status
 
 lint:
 	@printf "$(BLUE)==> Checking with ruff...$(RESET)\n"

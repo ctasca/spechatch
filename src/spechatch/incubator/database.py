@@ -73,6 +73,7 @@ def get_db_engine(database_url: str | None = None) -> Engine:
                 def _sqlite_wal(dbapi_conn: Any, _record: Any) -> None:
                     cursor = dbapi_conn.cursor()
                     cursor.execute("PRAGMA journal_mode=WAL")
+                    cursor.execute("PRAGMA busy_timeout=30000")
                     cursor.close()
 
             _ENGINES[url] = engine

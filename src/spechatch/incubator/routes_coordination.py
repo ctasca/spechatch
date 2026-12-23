@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import threading
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
@@ -375,6 +376,9 @@ def list_spec_revisions(
 # ==============================================================================
 
 
+_CLAIM_LOCK = threading.Lock()
+
+
 @router.post("/specs/{spec_id}/claim", response_model=ClaimView)
 def claim_spec(
     slug: str,
@@ -395,25 +399,44 @@ def claim_spec(
                 f"({proj_settings.max_lease_ttl_seconds}s)."
             ),
         )
-    row = _get_spec_or_404(session, project.id, slug, spec_id)
-    now = datetime.now(UTC)
 
-    if is_lease_active(row, now=now) and row.claimed_by != principal.username and not payload.force:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=(
-                f"Spec '{spec_id}' is currently leased by '{row.claimed_by}' "
-                f"until {row.lease_expires_at}."
-            ),
+    with _CLAIM_LOCK:
+        session.expire_all()
+        stmt = select(SpecLedgerRow).where(
+            SpecLedgerRow.project_id == project.id,
+            SpecLedgerRow.spec_id == spec_id,
         )
+        bind = session.get_bind()
+        if bind is not None and bind.dialect.name in {"postgresql", "mysql"}:
+            stmt = stmt.with_for_update()
+        row = session.exec(stmt).first()
+        if row is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Spec '{spec_id}' not found in project '{slug}'.",
+            )
+        now = datetime.now(UTC)
 
-    expires_at = now + timedelta(seconds=payload.ttl_seconds)
-    row.claimed_by = principal.username
-    row.lease_expires_at = expires_at
-    row.updated_at = now
-    session.add(row)
-    session.commit()
-    session.refresh(row)
+        if (
+            is_lease_active(row, now=now)
+            and row.claimed_by != principal.username
+            and not payload.force
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    f"Spec '{spec_id}' is currently leased by '{row.claimed_by}' "
+                    f"until {row.lease_expires_at}."
+                ),
+            )
+
+        expires_at = now + timedelta(seconds=payload.ttl_seconds)
+        row.claimed_by = principal.username
+        row.lease_expires_at = expires_at
+        row.updated_at = now
+        session.add(row)
+        session.commit()
+        session.refresh(row)
 
     ev = get_event_bus().publish(
         event="spec.claimed",

@@ -83,6 +83,72 @@ jobs:
         if: runner.os == 'Linux' && matrix.python-version == '3.11'
         run: uv build
 
+  incubator-concurrency:
+    name: Multi-DB Concurrency (SQLite + Postgres + MySQL + MariaDB)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: spechatch
+          POSTGRES_PASSWORD: spechatch_ci_password
+          POSTGRES_DB: spechatch_sim
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U spechatch -d spechatch_sim"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: spechatch_ci_root
+          MYSQL_USER: spechatch
+          MYSQL_PASSWORD: spechatch_ci_password
+          MYSQL_DATABASE: spechatch_sim
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -u spechatch -pspechatch_ci_password"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: spechatch_ci_root
+          MARIADB_USER: spechatch
+          MARIADB_PASSWORD: spechatch_ci_password
+          MARIADB_DATABASE: spechatch_sim
+        ports:
+          - 3307:3306
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          python-version: "3.12"
+
+      - name: Sync dependencies (all extras)
+        run: uv sync --all-extras --frozen
+
+      - name: Run 5-developer concurrent MCP, Incubator & Live Board simulation
+        env:
+          INCUBATOR_TEST_POSTGRES_URL: postgresql://spechatch:spechatch_ci_password@127.0.0.1:5432/spechatch_sim
+          INCUBATOR_TEST_MYSQL_URL: mysql://spechatch:spechatch_ci_password@127.0.0.1:3306/spechatch_sim?charset=utf8mb4
+          INCUBATOR_TEST_MARIADB_URL: mariadb://spechatch:spechatch_ci_password@127.0.0.1:3307/spechatch_sim?charset=utf8mb4
+        run: uv run --all-extras pytest tests/test_concurrent_mcp_incubator_simulation.py -v
+
   macos-check:
     name: macos-latest (Python ${{ matrix.python-version }})
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
