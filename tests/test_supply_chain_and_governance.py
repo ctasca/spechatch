@@ -58,6 +58,27 @@ def test_dockerfile_pins_all_images_by_sha256_digest() -> None:
     assert "ghcr.io" not in dockerfile
 
 
+def test_incubator_init_dockerfile_matches_root_dockerfile_pins() -> None:
+    """HF-0025 (AC-1, AC-2): Generated incubator Dockerfile shares root FROM digest and uv pin."""
+    from spechatch.incubator_init import render_incubator_dockerfile
+
+    root_lines = [
+        line.strip() for line in (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8").splitlines()
+    ]
+    root_from = next(line for line in root_lines if line.startswith("FROM "))
+    root_uv = next(line for line in root_lines if "pip install --no-cache-dir uv==" in line)
+
+    generated, _pkg = render_incubator_dockerfile()
+    gen_lines = [line.strip() for line in generated.splitlines()]
+    gen_from = next(line for line in gen_lines if line.startswith("FROM "))
+    gen_uv = next(line for line in gen_lines if "pip install --no-cache-dir uv==" in line)
+
+    assert _DOCKER_DIGEST_RE.search(gen_from), f"Unpinned FROM in incubator_init: {gen_from}"
+    assert gen_from == root_from
+    assert gen_uv == root_uv
+    assert "ghcr.io" not in generated
+
+
 def test_codeql_sast_and_release_provenance_workflows() -> None:
     """000126 (AC-3): codeql.yml analyzes Python/JS; release.yml attests provenance & publishes."""
     codeql_raw = (WORKFLOWS_DIR / "codeql.yml").read_text(encoding="utf-8")

@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.116.3] - 2026-12-23
+
+### Bug Fixes
+
+- **HF-0025**: Pin base image digest and uv version in spechatch incubator init Dockerfile ([HF-0025](specs/hotfixes/HF-0025-pin-base-image-digest-and-uv-version-in-spechatch-incubator.md))
+
 ## [0.116.2] - 2026-12-23
 
 ### Bug Fixes
