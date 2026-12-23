@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.118.1] - 2026-12-23
+
+### Bug Fixes
+
+- **HF-0026**: Polish bundled link/semver rules, consolidated instructions, decision version prefix, and rule typos ([HF-0026](specs/hotfixes/HF-0026-polish-bundled-link-semver-rules-consolidated-instructions-d.md))
+
 ## [0.118.0] - 2026-12-23
 
 ### Features

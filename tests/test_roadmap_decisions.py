@@ -180,3 +180,28 @@ def test_roadmap_summarize_includes_in_window_decisions(tmp_path: Path) -> None:
 
     parsed = json.loads(render_roadmap_summary(report, "json"))
     assert [d["id"] for d in parsed["decisions"]] == ["DEC-0001"]
+
+
+def test_roadmap_decision_row_does_not_double_prefix_v_version(tmp_path: Path) -> None:
+    """HF-0026 (AC-1): Decision version already starting with 'v' renders as `v0.90.0`, never `vv0.90.0`."""
+    assert run_cli(["init", "--project", "decver"], cwd=tmp_path) == 0
+    assert (
+        run_cli(
+            [
+                "decisions",
+                "add",
+                "--choice",
+                "Use WAL",
+                "--reason",
+                "Concurrency",
+                "--version",
+                "v0.90.0",
+            ],
+            cwd=tmp_path,
+        )
+        == 0
+    )
+    assert run_cli(["roadmap", "sync"], cwd=tmp_path) == 0
+    rm = (tmp_path / "specs" / "ROADMAP.md").read_text(encoding="utf-8")
+    assert "`v0.90.0`" in rm
+    assert "`vv0.90.0`" not in rm

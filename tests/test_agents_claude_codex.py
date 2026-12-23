@@ -78,5 +78,9 @@ def test_unmanaged_claude_and_agents_md_require_force(tmp_path: Path) -> None:
     forced_actions = {item.path.name: item.action for item in forced.items}
     assert forced_actions["CLAUDE.md"] == "update"
     assert forced_actions["AGENTS.md"] == "update"
-    assert MANAGED_MARKER in (tmp_path / "CLAUDE.md").read_text(encoding="utf-8")
-    assert MANAGED_MARKER in (tmp_path / "AGENTS.md").read_text(encoding="utf-8")
+    claude_md = (tmp_path / "CLAUDE.md").read_text(encoding="utf-8")
+    agents_md = (tmp_path / "AGENTS.md").read_text(encoding="utf-8")
+    assert MANAGED_MARKER in claude_md
+    assert MANAGED_MARKER in agents_md
+    assert "**Decisions Directory:**" in claude_md
+    assert "**Decisions Directory:**" in agents_md
