@@ -1,6 +1,6 @@
 [project]
 name = "spechatch"
-version = "0.119.1"
+version = "0.120.0"
 description = "Spec-Driven Development (SDD) CLI, Native MCP Server & Multi-Project Incubator Server for human + AI agent teams."
 readme = "README.md"
 license = "MIT"
@@ -83,6 +83,7 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "httpx2>=2.16.2",
+    "hypothesis>=6.177.3",
     "mypy>=2.4.1",
     "pytest>=9.2.0",
     "ruff>=0.17.7",
