@@ -1084,3 +1084,103 @@ def test_roadmap_summary_notify_fanout_and_targeted_webhook(
     clear_engine_cache()
     get_settings.cache_clear()
     get_event_bus().clear()
+
+
+def test_ingest_tests_publishes_sse_strictly_after_db_commit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """HF-0027 (AC-1, AC-2): At publish time for spec.regressed/spec.recovered, DB commit is already visible."""
+    from sqlmodel import Session, select
+
+    from spechatch.incubator.database import get_db_engine
+    from spechatch.incubator.models import SpecLedgerRow
+
+    db_file = tmp_path / "hf0027_sse_after_commit.db"
+    monkeypatch.setenv("SPECHATCH_DATABASE_URL", f"sqlite:///{db_file}")
+    monkeypatch.setenv("SPECHATCH_AUTH_ENABLED", "false")
+    clear_engine_cache()
+    get_settings.cache_clear()
+    get_event_bus().clear()
+
+    observed_at_publish: list[tuple[str, str, str]] = []
+    bus = get_event_bus()
+    real_publish = bus.publish
+
+    def _spy_publish(*args: object, **kwargs: object) -> object:
+        ev_name = str(kwargs.get("event", ""))
+        sid = kwargs.get("spec_id")
+        if ev_name in ("spec.regressed", "spec.recovered") and sid:
+            with Session(get_db_engine()) as reader:
+                row = reader.exec(select(SpecLedgerRow).where(SpecLedgerRow.spec_id == sid)).first()
+                assert row is not None
+                observed_at_publish.append((ev_name, row.health, row.test_status))
+        return real_publish(*args, **kwargs)
+
+    monkeypatch.setattr(bus, "publish", _spy_publish)
+
+    app = create_app()
+    with TestClient(app) as client:
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects",
+                json={"slug": "sseorder", "name": "SSE Order"},
+            ).status_code
+            == 201
+        )
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects/sseorder/roadmap",
+                json={
+                    "spec_id": "000001",
+                    "kind": "spec",
+                    "title": "Ordered Recovery",
+                    "status": "in_progress",
+                },
+            ).status_code
+            == 200
+        )
+
+        # AC-1: Failing ingest publishes spec.regressed AFTER commit
+        r_fail = client.post(
+            "/api/spechatch/v1/projects/sseorder/tests/ingest",
+            json={
+                "commit_sha": "aaa1111",
+                "branch": "feature/test",
+                "results": [
+                    {
+                        "spec_id": "000001",
+                        "executed_count": 1,
+                        "failed_count": 1,
+                        "failed_tests": ["tests/test_a.py::test_fail"],
+                    }
+                ],
+            },
+        )
+        assert r_fail.status_code == 200
+
+        # AC-2: Passing ingest publishes spec.recovered AFTER commit
+        r_pass = client.post(
+            "/api/spechatch/v1/projects/sseorder/tests/ingest",
+            json={
+                "commit_sha": "bbb2222",
+                "branch": "feature/test",
+                "results": [
+                    {
+                        "spec_id": "000001",
+                        "executed_count": 1,
+                        "failed_count": 0,
+                        "failed_tests": [],
+                    }
+                ],
+            },
+        )
+        assert r_pass.status_code == 200
+
+    assert observed_at_publish == [
+        ("spec.regressed", "regressed", "fail"),
+        ("spec.recovered", "healthy", "pass"),
+    ]
+
+    clear_engine_cache()
+    get_settings.cache_clear()
+    get_event_bus().clear()

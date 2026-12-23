@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.119.1] - 2026-12-23
+
+### Bug Fixes
+
+- **HF-0027**: Publish spec.regressed and spec.recovered SSE events strictly after DB commit in ingest_tests ([HF-0027](specs/hotfixes/HF-0027-publish-spec-regressed-and-spec-recovered-sse-events-strictl.md))
+
 ## [0.119.0] - 2026-12-23
 
 ### Features
