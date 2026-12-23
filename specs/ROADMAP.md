@@ -149,6 +149,7 @@
 | `000127` | [Multi-Developer Concurrent MCP, Incubator, and Live Board Simulation](000127-multi-developer-concurrent-mcp-incubator-and-live-board-simu/specification.md) | `done` | - | `0.116.0` | 10/10 | 2026-12-23 11:33 |
 | `000128` | [Add SHA-Pinned OpenSSF Scorecard GitHub Actions Workflow](000128-add-sha-pinned-openssf-scorecard-github-actions-workflow/specification.md) | `done` | - | `0.117.0` | 3/3 | 2026-12-23 12:51 |
 | `000129` | [Modernize Bundled Skills, Generated Markdown Templates, Clarify i18n, and CI Scaffolding](000129-modernize-bundled-skills-generated-markdown-templates-clarif/specification.md) | `done` | - | `0.118.0` | 6/6 | 2026-12-23 13:18 |
+| `000130` | [Add Optional spechatch-blueprint Skill Across All 5 Locales](000130-add-optional-spechatch-blueprint-skill-across-all-5-locales/specification.md) | `done` | - | `0.119.0` | 2/2 | 2026-12-23 13:42 |
 
 ## Bugfixes
 
