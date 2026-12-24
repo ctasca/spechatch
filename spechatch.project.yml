@@ -175,6 +175,7 @@ agents:
   - spechatch-security
   - spechatch-triage
   - spechatch-onboard
+  - spechatch-lessons
   rule_packs:
   - spechatch-core
   - acceptance-criteria
@@ -245,3 +246,4 @@ verify:
   live_spec_drift: false
   strict_scope: false
   lint_tests: true
+trackers: {}

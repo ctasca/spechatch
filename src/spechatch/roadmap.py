@@ -11,7 +11,7 @@ from spechatch.config import ProjectConfig
 from spechatch.decisions import DecisionEntry, collect_decisions
 from spechatch.i18n import DEFAULT_LOCALE, normalize_locale, t
 from spechatch.lessons import collect_lessons
-from spechatch.specs import SpecRecord, discover_specs
+from spechatch.specs import SpecRecord, compute_upstream_invalidation, discover_specs
 
 _KNOWN_KINDS: frozenset[str] = frozenset(
     {
@@ -230,6 +230,7 @@ def render_roadmap(
         "",
     ]
 
+    stale_map = compute_upstream_invalidation(specs, depth=config.verify.invalidation_depth)
     grouped: dict[str, list[SpecRecord]] = {}
     for spec in specs:
         grouped.setdefault(spec.kind, []).append(spec)
@@ -287,8 +288,9 @@ def render_roadmap(
                 version_col = f"`{spec.version}`" if spec.version else "-"
                 tasks_col = f"{spec.tasks_done}/{spec.tasks_total}" if spec.tasks_total > 0 else "-"
                 updated_col = spec.updated or "-"
+                stale_badge = " · ⚠ stale" if spec.id in stale_map else ""
                 lines.append(
-                    f"| `{spec.id}` | [{_escape_md_link_cell(spec.title)}]({link}){_format_external_links_inline(spec)} | `{spec.status}` "
+                    f"| `{spec.id}` | [{_escape_md_link_cell(spec.title)}]({link}){_format_external_links_inline(spec)}{stale_badge} | `{spec.status}` "
                     f"| {epic_col} | {version_col} | {tasks_col} | {updated_col} |"
                 )
         elif kind in ("bugfix", "hotfix"):

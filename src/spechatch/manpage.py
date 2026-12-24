@@ -960,6 +960,32 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
         ),
         see_also=("decisions", "search", "verify", "roadmap", "board"),
     ),
+    "revalidate": CommandDoc(
+        description=(
+            "Refresh recorded `upstream_hashes` in downstream spec YAML frontmatter after "
+            "reviewing changes to upstream `depends_on:` specs. Clears `needs_revalidation` "
+            "warnings in `spechatch verify`, `spechatch_context`, `specs/ROADMAP.md`, and "
+            "the Live Spec Board without modifying unrelated branches."
+        ),
+        examples=(
+            (
+                "spechatch revalidate 000042",
+                "Refresh upstream_hashes on spec 000042 and sync specs/ROADMAP.md.",
+            ),
+            (
+                "spechatch revalidate --all-stale --json",
+                "Refresh all specs currently flagged as stale and print JSON summary.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "Revalidation succeeded."),
+            ("1", "Unknown spec ID or invalid frontmatter."),
+        ),
+        files=(
+            ("specs/**/specification.md", "Downstream spec YAML frontmatter (`upstream_hashes`)."),
+        ),
+        see_also=("revise", "verify", "roadmap", "board"),
+    ),
     "roadmap": CommandDoc(
         description=(
             "Deterministically render or diff paths.roadmap_file (default specs/ROADMAP.md) "

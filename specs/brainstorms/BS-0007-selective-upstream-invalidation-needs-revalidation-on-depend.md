@@ -2,13 +2,13 @@
 id: BS-0007
 kind: brainstorm
 title: Selective Upstream Invalidation (needs_revalidation) on depends_on Edges
-status: draft
+status: done
 created: 2026-12-24 08:35
-updated: 2026-12-24 08:35
+updated: 2026-12-24 09:54
 tests:
   required: false
+promoted_to: '000135'
 ---
-
 # BS-0007 — Selective Upstream Invalidation (`needs_revalidation`) on `depends_on` Edges
 
 ## 1. Problem
@@ -48,7 +48,10 @@ Pursue **Option B** with `invalidation_depth: direct` as the clean default and a
 
 ## 4. Open Questions
 
-- Should `needs_revalidation` block `spechatch transition <id> done` in `strict` mode until `spechatch revalidate <id>` is run, or emit a warning by default?
-- Should `upstream_hashes` live in `specification.md` frontmatter (Git-tracked, visible in diffs) or in a derived lockfile under `.spechatch/`?
-- Should revising a `DEC-*` architectural decision (whose `scope:` overlaps a spec) also trigger `needs_revalidation`, or stay scoped to `depends_on:` spec edges in v1?
-- Should `needs_revalidation` be a boolean badge/overlay (like `regressed`) rather than a separate Kanban column so the board stays clean?
+All open questions resolved:
+- **Blocking `done` transition:** Emit a **warning by default** in `verify` / `transition`, with opt-in strict blocking via `spechatch.project.yml` (`verify.block_stale_done: true`).
+- **Storage of `upstream_hashes`:** Store `upstream_hashes` directly in **`specification.md` frontmatter** (Git-tracked, auditable in PR diffs, works 100% offline across clones).
+- **v1 scope:** Scope v1 strictly to **`depends_on:` spec edges** (with `verify.invalidation_depth: direct` default + opt-in `transitive` BFS mode), leaving `DEC-*` scope invalidation for a follow-up.
+- **Live Spec Board UI:** Render `needs_revalidation` as a **boolean badge/overlay on cards + highlighted stale edges in Graph view** (like `regressed`), keeping Kanban columns clean.
+
+> Promoted to `000135` ([specs/000135-selective-upstream-invalidation-needs-revalidation-on-depend/specification.md](specs/000135-selective-upstream-invalidation-needs-revalidation-on-depend/specification.md)) on 2026-12-24 09:54.

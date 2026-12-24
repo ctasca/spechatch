@@ -25,7 +25,7 @@ from spechatch.lessons import (
 from spechatch.links import find_unsafe_link_issues
 from spechatch.roadmap import diff_roadmap
 from spechatch.runner import validate_specs
-from spechatch.specs import SpecRecord, discover_specs
+from spechatch.specs import SpecRecord, compute_upstream_invalidation, discover_specs
 from spechatch.test_lint import lint_linked_tests
 
 
@@ -454,6 +454,35 @@ def verify_repository(
                 severity="warning",
                 spec_id=lesson.source_spec,
                 path=lesson.file_path,
+            )
+        )
+
+    stale_map = compute_upstream_invalidation(specs, depth=config.verify.invalidation_depth)
+    specs_by_id = {s.id: s for s in specs}
+    for stale_id, stale_upstreams in stale_map.items():
+        if spec_id is not None and stale_id != spec_id:
+            continue
+        stale_spec = specs_by_id.get(stale_id)
+        sev: Literal["error", "warning"] = (
+            "error"
+            if (
+                config.verify.block_stale_done
+                and stale_spec is not None
+                and stale_spec.status == "done"
+            )
+            else "warning"
+        )
+        findings.append(
+            VerifyFinding(
+                code="upstream_needs_revalidation",
+                message=(
+                    f"Spec {stale_id} needs revalidation: upstream dependency hash(es) changed "
+                    f"({', '.join(stale_upstreams)}). Review upstream changes and run "
+                    f"'spechatch revalidate {stale_id}'."
+                ),
+                severity=sev,
+                spec_id=stale_id,
+                path=str(stale_spec.primary_file) if stale_spec is not None else None,
             )
         )
 

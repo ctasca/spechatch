@@ -292,7 +292,7 @@ def test_board_session_ticket_redeem_safari_cookie_csp_and_isolation(
     assert data["project"]["slug"] == "alpha"
     assert data["summary"]["total"] == 2
     assert any(n["id"] == "000001" and n["links"][0]["ref"] == "PROJ-42" for n in data["nodes"])
-    assert {"source": "E-0001", "target": "000001", "kind": "epic"} in data["edges"]
+    assert {"source": "E-0001", "target": "000001", "kind": "epic", "stale": False} in data["edges"]
 
     # AC-4: Cross-project cookie rejected on /board/data and /events
     assert (

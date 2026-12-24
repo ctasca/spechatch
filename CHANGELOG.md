@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.124.0] - 2026-12-24
+
+### Features
+
+- **000135**: Selective Upstream Invalidation (needs_revalidation) on depends_on Edges ([000135](specs/000135-selective-upstream-invalidation-needs-revalidation-on-depend/specification.md))
+
 ## [0.123.0] - 2026-12-24
 
 ### Features

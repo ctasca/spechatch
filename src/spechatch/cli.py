@@ -169,10 +169,12 @@ from spechatch.specs import (
     _resolve_effective_counter,
     append_revision_delta,
     compute_constitution_hash,
+    compute_upstream_invalidation,
     create_spec,
     discover_specs,
     next_local_counter_value,
     promote_spec,
+    revalidate_spec,
     rewrite_spec_id_on_disk,
     slugify,
     transition_spec_status,
@@ -2975,6 +2977,48 @@ def _sync_decisions_to_incubator(
     )
 
 
+def _cmd_revalidate(args: argparse.Namespace, cwd: Path) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    specs, _ = discover_specs(config, cwd)
+    target_ids: list[str] = list(args.spec_ids or [])
+    if args.all_stale:
+        stale_map = compute_upstream_invalidation(specs, depth=config.verify.invalidation_depth)
+        for sid in stale_map:
+            if sid not in target_ids:
+                target_ids.append(sid)
+
+    if not target_ids:
+        if args.as_json:
+            print(json.dumps({"revalidated": []}, indent=2))
+        else:
+            print("No stale specs to revalidate.")
+        return 0
+
+    revalidated: list[dict[str, Any]] = []
+    for sid in target_ids:
+        try:
+            updated_spec, hashes = revalidate_spec(config, cwd, sid)
+        except SpecError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        revalidated.append({"spec_id": updated_spec.id, "upstream_hashes": hashes})
+
+    sync_roadmap(config, cwd, dry_run=False)
+    if args.as_json:
+        print(json.dumps({"revalidated": revalidated}, indent=2))
+        return 0
+    for item in revalidated:
+        count = len(item["upstream_hashes"])
+        print(f"Revalidated {item['spec_id']} ({count} upstream hash(es) refreshed).")
+    return 0
+
+
 def _cmd_lessons(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
     config_path = _resolve_config_path(args.config, cwd)
     try:
@@ -3945,6 +3989,7 @@ LOCAL_COMMANDS: frozenset[str] = frozenset(
         "create",
         "decisions",
         "lessons",
+        "revalidate",
         "doctor",
         "hatch",
         "init",
@@ -7851,6 +7896,28 @@ def build_parser() -> argparse.ArgumentParser:
         help="Output the structured StatusSnapshot as JSON.",
     )
 
+    revalidate_parser = subparsers.add_parser(
+        "revalidate",
+        help="Refresh upstream_hashes on downstream specs after reviewing upstream changes.",
+    )
+    revalidate_parser.add_argument(
+        "spec_ids",
+        nargs="*",
+        metavar="SPEC_ID",
+        help="Spec ID(s) to revalidate (e.g. 000042).",
+    )
+    revalidate_parser.add_argument(
+        "--all-stale",
+        action="store_true",
+        help="Revalidate all specs currently flagged as needing revalidation.",
+    )
+    revalidate_parser.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Output revalidated spec IDs and refreshed hashes as JSON.",
+    )
+
     lessons_parser = subparsers.add_parser(
         "lessons",
         help="Manage Git-first retrospective lessons learned (LL-*).",
@@ -9052,6 +9119,8 @@ def _dispatch_cli(
         return _cmd_decisions(args, work_dir, global_env=global_env)
     if args.command == "lessons":
         return _cmd_lessons(args, work_dir, global_env=global_env)
+    if args.command == "revalidate":
+        return _cmd_revalidate(args, work_dir)
     if args.command == "roadmap":
         return _cmd_roadmap(args, work_dir, global_env=global_env)
     if args.command == "secret":
