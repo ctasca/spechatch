@@ -48,3 +48,4 @@ hf_cache/
 *.tsbuildinfo
 .spechatch/.env
 spechatch-screenshots/
+spechatch-movies/
