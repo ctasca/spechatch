@@ -10,6 +10,7 @@ from spechatch.agents import MANAGED_MARKER
 from spechatch.config import ProjectConfig
 from spechatch.decisions import DecisionEntry, collect_decisions
 from spechatch.i18n import DEFAULT_LOCALE, normalize_locale, t
+from spechatch.lessons import collect_lessons
 from spechatch.specs import SpecRecord, discover_specs
 
 _KNOWN_KINDS: frozenset[str] = frozenset(
@@ -173,6 +174,38 @@ def _render_decisions_section(
     return lines
 
 
+def _render_lessons_section(
+    config: ProjectConfig,
+    cwd: Path,
+    roadmap_path: Path,
+    locale: str,
+) -> list[str]:
+    active_lessons, _errors = collect_lessons(config, cwd, status="active")
+    if not active_lessons:
+        return []
+    col_id = t("roadmap.lessons.col.id", locale)
+    col_sev = t("roadmap.lessons.col.severity", locale)
+    col_title = t("roadmap.lessons.col.title", locale)
+    col_src = t("roadmap.lessons.col.source", locale)
+    col_scope = t("roadmap.lessons.col.scope", locale)
+    lines: list[str] = [
+        f"## {t('roadmap.lessons.heading', locale)}",
+        "",
+        f"| {col_id} | {col_sev} | {col_title} | {col_src} | {col_scope} |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for item in active_lessons:
+        link = _relative_link(roadmap_path, (cwd / item.file_path).resolve())
+        src_col = f"`{item.source_spec}`" if item.source_spec else "-"
+        scope_col = ", ".join(f"`{pat}`" for pat in item.scope) if item.scope else "-"
+        lines.append(
+            f"| `{item.id}` | `{item.severity}` | [{_escape_md_link_cell(item.title)}]({link}) "
+            f"| {src_col} | {scope_col} |"
+        )
+    lines.append("")
+    return lines
+
+
 def _format_external_links_inline(spec: SpecRecord) -> str:
     if not spec.links:
         return ""
@@ -212,6 +245,7 @@ def render_roadmap(
         )
         lines.append("")
         lines.extend(_render_decisions_section(config, specs, cwd, roadmap_path, active_locale))
+        lines.extend(_render_lessons_section(config, cwd, roadmap_path, active_locale))
         return "\n".join(lines)
 
     ordered_kinds: list[str] = [k for k in _KIND_ORDER if k in grouped]
@@ -289,6 +323,7 @@ def render_roadmap(
         lines.append("")
 
     lines.extend(_render_decisions_section(config, specs, cwd, roadmap_path, active_locale))
+    lines.extend(_render_lessons_section(config, cwd, roadmap_path, active_locale))
     return "\n".join(lines)
 
 

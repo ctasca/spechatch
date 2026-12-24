@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.121.0] - 2026-12-24
+
+### Features
+
+- **000132** ([E-0010](specs/epics/E-0010-lessons-learned-memory-ll-for-git-first-retrospective-learni/EPIC.md)): Local Lessons Learned Memory (LL-*), 5-Locale Skills/Templates, ROADMAP and Local Board ([000132](specs/000132-local-lessons-learned-memory-ll-5-locale-skills-templates-ro/specification.md))
+
 ## [0.120.0] - 2026-12-23
 
 ### Features

@@ -295,3 +295,125 @@ def render_decision_document(
         specs_md=specs_md,
     )
     return frontmatter + body
+
+
+@dataclass(frozen=True)
+class LessonTemplateContext:
+    """Metadata passed to template renderers when creating a standalone lesson file."""
+
+    id: str
+    title: str
+    status: str = "active"
+    severity: str = "medium"
+    source_spec: str | None = None
+    scope: list[str] = field(default_factory=list)
+    tags: list[str] = field(default_factory=list)
+    error_signature: str | None = None
+    promoted_to: str | None = None
+    version: str | None = None
+    created: str = ""
+    updated: str = ""
+    authors: list[str] = field(default_factory=list)
+    what_happened: str = ""
+    root_cause: str = ""
+    prevention: str = ""
+    verification: str = ""
+
+
+def render_lesson_frontmatter(ctx: LessonTemplateContext) -> str:
+    """Serialize normalized YAML frontmatter for a standalone lesson document."""
+    data: dict[str, Any] = {
+        "id": ctx.id,
+        "title": ctx.title,
+        "status": ctx.status,
+        "severity": ctx.severity,
+    }
+    if ctx.source_spec:
+        data["source_spec"] = ctx.source_spec
+    if ctx.scope:
+        data["scope"] = list(ctx.scope)
+    if ctx.tags:
+        data["tags"] = list(ctx.tags)
+    if ctx.error_signature:
+        data["error_signature"] = ctx.error_signature
+    if ctx.promoted_to:
+        data["promoted_to"] = ctx.promoted_to
+    if ctx.version:
+        data["version"] = ctx.version
+    if ctx.created:
+        data["created"] = ctx.created
+    if ctx.updated:
+        data["updated"] = ctx.updated
+    if ctx.authors:
+        data["authors"] = list(ctx.authors)
+
+    dumped = yaml.safe_dump(
+        data, sort_keys=False, default_flow_style=False, allow_unicode=True
+    ).strip()
+    return f"---\n{dumped}\n---\n\n"
+
+
+def render_lesson_document(
+    config: ProjectConfig,
+    cwd: Path,
+    ctx: LessonTemplateContext,
+    *,
+    locale: str | None = None,
+) -> str:
+    """Render a standalone lesson Markdown document using project override or localized default."""
+    active_locale = normalize_locale(locale if locale is not None else config.locale)
+    templates_dir = Path(config.paths.templates_dir)
+    if not templates_dir.is_absolute():
+        templates_dir = cwd / templates_dir
+
+    what_happened = ctx.what_happened.strip() or t("lesson.what_happened_default", active_locale)
+    root_cause = ctx.root_cause.strip() or t("lesson.root_cause_default", active_locale)
+    prevention = ctx.prevention.strip() or t("lesson.prevention_default", active_locale)
+    verification = ctx.verification.strip() or t("lesson.verification_default", active_locale)
+    scope_md = (
+        ", ".join(f"`{pat}`" for pat in ctx.scope)
+        if ctx.scope
+        else t("lesson.scope_all", active_locale)
+    )
+    frontmatter = render_lesson_frontmatter(ctx)
+
+    override_path = templates_dir / "lesson.md"
+    if override_path.is_file():
+        raw = override_path.read_text(encoding="utf-8")
+        tokens = {
+            "id": ctx.id,
+            "title": ctx.title,
+            "status": ctx.status,
+            "severity": ctx.severity,
+            "source_spec": ctx.source_spec or "",
+            "scope_md": scope_md,
+            "tags": ", ".join(ctx.tags),
+            "error_signature": ctx.error_signature or "",
+            "version": ctx.version or "",
+            "created": ctx.created,
+            "updated": ctx.updated,
+            "authors": ", ".join(ctx.authors),
+            "what_happened": what_happened,
+            "root_cause": root_cause,
+            "prevention": prevention,
+            "verification": verification,
+        }
+        rendered = raw
+        for key, value in tokens.items():
+            rendered = rendered.replace(f"{{{{{key}}}}}", value)
+            rendered = rendered.replace(f"{{{key}}}", value)
+        if not rendered.lstrip().startswith("---"):
+            return frontmatter + rendered.lstrip("\n")
+        return rendered
+
+    body = t(
+        "lesson.body",
+        active_locale,
+        id=ctx.id,
+        title=ctx.title,
+        what_happened=what_happened,
+        root_cause=root_cause,
+        prevention=prevention,
+        verification=verification,
+    )
+    return frontmatter + body

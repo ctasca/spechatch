@@ -21,7 +21,7 @@ spechatch [--version] [--config PATH] [--lang LOCALE] <command> [options]
 
 ## Commands Index
 
-- **Local SDD Commands:** [`agents`](#spechatch-agents) · [`ask`](#spechatch-ask) · [`attest`](#spechatch-attest) · [`board`](#spechatch-board) · [`changelog`](#spechatch-changelog) · [`ci`](#spechatch-ci) · [`clarify`](#spechatch-clarify) · [`completion`](#spechatch-completion) · [`config`](#spechatch-config) · [`constitute`](#spechatch-constitute) · [`create`](#spechatch-create) · [`decisions`](#spechatch-decisions) · [`doctor`](#spechatch-doctor) · [`hatch`](#spechatch-hatch) · [`init`](#spechatch-init) · [`inspect`](#spechatch-inspect) · [`install-hooks`](#spechatch-install-hooks) · [`link`](#spechatch-link) · [`man`](#spechatch-man) · [`mcp`](#spechatch-mcp) · [`new`](#spechatch-new) · [`promote`](#spechatch-promote) · [`resolve`](#spechatch-resolve) · [`roadmap`](#spechatch-roadmap) · [`rules`](#spechatch-rules) · [`sandbox`](#spechatch-sandbox) · [`search`](#spechatch-search) · [`secret`](#spechatch-secret) · [`security`](#spechatch-security) · [`setup`](#spechatch-setup) · [`skills`](#spechatch-skills) · [`status`](#spechatch-status) · [`step`](#spechatch-step) · [`test`](#spechatch-test) · [`transition`](#spechatch-transition) · [`understand`](#spechatch-understand) · [`verify`](#spechatch-verify) · [`version`](#spechatch-version)
+- **Local SDD Commands:** [`agents`](#spechatch-agents) · [`ask`](#spechatch-ask) · [`attest`](#spechatch-attest) · [`board`](#spechatch-board) · [`changelog`](#spechatch-changelog) · [`ci`](#spechatch-ci) · [`clarify`](#spechatch-clarify) · [`completion`](#spechatch-completion) · [`config`](#spechatch-config) · [`constitute`](#spechatch-constitute) · [`create`](#spechatch-create) · [`decisions`](#spechatch-decisions) · [`doctor`](#spechatch-doctor) · [`hatch`](#spechatch-hatch) · [`init`](#spechatch-init) · [`inspect`](#spechatch-inspect) · [`install-hooks`](#spechatch-install-hooks) · [`lessons`](#spechatch-lessons) · [`link`](#spechatch-link) · [`man`](#spechatch-man) · [`mcp`](#spechatch-mcp) · [`new`](#spechatch-new) · [`promote`](#spechatch-promote) · [`resolve`](#spechatch-resolve) · [`roadmap`](#spechatch-roadmap) · [`rules`](#spechatch-rules) · [`sandbox`](#spechatch-sandbox) · [`search`](#spechatch-search) · [`secret`](#spechatch-secret) · [`security`](#spechatch-security) · [`setup`](#spechatch-setup) · [`skills`](#spechatch-skills) · [`status`](#spechatch-status) · [`step`](#spechatch-step) · [`test`](#spechatch-test) · [`transition`](#spechatch-transition) · [`understand`](#spechatch-understand) · [`verify`](#spechatch-verify) · [`version`](#spechatch-version)
 - **Incubator & Team Commands (optional):** [`admin`](#spechatch-admin) · [`approve`](#spechatch-approve) · [`bootstrap`](#spechatch-bootstrap) · [`claim`](#spechatch-claim) · [`context`](#spechatch-context) · [`epic`](#spechatch-epic) · [`healthcheck`](#spechatch-healthcheck) · [`incubator`](#spechatch-incubator) · [`ping`](#spechatch-ping) · [`revise`](#spechatch-revise) · [`serve`](#spechatch-serve) · [`sync`](#spechatch-sync) · [`webhook`](#spechatch-webhook)
 
 ---
@@ -1771,6 +1771,128 @@ spechatch install-hooks --uninstall
 **Exit Codes:** `0` Command succeeded. · `1` Configuration error, validation failure, or runtime error.
 
 **See also:** [`spechatch verify`](#spechatch-verify), [`spechatch test`](#spechatch-test)
+
+---
+
+## `spechatch lessons`
+
+Manage Git-first retrospective Lessons Learned memory (paths.lessons_dir, default specs/lessons/LL-0001-<slug>.md). Capture real codebase gotchas, root causes, and prevention guardrails scoped to file globs so spechatch_context, spechatch search, spechatch verify, specs/ROADMAP.md, and the Live Spec Board surface them automatically. Promote recurring lessons into .agents/rules/ or DEC-* decisions (requiring explicit confirmation or --yes).
+
+```bash
+spechatch lessons <add|list|promote|retire|show>
+```
+
+### `spechatch lessons add`
+
+Record a new retrospective lesson learned (LL-*).
+
+```bash
+spechatch lessons add [--title TITLE] [--severity {low|medium|high|critical}] [--source-spec SPEC_ID] [--scope GLOB] [--tag TAG] [--error-signature ERROR_SIGNATURE] [--what-happened WHAT_HAPPENED] [--root-cause ROOT_CAUSE] [--prevention PREVENTION] [--verification VERIFICATION] [--author AUTHOR] [--json]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `--title` `TITLE` | *(required)* Concise lesson title. |
+| `--severity` `low`/`medium`/`high`/`critical` | Lesson severity (default: medium). |
+| `--source-spec` `SPEC_ID` | Originating spec, bugfix, or hotfix ID (e.g. HF-0027). |
+| `--scope` `GLOB` | Repo-relative path or glob where this lesson applies (repeatable). |
+| `--tag` `TAG` | Categorization tag (repeatable). |
+| `--error-signature` `ERROR_SIGNATURE` | Optional substring or 're:<pattern>' error signature for JUnit matching. |
+| `--what-happened` `WHAT_HAPPENED` | Summary of the incident/gotcha. |
+| `--root-cause` `ROOT_CAUSE` | Technical root cause. |
+| `--prevention` `PREVENTION` | Concrete guardrail or pattern. |
+| `--verification` `VERIFICATION` | Test or check verifying the fix. |
+| `--author` `AUTHOR` | Author handle. |
+| `--json` | Output created lesson as JSON. |
+
+### `spechatch lessons list`
+
+List lessons learned (defaults to active only).
+
+```bash
+spechatch lessons list [--status {active|promoted|retired|all}] [--severity {low|medium|high|critical}] [--tag TAG] [--path PATH] [--json]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `--status` `active`/`promoted`/`retired`/`all` | Filter by lesson status (default: active). |
+| `--severity` `low`/`medium`/`high`/`critical` | Filter by lesson severity. |
+| `--tag` `TAG` | Filter by tag. |
+| `--path` `PATH` | Show lessons whose scope matches PATH. |
+| `--json` | Output matching lessons as JSON. |
+
+### `spechatch lessons promote`
+
+Promote a recurring lesson to an .agents/rules/ rule or DEC-* decision.
+
+```bash
+spechatch lessons promote <LL_ID> [--to {rule|decision}] [--yes] [--json]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `LL_ID` | Lesson ID (e.g. LL-0001). |
+| `--to` `rule`/`decision` | *(required)* Promotion target: 'rule' (.agents/rules/) or 'decision' (DEC-*). |
+| `--yes` | Confirm writing the promoted rule or decision non-interactively. |
+| `--json` | Output promoted lesson metadata as JSON. |
+
+### `spechatch lessons retire`
+
+Retire an obsolete lesson learned.
+
+```bash
+spechatch lessons retire <LL_ID> [--reason REASON] [--json]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `LL_ID` | Lesson ID (e.g. LL-0001). |
+| `--reason` `REASON` | Optional retirement reason. |
+| `--json` | Output retired lesson as JSON. |
+
+### `spechatch lessons show`
+
+Display full details and body for a lesson learned.
+
+```bash
+spechatch lessons show <LL_ID> [--json]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `LL_ID` | Lesson ID (e.g. LL-0001). |
+| `--json` | Output lesson details as JSON. |
+
+**Examples:**
+
+```bash
+# List all active lessons learned across the repository.
+spechatch lessons list
+
+# List active lessons whose scope matches a specific file.
+spechatch lessons list --path src/spechatch/incubator/database.py --json
+
+# Record a new scoped retrospective lesson (LL-0001).
+spechatch lessons add --title "Publish SSE strictly after DB commit" --severity high --source-spec HF-0027 --scope "src/spechatch/incubator/**"
+
+# Display full metadata and body sections for a lesson.
+spechatch lessons show LL-0001
+
+# Promote a recurring lesson into an .agents/rules/ rule file.
+spechatch lessons promote LL-0001 --to rule --yes
+
+# Retire an obsolete lesson so it is no longer surfaced.
+spechatch lessons retire LL-0001 --reason "Legacy code removed"
+```
+
+**Relevant Files:**
+
+- `specs/lessons/LL-*.md` — Standalone retrospective lesson documents (default).
+- `.spechatch/templates/lesson.md` — Optional project-specific lesson Markdown template.
+
+**Exit Codes:** `0` Lesson command succeeded. · `1` Unknown lesson ID, invalid error_signature regex, missing confirmation, or validation error.
+
+**See also:** [`spechatch decisions`](#spechatch-decisions), [`spechatch search`](#spechatch-search), [`spechatch verify`](#spechatch-verify), [`spechatch roadmap`](#spechatch-roadmap), [`spechatch board`](#spechatch-board)
 
 ---
 
