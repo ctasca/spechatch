@@ -303,6 +303,24 @@ class SpechatchMCPToolset:
                             }
                         )
                         local_dec_ids.add(did)
+                local_les_ids = {item["id"] for item in active_lessons}
+                for rles in remote_ctx.get("active_lessons") or []:
+                    lid = str(rles.get("lesson_id") or "")
+                    if lid and lid not in local_les_ids and len(active_lessons) < 5:
+                        active_lessons.append(
+                            {
+                                "id": lid,
+                                "title": rles.get("title", ""),
+                                "severity": rles.get("severity", "medium"),
+                                "source_spec": rles.get("source_spec"),
+                                "scope": list(rles.get("scope") or []),
+                                "tags": list(rles.get("tags") or []),
+                                "file_path": rles.get("file_path"),
+                                "matches_touched_files": False,
+                                "source": "remote",
+                            }
+                        )
+                        local_les_ids.add(lid)
                 if is_auto:
                     result["auto_synced"] = True
             except IncubatorClientError as exc:
@@ -680,6 +698,39 @@ class SpechatchMCPToolset:
                     result["created"] = int(bulk_res.get("created", 0))
                     result["updated"] = int(bulk_res.get("updated", 0))
                     result["unchanged"] = int(bulk_res.get("unchanged", 0))
+                    local_lessons, _ = collect_lessons(config, self.cwd, status="all")
+                    if local_lessons or prune:
+                        lesson_payloads = [
+                            {
+                                "lesson_id": item.id,
+                                "title": item.title,
+                                "status": item.status,
+                                "severity": item.severity,
+                                "source_spec": item.source_spec,
+                                "scope": list(item.scope),
+                                "tags": list(item.tags),
+                                "error_signature": item.error_signature,
+                                "promoted_to": item.promoted_to,
+                                "version": item.version,
+                                "authors": list(item.authors),
+                                "file_path": item.file_path,
+                            }
+                            for item in local_lessons
+                        ]
+                        try:
+                            result["lessons_synced"] = client.sync_lessons(
+                                config.project,
+                                lessons=lesson_payloads,
+                                prune=prune,
+                            )
+                        except IncubatorClientError as les_exc:
+                            if "404" in str(les_exc):
+                                result["lessons_sync_warning"] = (
+                                    "Skipped remote lessons sync: Incubator server does not yet "
+                                    "expose /lessons/sync."
+                                )
+                            else:
+                                raise
                     if prune:
                         result["reconcile"] = client.reconcile(config, specs, dry_run=False)
                     if is_auto:

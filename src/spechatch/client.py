@@ -958,6 +958,57 @@ class IncubatorClient:
         )
         return result
 
+    def sync_lessons(
+        self,
+        project_slug: str,
+        *,
+        lessons: list[dict[str, Any]],
+        prune: bool = False,
+    ) -> dict[str, Any]:
+        result: dict[str, Any] = self._request(
+            "POST",
+            f"/api/spechatch/v1/projects/{project_slug}/lessons/sync",
+            payload={
+                "lessons": lessons,
+                "prune": prune,
+            },
+        )
+        return result
+
+    def upsert_lesson(
+        self,
+        project_slug: str,
+        lesson_id: str,
+        *,
+        lesson: dict[str, Any],
+    ) -> dict[str, Any]:
+        result: dict[str, Any] = self._request(
+            "PUT",
+            f"/api/spechatch/v1/projects/{project_slug}/lessons/{lesson_id}",
+            payload=lesson,
+        )
+        return result
+
+    def list_lessons(
+        self,
+        project_slug: str,
+        *,
+        status: str = "active",
+        severity: str | None = None,
+        tag: str | None = None,
+    ) -> list[dict[str, Any]]:
+        params: list[str] = [f"status={status}"]
+        if severity:
+            params.append(f"severity={severity}")
+        if tag:
+            params.append(f"tag={tag}")
+        query = "&".join(params)
+        result: list[dict[str, Any]] = self._request(
+            "GET",
+            f"/api/spechatch/v1/projects/{project_slug}/lessons?{query}",
+        )
+        return result
+
     def upsert_spec_link(
         self,
         project_slug: str,
