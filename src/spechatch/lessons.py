@@ -533,6 +533,22 @@ def _collect_repo_files(cwd: Path) -> list[str]:
     return files
 
 
+def match_error_signature(signature: str, text: str) -> bool:
+    """Deterministically match an `error_signature` (substring or `re:<pattern>`) against text."""
+    sig = signature.strip()
+    if not sig or not text:
+        return False
+    if sig.startswith("re:"):
+        pattern = sig[3:]
+        if not pattern:
+            return False
+        try:
+            return re.search(pattern, text, re.IGNORECASE) is not None
+        except re.error:
+            return False
+    return sig.lower() in text.lower()
+
+
 def find_dead_lesson_scopes(lessons: list[LessonEntry], cwd: Path) -> list[tuple[LessonEntry, str]]:
     """Return `(lesson, glob_pattern)` pairs for active lessons whose `scope:` matches 0 files."""
     active_scoped = [item for item in lessons if item.status == "active" and item.scope]

@@ -101,8 +101,10 @@ from spechatch.i18n import SUPPORTED_LOCALES, LocaleError, resolve_locale
 from spechatch.incubator_init import IncubatorInitError, init_incubator_docker
 from spechatch.junit import (
     JUnitParseError,
+    LessonMatch,
     attribute_cases_to_specs,
     detect_git_commit_and_branch,
+    match_failed_cases_to_lessons,
     parse_junit_files,
     run_configured_runners,
 )
@@ -2662,15 +2664,40 @@ def _cmd_test_ingest(
 
     specs, _ = discover_specs(config, cwd)
     attributions = attribute_cases_to_specs(cases, specs)
+    active_lessons, _ = collect_lessons(config, cwd, status="active")
+    lesson_matches = match_failed_cases_to_lessons(cases, active_lessons)
+    lessons_by_test: dict[str, list[LessonMatch]] = {}
+    for lm in lesson_matches:
+        for tid in lm.matched_tests:
+            lessons_by_test.setdefault(tid, []).append(lm)
 
     regressed = [a for a in attributions if a.failed_count > 0]
+    printed_tests: set[str] = set()
     for item in attributions:
         label = "REGRESSED" if item.failed_count > 0 else "HEALTHY"
         print(
             f"[{label}] {item.spec_id}: {item.executed_count} executed, {item.failed_count} failed"
         )
         for test_id in item.failed_tests:
+            printed_tests.add(test_id)
             print(f"  - {test_id}")
+            for lm in lessons_by_test.get(test_id, []):
+                print(
+                    f"    -> Matched Lesson {lm.lesson_id} [{lm.severity}]: {lm.title} "
+                    f"— see {lm.file_path}"
+                )
+
+    unattributed_matches = [
+        lm for lm in lesson_matches if any(tid not in printed_tests for tid in lm.matched_tests)
+    ]
+    if unattributed_matches:
+        print("Matched Lessons (failed tests):")
+        for lm in unattributed_matches:
+            tests_str = ", ".join(lm.matched_tests)
+            print(
+                f"  -> {lm.lesson_id} [{lm.severity}]: {lm.title} "
+                f"(tests: {tests_str}) — see {lm.file_path}"
+            )
 
     settings = load_settings(cwd=cwd, global_env=global_env)
     use_remote, is_auto = _resolve_cli_remote(args, settings)
@@ -2728,7 +2755,15 @@ def _cmd_test_run(
 
     specs, _ = discover_specs(config, cwd)
     attributions = attribute_cases_to_specs(cases, specs)
+    active_lessons, _ = collect_lessons(config, cwd, status="active")
+    lesson_matches = match_failed_cases_to_lessons(cases, active_lessons)
+    lessons_by_test: dict[str, list[LessonMatch]] = {}
+    for lm in lesson_matches:
+        for tid in lm.matched_tests:
+            lessons_by_test.setdefault(tid, []).append(lm)
+
     regressed = [a for a in attributions if a.failed_count > 0]
+    printed_tests: set[str] = set()
 
     for item in attributions:
         label = "REGRESSED" if item.failed_count > 0 else "HEALTHY"
@@ -2736,7 +2771,25 @@ def _cmd_test_run(
             f"[{label}] {item.spec_id}: {item.executed_count} executed, {item.failed_count} failed"
         )
         for test_id in item.failed_tests:
+            printed_tests.add(test_id)
             print(f"  - {test_id}")
+            for lm in lessons_by_test.get(test_id, []):
+                print(
+                    f"    -> Matched Lesson {lm.lesson_id} [{lm.severity}]: {lm.title} "
+                    f"— see {lm.file_path}"
+                )
+
+    unattributed_matches = [
+        lm for lm in lesson_matches if any(tid not in printed_tests for tid in lm.matched_tests)
+    ]
+    if unattributed_matches:
+        print("Matched Lessons (failed tests):")
+        for lm in unattributed_matches:
+            tests_str = ", ".join(lm.matched_tests)
+            print(
+                f"  -> {lm.lesson_id} [{lm.severity}]: {lm.title} "
+                f"(tests: {tests_str}) — see {lm.file_path}"
+            )
 
     settings = load_settings(cwd=cwd, global_env=global_env)
     use_remote, is_auto = _resolve_cli_remote(args, settings)
