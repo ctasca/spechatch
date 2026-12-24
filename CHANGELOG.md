@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.125.2] - 2026-12-24
+
+### Bug Fixes
+
+- **HF-0028**: Fix uppercase rationale and text overflow on Live Board decision and lesson cards ([HF-0028](specs/hotfixes/HF-0028-fix-uppercase-rationale-and-text-overflow-on-live-board-deci.md))
+
 ## [0.125.1] - 2026-12-24
 
 ### Features
