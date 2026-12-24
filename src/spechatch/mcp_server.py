@@ -39,6 +39,7 @@ from spechatch.specs import (
     _resolve_effective_counter,
     append_revision_delta,
     compute_constitution_hash,
+    compute_upstream_invalidation,
     create_spec,
     discover_specs,
     next_local_counter_value,
@@ -252,6 +253,11 @@ class SpechatchMCPToolset:
             for item in matched_lessons
         ]
 
+        stale_map = compute_upstream_invalidation(specs, depth=config.verify.invalidation_depth)
+        stale_specs: list[dict[str, Any]] = [
+            {"id": sid, "stale_upstream_ids": upstreams} for sid, upstreams in stale_map.items()
+        ]
+
         result: dict[str, Any] = {
             "project": config.project,
             "mode": config.mode,
@@ -262,10 +268,12 @@ class SpechatchMCPToolset:
             "active_specs": active_specs,
             "active_decisions": active_decisions,
             "active_lessons": active_lessons,
+            "stale_specs": stale_specs,
             "parse_errors": [*parse_errors, *lesson_parse_errors],
         }
 
         if matched is not None:
+            matched_stale = stale_map.get(matched.id, [])
             result["spec"] = {
                 "id": matched.id,
                 "kind": matched.kind,
@@ -273,6 +281,8 @@ class SpechatchMCPToolset:
                 "status": matched.status,
                 "epic_id": matched.epic_id,
                 "depends_on": matched.depends_on,
+                "needs_revalidation": bool(matched_stale),
+                "stale_upstream_ids": matched_stale,
                 "version": matched.version,
                 "tasks_done": matched.tasks_done,
                 "tasks_total": matched.tasks_total,

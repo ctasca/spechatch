@@ -7,6 +7,11 @@ created: 2026-12-24 08:43
 updated: '2026-12-24 09:47'
 tests:
   required: true
+  files:
+    - tests/test_lessons.py
+    - tests/test_lessons_junit_matching.py
+    - tests/test_incubator_lessons.py
+    - tests/test_concurrent_mcp_incubator_simulation.py
 promoted_from: BS-0006
 ---
 

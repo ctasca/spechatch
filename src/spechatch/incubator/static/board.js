@@ -235,6 +235,13 @@
     if (healthKey === "regressed") {
       meta.appendChild(el("span", "sh-chip sh-chip-regressed", "regressed"));
     }
+    if (node.needs_revalidation) {
+      const staleLabel =
+        node.stale_upstream_ids && node.stale_upstream_ids.length
+          ? "stale (" + node.stale_upstream_ids.join(", ") + ")"
+          : "needs revalidation";
+      meta.appendChild(el("span", "sh-chip sh-chip-stale", staleLabel));
+    }
     for (const lk of (node.links || []).slice(0, 2)) {
       meta.appendChild(el("span", "sh-chip sh-pill-mono", lk.ref));
     }
@@ -1101,6 +1108,9 @@
       "spec.released",
       "spec.tested",
       "spec.regressed",
+      "spec.needs_revalidation",
+      "lesson.updated",
+      "lesson.synced",
       "spec.recovered",
       "spec.abandoned",
       "spec.linked",

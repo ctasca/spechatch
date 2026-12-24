@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 from spechatch.config import ProjectConfig
 from spechatch.decisions import collect_decisions
 from spechatch.lessons import collect_lessons
-from spechatch.specs import discover_specs
+from spechatch.specs import compute_upstream_invalidation, discover_specs
 from spechatch.versioning import VersionError, detect_project_version
 
 _STATIC_DIR = Path(__file__).resolve().parent / "incubator" / "static"
@@ -73,6 +73,7 @@ def compute_local_board_fingerprint(config: ProjectConfig, cwd: Path) -> str:
 def build_local_board_data(config: ProjectConfig, cwd: Path) -> dict[str, Any]:
     """Build a BoardDataResponse-compatible payload directly from local specs & decisions."""
     specs, _parse_errors = discover_specs(config, cwd)
+    stale_map = compute_upstream_invalidation(specs, depth=config.verify.invalidation_depth)
     decisions = collect_decisions(specs, status="all", config=config, cwd=cwd)
     lessons, _lesson_errors = collect_lessons(config, cwd, status="all")
     now_iso = datetime.now(UTC).isoformat()
@@ -105,6 +106,7 @@ def build_local_board_data(config: ProjectConfig, cwd: Path) -> dict[str, Any]:
             for lk in spec.links
         ]
 
+        node_stale = stale_map.get(spec.id, [])
         nodes.append(
             {
                 "id": spec.id,
@@ -119,6 +121,8 @@ def build_local_board_data(config: ProjectConfig, cwd: Path) -> dict[str, Any]:
                 "tasks_total": spec.tasks_total,
                 "test_status": "none",
                 "health": "untested",
+                "needs_revalidation": bool(node_stale),
+                "stale_upstream_ids": node_stale,
                 "closed_reason": spec.closed_reason,
                 "lease": None,
                 "links": links_payload,
@@ -127,10 +131,19 @@ def build_local_board_data(config: ProjectConfig, cwd: Path) -> dict[str, Any]:
         )
 
         if spec.epic_id and spec.epic_id in known_ids:
-            edges.append({"source": spec.epic_id, "target": spec.id, "kind": "epic"})
+            edges.append(
+                {"source": spec.epic_id, "target": spec.id, "kind": "epic", "stale": False}
+            )
         for dep_id in spec.depends_on:
             if dep_id in known_ids:
-                edges.append({"source": dep_id, "target": spec.id, "kind": "depends_on"})
+                edges.append(
+                    {
+                        "source": dep_id,
+                        "target": spec.id,
+                        "kind": "depends_on",
+                        "stale": dep_id in node_stale,
+                    }
+                )
 
     ordered_statuses = list(config.statuses.definitions.keys())
     for st in observed_statuses:

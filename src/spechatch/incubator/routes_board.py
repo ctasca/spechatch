@@ -139,6 +139,8 @@ class BoardNodeView(BaseModel):
     tasks_total: int = 0
     test_status: str = "none"
     health: str = "untested"
+    needs_revalidation: bool = False
+    stale_upstream_ids: list[str] = PydanticField(default_factory=list)
     closed_reason: str | None = None
     lease: BoardLeaseInfo | None = None
     links: list[BoardLinkItem] = PydanticField(default_factory=list)
@@ -149,6 +151,7 @@ class BoardEdgeView(BaseModel):
     source: str
     target: str
     kind: Literal["epic", "depends_on"]
+    stale: bool = False
 
 
 class BoardDecisionView(BaseModel):

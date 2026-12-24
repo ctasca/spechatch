@@ -155,6 +155,7 @@
 | `000132` | [Local Lessons Learned Memory (LL-*), 5-Locale Skills/Templates, ROADMAP and Local Board](000132-local-lessons-learned-memory-ll-5-locale-skills-templates-ro/specification.md) | `done` | `E-0010` | `0.121.0` | 7/7 | 2026-12-24 09:08 |
 | `000133` | [Automatic error_signature JUnit Matching in spechatch test run](000133-automatic-error-signature-junit-matching-in-spechatch-test-r/specification.md) | `done` | `E-0010` | `0.122.0` | 4/4 | 2026-12-24 09:20 |
 | `000134` | [Incubator Lessons Sync, Live Board SSE and Multi-Dev Concurrency](000134-incubator-lessons-sync-live-board-sse-and-multi-dev-concurre/specification.md) | `done` | `E-0010` | `0.123.0` | 5/5 | 2026-12-24 09:47 |
+| `000135` | [Selective Upstream Invalidation (needs_revalidation) on depends_on Edges](000135-selective-upstream-invalidation-needs-revalidation-on-depend/specification.md) | `done` | - | `0.124.0` | 5/5 | 2026-12-24 10:07 |
 
 ## Bugfixes
 
@@ -221,7 +222,7 @@
 | `BS-0004` | [User Emails and Per-Project Notification Preferences](brainstorms/BS-0004-user-emails-and-per-project-notification-preferences.md) | `deferred` | 2026-12-01 14:15 |
 | `BS-0005` | [Universal Agent Rules and Skills Compiler](brainstorms/BS-0005-universal-agent-rules-and-skills-compiler.md) | `done` | 2026-12-06 10:38 |
 | `BS-0006` | [Lessons Learned Memory (LL-*) for Git-First Retrospective Learning](brainstorms/BS-0006-lessons-learned-memory-ll-for-git-first-retrospective-learni.md) | `done` | 2026-12-24 08:43 |
-| `BS-0007` | [Selective Upstream Invalidation (needs_revalidation) on depends_on Edges](brainstorms/BS-0007-selective-upstream-invalidation-needs-revalidation-on-depend.md) | `draft` | 2026-12-24 08:35 |
+| `BS-0007` | [Selective Upstream Invalidation (needs_revalidation) on depends_on Edges](brainstorms/BS-0007-selective-upstream-invalidation-needs-revalidation-on-depend.md) | `done` | 2026-12-24 09:54 |
 | `BS-0008` | [Bounded Repair Loop, Stall Detection, and Human Review Package](brainstorms/BS-0008-bounded-repair-loop-stall-detection-and-human-review-package.md) | `draft` | 2026-12-24 08:36 |
 
 ## Nice-to-Have

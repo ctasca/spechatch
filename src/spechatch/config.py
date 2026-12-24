@@ -330,6 +330,8 @@ class VerifyConfig(BaseModel):
     live_spec_drift: bool = False
     strict_scope: bool = False
     lint_tests: bool = False
+    invalidation_depth: Literal["direct", "transitive"] = "direct"
+    block_stale_done: bool = False
 
 
 class ProjectConfig(BaseModel):
