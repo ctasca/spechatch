@@ -432,6 +432,47 @@ class DecisionLedgerRow(SQLModel, table=True):
     )
 
 
+class LessonLedgerRow(SQLModel, table=True):
+    """Synced retrospective Lesson Learned (LL-*) stored per project in the Incubator."""
+
+    __tablename__: ClassVar[Any] = prefixed_table_name("lessons")
+    __logical_name__: ClassVar[str] = "lessons"
+    __table_args__ = (
+        UniqueConstraint("project_id", "lesson_id", name="uq_lessons_project_lesson_id"),
+    )
+
+    id: str = Field(primary_key=True, max_length=64)
+    project_id: str = Field(
+        foreign_key=f"{prefixed_table_name('projects')}.id",
+        index=True,
+        max_length=64,
+        nullable=False,
+    )
+    lesson_id: str = Field(index=True, max_length=64, nullable=False)
+    title: str = Field(max_length=512, nullable=False)
+    status: str = Field(default="active", index=True, max_length=32, nullable=False)
+    severity: str = Field(default="medium", index=True, max_length=32, nullable=False)
+    source_spec: str | None = Field(default=None, max_length=64, nullable=True)
+    scope_json: str = Field(default="[]", nullable=False)
+    tags_json: str = Field(default="[]", nullable=False)
+    error_signature: str | None = Field(default=None, max_length=512, nullable=True)
+    promoted_to: str | None = Field(default=None, max_length=256, nullable=True)
+    version: str | None = Field(default=None, max_length=64, nullable=True)
+    authors_json: str = Field(default="[]", nullable=False)
+    file_path: str | None = Field(default=None, max_length=512, nullable=True)
+    org_wide: bool = Field(default=False, nullable=False)
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(UTC),
+        sa_type=DateTime(timezone=True),
+        nullable=False,
+    )
+    updated_at: datetime = Field(
+        default_factory=lambda: datetime.now(UTC),
+        sa_type=DateTime(timezone=True),
+        nullable=False,
+    )
+
+
 class SpecLink(SQLModel, table=True):
     """Normalized external tracker/PR/doc link attached to a spec in the Incubator."""
 
@@ -520,6 +561,7 @@ _PREFIXED_MODELS: tuple[tuple[type[SQLModel], str], ...] = (
     (ProjectSettings, "project_settings"),
     (OrgAgentPack, "org_agent_packs"),
     (DecisionLedgerRow, "decisions"),
+    (LessonLedgerRow, "lessons"),
     (SpecLink, "spec_links"),
     (BoardSession, "board_sessions"),
 )
@@ -890,6 +932,53 @@ class SyncDecisionsResponse(BaseModel):
     unchanged: int = 0
 
 
+class LessonLedgerView(BaseModel):
+    lesson_id: str
+    title: str
+    status: str = "active"
+    severity: str = "medium"
+    source_spec: str | None = None
+    scope: list[str] = PydanticField(default_factory=list)
+    tags: list[str] = PydanticField(default_factory=list)
+    error_signature: str | None = None
+    promoted_to: str | None = None
+    version: str | None = None
+    authors: list[str] = PydanticField(default_factory=list)
+    file_path: str | None = None
+    org_wide: bool = False
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+
+
+class SyncLessonItem(BaseModel):
+    lesson_id: str = PydanticField(min_length=1, max_length=64)
+    title: str = PydanticField(min_length=1, max_length=512)
+    status: Literal["active", "promoted", "retired"] = "active"
+    severity: Literal["low", "medium", "high", "critical"] = "medium"
+    source_spec: str | None = None
+    scope: list[str] = PydanticField(default_factory=list)
+    tags: list[str] = PydanticField(default_factory=list)
+    error_signature: str | None = None
+    promoted_to: str | None = None
+    version: str | None = None
+    authors: list[str] = PydanticField(default_factory=list)
+    file_path: str | None = None
+    org_wide: bool = False
+
+
+class SyncLessonsRequest(BaseModel):
+    lessons: list[SyncLessonItem] = PydanticField(default_factory=list)
+    prune: bool = False
+
+
+class SyncLessonsResponse(BaseModel):
+    project_slug: str
+    created: int = 0
+    updated: int = 0
+    unchanged: int = 0
+    pruned: int = 0
+
+
 class ContextResponse(BaseModel):
     project_slug: str
     project_name: str
@@ -897,6 +986,7 @@ class ContextResponse(BaseModel):
     active_leases: list[ClaimView] = PydanticField(default_factory=list)
     regressed_specs: list[RoadmapRowView] = PydanticField(default_factory=list)
     active_decisions: list[DecisionLedgerView] = PydanticField(default_factory=list)
+    active_lessons: list[LessonLedgerView] = PydanticField(default_factory=list)
     focus_spec: RoadmapRowView | None = None
     parent_epic: EpicProgressView | None = None
     upstream_dependencies: list[RoadmapRowView] = PydanticField(default_factory=list)

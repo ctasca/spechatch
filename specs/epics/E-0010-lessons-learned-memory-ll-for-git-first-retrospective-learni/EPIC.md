@@ -2,9 +2,9 @@
 id: E-0010
 kind: epic
 title: Lessons Learned Memory (LL-*) for Git-First Retrospective Learning
-status: in_progress
+status: done
 created: 2026-12-24 08:43
-updated: '2026-12-24 08:46'
+updated: '2026-12-24 09:47'
 tests:
   required: true
 promoted_from: BS-0006
@@ -52,9 +52,9 @@ Introduce a Git-first, deterministic, file-scoped **Lessons Learned (`LL-*`)** m
 
 ## 4. Integration Acceptance Criteria
 
-- [ ] **AC-1:** **GIVEN** Child Specs `000132`, `000133`, and `000134` are implemented, **WHEN** a developer records a scoped `LL-*` lesson with an `error_signature`, **THEN** `spechatch_context(touched_files=...)`, `spechatch search`, `spechatch verify --diff`, `spechatch test run`, `specs/ROADMAP.md`, and the Live Spec Board **Lessons** tab all surface it deterministically without exceeding the 11-tool MCP budget.
-- [ ] **AC-2:** **GIVEN** a recurring `LL-*` lesson, **WHEN** promoted via `spechatch lessons promote <id> --to rule|decision`, **THEN** it requires explicit confirmation (or `--yes`), transitions the lesson to `promoted` with `promoted_to`, and creates the corresponding rule/decision artifact cleanly.
-- [ ] **AC-3:** **GIVEN** 5 concurrent developers creating, updating, and promoting `LL-*` lessons against Incubator across SQLite, PostgreSQL, MySQL, and MariaDB, **WHEN** `tests/test_concurrent_mcp_incubator_simulation.py` executes, **THEN** all operations succeed with zero duplicate IDs, zero lost updates, and consistent post-commit SSE updates on the Live Spec Board.
+- [x] **AC-1:** **GIVEN** Child Specs `000132`, `000133`, and `000134` are implemented, **WHEN** a developer records a scoped `LL-*` lesson with an `error_signature`, **THEN** `spechatch_context(touched_files=...)`, `spechatch search`, `spechatch verify --diff`, `spechatch test run`, `specs/ROADMAP.md`, and the Live Spec Board **Lessons** tab all surface it deterministically without exceeding the 11-tool MCP budget.
+- [x] **AC-2:** **GIVEN** a recurring `LL-*` lesson, **WHEN** promoted via `spechatch lessons promote <id> --to rule|decision`, **THEN** it requires explicit confirmation (or `--yes`), transitions the lesson to `promoted` with `promoted_to`, and creates the corresponding rule/decision artifact cleanly.
+- [x] **AC-3:** **GIVEN** 5 concurrent developers creating, updating, and promoting `LL-*` lessons against Incubator across SQLite, PostgreSQL, MySQL, and MariaDB, **WHEN** `tests/test_concurrent_mcp_incubator_simulation.py` executes, **THEN** all operations succeed with zero duplicate IDs, zero lost updates, and consistent post-commit SSE updates on the Live Spec Board.
 
 ## Origin
 

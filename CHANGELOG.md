@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.123.0] - 2026-12-24
+
+### Features
+
+- **000134** ([E-0010](specs/epics/E-0010-lessons-learned-memory-ll-for-git-first-retrospective-learni/EPIC.md)): Incubator Lessons Sync, Live Board SSE and Multi-Dev Concurrency ([000134](specs/000134-incubator-lessons-sync-live-board-sse-and-multi-dev-concurre/specification.md))
+
 ## [0.122.0] - 2026-12-24
 
 ### Features

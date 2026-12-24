@@ -366,6 +366,7 @@ def _build_mcp_subprocess_env(
 async def _simulate_developer(
     *,
     dev: DevAccount,
+    project_slug: str,
     base_url: str,
     isolated_home: Path,
     shared_spec_id: str,
@@ -480,6 +481,42 @@ async def _simulate_developer(
         assert test_res.get("passed") is True
         assert spec_id in test_res.get("healthy_spec_ids", [])
 
+        # 000134: Each dev writes a unique local LL-* lesson AND concurrently upserts a shared LL-0099
+        lessons_dir = dev.repo_dir / "specs" / "lessons"
+        lessons_dir.mkdir(parents=True, exist_ok=True)
+        dev_lesson_id = f"LL-{dev.index:04d}"
+        (lessons_dir / f"{dev_lesson_id}-dev-{dev.index}.md").write_text(
+            f"---\n"
+            f"id: {dev_lesson_id}\n"
+            f"title: Dev {dev.index} concurrent lesson\n"
+            f"status: active\n"
+            f"severity: high\n"
+            f"source_spec: '{spec_id}'\n"
+            f"scope:\n"
+            f"  - src/dev_{dev.index}/**\n"
+            f"tags:\n"
+            f"  - concurrency\n"
+            f"---\n\n# {dev_lesson_id}\n",
+            encoding="utf-8",
+        )
+        les_st, _les_body = _http_json(
+            base_url,
+            "PUT",
+            f"/api/spechatch/v1/projects/{project_slug}/lessons/LL-0099",
+            headers={"Authorization": f"Bearer {dev.api_key}"},
+            payload={
+                "lesson_id": "LL-0099",
+                "title": f"Contested shared lesson updated by dev-{dev.index}",
+                "status": "active",
+                "severity": "critical",
+                "source_spec": shared_spec_id,
+                "scope": ["src/**"],
+                "tags": ["contested"],
+                "file_path": "specs/lessons/LL-0099-shared.md",
+            },
+        )
+        assert les_st == 200, f"dev-{dev.index} contested LL-0099 upsert failed: status={les_st}"
+
         rm_res = await _call_mcp_json(
             session,
             "spechatch_roadmap_sync",
@@ -525,7 +562,10 @@ async def _simulate_developer(
         assert verify_clean.get("passed") is True, (
             f"dev-{dev.index} unexpected verify failure on in-scope staged file: {verify_clean}"
         )
-        assert verify_clean.get("findings") == []
+        non_lesson_findings = [
+            f for f in verify_clean.get("findings", []) if f.get("code") != "active_lesson_scope"
+        ]
+        assert non_lesson_findings == []
 
         drift_detected = False
         scope_creep_detected = False
@@ -847,6 +887,7 @@ def test_five_concurrent_developers_mcp_and_live_board(
                     *(
                         _simulate_developer(
                             dev=dev,
+                            project_slug=project_slug,
                             base_url=base_url,
                             isolated_home=isolated_home,
                             shared_spec_id=shared_spec_id,
@@ -900,6 +941,17 @@ def test_five_concurrent_developers_mcp_and_live_board(
         assert board_data["summary"]["total"] == NUM_DEVS + 2
         assert board_data["summary"]["active_leases"] == 1
         assert board_data["summary"]["regressed"] == 0
+
+        # 000134 (AC-4): All 5 unique dev lessons + contested LL-0099 visible on Live Board with 0 duplicates
+        board_lessons = board_data.get("lessons", [])
+        board_lesson_ids = [item["id"] for item in board_lessons]
+        assert len(board_lesson_ids) == len(set(board_lesson_ids)), (
+            f"Duplicate lesson IDs on Live Board: {board_lesson_ids}"
+        )
+        expected_lesson_ids = {f"LL-{i:04d}" for i in range(1, NUM_DEVS + 1)} | {"LL-0099"}
+        assert expected_lesson_ids.issubset(set(board_lesson_ids)), (
+            f"Missing lessons on Live Board: expected {expected_lesson_ids}, got {board_lesson_ids}"
+        )
 
         # AC-10 & AC-11: Drift (dev-1), strict scope creep (dev-2, flags ON), and relaxed pass (dev-4, flags OFF)
         assert sum(1 for r in dev_results if r["drift_detected"]) == 1

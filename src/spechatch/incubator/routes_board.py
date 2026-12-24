@@ -34,6 +34,7 @@ from spechatch.incubator.dependencies import (
 from spechatch.incubator.models import (
     BoardSession,
     DecisionLedgerRow,
+    LessonLedgerRow,
     Project,
     SpecLedgerRow,
     SpecLink,
@@ -170,6 +171,19 @@ class BoardSummaryView(BaseModel):
     active_leases: int = 0
 
 
+class BoardLessonView(BaseModel):
+    id: str
+    title: str
+    status: str = "active"
+    severity: str = "medium"
+    source_spec: str | None = None
+    scope: list[str] = PydanticField(default_factory=list)
+    tags: list[str] = PydanticField(default_factory=list)
+    error_signature: str | None = None
+    promoted_to: str | None = None
+    file_path: str | None = None
+
+
 class BoardDataResponse(BaseModel):
     project: BoardProjectMeta
     statuses: list[str] = PydanticField(default_factory=list)
@@ -177,6 +191,7 @@ class BoardDataResponse(BaseModel):
     nodes: list[BoardNodeView] = PydanticField(default_factory=list)
     edges: list[BoardEdgeView] = PydanticField(default_factory=list)
     decisions: list[BoardDecisionView] = PydanticField(default_factory=list)
+    lessons: list[BoardLessonView] = PydanticField(default_factory=list)
 
 
 class BoardLogoutResponse(BaseModel):
@@ -456,6 +471,13 @@ def get_board_data(
             .order_by(DecisionLedgerRow.decision_id)
         ).all()
     )
+    lesson_rows = list(
+        session.exec(
+            select(LessonLedgerRow)
+            .where(LessonLedgerRow.project_id == project.id)
+            .order_by(LessonLedgerRow.lesson_id)
+        ).all()
+    )
 
     links_by_spec: dict[str, list[BoardLinkItem]] = {}
     for lr in link_rows:
@@ -555,6 +577,22 @@ def get_board_data(
         for d in decision_rows
     ]
 
+    lessons = [
+        BoardLessonView(
+            id=item.lesson_id,
+            title=item.title,
+            status=item.status,
+            severity=item.severity,
+            source_spec=item.source_spec,
+            scope=_parse_str_list(item.scope_json),
+            tags=_parse_str_list(item.tags_json),
+            error_signature=item.error_signature,
+            promoted_to=item.promoted_to,
+            file_path=item.file_path,
+        )
+        for item in lesson_rows
+    ]
+
     return BoardDataResponse(
         project=BoardProjectMeta(
             slug=project.slug,
@@ -572,6 +610,7 @@ def get_board_data(
         nodes=nodes,
         edges=edges,
         decisions=decisions,
+        lessons=lessons,
     )
 
 
