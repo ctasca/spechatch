@@ -27,6 +27,7 @@ from spechatch.junit import (
     JUnitParseError,
     attribute_cases_to_specs,
     detect_git_commit_and_branch,
+    match_failed_cases_to_lessons,
     run_configured_runners,
 )
 from spechatch.lessons import collect_lessons, match_lessons_for_files
@@ -895,6 +896,8 @@ class SpechatchMCPToolset:
 
         specs, _ = discover_specs(config, self.cwd)
         attributions = attribute_cases_to_specs(cases, specs)
+        active_lessons, _ = collect_lessons(config, self.cwd, status="active")
+        matched_lessons = match_failed_cases_to_lessons(cases, active_lessons)
         regressed = [a.spec_id for a in attributions if a.failed_count > 0]
         healthy = [a.spec_id for a in attributions if a.failed_count == 0 and a.executed_count > 0]
 
@@ -905,6 +908,7 @@ class SpechatchMCPToolset:
             "healthy_spec_ids": healthy,
             "regressed_spec_ids": regressed,
             "attributions": [a.model_dump() for a in attributions],
+            "matched_lessons": [m.model_dump() for m in matched_lessons],
             "runner_errors": runner_errors,
         }
 
