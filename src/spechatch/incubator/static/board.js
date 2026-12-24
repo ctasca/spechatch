@@ -636,7 +636,7 @@
       top.appendChild(el("span", "sh-pill", d.status));
       card.appendChild(top);
       card.appendChild(el("div", "sh-card-title", d.choice));
-      if (d.reason) card.appendChild(el("div", "sh-kpi-lbl", d.reason));
+      if (d.reason) card.appendChild(el("div", "sh-dec-reason", d.reason));
       if (d.rejected && d.rejected.length) {
         card.appendChild(el("div", "sh-chip", "Rejected: " + d.rejected.join(", ")));
       }

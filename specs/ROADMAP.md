@@ -213,6 +213,7 @@
 | `HF-0025` | [Pin base image digest and uv version in spechatch incubator init Dockerfile](hotfixes/HF-0025-pin-base-image-digest-and-uv-version-in-spechatch-incubator.md) | `done` | `0.116.3` | 2026-12-23 12:40 |
 | `HF-0026` | [Polish bundled link/semver rules, consolidated instructions, decision version prefix, and rule typos](hotfixes/HF-0026-polish-bundled-link-semver-rules-consolidated-instructions-d.md) | `done` | `0.118.1` | 2026-12-23 13:27 |
 | `HF-0027` | [Publish spec.regressed and spec.recovered SSE events strictly after DB commit in ingest_tests](hotfixes/HF-0027-publish-spec-regressed-and-spec-recovered-sse-events-strictl.md) | `done` | `0.119.1` | 2026-12-23 13:48 |
+| `HF-0028` | [Fix uppercase rationale and text overflow on Live Board decision and lesson cards](hotfixes/HF-0028-fix-uppercase-rationale-and-text-overflow-on-live-board-deci.md) | `done` | `0.125.2` | 2026-12-24 10:54 |
 
 ## Brainstorms
 
