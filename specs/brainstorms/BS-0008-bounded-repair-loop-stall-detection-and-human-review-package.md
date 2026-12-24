@@ -2,13 +2,13 @@
 id: BS-0008
 kind: brainstorm
 title: Bounded Repair Loop, Stall Detection, and Human Review Package
-status: draft
+status: done
 created: 2026-12-24 08:36
-updated: 2026-12-24 08:36
+updated: 2026-12-24 10:13
 tests:
   required: false
+promoted_to: '000136'
 ---
-
 # BS-0008 — Bounded Repair Loop, Stall Detection, and Human Review Package
 
 ## 1. Problem
@@ -51,7 +51,10 @@ Pursue **Option C** in two clean phases:
 
 ## 4. Open Questions
 
-- Should `max_attempts` and `stall_threshold` be configured globally in `spechatch.project.yml` with per-spec frontmatter overrides (e.g., `limits: { max_attempts: 5, stall_threshold: 2 }`)?
-- When an agent hits `exhausted` or `stalled`, should SpecHatch automatically release its Incubator lease (so a human or another developer can take over) or keep the lease flagged as `needs_human`?
-- Should the Human Review Package be a new subcommand (`spechatch review-package <id>`) or an option on `spechatch understand <id> --review-package` / `spechatch verify --review-package` to keep CLI surface compact?
-- Should `.spechatch/runs/` remain strictly gitignored (ephemeral execution telemetry), while only the final `spechatch attest` / `in_review` summary is optionally exportable?
+All open questions resolved:
+- **Attempt & stall limits:** Global defaults in `spechatch.project.yml` (`verify.max_attempts: 5`, `verify.stall_threshold: 2`) with optional per-spec frontmatter `limits: { max_attempts, stall_threshold }` override.
+- **Incubator lease on stall/exhaustion:** Keep the lease intact and flag `needs_human` / emit `spec.stalled` SSE so a human explicitly reviews, releases, or takes over via `--force`.
+- **CLI surface for Human Review Package:** Add `--review-package` flag on `spechatch understand <id>` (supporting `--json` and `-o <file>`) to keep the CLI compact.
+- **Attempt telemetry storage:** Keep `.spechatch/runs/<spec_id>.json` strictly gitignored (ephemeral execution telemetry), with optional Markdown/JSON export for `in_review` checkpoints.
+
+> Promoted to `000136` ([specs/000136-bounded-repair-loop-stall-detection-and-human-review-package/specification.md](specs/000136-bounded-repair-loop-stall-detection-and-human-review-package/specification.md)) on 2026-12-24 10:13.

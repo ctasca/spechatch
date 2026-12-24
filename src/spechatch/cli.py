@@ -110,6 +110,7 @@ from spechatch.junit import (
 )
 from spechatch.justfile_gen import JustfileGenError, create_justfile
 from spechatch.lessons import (
+    LessonEntry,
     LessonError,
     collect_lessons,
     create_lesson,
@@ -3019,6 +3020,51 @@ def _cmd_revalidate(args: argparse.Namespace, cwd: Path) -> int:
     return 0
 
 
+def _lesson_to_sync_payload(entry: LessonEntry) -> dict[str, Any]:
+    return {
+        "lesson_id": entry.id,
+        "title": entry.title,
+        "status": entry.status,
+        "severity": entry.severity,
+        "source_spec": entry.source_spec,
+        "scope": list(entry.scope),
+        "tags": list(entry.tags),
+        "error_signature": entry.error_signature,
+        "promoted_to": entry.promoted_to,
+        "version": entry.version,
+        "authors": list(entry.authors),
+        "file_path": entry.file_path,
+    }
+
+
+def _maybe_sync_lesson_remote(
+    args: argparse.Namespace,
+    config: ProjectConfig,
+    cwd: Path,
+    entry: LessonEntry,
+    *,
+    global_env: Path | None = None,
+) -> bool:
+    settings = load_settings(cwd=cwd, global_env=global_env)
+    use_remote, is_auto = _resolve_cli_remote(args, settings)
+    if not use_remote:
+        return False
+    try:
+        client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+        client.upsert_lesson(
+            config.project,
+            entry.id,
+            lesson=_lesson_to_sync_payload(entry),
+        )
+        return True
+    except IncubatorClientError as exc:
+        if is_auto:
+            print(f"Warning: auto-sync skipped lesson upsert ({exc}).", file=sys.stderr)
+            return False
+        print(f"Error syncing lesson to incubator: {exc}", file=sys.stderr)
+        raise
+
+
 def _cmd_lessons(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
     config_path = _resolve_config_path(args.config, cwd)
     try:
@@ -3123,8 +3169,14 @@ def _cmd_lessons(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
         except LessonError as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 1
+        try:
+            synced = _maybe_sync_lesson_remote(args, config, cwd, entry, global_env=global_env)
+        except IncubatorClientError:
+            return 1
         if args.as_json:
-            print(json.dumps(entry.model_dump(mode="json"), indent=2))
+            payload = entry.model_dump(mode="json")
+            payload["synced_remote"] = synced
+            print(json.dumps(payload, indent=2))
             return 0
         print(f"Created lesson {entry.id}: {path.relative_to(cwd.resolve()).as_posix()}")
         return 0
@@ -3135,8 +3187,14 @@ def _cmd_lessons(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
         except LessonError as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 1
+        try:
+            synced = _maybe_sync_lesson_remote(args, config, cwd, entry, global_env=global_env)
+        except IncubatorClientError:
+            return 1
         if args.as_json:
-            print(json.dumps(entry.model_dump(mode="json"), indent=2))
+            payload = entry.model_dump(mode="json")
+            payload["synced_remote"] = synced
+            print(json.dumps(payload, indent=2))
             return 0
         print(f"Retired lesson {entry.id} ({entry.file_path}).")
         return 0
@@ -3161,10 +3219,15 @@ def _cmd_lessons(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
         except LessonError as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 1
+        try:
+            synced = _maybe_sync_lesson_remote(args, config, cwd, entry, global_env=global_env)
+        except IncubatorClientError:
+            return 1
         rel_target = target_path.resolve().relative_to(cwd.resolve()).as_posix()
         if args.as_json:
             payload = entry.model_dump(mode="json")
             payload["target_path"] = rel_target
+            payload["synced_remote"] = synced
             print(json.dumps(payload, indent=2))
             return 0
         print(f"Promoted {entry.id} to {args.to}: {rel_target}")
@@ -3640,6 +3703,22 @@ def _cmd_roadmap(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
                         specs=specs,
                         constitution_hash=const_hash,
                     )
+                    local_lessons, _ = collect_lessons(config, cwd, status="all")
+                    if local_lessons or do_prune:
+                        try:
+                            client.sync_lessons(
+                                config.project,
+                                lessons=[_lesson_to_sync_payload(item) for item in local_lessons],
+                                prune=do_prune,
+                            )
+                        except IncubatorClientError as les_exc:
+                            if "404" in str(les_exc):
+                                print(
+                                    "Warning: skipped remote lessons sync (Incubator lacks /lessons/sync).",
+                                    file=sys.stderr,
+                                )
+                            else:
+                                raise
             except IncubatorClientError as exc:
                 if is_auto and not do_prune:
                     print(
@@ -5269,6 +5348,32 @@ def _cmd_understand(
     except ConfigError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
+
+    if bool(getattr(args, "review_package", False)):
+        from spechatch.repair_loop import build_review_package, render_review_package_markdown
+
+        try:
+            pkg = build_review_package(config, cwd, args.spec_id)
+        except SpecError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        as_json = bool(getattr(args, "as_json", False)) or args.format == "json"
+        out_text = (
+            json.dumps(pkg.model_dump(mode="json"), indent=2) + "\n"
+            if as_json
+            else render_review_package_markdown(pkg)
+        )
+        out_file = getattr(args, "output", None)
+        if out_file:
+            target_path = Path(out_file)
+            if not target_path.is_absolute():
+                target_path = cwd / target_path
+            target_path.parent.mkdir(parents=True, exist_ok=True)
+            target_path.write_text(out_text, encoding="utf-8")
+            print(f"Wrote Human Review Package to {out_file}.")
+        else:
+            print(out_text, end="")
+        return 0
 
     try:
         report = understand_spec(
@@ -8054,6 +8159,21 @@ def build_parser() -> argparse.ArgumentParser:
         help="Output promoted lesson metadata as JSON.",
     )
 
+    for _les_sub in (les_add, les_retire, les_promote):
+        _les_sync_grp = _les_sub.add_mutually_exclusive_group()
+        _les_sync_grp.add_argument(
+            "--remote",
+            action="store_true",
+            default=False,
+            help="Sync lesson to the Incubator server.",
+        )
+        _les_sync_grp.add_argument(
+            "--local",
+            action="store_true",
+            default=False,
+            help="Keep lesson local only (skip Incubator auto-sync).",
+        )
+
     decisions_parser = subparsers.add_parser(
         "decisions",
         help="Manage first-class architectural decision memory across specs.",
@@ -8729,6 +8849,25 @@ def build_parser() -> argparse.ArgumentParser:
         dest="no_git",
         action="store_true",
         help="Skip Git commit history inspection.",
+    )
+    understand_parser.add_argument(
+        "--review-package",
+        dest="review_package",
+        action="store_true",
+        help="Generate a deterministic Human Review Package for an in_review checkpoint.",
+    )
+    understand_parser.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Output JSON (shortcut for --format json when using --review-package).",
+    )
+    understand_parser.add_argument(
+        "-o",
+        "--output",
+        default=None,
+        metavar="FILE",
+        help="Write the Human Review Package to FILE instead of stdout.",
     )
 
     setup_parser = subparsers.add_parser(

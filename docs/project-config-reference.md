@@ -595,6 +595,8 @@ verify:
   lint_tests: false        # opt-in polyglot anti-fake-green test linting (Python, JS/TS, Go, Rust, PHP)
   invalidation_depth: direct  # upstream depends_on staleness depth: 'direct' (default) or 'transitive'
   block_stale_done: false  # block transitioning stale specs to 'done' until `spechatch revalidate` (default: false)
+  max_attempts: 5          # max bounded repair loop attempts before verdict='exhausted' (default: 5)
+  stall_threshold: 2       # consecutive stalled attempts before verdict='blocked' / needs_human (default: 2)
 
 trackers:                  # optional external tracker shorthand templates for `spechatch link`
   jira:

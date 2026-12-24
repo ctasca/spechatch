@@ -242,6 +242,10 @@
           : "needs revalidation";
       meta.appendChild(el("span", "sh-chip sh-chip-stale", staleLabel));
     }
+    if (node.needs_human) {
+      const nhLabel = node.repair_verdict ? "needs human (" + node.repair_verdict + ")" : "needs human";
+      meta.appendChild(el("span", "sh-chip sh-chip-needs-human", nhLabel));
+    }
     for (const lk of (node.links || []).slice(0, 2)) {
       meta.appendChild(el("span", "sh-chip sh-pill-mono", lk.ref));
     }
@@ -1109,6 +1113,7 @@
       "spec.tested",
       "spec.regressed",
       "spec.needs_revalidation",
+      "spec.stalled",
       "lesson.updated",
       "lesson.synced",
       "spec.recovered",

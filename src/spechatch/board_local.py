@@ -14,6 +14,7 @@ from urllib.parse import urlparse
 from spechatch.config import ProjectConfig
 from spechatch.decisions import collect_decisions
 from spechatch.lessons import collect_lessons
+from spechatch.repair_loop import load_run_ledger
 from spechatch.specs import compute_upstream_invalidation, discover_specs
 from spechatch.versioning import VersionError, detect_project_version
 
@@ -107,6 +108,7 @@ def build_local_board_data(config: ProjectConfig, cwd: Path) -> dict[str, Any]:
         ]
 
         node_stale = stale_map.get(spec.id, [])
+        node_ledger = load_run_ledger(cwd, spec.id)
         nodes.append(
             {
                 "id": spec.id,
@@ -123,6 +125,8 @@ def build_local_board_data(config: ProjectConfig, cwd: Path) -> dict[str, Any]:
                 "health": "untested",
                 "needs_revalidation": bool(node_stale),
                 "stale_upstream_ids": node_stale,
+                "needs_human": bool(node_ledger.needs_human) if node_ledger is not None else False,
+                "repair_verdict": node_ledger.verdict if node_ledger is not None else None,
                 "closed_reason": spec.closed_reason,
                 "lease": None,
                 "links": links_payload,

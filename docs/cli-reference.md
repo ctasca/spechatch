@@ -1787,7 +1787,7 @@ spechatch lessons <add|list|promote|retire|show>
 Record a new retrospective lesson learned (LL-*).
 
 ```bash
-spechatch lessons add [--title TITLE] [--severity {low|medium|high|critical}] [--source-spec SPEC_ID] [--scope GLOB] [--tag TAG] [--error-signature ERROR_SIGNATURE] [--what-happened WHAT_HAPPENED] [--root-cause ROOT_CAUSE] [--prevention PREVENTION] [--verification VERIFICATION] [--author AUTHOR] [--json]
+spechatch lessons add [--title TITLE] [--severity {low|medium|high|critical}] [--source-spec SPEC_ID] [--scope GLOB] [--tag TAG] [--error-signature ERROR_SIGNATURE] [--what-happened WHAT_HAPPENED] [--root-cause ROOT_CAUSE] [--prevention PREVENTION] [--verification VERIFICATION] [--author AUTHOR] [--json] [--remote] [--local]
 ```
 
 | Argument / Option | Description |
@@ -1804,6 +1804,8 @@ spechatch lessons add [--title TITLE] [--severity {low|medium|high|critical}] [-
 | `--verification` `VERIFICATION` | Test or check verifying the fix. |
 | `--author` `AUTHOR` | Author handle. |
 | `--json` | Output created lesson as JSON. |
+| `--remote` | Sync lesson to the Incubator server. |
+| `--local` | Keep lesson local only (skip Incubator auto-sync). |
 
 ### `spechatch lessons list`
 
@@ -1826,7 +1828,7 @@ spechatch lessons list [--status {active|promoted|retired|all}] [--severity {low
 Promote a recurring lesson to an .agents/rules/ rule or DEC-* decision.
 
 ```bash
-spechatch lessons promote <LL_ID> [--to {rule|decision}] [--yes] [--json]
+spechatch lessons promote <LL_ID> [--to {rule|decision}] [--yes] [--json] [--remote] [--local]
 ```
 
 | Argument / Option | Description |
@@ -1835,13 +1837,15 @@ spechatch lessons promote <LL_ID> [--to {rule|decision}] [--yes] [--json]
 | `--to` `rule`/`decision` | *(required)* Promotion target: 'rule' (.agents/rules/) or 'decision' (DEC-*). |
 | `--yes` | Confirm writing the promoted rule or decision non-interactively. |
 | `--json` | Output promoted lesson metadata as JSON. |
+| `--remote` | Sync lesson to the Incubator server. |
+| `--local` | Keep lesson local only (skip Incubator auto-sync). |
 
 ### `spechatch lessons retire`
 
 Retire an obsolete lesson learned.
 
 ```bash
-spechatch lessons retire <LL_ID> [--reason REASON] [--json]
+spechatch lessons retire <LL_ID> [--reason REASON] [--json] [--remote] [--local]
 ```
 
 | Argument / Option | Description |
@@ -1849,6 +1853,8 @@ spechatch lessons retire <LL_ID> [--reason REASON] [--json]
 | `LL_ID` | Lesson ID (e.g. LL-0001). |
 | `--reason` `REASON` | Optional retirement reason. |
 | `--json` | Output retired lesson as JSON. |
+| `--remote` | Sync lesson to the Incubator server. |
+| `--local` | Keep lesson local only (skip Incubator auto-sync). |
 
 ### `spechatch lessons show`
 
@@ -3176,7 +3182,7 @@ spechatch transition 000124 in_progress --force
 Deterministic, zero-LLM comprehension report explaining what was actually implemented for a spec, epic (with automatic child-spec roll-up), bugfix, or hotfix. Combines spec artifacts, BDD Acceptance Criteria, Git commits and diff stats, extracted code surfaces (endpoints, CLI commands, models, public symbols), and linked test counts. Supports both engineering (`--audience technical`) and stakeholder (`--audience non-technical`) briefs in text, Markdown, or JSON.
 
 ```bash
-spechatch understand <spec_id> [--audience {technical|non-technical}] [--format {text|markdown|json}] [--no-git]
+spechatch understand <spec_id> [--audience {technical|non-technical}] [--format {text|markdown|json}] [--no-git] [--review-package] [--json] [--output FILE]
 ```
 
 | Argument / Option | Description |
@@ -3185,6 +3191,9 @@ spechatch understand <spec_id> [--audience {technical|non-technical}] [--format 
 | `--audience` `technical`/`non-technical` | Target audience for the explanation (default: technical). |
 | `--format` `text`/`markdown`/`json` | Output format (default: text). |
 | `--no-git` | Skip Git commit history inspection. |
+| `--review-package` | Generate a deterministic Human Review Package for an in_review checkpoint. |
+| `--json` | Output JSON (shortcut for --format json when using --review-package). |
+| `-o`, `--output` `FILE` | Write the Human Review Package to FILE instead of stdout. |
 
 **Examples:**
 
