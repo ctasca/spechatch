@@ -13,6 +13,7 @@ from urllib.parse import urlparse
 
 from spechatch.config import ProjectConfig
 from spechatch.decisions import collect_decisions
+from spechatch.lessons import collect_lessons
 from spechatch.specs import discover_specs
 from spechatch.versioning import VersionError, detect_project_version
 
@@ -45,6 +46,9 @@ def compute_local_board_fingerprint(config: ProjectConfig, cwd: Path) -> str:
     decisions_root = (cwd / config.resolved_decisions_dir()).resolve()
     if decisions_root != specs_root and specs_root not in decisions_root.parents:
         roots.append(decisions_root)
+    lessons_root = (cwd / config.resolved_lessons_dir()).resolve()
+    if lessons_root not in roots and specs_root not in lessons_root.parents:
+        roots.append(lessons_root)
 
     entries: list[str] = []
     for root in roots:
@@ -70,6 +74,7 @@ def build_local_board_data(config: ProjectConfig, cwd: Path) -> dict[str, Any]:
     """Build a BoardDataResponse-compatible payload directly from local specs & decisions."""
     specs, _parse_errors = discover_specs(config, cwd)
     decisions = collect_decisions(specs, status="all", config=config, cwd=cwd)
+    lessons, _lesson_errors = collect_lessons(config, cwd, status="all")
     now_iso = datetime.now(UTC).isoformat()
 
     known_ids = {s.id for s in specs}
@@ -152,6 +157,22 @@ def build_local_board_data(config: ProjectConfig, cwd: Path) -> dict[str, Any]:
     except VersionError:
         current_version = None
 
+    lesson_views = [
+        {
+            "id": item.id,
+            "title": item.title,
+            "status": item.status,
+            "severity": item.severity,
+            "source_spec": item.source_spec,
+            "scope": list(item.scope),
+            "tags": list(item.tags),
+            "error_signature": item.error_signature,
+            "promoted_to": item.promoted_to,
+            "file_path": item.file_path,
+        }
+        for item in lessons
+    ]
+
     return {
         "local_mode": True,
         "fingerprint": compute_local_board_fingerprint(config, cwd),
@@ -171,6 +192,7 @@ def build_local_board_data(config: ProjectConfig, cwd: Path) -> dict[str, Any]:
         "nodes": nodes,
         "edges": edges,
         "decisions": dec_views,
+        "lessons": lesson_views,
     }
 
 

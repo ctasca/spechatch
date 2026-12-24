@@ -2,13 +2,13 @@
 id: BS-0006
 kind: brainstorm
 title: Lessons Learned Memory (LL-*) for Git-First Retrospective Learning
-status: draft
+status: done
 created: 2026-12-21 14:51
-updated: 2026-12-24 08:35
+updated: 2026-12-24 08:43
 tests:
   required: false
+promoted_to: E-0010
 ---
-
 # BS-0006 — Lessons Learned Memory (LL-*) for Git-First Retrospective Learning
 
 ## 1. Problem
@@ -56,3 +56,5 @@ All open questions resolved:
 - **`specs/ROADMAP.md` section:** **Yes** — include a compact active **Lessons Learned (`LL-*`)** summary section mirroring `DEC-*`.
 - **`spechatch lessons promote LL-0001 --to rule`:** **Require human confirmation** (or explicit `--yes` flag for non-interactive CLI) before writing to `.agents/rules/` and running `spechatch rules sync`.
 - **Incubator org-wide lessons:** **Project-scoped in Child Spec 3**, with an optional org-wide scope/flag designed into the schema so cross-project org sharing can be enabled cleanly without breaking migrations.
+
+> Promoted to `E-0010` ([specs/epics/E-0010-lessons-learned-memory-ll-for-git-first-retrospective-learni/EPIC.md](specs/epics/E-0010-lessons-learned-memory-ll-for-git-first-retrospective-learni/EPIC.md)) on 2026-12-24 08:43.

@@ -29,6 +29,7 @@ from spechatch.junit import (
     detect_git_commit_and_branch,
     run_configured_runners,
 )
+from spechatch.lessons import collect_lessons, match_lessons_for_files
 from spechatch.roadmap import render_roadmap, sync_roadmap
 from spechatch.search import SearchError, search_repository
 from spechatch.settings import load_settings
@@ -234,6 +235,22 @@ class SpechatchMCPToolset:
                 dec_payload["matches_spec_scope"] = entry.matches_spec_scope
             active_decisions.append(dec_payload)
 
+        all_active_lessons, lesson_parse_errors = collect_lessons(config, self.cwd, status="active")
+        matched_lessons = match_lessons_for_files(all_active_lessons, target_files, limit=5)
+        active_lessons: list[dict[str, Any]] = [
+            {
+                "id": item.id,
+                "title": item.title,
+                "severity": item.severity,
+                "source_spec": item.source_spec,
+                "scope": item.scope,
+                "tags": item.tags,
+                "file_path": item.file_path,
+                "matches_touched_files": item.matches_touched_files,
+            }
+            for item in matched_lessons
+        ]
+
         result: dict[str, Any] = {
             "project": config.project,
             "mode": config.mode,
@@ -243,7 +260,8 @@ class SpechatchMCPToolset:
             "total_specs": len(specs),
             "active_specs": active_specs,
             "active_decisions": active_decisions,
-            "parse_errors": parse_errors,
+            "active_lessons": active_lessons,
+            "parse_errors": [*parse_errors, *lesson_parse_errors],
         }
 
         if matched is not None:

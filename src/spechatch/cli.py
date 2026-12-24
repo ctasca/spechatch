@@ -107,6 +107,14 @@ from spechatch.junit import (
     run_configured_runners,
 )
 from spechatch.justfile_gen import JustfileGenError, create_justfile
+from spechatch.lessons import (
+    LessonError,
+    collect_lessons,
+    create_lesson,
+    get_lesson,
+    promote_lesson,
+    retire_lesson,
+)
 from spechatch.links import (
     VALID_LINK_KINDS,
     VALID_LINK_PROVIDERS,
@@ -2914,6 +2922,161 @@ def _sync_decisions_to_incubator(
     )
 
 
+def _cmd_lessons(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        active_locale = _resolve_active_locale(
+            args, cwd, project_locale=config.locale, global_env=global_env
+        )
+    except LocaleError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    sub = args.subcommand
+
+    if sub == "list":
+        entries, errors = collect_lessons(
+            config,
+            cwd,
+            status=args.status,
+            severity=args.severity,
+            tag=args.tag,
+            path_filter=args.path,
+        )
+        if args.as_json:
+            print(
+                json.dumps(
+                    {
+                        "lessons": [e.model_dump(mode="json") for e in entries],
+                        "parse_errors": errors,
+                    },
+                    indent=2,
+                )
+            )
+            return 0
+        if not entries:
+            print("No matching lessons found.")
+            return 0
+        for entry in entries:
+            scope_str = ", ".join(entry.scope) if entry.scope else "repo-wide"
+            src = f" ({entry.source_spec})" if entry.source_spec else ""
+            promo = f" -> promoted to {entry.promoted_to}" if entry.promoted_to else ""
+            print(
+                f"{entry.id} [{entry.status}/{entry.severity}] {entry.title}{src}{promo} "
+                f"(scope: {scope_str})"
+            )
+        return 0
+
+    if sub == "show":
+        try:
+            entry = get_lesson(args.lesson_id, config, cwd)
+        except LessonError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        if args.as_json:
+            print(json.dumps(entry.model_dump(mode="json"), indent=2))
+            return 0
+        print(f"{entry.id} — {entry.title}")
+        print(f"Status: {entry.status} | Severity: {entry.severity} | File: {entry.file_path}")
+        if entry.source_spec:
+            print(f"Source Spec: {entry.source_spec}")
+        if entry.scope:
+            print(f"Scope: {', '.join(entry.scope)}")
+        if entry.tags:
+            print(f"Tags: {', '.join(entry.tags)}")
+        if entry.error_signature:
+            print(f"Error Signature: {entry.error_signature}")
+        if entry.promoted_to:
+            print(f"Promoted To: {entry.promoted_to}")
+        print()
+        print(entry.body.strip())
+        return 0
+
+    if sub == "add":
+        authors: list[str] = []
+        if args.author:
+            authors = [args.author.strip()]
+        else:
+            settings = load_settings(cwd=cwd, global_env=global_env)
+            if settings.author:
+                authors = [settings.author]
+        try:
+            entry, path = create_lesson(
+                config,
+                cwd,
+                title=args.title,
+                severity=args.severity,
+                source_spec=args.source_spec,
+                scope=args.scope or [],
+                tags=args.tag or [],
+                error_signature=args.error_signature,
+                what_happened=args.what_happened or "",
+                root_cause=args.root_cause or "",
+                prevention=args.prevention or "",
+                verification=args.verification or "",
+                authors=authors,
+                locale=active_locale,
+            )
+        except LessonError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        if args.as_json:
+            print(json.dumps(entry.model_dump(mode="json"), indent=2))
+            return 0
+        print(f"Created lesson {entry.id}: {path.relative_to(cwd.resolve()).as_posix()}")
+        return 0
+
+    if sub == "retire":
+        try:
+            entry = retire_lesson(args.lesson_id, config, cwd, reason=args.reason)
+        except LessonError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        if args.as_json:
+            print(json.dumps(entry.model_dump(mode="json"), indent=2))
+            return 0
+        print(f"Retired lesson {entry.id} ({entry.file_path}).")
+        return 0
+
+    if sub == "promote":
+
+        def _confirm(prompt: str) -> bool:
+            if not sys.stdin.isatty():
+                return False
+            answer = input(f"{prompt} [y/N]: ").strip().lower()
+            return answer in {"y", "yes"}
+
+        try:
+            entry, target_path = promote_lesson(
+                args.lesson_id,
+                config,
+                cwd,
+                to=args.to,
+                yes=bool(args.yes),
+                interactive_confirm=_confirm,
+            )
+        except LessonError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        rel_target = target_path.resolve().relative_to(cwd.resolve()).as_posix()
+        if args.as_json:
+            payload = entry.model_dump(mode="json")
+            payload["target_path"] = rel_target
+            print(json.dumps(payload, indent=2))
+            return 0
+        print(f"Promoted {entry.id} to {args.to}: {rel_target}")
+        return 0
+
+    print("Error: specify a subcommand: add, list, show, retire, or promote.", file=sys.stderr)
+    return 1
+
+
 def _cmd_decisions(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
     config_path = _resolve_config_path(args.config, cwd)
     try:
@@ -3728,6 +3891,7 @@ LOCAL_COMMANDS: frozenset[str] = frozenset(
         "constitute",
         "create",
         "decisions",
+        "lessons",
         "doctor",
         "hatch",
         "init",
@@ -7634,6 +7798,142 @@ def build_parser() -> argparse.ArgumentParser:
         help="Output the structured StatusSnapshot as JSON.",
     )
 
+    lessons_parser = subparsers.add_parser(
+        "lessons",
+        help="Manage Git-first retrospective lessons learned (LL-*).",
+    )
+    lessons_sub = lessons_parser.add_subparsers(dest="subcommand")
+
+    les_list = lessons_sub.add_parser(
+        "list",
+        help="List lessons learned (defaults to active only).",
+    )
+    les_list.add_argument(
+        "--status",
+        choices=("active", "promoted", "retired", "all"),
+        default="active",
+        help="Filter by lesson status (default: active).",
+    )
+    les_list.add_argument(
+        "--severity",
+        choices=("low", "medium", "high", "critical"),
+        default=None,
+        help="Filter by lesson severity.",
+    )
+    les_list.add_argument(
+        "--tag",
+        default=None,
+        help="Filter by tag.",
+    )
+    les_list.add_argument(
+        "--path",
+        default=None,
+        metavar="PATH",
+        help="Show lessons whose scope matches PATH.",
+    )
+    les_list.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Output matching lessons as JSON.",
+    )
+
+    les_show = lessons_sub.add_parser(
+        "show",
+        help="Display full details and body for a lesson learned.",
+    )
+    les_show.add_argument("lesson_id", metavar="LL_ID", help="Lesson ID (e.g. LL-0001).")
+    les_show.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Output lesson details as JSON.",
+    )
+
+    les_add = lessons_sub.add_parser(
+        "add",
+        help="Record a new retrospective lesson learned (LL-*).",
+    )
+    les_add.add_argument("--title", required=True, help="Concise lesson title.")
+    les_add.add_argument(
+        "--severity",
+        choices=("low", "medium", "high", "critical"),
+        default="medium",
+        help="Lesson severity (default: medium).",
+    )
+    les_add.add_argument(
+        "--source-spec",
+        default=None,
+        metavar="SPEC_ID",
+        help="Originating spec, bugfix, or hotfix ID (e.g. HF-0027).",
+    )
+    les_add.add_argument(
+        "--scope",
+        action="append",
+        default=None,
+        metavar="GLOB",
+        help="Repo-relative path or glob where this lesson applies (repeatable).",
+    )
+    les_add.add_argument(
+        "--tag",
+        action="append",
+        default=None,
+        metavar="TAG",
+        help="Categorization tag (repeatable).",
+    )
+    les_add.add_argument(
+        "--error-signature",
+        default=None,
+        help="Optional substring or 're:<pattern>' error signature for JUnit matching.",
+    )
+    les_add.add_argument("--what-happened", default="", help="Summary of the incident/gotcha.")
+    les_add.add_argument("--root-cause", default="", help="Technical root cause.")
+    les_add.add_argument("--prevention", default="", help="Concrete guardrail or pattern.")
+    les_add.add_argument("--verification", default="", help="Test or check verifying the fix.")
+    les_add.add_argument("--author", default=None, help="Author handle.")
+    les_add.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Output created lesson as JSON.",
+    )
+
+    les_retire = lessons_sub.add_parser(
+        "retire",
+        help="Retire an obsolete lesson learned.",
+    )
+    les_retire.add_argument("lesson_id", metavar="LL_ID", help="Lesson ID (e.g. LL-0001).")
+    les_retire.add_argument("--reason", default=None, help="Optional retirement reason.")
+    les_retire.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Output retired lesson as JSON.",
+    )
+
+    les_promote = lessons_sub.add_parser(
+        "promote",
+        help="Promote a recurring lesson to an .agents/rules/ rule or DEC-* decision.",
+    )
+    les_promote.add_argument("lesson_id", metavar="LL_ID", help="Lesson ID (e.g. LL-0001).")
+    les_promote.add_argument(
+        "--to",
+        choices=("rule", "decision"),
+        required=True,
+        help="Promotion target: 'rule' (.agents/rules/) or 'decision' (DEC-*).",
+    )
+    les_promote.add_argument(
+        "--yes",
+        action="store_true",
+        help="Confirm writing the promoted rule or decision non-interactively.",
+    )
+    les_promote.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Output promoted lesson metadata as JSON.",
+    )
+
     decisions_parser = subparsers.add_parser(
         "decisions",
         help="Manage first-class architectural decision memory across specs.",
@@ -8697,6 +8997,8 @@ def _dispatch_cli(
         return _cmd_status(args, work_dir, global_env=global_env)
     if args.command == "decisions":
         return _cmd_decisions(args, work_dir, global_env=global_env)
+    if args.command == "lessons":
+        return _cmd_lessons(args, work_dir, global_env=global_env)
     if args.command == "roadmap":
         return _cmd_roadmap(args, work_dir, global_env=global_env)
     if args.command == "secret":

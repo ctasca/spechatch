@@ -12,13 +12,14 @@ Follow this phased SDD workflow for every feature, bugfix, hotfix, or architectu
 - **Constitution:** `specs/constitution.md`
 - **Specs Directory:** `specs`
 - **Decisions Directory:** `specs/decisions`
+- **Lessons Directory:** `specs/lessons`
 - **Roadmap File:** `specs/ROADMAP.md`
 - **Enforcement Mode:** `strict`
 - **Configured Kinds:** `epic` (`epics`), `spec` (`.`), `bugfix` (`bugfixes`), `hotfix` (`hotfixes`), `brainstorm` (`brainstorms`), `nice-to-have` (`nice-to-have`), `code-review` (`reviews`)
 - **Test-Required Kinds:** `epic`, `spec`, `bugfix`, `hotfix`, `code-review`
 
 ## Workflow Phases
-1. **Constitution & Decisions (Phase 0):** Read `specs/constitution.md` and call `spechatch_context` (or run `spechatch decisions list`) to load active architectural decisions and rejected alternatives before drafting or editing code.
+1. **Constitution, Decisions & Lessons (Phase 0):** Read `specs/constitution.md` and call `spechatch_context` (or run `spechatch decisions list` / `spechatch lessons list`) to load active architectural decisions, rejected alternatives, and scoped retrospective lessons (`LL-*`) before drafting or editing code.
 2. **Specify (Phase 1):** Allocate specs via `spechatch new` / `spechatch_new_spec` (never invent ad-hoc IDs) — or bootstrap starter draft specs on an existing brownfield codebase with `spechatch hatch --dry-run` / `spechatch hatch -i`; define clear intent, scope/non-goals, and testable BDD (`GIVEN / WHEN / THEN`) or EARS acceptance criteria in `specs`.
 3. **Clarify & Inspect (Phase 2):** Run `spechatch clarify <id>` / `spechatch_clarify` and `spechatch inspect <id>` / `spechatch_verify(mode="inspect")` — resolve edge cases, empty states, and error handling with zero unresolved `[NEEDS CLARIFICATION]` markers or template conformance errors.
 4. **Plan & Tasks (Phases 3–4):** Translate intent into `plan.md` (architecture, contracts, tests) and `tasks.md` (small, dependency-ordered chunks), then pause for human checkpoint approval. For multi-spec epics, inspect progress or claim the next unblocked child via `spechatch_epic(epic_id=..., action="status"|"next")`.

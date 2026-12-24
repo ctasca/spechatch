@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from spechatch.config import ProjectConfig
 from spechatch.decisions import DecisionEntry, collect_decisions
+from spechatch.lessons import LessonEntry, collect_lessons
 from spechatch.specs import SpecRecord, discover_specs
 
 DEFAULT_SEARCH_LIMIT = 10
@@ -251,6 +252,48 @@ def _build_spec_document(spec: SpecRecord, cwd: Path) -> _IndexedDocument:
     )
 
 
+def _build_lesson_document(entry: LessonEntry, cwd: Path) -> _IndexedDocument:
+    rel_path = entry.file_path.replace("\\", "/")
+    sections: list[_IndexedSection] = [
+        _IndexedSection(path=rel_path, heading="Title", line=1, text=entry.title),
+    ]
+    if entry.scope:
+        sections.append(
+            _IndexedSection(path=rel_path, heading="Scope", line=1, text=", ".join(entry.scope))
+        )
+    if entry.tags:
+        sections.append(
+            _IndexedSection(path=rel_path, heading="Tags", line=1, text=", ".join(entry.tags))
+        )
+    if entry.error_signature:
+        sections.append(
+            _IndexedSection(
+                path=rel_path, heading="Error Signature", line=1, text=entry.error_signature
+            )
+        )
+    lesson_path = cwd / rel_path
+    if lesson_path.is_file():
+        try:
+            raw = lesson_path.read_text(encoding="utf-8")
+        except OSError:
+            raw = ""
+        if raw:
+            sections.extend(_parse_markdown_sections(raw, rel_path))
+    elif entry.body.strip():
+        sections.append(
+            _IndexedSection(path=rel_path, heading="Body", line=1, text=entry.body.strip())
+        )
+    return _IndexedDocument(
+        id=entry.id,
+        kind="lesson",
+        title=entry.title,
+        status=entry.status,
+        default_path=rel_path,
+        epic_id=None,
+        sections=tuple(sections),
+    )
+
+
 def _build_decision_document(
     entry: DecisionEntry,
     spec_by_id: dict[str, SpecRecord],
@@ -395,7 +438,7 @@ def search_repository(
     if limit < 1 or limit > MAX_SEARCH_LIMIT:
         raise SearchError(f"Limit must be between 1 and {MAX_SEARCH_LIMIT}.")
 
-    valid_kinds = set(config.paths.kinds.keys()) | {"decision"}
+    valid_kinds = set(config.paths.kinds.keys()) | {"decision", "lesson"}
     norm_kinds = _normalize_multi_filter(kinds)
     for k in norm_kinds:
         if k not in valid_kinds:
@@ -450,6 +493,16 @@ def search_repository(
                 if not (linked & epic_spec_ids):
                     continue
             documents.append(_build_decision_document(entry, spec_by_id, cwd))
+
+    if not norm_kinds or "lesson" in norm_kinds:
+        lessons, _lesson_errors = collect_lessons(config, cwd, status="all")
+        for lesson in lessons:
+            if norm_statuses and lesson.status.lower() not in norm_statuses:
+                continue
+            if norm_epic is not None:
+                if not lesson.source_spec or lesson.source_spec not in epic_spec_ids:
+                    continue
+            documents.append(_build_lesson_document(lesson, cwd))
 
     query_tokens = tokenize(cleaned_query)
     if not query_tokens:

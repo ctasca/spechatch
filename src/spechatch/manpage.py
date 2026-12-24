@@ -909,6 +909,57 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
         ),
         see_also=("context", "status", "verify", "doctor", "roadmap"),
     ),
+    "lessons": CommandDoc(
+        description=(
+            "Manage Git-first retrospective Lessons Learned memory (paths.lessons_dir, "
+            "default specs/lessons/LL-0001-<slug>.md). Capture real codebase gotchas, root causes, "
+            "and prevention guardrails scoped to file globs so spechatch_context, spechatch search, "
+            "spechatch verify, specs/ROADMAP.md, and the Live Spec Board surface them automatically. "
+            "Promote recurring lessons into .agents/rules/ or DEC-* decisions (requiring explicit "
+            "confirmation or --yes)."
+        ),
+        examples=(
+            (
+                "spechatch lessons list",
+                "List all active lessons learned across the repository.",
+            ),
+            (
+                "spechatch lessons list --path src/spechatch/incubator/database.py --json",
+                "List active lessons whose scope matches a specific file.",
+            ),
+            (
+                'spechatch lessons add --title "Publish SSE strictly after DB commit" --severity high --source-spec HF-0027 --scope "src/spechatch/incubator/**"',
+                "Record a new scoped retrospective lesson (LL-0001).",
+            ),
+            (
+                "spechatch lessons show LL-0001",
+                "Display full metadata and body sections for a lesson.",
+            ),
+            (
+                "spechatch lessons promote LL-0001 --to rule --yes",
+                "Promote a recurring lesson into an .agents/rules/ rule file.",
+            ),
+            (
+                'spechatch lessons retire LL-0001 --reason "Legacy code removed"',
+                "Retire an obsolete lesson so it is no longer surfaced.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "Lesson command succeeded."),
+            (
+                "1",
+                "Unknown lesson ID, invalid error_signature regex, missing confirmation, or validation error.",
+            ),
+        ),
+        files=(
+            ("specs/lessons/LL-*.md", "Standalone retrospective lesson documents (default)."),
+            (
+                ".spechatch/templates/lesson.md",
+                "Optional project-specific lesson Markdown template.",
+            ),
+        ),
+        see_also=("decisions", "search", "verify", "roadmap", "board"),
+    ),
     "roadmap": CommandDoc(
         description=(
             "Deterministically render or diff paths.roadmap_file (default specs/ROADMAP.md) "

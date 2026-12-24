@@ -79,6 +79,12 @@ SKILL_CATALOG: tuple[CatalogEntry, ...] = (
         summary="Query, record, supersede, or deprecate architectural decisions (DEC-*) and rejected alternatives grounded in spechatch decisions.",
     ),
     CatalogEntry(
+        name="spechatch-lessons",
+        kind="skill",
+        tier="core",
+        summary="Capture, query, retire, and promote file-scoped retrospective lessons learned (LL-*) grounded in spechatch lessons.",
+    ),
+    CatalogEntry(
         name="spechatch-ask",
         kind="skill",
         tier="core",
@@ -525,6 +531,7 @@ def _render_skill_sdd(config: ProjectConfig) -> str:
     req_tests = ", ".join(f"`{k}`" for k in config.tests.required) or "none"
     cmd_lines = "\n".join(_format_commands_block(config))
     decisions_dir = config.resolved_decisions_dir()
+    lessons_dir = config.resolved_lessons_dir()
 
     return f"""---
 name: spechatch-driven-development
@@ -540,13 +547,14 @@ Follow this phased SDD workflow for every feature, bugfix, hotfix, or architectu
 - **Constitution:** `{config.paths.constitution_file}`
 - **Specs Directory:** `{config.paths.specs_dir}`
 - **Decisions Directory:** `{decisions_dir}`
+- **Lessons Directory:** `{lessons_dir}`
 - **Roadmap File:** `{config.paths.roadmap_file}`
 - **Enforcement Mode:** `{config.mode}`
 - **Configured Kinds:** {kinds_list}
 - **Test-Required Kinds:** {req_tests}
 
 ## Workflow Phases
-1. **Constitution & Decisions (Phase 0):** Read `{config.paths.constitution_file}` and call `spechatch_context` (or run `spechatch decisions list`) to load active architectural decisions and rejected alternatives before drafting or editing code.
+1. **Constitution, Decisions & Lessons (Phase 0):** Read `{config.paths.constitution_file}` and call `spechatch_context` (or run `spechatch decisions list` / `spechatch lessons list`) to load active architectural decisions, rejected alternatives, and scoped retrospective lessons (`LL-*`) before drafting or editing code.
 2. **Specify (Phase 1):** Allocate specs via `spechatch new` / `spechatch_new_spec` (never invent ad-hoc IDs) — or bootstrap starter draft specs on an existing brownfield codebase with `spechatch hatch --dry-run` / `spechatch hatch -i`; define clear intent, scope/non-goals, and testable BDD (`GIVEN / WHEN / THEN`) or EARS acceptance criteria in `{config.paths.specs_dir}`.
 3. **Clarify & Inspect (Phase 2):** Run `spechatch clarify <id>` / `spechatch_clarify` and `spechatch inspect <id>` / `spechatch_verify(mode="inspect")` — resolve edge cases, empty states, and error handling with zero unresolved `[NEEDS CLARIFICATION]` markers or template conformance errors.
 4. **Plan & Tasks (Phases 3–4):** Translate intent into `plan.md` (architecture, contracts, tests) and `tasks.md` (small, dependency-ordered chunks), then pause for human checkpoint approval. For multi-spec epics, inspect progress or claim the next unblocked child via `spechatch_epic(epic_id=..., action="status"|"next")`.
@@ -559,6 +567,7 @@ Follow this phased SDD workflow for every feature, bugfix, hotfix, or architectu
 
 def _render_skill_context(config: ProjectConfig) -> str:
     decisions_dir = config.resolved_decisions_dir()
+    lessons_dir = config.resolved_lessons_dir()
     rules_dir = (
         f"{config.agents.compiler.source_dir.rstrip('/')}/rules/"
         if config.agents.compiler.enabled
@@ -567,7 +576,7 @@ def _render_skill_context(config: ProjectConfig) -> str:
 
     return f"""---
 name: spechatch-context
-description: "Start-of-session Spec-Driven Development (SDD) orientation for {config.project}: runs spechatch_context/status, loads constitution guardrails, active architectural decisions, active specs, roadmap/drift health, git branch status, and repo rules."
+description: "Start-of-session Spec-Driven Development (SDD) orientation for {config.project}: runs spechatch_context/status, loads constitution guardrails, active architectural decisions, scoped lessons learned (LL-*), active specs, roadmap/drift health, git branch status, and repo rules."
 ---
 {MANAGED_MARKER}
 
@@ -577,7 +586,7 @@ Run this quick orientation checklist at the start of any work session:
 
 1. **Automated Orientation (MCP / CLI):** Call `spechatch_context` (passing `spec_id` or `touched_files` when known) — or run `spechatch status` / `spechatch board --local` if MCP is unavailable — to load constitution hash, active specs, active architectural decisions, and any parse errors in one step.
 2. **Constitution Guardrails:** Read `{config.paths.constitution_file}` to load immutable stack, architecture, and security constraints.
-3. **Active Architectural Decisions:** Review `active_decisions` (or run `spechatch decisions list` / inspect `{decisions_dir}`) to respect deliberate choices, **rejected alternatives**, and governed file scopes before editing code.
+3. **Active Architectural Decisions & Lessons Learned:** Review `active_decisions` (`spechatch decisions list` / `{decisions_dir}`) and `active_lessons` (`spechatch lessons list` / `{lessons_dir}`) to respect deliberate choices, **rejected alternatives**, and file-scoped retrospective guardrails (`LL-*`) before editing code.
 4. **Git State:** Run `git status` and `git branch` to confirm you are on an appropriate feature/chore/fix branch (not `main` or `develop`).
 5. **Active Specs, Epics, Roadmap & Health:** Inspect `{config.paths.roadmap_file}` (if present) and active spec folders under `{config.paths.specs_dir}` (or call `spechatch_epic(epic_id=..., action="status"|"next")` for multi-spec epics); run `spechatch verify` / `spechatch_verify`, `spechatch doctor` / `spechatch_doctor`, or `spechatch config show` if drift, stale decision scopes, or connectivity issues are flagged.
 6. **Repository Rules:** Review active rules in `{rules_dir}` so all workflow gates (testing, branching, SemVer, command entrypoints) are respected.
@@ -649,6 +658,7 @@ def render_skill(
             "spechatch-understand",
             "spechatch-roadmap-summarize",
             "spechatch-decisions",
+            "spechatch-lessons",
             "spechatch-ask",
             "spechatch-search",
             "spechatch-link-spec",
@@ -669,6 +679,7 @@ def render_skill(
             project=config.project,
             bump_cmd=bump_cmd,
             check_cmd=check_cmd,
+            lessons_dir=config.resolved_lessons_dir(),
         )
         description = _LOCALIZED_SKILLS.get(
             name,
@@ -996,6 +1007,7 @@ def _render_consolidated_instructions(
         f"- **Constitution:** `{config.paths.constitution_file}`",
         f"- **Specs Directory:** `{config.paths.specs_dir}`",
         f"- **Decisions Directory:** `{config.resolved_decisions_dir()}`",
+        f"- **Lessons Directory:** `{config.resolved_lessons_dir()}`",
         f"- **Roadmap File:** `{config.paths.roadmap_file}`",
         f"- **Locale:** `{config.locale}`",
         f"- **Enforcement Mode:** `{config.mode}`",
