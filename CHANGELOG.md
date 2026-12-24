@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.125.1] - 2026-12-24
+
+### Features
+
+- **000137**: Extend Multi-Dev Concurrency Simulation for 000133, 000135, 000136 and Record DEC-0001 ([000137](specs/000137-extend-multi-dev-concurrency-simulation-for-000133-000135-00/specification.md))
+
 ## [0.125.0] - 2026-12-24
 
 ### Features

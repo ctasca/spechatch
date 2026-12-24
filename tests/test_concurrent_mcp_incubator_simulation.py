@@ -398,15 +398,15 @@ async def _simulate_developer(
 
         # Wave 2: Simultaneous atomic spec creation burst
         await barriers["wave2"].wait()
-        new_res = await _call_mcp_json(
-            session,
-            "spechatch_new_spec",
-            {
-                "kind": "spec",
-                "title": f"Concurrent Feature By Dev {dev.index}",
-                "epic_id": shared_epic_id,
-            },
-        )
+        new_args: dict[str, Any] = {
+            "kind": "spec",
+            "title": f"Concurrent Feature By Dev {dev.index}",
+            "epic_id": shared_epic_id,
+        }
+        if dev.index == NUM_DEVS:
+            # 000135: Link dev-5's spec downstream of shared_spec_id for invalidation SSE test
+            new_args["depends_on"] = [shared_spec_id]
+        new_res = await _call_mcp_json(session, "spechatch_new_spec", new_args)
         assert "error" not in new_res, f"dev-{dev.index} new_spec failed: {new_res}"
         spec_id = str(new_res["id"])
         assert new_res.get("auto_synced") is True
@@ -481,10 +481,13 @@ async def _simulate_developer(
         assert test_res.get("passed") is True
         assert spec_id in test_res.get("healthy_spec_ids", [])
 
-        # 000134: Each dev writes a unique local LL-* lesson AND concurrently upserts a shared LL-0099
+        # 000134 & 000133: Each dev writes a unique local LL-* lesson (dev-1 includes error_signature)
         lessons_dir = dev.repo_dir / "specs" / "lessons"
         lessons_dir.mkdir(parents=True, exist_ok=True)
         dev_lesson_id = f"LL-{dev.index:04d}"
+        err_sig_line = (
+            'error_signature: "Simulated concurrency failure signature"\n' if dev.index == 1 else ""
+        )
         (lessons_dir / f"{dev_lesson_id}-dev-{dev.index}.md").write_text(
             f"---\n"
             f"id: {dev_lesson_id}\n"
@@ -492,6 +495,7 @@ async def _simulate_developer(
             f"status: active\n"
             f"severity: high\n"
             f"source_spec: '{spec_id}'\n"
+            f"{err_sig_line}"
             f"scope:\n"
             f"  - src/dev_{dev.index}/**\n"
             f"tags:\n"
@@ -499,6 +503,33 @@ async def _simulate_developer(
             f"---\n\n# {dev_lesson_id}\n",
             encoding="utf-8",
         )
+        if dev.index == 1:
+            # 000133: Verify failing JUnit traceback matches LL-0001 error_signature via MCP
+            runner_script = dev.repo_dir / "fast_junit_runner.py"
+            orig_runner_src = runner_script.read_text(encoding="utf-8")
+            try:
+                runner_script.write_text(
+                    "import sys\n"
+                    "from pathlib import Path\n"
+                    'xml = \'<testsuite tests="1" failures="1">'
+                    '<testcase classname="tests.test_dev_1" name="test_dev_1_ok" '
+                    'file="tests/test_dev_1.py">'
+                    '<failure message="RuntimeError">Simulated concurrency failure signature</failure>'
+                    "</testcase></testsuite>'\n"
+                    "Path(sys.argv[1]).write_text(xml, encoding='utf-8')\n"
+                    "raise SystemExit(1)\n",
+                    encoding="utf-8",
+                )
+                fail_res = await _call_mcp_json(
+                    session,
+                    "spechatch_test_run",
+                    {"runner": "fast", "branch": "feature/dev-1", "remote": False},
+                )
+                assert fail_res.get("passed") is False
+                matched_ids = [m["lesson_id"] for m in fail_res.get("matched_lessons", [])]
+                assert "LL-0001" in matched_ids, f"Expected LL-0001 match, got: {fail_res}"
+            finally:
+                runner_script.write_text(orig_runner_src, encoding="utf-8")
         les_st, _les_body = _http_json(
             base_url,
             "PUT",
@@ -523,6 +554,37 @@ async def _simulate_developer(
             {"remote": True},
         )
         assert "error" not in rm_res, f"dev-{dev.index} roadmap_sync failed: {rm_res}"
+
+        if dev.index == NUM_DEVS:
+            # 000135: Revise upstream shared_spec_id -> must emit spec.needs_revalidation SSE
+            rev_res = await _call_mcp_json(
+                session,
+                "spechatch_spec_lifecycle",
+                {
+                    "action": "revise",
+                    "spec_id": shared_spec_id,
+                    "summary": "Concurrent upstream contract update",
+                    "no_local_delta": True,
+                },
+            )
+            assert "error" not in rev_res, f"dev-{dev.index} revise failed: {rev_res}"
+
+        # 000136: Bounded repair loop telemetry on focused verify & context
+        ver_spec = await _call_mcp_json(
+            session,
+            "spechatch_verify",
+            {"mode": "verify", "spec_id": spec_id, "check_roadmap": False},
+        )
+        assert ver_spec.get("passed") is True, f"dev-{dev.index} focused verify failed: {ver_spec}"
+        rl_ver = ver_spec.get("repair_loop") or {}
+        assert rl_ver.get("verdict") == "accepted", f"Unexpected repair_loop: {ver_spec}"
+        assert rl_ver.get("needs_human") is False
+        ctx_spec = await _call_mcp_json(
+            session,
+            "spechatch_context",
+            {"spec_id": spec_id, "remote": False},
+        )
+        assert (ctx_spec.get("spec") or {}).get("repair_loop", {}).get("verdict") == "accepted"
 
         sec_res = await _call_mcp_json(
             session,
@@ -971,10 +1033,13 @@ def test_five_concurrent_developers_mcp_and_live_board(
             assert rm_by_id[sid]["health"] == "healthy"
             assert rm_by_id[sid]["content_hash"]
 
-        # AC-5: SSE stream received live events without errors while 5 devs wrote concurrently
+        # AC-5 & 000135: SSE stream received live events (including spec.needs_revalidation) without errors
         assert watcher_result.errors == [], f"Board watcher errors: {watcher_result.errors}"
         assert len(watcher_result.sse_events) >= NUM_DEVS, (
             f"Expected >= {NUM_DEVS} live SSE events, got {watcher_result.sse_events}"
+        )
+        assert "spec.needs_revalidation" in watcher_result.sse_events, (
+            f"Expected spec.needs_revalidation SSE event, got {watcher_result.sse_events}"
         )
         assert watcher_result.mid_burst_snapshots >= 1
 

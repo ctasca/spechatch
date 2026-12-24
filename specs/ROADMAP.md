@@ -157,6 +157,7 @@
 | `000134` | [Incubator Lessons Sync, Live Board SSE and Multi-Dev Concurrency](000134-incubator-lessons-sync-live-board-sse-and-multi-dev-concurre/specification.md) | `done` | `E-0010` | `0.123.0` | 5/5 | 2026-12-24 09:47 |
 | `000135` | [Selective Upstream Invalidation (needs_revalidation) on depends_on Edges](000135-selective-upstream-invalidation-needs-revalidation-on-depend/specification.md) | `done` | - | `0.124.0` | 5/5 | 2026-12-24 10:07 |
 | `000136` | [Bounded Repair Loop, Stall Detection, and Human Review Package](000136-bounded-repair-loop-stall-detection-and-human-review-package/specification.md) | `done` | - | `0.125.0` | 5/5 | 2026-12-24 10:31 |
+| `000137` | [Extend Multi-Dev Concurrency Simulation for 000133, 000135, 000136 and Record DEC-0001](000137-extend-multi-dev-concurrency-simulation-for-000133-000135-00/specification.md) | `done` | - | `0.125.1` | 3/3 | 2026-12-24 10:48 |
 
 ## Bugfixes
 
@@ -235,6 +236,12 @@
 | `NTH-0003` | [AC-Level Test Traceability and Acceptance Criteria Coverage Matrix](nice-to-have/NTH-0003-ac-level-test-traceability-and-acceptance-criteria-coverage.md) | `wont_fix` | 2026-12-19 10:50 |
 | `NTH-0004` | [Spec-to-Code Scope Guard and Living-Spec Drift Detection](nice-to-have/NTH-0004-spec-to-code-scope-guard-and-living-spec-drift-detection.md) | `done` | 2026-12-20 12:02 |
 | `NTH-0005` | [Opt-In Automatic CHANGELOG.md Sync on Roadmap Sync and Version Bump](nice-to-have/NTH-0005-opt-in-automatic-changelog-md-sync-on-roadmap-sync-and-versi.md) | `draft` | 2026-12-19 11:32 |
+
+## Architectural Decisions
+
+| ID | Version | Date | Status | Choice | Rejected | Affected Specs | Scope |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| [`DEC-0001`](decisions/DEC-0001-require-multi-developer-concurrency-simulation-c.md) | `v0.125.0` | 2026-12-24 | `active` | Require multi-developer concurrency simulation coverage for all Incubator, MCP, and Live Board features | Rely on single-client unit tests alone, Test multi-developer concurrency only on SQLite | `000127`, `000134`, `000135`, `000136`, `000137` | `src/spechatch/incubator/**`, `src/spechatch/mcp_server.py`, … (+1) |
 
 ## Lessons Learned (`LL-*`)
 
