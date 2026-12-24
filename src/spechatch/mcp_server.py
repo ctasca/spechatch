@@ -27,8 +27,11 @@ from spechatch.junit import (
     JUnitParseError,
     attribute_cases_to_specs,
     detect_git_commit_and_branch,
+    match_failed_cases_to_lessons,
     run_configured_runners,
 )
+from spechatch.lessons import collect_lessons, match_lessons_for_files
+from spechatch.repair_loop import DefectItem, load_run_ledger, record_attempt
 from spechatch.roadmap import render_roadmap, sync_roadmap
 from spechatch.search import SearchError, search_repository
 from spechatch.settings import load_settings
@@ -37,6 +40,7 @@ from spechatch.specs import (
     _resolve_effective_counter,
     append_revision_delta,
     compute_constitution_hash,
+    compute_upstream_invalidation,
     create_spec,
     discover_specs,
     next_local_counter_value,
@@ -234,6 +238,27 @@ class SpechatchMCPToolset:
                 dec_payload["matches_spec_scope"] = entry.matches_spec_scope
             active_decisions.append(dec_payload)
 
+        all_active_lessons, lesson_parse_errors = collect_lessons(config, self.cwd, status="active")
+        matched_lessons = match_lessons_for_files(all_active_lessons, target_files, limit=5)
+        active_lessons: list[dict[str, Any]] = [
+            {
+                "id": item.id,
+                "title": item.title,
+                "severity": item.severity,
+                "source_spec": item.source_spec,
+                "scope": item.scope,
+                "tags": item.tags,
+                "file_path": item.file_path,
+                "matches_touched_files": item.matches_touched_files,
+            }
+            for item in matched_lessons
+        ]
+
+        stale_map = compute_upstream_invalidation(specs, depth=config.verify.invalidation_depth)
+        stale_specs: list[dict[str, Any]] = [
+            {"id": sid, "stale_upstream_ids": upstreams} for sid, upstreams in stale_map.items()
+        ]
+
         result: dict[str, Any] = {
             "project": config.project,
             "mode": config.mode,
@@ -243,10 +268,14 @@ class SpechatchMCPToolset:
             "total_specs": len(specs),
             "active_specs": active_specs,
             "active_decisions": active_decisions,
-            "parse_errors": parse_errors,
+            "active_lessons": active_lessons,
+            "stale_specs": stale_specs,
+            "parse_errors": [*parse_errors, *lesson_parse_errors],
         }
 
         if matched is not None:
+            matched_stale = stale_map.get(matched.id, [])
+            matched_ledger = load_run_ledger(self.cwd, matched.id)
             result["spec"] = {
                 "id": matched.id,
                 "kind": matched.kind,
@@ -254,6 +283,11 @@ class SpechatchMCPToolset:
                 "status": matched.status,
                 "epic_id": matched.epic_id,
                 "depends_on": matched.depends_on,
+                "needs_revalidation": bool(matched_stale),
+                "stale_upstream_ids": matched_stale,
+                "repair_loop": matched_ledger.compact_summary()
+                if matched_ledger is not None
+                else None,
                 "version": matched.version,
                 "tasks_done": matched.tasks_done,
                 "tasks_total": matched.tasks_total,
@@ -284,6 +318,24 @@ class SpechatchMCPToolset:
                             }
                         )
                         local_dec_ids.add(did)
+                local_les_ids = {item["id"] for item in active_lessons}
+                for rles in remote_ctx.get("active_lessons") or []:
+                    lid = str(rles.get("lesson_id") or "")
+                    if lid and lid not in local_les_ids and len(active_lessons) < 5:
+                        active_lessons.append(
+                            {
+                                "id": lid,
+                                "title": rles.get("title", ""),
+                                "severity": rles.get("severity", "medium"),
+                                "source_spec": rles.get("source_spec"),
+                                "scope": list(rles.get("scope") or []),
+                                "tags": list(rles.get("tags") or []),
+                                "file_path": rles.get("file_path"),
+                                "matches_touched_files": False,
+                                "source": "remote",
+                            }
+                        )
+                        local_les_ids.add(lid)
                 if is_auto:
                     result["auto_synced"] = True
             except IncubatorClientError as exc:
@@ -594,7 +646,24 @@ class SpechatchMCPToolset:
                 check_roadmap=check_roadmap,
                 locale=active_locale,
             )
-            return report.model_dump(mode="json")
+            payload = report.model_dump(mode="json")
+            if spec_id is not None:
+                specs, _ = discover_specs(config, self.cwd)
+                target_spec = next((s for s in specs if s.id == spec_id), None)
+                if target_spec is not None:
+                    defects = [
+                        DefectItem(
+                            code=f.code,
+                            source="verify",
+                            path=f.path,
+                            message=f.message,
+                        )
+                        for f in report.findings
+                        if f.severity == "error"
+                    ]
+                    ledger = record_attempt(config, self.cwd, target_spec, defects)
+                    payload["repair_loop"] = ledger.compact_summary()
+            return payload
         except (ConfigError, LocaleError, SpecError, VerifyError) as exc:
             return {"error": str(exc)}
 
@@ -661,6 +730,39 @@ class SpechatchMCPToolset:
                     result["created"] = int(bulk_res.get("created", 0))
                     result["updated"] = int(bulk_res.get("updated", 0))
                     result["unchanged"] = int(bulk_res.get("unchanged", 0))
+                    local_lessons, _ = collect_lessons(config, self.cwd, status="all")
+                    if local_lessons or prune:
+                        lesson_payloads = [
+                            {
+                                "lesson_id": item.id,
+                                "title": item.title,
+                                "status": item.status,
+                                "severity": item.severity,
+                                "source_spec": item.source_spec,
+                                "scope": list(item.scope),
+                                "tags": list(item.tags),
+                                "error_signature": item.error_signature,
+                                "promoted_to": item.promoted_to,
+                                "version": item.version,
+                                "authors": list(item.authors),
+                                "file_path": item.file_path,
+                            }
+                            for item in local_lessons
+                        ]
+                        try:
+                            result["lessons_synced"] = client.sync_lessons(
+                                config.project,
+                                lessons=lesson_payloads,
+                                prune=prune,
+                            )
+                        except IncubatorClientError as les_exc:
+                            if "404" in str(les_exc):
+                                result["lessons_sync_warning"] = (
+                                    "Skipped remote lessons sync: Incubator server does not yet "
+                                    "expose /lessons/sync."
+                                )
+                            else:
+                                raise
                     if prune:
                         result["reconcile"] = client.reconcile(config, specs, dry_run=False)
                     if is_auto:
@@ -877,6 +979,8 @@ class SpechatchMCPToolset:
 
         specs, _ = discover_specs(config, self.cwd)
         attributions = attribute_cases_to_specs(cases, specs)
+        active_lessons, _ = collect_lessons(config, self.cwd, status="active")
+        matched_lessons = match_failed_cases_to_lessons(cases, active_lessons)
         regressed = [a.spec_id for a in attributions if a.failed_count > 0]
         healthy = [a.spec_id for a in attributions if a.failed_count == 0 and a.executed_count > 0]
 
@@ -887,6 +991,7 @@ class SpechatchMCPToolset:
             "healthy_spec_ids": healthy,
             "regressed_spec_ids": regressed,
             "attributions": [a.model_dump() for a in attributions],
+            "matched_lessons": [m.model_dump() for m in matched_lessons],
             "runner_errors": runner_errors,
         }
 

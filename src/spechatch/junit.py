@@ -10,6 +10,7 @@ from pathlib import Path
 from pydantic import BaseModel, Field
 
 from spechatch.config import ProjectConfig
+from spechatch.lessons import _SEVERITY_RANK, LessonEntry, match_error_signature
 from spechatch.runner import quote_command_arg
 from spechatch.specs import SpecRecord
 
@@ -26,6 +27,7 @@ class JUnitCase(BaseModel):
     file: str | None = None
     status: str  # "passed" | "failed" | "skipped"
     message: str | None = None
+    details: str | None = None
 
     @property
     def display_id(self) -> str:
@@ -34,6 +36,22 @@ class JUnitCase(BaseModel):
         if self.classname:
             return f"{self.classname}::{self.name}"
         return self.name
+
+    @property
+    def failure_text(self) -> str:
+        parts = [p for p in (self.message, self.details) if p]
+        return "\n".join(parts)
+
+
+class LessonMatch(BaseModel):
+    """Active `LL-*` lesson whose `error_signature` matched one or more failed JUnit cases."""
+
+    lesson_id: str
+    title: str
+    severity: str
+    file_path: str
+    error_signature: str
+    matched_tests: list[str] = Field(default_factory=list)
 
 
 class SpecAttribution(BaseModel):
@@ -68,17 +86,18 @@ def parse_junit_files(paths: list[Path]) -> list[JUnitCase]:
             skipped = tc.find("skipped")
             if failure is not None or error is not None:
                 elem = failure if failure is not None else error
-                msg = (
-                    (elem.attrib.get("message") or elem.text or "").strip()
-                    if elem is not None
-                    else None
-                )
+                attr_msg = (elem.attrib.get("message") or "").strip() if elem is not None else ""
+                body_text = (elem.text or "").strip() if elem is not None else ""
+                msg = attr_msg or body_text or None
+                details = body_text or None
                 status = "failed"
             elif skipped is not None:
                 msg = None
+                details = None
                 status = "skipped"
             else:
                 msg = None
+                details = None
                 status = "passed"
 
             cases.append(
@@ -88,9 +107,47 @@ def parse_junit_files(paths: list[Path]) -> list[JUnitCase]:
                     file=file_clean,
                     status=status,
                     message=msg,
+                    details=details,
                 )
             )
     return cases
+
+
+def match_failed_cases_to_lessons(
+    cases: list[JUnitCase],
+    lessons: list[LessonEntry],
+) -> list[LessonMatch]:
+    """Match failed JUnit cases against active `LL-*` lessons with `error_signature`."""
+    failed_cases = [c for c in cases if c.status == "failed" and c.failure_text]
+    if not failed_cases:
+        return []
+
+    matches: list[LessonMatch] = []
+    for lesson in lessons:
+        if lesson.status != "active" or not lesson.error_signature:
+            continue
+        matched_tests: list[str] = []
+        seen_tests: set[str] = set()
+        for case in failed_cases:
+            if match_error_signature(lesson.error_signature, case.failure_text):
+                tid = case.display_id
+                if tid not in seen_tests:
+                    seen_tests.add(tid)
+                    matched_tests.append(tid)
+        if matched_tests:
+            matches.append(
+                LessonMatch(
+                    lesson_id=lesson.id,
+                    title=lesson.title,
+                    severity=lesson.severity,
+                    file_path=lesson.file_path,
+                    error_signature=lesson.error_signature,
+                    matched_tests=matched_tests,
+                )
+            )
+
+    matches.sort(key=lambda m: (-_SEVERITY_RANK.get(m.severity, 1), m.lesson_id))
+    return matches
 
 
 def _normalize_target_to_module(file_path: str) -> str:

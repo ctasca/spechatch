@@ -4,6 +4,48 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.125.2] - 2026-12-24
+
+### Bug Fixes
+
+- **HF-0028**: Fix uppercase rationale and text overflow on Live Board decision and lesson cards ([HF-0028](specs/hotfixes/HF-0028-fix-uppercase-rationale-and-text-overflow-on-live-board-deci.md))
+
+## [0.125.1] - 2026-12-24
+
+### Features
+
+- **000137**: Extend Multi-Dev Concurrency Simulation for 000133, 000135, 000136 and Record DEC-0001 ([000137](specs/000137-extend-multi-dev-concurrency-simulation-for-000133-000135-00/specification.md))
+
+## [0.125.0] - 2026-12-24
+
+### Features
+
+- **000136**: Bounded Repair Loop, Stall Detection, and Human Review Package ([000136](specs/000136-bounded-repair-loop-stall-detection-and-human-review-package/specification.md))
+
+## [0.124.0] - 2026-12-24
+
+### Features
+
+- **000135**: Selective Upstream Invalidation (needs_revalidation) on depends_on Edges ([000135](specs/000135-selective-upstream-invalidation-needs-revalidation-on-depend/specification.md))
+
+## [0.123.0] - 2026-12-24
+
+### Features
+
+- **000134** ([E-0010](specs/epics/E-0010-lessons-learned-memory-ll-for-git-first-retrospective-learni/EPIC.md)): Incubator Lessons Sync, Live Board SSE and Multi-Dev Concurrency ([000134](specs/000134-incubator-lessons-sync-live-board-sse-and-multi-dev-concurre/specification.md))
+
+## [0.122.0] - 2026-12-24
+
+### Features
+
+- **000133** ([E-0010](specs/epics/E-0010-lessons-learned-memory-ll-for-git-first-retrospective-learni/EPIC.md)): Automatic error_signature JUnit Matching in spechatch test run ([000133](specs/000133-automatic-error-signature-junit-matching-in-spechatch-test-r/specification.md))
+
+## [0.121.0] - 2026-12-24
+
+### Features
+
+- **000132** ([E-0010](specs/epics/E-0010-lessons-learned-memory-ll-for-git-first-retrospective-learni/EPIC.md)): Local Lessons Learned Memory (LL-*), 5-Locale Skills/Templates, ROADMAP and Local Board ([000132](specs/000132-local-lessons-learned-memory-ll-5-locale-skills-templates-ro/specification.md))
+
 ## [0.120.0] - 2026-12-23
 
 ### Features

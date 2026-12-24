@@ -105,6 +105,7 @@
     board: "M3 3h7v18H3zM14 3h7v11h-7z",
     graph: "M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9",
     decisions: "M12 3v18M4 7h16M4 17h16",
+    lessons: "M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z",
     refresh: "M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5",
     theme: "M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z",
     logout: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9",
@@ -233,6 +234,17 @@
     }
     if (healthKey === "regressed") {
       meta.appendChild(el("span", "sh-chip sh-chip-regressed", "regressed"));
+    }
+    if (node.needs_revalidation) {
+      const staleLabel =
+        node.stale_upstream_ids && node.stale_upstream_ids.length
+          ? "stale (" + node.stale_upstream_ids.join(", ") + ")"
+          : "needs revalidation";
+      meta.appendChild(el("span", "sh-chip sh-chip-stale", staleLabel));
+    }
+    if (node.needs_human) {
+      const nhLabel = node.repair_verdict ? "needs human (" + node.repair_verdict + ")" : "needs human";
+      meta.appendChild(el("span", "sh-chip sh-chip-needs-human", nhLabel));
     }
     for (const lk of (node.links || []).slice(0, 2)) {
       meta.appendChild(el("span", "sh-chip sh-pill-mono", lk.ref));
@@ -624,12 +636,66 @@
       top.appendChild(el("span", "sh-pill", d.status));
       card.appendChild(top);
       card.appendChild(el("div", "sh-card-title", d.choice));
-      if (d.reason) card.appendChild(el("div", "sh-kpi-lbl", d.reason));
+      if (d.reason) card.appendChild(el("div", "sh-dec-reason", d.reason));
       if (d.rejected && d.rejected.length) {
         card.appendChild(el("div", "sh-chip", "Rejected: " + d.rejected.join(", ")));
       }
       if (d.scope && d.scope.length) {
         card.appendChild(el("div", "sh-chip sh-pill-mono", "Scope: " + d.scope.join(", ")));
+      }
+      grid.appendChild(card);
+    }
+    container.appendChild(grid);
+  }
+
+  function renderLessonsView(container) {
+    const grid = el("div", "sh-decisions");
+    const rawLessons = (state.data && state.data.lessons) || [];
+    const q = (state.search || "").trim().toLowerCase();
+    const lessons = rawLessons.filter((l) => {
+      if (!q) return true;
+      return (
+        (l.id || "").toLowerCase().includes(q) ||
+        (l.title || "").toLowerCase().includes(q) ||
+        (l.source_spec || "").toLowerCase().includes(q) ||
+        (l.tags || []).some((t) => t.toLowerCase().includes(q)) ||
+        (l.scope || []).some((s) => s.toLowerCase().includes(q))
+      );
+    });
+    if (!lessons.length) {
+      const empty = el("div", "sh-empty");
+      empty.appendChild(
+        el("h2", "", rawLessons.length ? "No lessons match current search" : "No lessons learned recorded")
+      );
+      empty.appendChild(
+        el("p", "", "Use 'spechatch lessons add --title ...' to capture retrospective LL-* lessons.")
+      );
+      grid.appendChild(empty);
+      container.appendChild(grid);
+      return;
+    }
+
+    for (const l of lessons) {
+      const card = el("article", "sh-dec-card sh-lesson-card");
+      const top = el("div", "sh-card-top");
+      top.appendChild(el("span", "sh-kind-badge kd-lesson", l.id));
+      const badges = el("div", "sh-actions");
+      badges.appendChild(el("span", "sh-pill sh-sev-" + (l.severity || "medium"), l.severity || "medium"));
+      badges.appendChild(el("span", "sh-pill", l.status || "active"));
+      top.appendChild(badges);
+      card.appendChild(top);
+      card.appendChild(el("div", "sh-card-title", l.title));
+      if (l.source_spec) {
+        card.appendChild(el("div", "sh-chip sh-pill-mono", "Source: " + l.source_spec));
+      }
+      if (l.scope && l.scope.length) {
+        card.appendChild(el("div", "sh-chip sh-pill-mono", "Scope: " + l.scope.join(", ")));
+      }
+      if (l.tags && l.tags.length) {
+        card.appendChild(el("div", "sh-chip", "Tags: " + l.tags.join(", ")));
+      }
+      if (l.promoted_to) {
+        card.appendChild(el("div", "sh-chip sh-pill-mono", "Promoted to: " + l.promoted_to));
       }
       grid.appendChild(card);
     }
@@ -792,6 +858,7 @@
       ["board", "Board", ICONS.board],
       ["graph", "Graph", ICONS.graph],
       ["decisions", "Decisions", ICONS.decisions],
+      ["lessons", "Lessons", ICONS.lessons],
     ]) {
       const btn = el("button", "sh-seg-btn" + (state.view === id ? " active" : ""));
       btn.type = "button";
@@ -936,6 +1003,8 @@
       renderBoardView(main, filteredNodes());
     } else if (state.view === "graph") {
       renderGraphView(main, filteredNodes());
+    } else if (state.view === "lessons") {
+      renderLessonsView(main);
     } else {
       renderDecisionsView(main);
     }
@@ -1043,6 +1112,10 @@
       "spec.released",
       "spec.tested",
       "spec.regressed",
+      "spec.needs_revalidation",
+      "spec.stalled",
+      "lesson.updated",
+      "lesson.synced",
       "spec.recovered",
       "spec.abandoned",
       "spec.linked",

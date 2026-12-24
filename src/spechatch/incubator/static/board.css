@@ -29,6 +29,7 @@
   --kd-nice-to-have: #38bdf8;
   --kd-code-review: #94a3b8;
   --kd-decision: #a855f7;
+  --kd-lesson: #f59e0b;
 }
 
 [data-theme="light"] {
@@ -526,6 +527,18 @@ body {
   color: var(--st-blocked);
 }
 
+.sh-chip-stale {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.14);
+  color: #f59e0b;
+}
+
+.sh-chip-needs-human {
+  border-color: rgba(236, 72, 153, 0.55);
+  background: rgba(236, 72, 153, 0.14);
+  color: #ec4899;
+}
+
 .sh-health-dot {
   width: 7px;
   height: 7px;
@@ -578,6 +591,12 @@ body {
 .kd-nice-to-have { color: var(--kd-nice-to-have); border-color: rgba(56, 189, 248, 0.35); background: rgba(56, 189, 248, 0.12); }
 .kd-code-review { color: var(--kd-code-review); border-color: rgba(148, 163, 184, 0.35); background: rgba(148, 163, 184, 0.12); }
 .kd-decision { color: var(--kd-decision); border-color: rgba(168, 85, 247, 0.35); background: rgba(168, 85, 247, 0.12); }
+.kd-lesson { color: var(--kd-lesson); border-color: rgba(245, 158, 11, 0.35); background: rgba(245, 158, 11, 0.12); }
+.sh-lesson-card { border-left: 3px solid var(--kd-lesson); }
+.sh-sev-critical { color: #ef4444; border-color: rgba(239, 68, 68, 0.4); }
+.sh-sev-high { color: #f97316; border-color: rgba(249, 115, 22, 0.4); }
+.sh-sev-medium { color: #eab308; border-color: rgba(234, 179, 8, 0.4); }
+.sh-sev-low { color: #38bdf8; border-color: rgba(56, 189, 248, 0.4); }
 
 /* Progress Bar */
 .sh-progress {
@@ -699,6 +718,23 @@ body {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.sh-dec-reason {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.sh-dec-card .sh-chip {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 /* Slide-Out Inspector Drawer */

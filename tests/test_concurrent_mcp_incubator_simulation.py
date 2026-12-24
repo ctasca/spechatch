@@ -366,6 +366,7 @@ def _build_mcp_subprocess_env(
 async def _simulate_developer(
     *,
     dev: DevAccount,
+    project_slug: str,
     base_url: str,
     isolated_home: Path,
     shared_spec_id: str,
@@ -397,15 +398,15 @@ async def _simulate_developer(
 
         # Wave 2: Simultaneous atomic spec creation burst
         await barriers["wave2"].wait()
-        new_res = await _call_mcp_json(
-            session,
-            "spechatch_new_spec",
-            {
-                "kind": "spec",
-                "title": f"Concurrent Feature By Dev {dev.index}",
-                "epic_id": shared_epic_id,
-            },
-        )
+        new_args: dict[str, Any] = {
+            "kind": "spec",
+            "title": f"Concurrent Feature By Dev {dev.index}",
+            "epic_id": shared_epic_id,
+        }
+        if dev.index == NUM_DEVS:
+            # 000135: Link dev-5's spec downstream of shared_spec_id for invalidation SSE test
+            new_args["depends_on"] = [shared_spec_id]
+        new_res = await _call_mcp_json(session, "spechatch_new_spec", new_args)
         assert "error" not in new_res, f"dev-{dev.index} new_spec failed: {new_res}"
         spec_id = str(new_res["id"])
         assert new_res.get("auto_synced") is True
@@ -480,12 +481,110 @@ async def _simulate_developer(
         assert test_res.get("passed") is True
         assert spec_id in test_res.get("healthy_spec_ids", [])
 
+        # 000134 & 000133: Each dev writes a unique local LL-* lesson (dev-1 includes error_signature)
+        lessons_dir = dev.repo_dir / "specs" / "lessons"
+        lessons_dir.mkdir(parents=True, exist_ok=True)
+        dev_lesson_id = f"LL-{dev.index:04d}"
+        err_sig_line = (
+            'error_signature: "Simulated concurrency failure signature"\n' if dev.index == 1 else ""
+        )
+        (lessons_dir / f"{dev_lesson_id}-dev-{dev.index}.md").write_text(
+            f"---\n"
+            f"id: {dev_lesson_id}\n"
+            f"title: Dev {dev.index} concurrent lesson\n"
+            f"status: active\n"
+            f"severity: high\n"
+            f"source_spec: '{spec_id}'\n"
+            f"{err_sig_line}"
+            f"scope:\n"
+            f"  - src/dev_{dev.index}/**\n"
+            f"tags:\n"
+            f"  - concurrency\n"
+            f"---\n\n# {dev_lesson_id}\n",
+            encoding="utf-8",
+        )
+        if dev.index == 1:
+            # 000133: Verify failing JUnit traceback matches LL-0001 error_signature via MCP
+            runner_script = dev.repo_dir / "fast_junit_runner.py"
+            orig_runner_src = runner_script.read_text(encoding="utf-8")
+            try:
+                runner_script.write_text(
+                    "import sys\n"
+                    "from pathlib import Path\n"
+                    'xml = \'<testsuite tests="1" failures="1">'
+                    '<testcase classname="tests.test_dev_1" name="test_dev_1_ok" '
+                    'file="tests/test_dev_1.py">'
+                    '<failure message="RuntimeError">Simulated concurrency failure signature</failure>'
+                    "</testcase></testsuite>'\n"
+                    "Path(sys.argv[1]).write_text(xml, encoding='utf-8')\n"
+                    "raise SystemExit(1)\n",
+                    encoding="utf-8",
+                )
+                fail_res = await _call_mcp_json(
+                    session,
+                    "spechatch_test_run",
+                    {"runner": "fast", "branch": "feature/dev-1", "remote": False},
+                )
+                assert fail_res.get("passed") is False
+                matched_ids = [m["lesson_id"] for m in fail_res.get("matched_lessons", [])]
+                assert "LL-0001" in matched_ids, f"Expected LL-0001 match, got: {fail_res}"
+            finally:
+                runner_script.write_text(orig_runner_src, encoding="utf-8")
+        les_st, _les_body = _http_json(
+            base_url,
+            "PUT",
+            f"/api/spechatch/v1/projects/{project_slug}/lessons/LL-0099",
+            headers={"Authorization": f"Bearer {dev.api_key}"},
+            payload={
+                "lesson_id": "LL-0099",
+                "title": f"Contested shared lesson updated by dev-{dev.index}",
+                "status": "active",
+                "severity": "critical",
+                "source_spec": shared_spec_id,
+                "scope": ["src/**"],
+                "tags": ["contested"],
+                "file_path": "specs/lessons/LL-0099-shared.md",
+            },
+        )
+        assert les_st == 200, f"dev-{dev.index} contested LL-0099 upsert failed: status={les_st}"
+
         rm_res = await _call_mcp_json(
             session,
             "spechatch_roadmap_sync",
             {"remote": True},
         )
         assert "error" not in rm_res, f"dev-{dev.index} roadmap_sync failed: {rm_res}"
+
+        if dev.index == NUM_DEVS:
+            # 000135: Revise upstream shared_spec_id -> must emit spec.needs_revalidation SSE
+            rev_res = await _call_mcp_json(
+                session,
+                "spechatch_spec_lifecycle",
+                {
+                    "action": "revise",
+                    "spec_id": shared_spec_id,
+                    "summary": "Concurrent upstream contract update",
+                    "no_local_delta": True,
+                },
+            )
+            assert "error" not in rev_res, f"dev-{dev.index} revise failed: {rev_res}"
+
+        # 000136: Bounded repair loop telemetry on focused verify & context
+        ver_spec = await _call_mcp_json(
+            session,
+            "spechatch_verify",
+            {"mode": "verify", "spec_id": spec_id, "check_roadmap": False},
+        )
+        assert ver_spec.get("passed") is True, f"dev-{dev.index} focused verify failed: {ver_spec}"
+        rl_ver = ver_spec.get("repair_loop") or {}
+        assert rl_ver.get("verdict") == "accepted", f"Unexpected repair_loop: {ver_spec}"
+        assert rl_ver.get("needs_human") is False
+        ctx_spec = await _call_mcp_json(
+            session,
+            "spechatch_context",
+            {"spec_id": spec_id, "remote": False},
+        )
+        assert (ctx_spec.get("spec") or {}).get("repair_loop", {}).get("verdict") == "accepted"
 
         sec_res = await _call_mcp_json(
             session,
@@ -525,7 +624,10 @@ async def _simulate_developer(
         assert verify_clean.get("passed") is True, (
             f"dev-{dev.index} unexpected verify failure on in-scope staged file: {verify_clean}"
         )
-        assert verify_clean.get("findings") == []
+        non_lesson_findings = [
+            f for f in verify_clean.get("findings", []) if f.get("code") != "active_lesson_scope"
+        ]
+        assert non_lesson_findings == []
 
         drift_detected = False
         scope_creep_detected = False
@@ -847,6 +949,7 @@ def test_five_concurrent_developers_mcp_and_live_board(
                     *(
                         _simulate_developer(
                             dev=dev,
+                            project_slug=project_slug,
                             base_url=base_url,
                             isolated_home=isolated_home,
                             shared_spec_id=shared_spec_id,
@@ -901,6 +1004,17 @@ def test_five_concurrent_developers_mcp_and_live_board(
         assert board_data["summary"]["active_leases"] == 1
         assert board_data["summary"]["regressed"] == 0
 
+        # 000134 (AC-4): All 5 unique dev lessons + contested LL-0099 visible on Live Board with 0 duplicates
+        board_lessons = board_data.get("lessons", [])
+        board_lesson_ids = [item["id"] for item in board_lessons]
+        assert len(board_lesson_ids) == len(set(board_lesson_ids)), (
+            f"Duplicate lesson IDs on Live Board: {board_lesson_ids}"
+        )
+        expected_lesson_ids = {f"LL-{i:04d}" for i in range(1, NUM_DEVS + 1)} | {"LL-0099"}
+        assert expected_lesson_ids.issubset(set(board_lesson_ids)), (
+            f"Missing lessons on Live Board: expected {expected_lesson_ids}, got {board_lesson_ids}"
+        )
+
         # AC-10 & AC-11: Drift (dev-1), strict scope creep (dev-2, flags ON), and relaxed pass (dev-4, flags OFF)
         assert sum(1 for r in dev_results if r["drift_detected"]) == 1
         assert sum(1 for r in dev_results if r["scope_creep_detected"]) == 1
@@ -919,10 +1033,13 @@ def test_five_concurrent_developers_mcp_and_live_board(
             assert rm_by_id[sid]["health"] == "healthy"
             assert rm_by_id[sid]["content_hash"]
 
-        # AC-5: SSE stream received live events without errors while 5 devs wrote concurrently
+        # AC-5 & 000135: SSE stream received live events (including spec.needs_revalidation) without errors
         assert watcher_result.errors == [], f"Board watcher errors: {watcher_result.errors}"
         assert len(watcher_result.sse_events) >= NUM_DEVS, (
             f"Expected >= {NUM_DEVS} live SSE events, got {watcher_result.sse_events}"
+        )
+        assert "spec.needs_revalidation" in watcher_result.sse_events, (
+            f"Expected spec.needs_revalidation SSE event, got {watcher_result.sse_events}"
         )
         assert watcher_result.mid_burst_snapshots >= 1
 

@@ -34,6 +34,8 @@ from spechatch.incubator.models import (
     EpicProgressView,
     IngestTestsRequest,
     IngestTestsResponse,
+    LessonLedgerRow,
+    LessonLedgerView,
     ProjectSettings,
     ProjectSettingsUpdateRequest,
     ProjectSettingsView,
@@ -350,6 +352,30 @@ def revise_spec(
         },
     )
     schedule_webhook_dispatch(background_tasks, session, project.id, ev)
+
+    # 000135: Publish post-commit spec.needs_revalidation SSE for downstream dependents
+    all_proj_rows = list(
+        session.exec(select(SpecLedgerRow).where(SpecLedgerRow.project_id == project.id)).all()
+    )
+    downstream_ids = sorted(
+        r.spec_id
+        for r in all_proj_rows
+        if r.spec_id != spec_id and spec_id in parse_json_list(r.depends_on_json)
+    )
+    if downstream_ids:
+        get_event_bus().publish(
+            event="spec.needs_revalidation",
+            project_slug=project.slug,
+            spec_id=spec_id,
+            actor=principal.username,
+            next_action=f"Revalidate downstream specs: {', '.join(downstream_ids)}",
+            data={
+                "upstream_spec_id": spec_id,
+                "downstream_spec_ids": downstream_ids,
+                "rev": revision.rev,
+            },
+        )
+
     return _to_revision_view(revision)
 
 
@@ -673,6 +699,37 @@ def get_project_context(
             }
         )
 
+    lesson_rows = list(
+        session.exec(
+            select(LessonLedgerRow)
+            .where(
+                LessonLedgerRow.project_id == project.id,
+                LessonLedgerRow.status == "active",
+            )
+            .order_by(LessonLedgerRow.lesson_id)
+        ).all()
+    )
+    active_lesson_views = [
+        LessonLedgerView(
+            lesson_id=item.lesson_id,
+            title=item.title,
+            status=item.status,
+            severity=item.severity,
+            source_spec=item.source_spec,
+            scope=parse_json_list(item.scope_json),
+            tags=parse_json_list(item.tags_json),
+            error_signature=item.error_signature,
+            promoted_to=item.promoted_to,
+            version=item.version,
+            authors=parse_json_list(item.authors_json),
+            file_path=item.file_path,
+            org_wide=bool(item.org_wide),
+            created_at=item.created_at,
+            updated_at=item.updated_at,
+        )
+        for item in lesson_rows
+    ]
+
     return ContextResponse(
         project_slug=project.slug,
         project_name=project.name,
@@ -680,6 +737,7 @@ def get_project_context(
         active_leases=active_leases,
         regressed_specs=regressed_specs,
         active_decisions=active_decision_views,
+        active_lessons=active_lesson_views,
         focus_spec=focus_view,
         parent_epic=parent_epic_view,
         upstream_dependencies=upstream_views,

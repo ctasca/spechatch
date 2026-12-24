@@ -460,3 +460,31 @@ def test_board_static_asset_handlers_use_constant_path_map() -> None:
         assert "_STATIC_DIR / asset" not in src, (
             f"CodeQL path-injection taint pattern '_STATIC_DIR / asset' found in {rel_path}"
         )
+
+
+def test_board_decision_and_lesson_card_wrapping_and_casing() -> None:
+    """HF-0028 (AC-1, AC-2): Decision rationale uses .sh-dec-reason (normal case) and wraps long paths."""
+    js_text = (STATIC_DIR / "board.js").read_text(encoding="utf-8")
+    css_text = (STATIC_DIR / "board.css").read_text(encoding="utf-8")
+
+    # AC-1: renderDecisionsView uses .sh-dec-reason instead of uppercase .sh-kpi-lbl
+    assert 'el("div", "sh-dec-reason", d.reason)' in js_text
+    assert 'el("div", "sh-kpi-lbl", d.reason)' not in js_text
+
+    # AC-2: .sh-dec-card, .sh-dec-reason, and .sh-dec-card .sh-chip prevent overflow on long tokens
+    dec_reason_match = re.search(r"\.sh-dec-reason\s*\{([^}]+)\}", css_text)
+    assert dec_reason_match is not None, "Missing .sh-dec-reason CSS rule"
+    dec_reason_body = dec_reason_match.group(1)
+    assert "text-transform" not in dec_reason_body
+    assert "overflow-wrap: anywhere" in dec_reason_body
+    assert "word-break: break-word" in dec_reason_body
+
+    dec_card_match = re.search(r"\.sh-dec-card\s*\{([^}]+)\}", css_text)
+    assert dec_card_match is not None, "Missing .sh-dec-card CSS rule"
+    dec_card_body = dec_card_match.group(1)
+    assert "min-width: 0" in dec_card_body
+    assert "overflow-wrap: anywhere" in dec_card_body
+
+    dec_chip_match = re.search(r"\.sh-dec-card\s+\.sh-chip\s*\{([^}]+)\}", css_text)
+    assert dec_chip_match is not None, "Missing .sh-dec-card .sh-chip CSS rule"
+    assert "overflow-wrap: anywhere" in dec_chip_match.group(1)

@@ -67,6 +67,7 @@ def _default_counters() -> dict[str, CounterConfig]:
         ),
         "code-review": CounterConfig(counter="code-review", prefix="CR-", start=1, pad=4, step=1),
         "decision": CounterConfig(counter="decision", prefix="DEC-", start=1, pad=4, step=1),
+        "lesson": CounterConfig(counter="lesson", prefix="LL-", start=1, pad=4, step=1),
     }
 
 
@@ -92,6 +93,7 @@ def _default_status_definitions() -> dict[str, StatusDefinition]:
 class PathsConfig(BaseModel):
     specs_dir: str = "specs"
     decisions_dir: str | None = None
+    lessons_dir: str | None = None
     constitution_file: str = "specs/constitution.md"
     roadmap_file: str = "specs/ROADMAP.md"
     templates_dir: str = ".spechatch/templates"
@@ -328,6 +330,10 @@ class VerifyConfig(BaseModel):
     live_spec_drift: bool = False
     strict_scope: bool = False
     lint_tests: bool = False
+    invalidation_depth: Literal["direct", "transitive"] = "direct"
+    block_stale_done: bool = False
+    max_attempts: int = Field(default=5, ge=1)
+    stall_threshold: int = Field(default=2, ge=1)
 
 
 class ProjectConfig(BaseModel):
@@ -377,6 +383,37 @@ class ProjectConfig(BaseModel):
             return self.paths.decisions_dir.strip()
         base = self.paths.specs_dir.rstrip("/") or "specs"
         return f"{base}/decisions"
+
+    def resolved_lessons_dir(self) -> str:
+        """Return configured `paths.lessons_dir` or `<paths.specs_dir>/lessons`."""
+        if self.paths.lessons_dir and self.paths.lessons_dir.strip():
+            return self.paths.lessons_dir.strip()
+        base = self.paths.specs_dir.rstrip("/") or "specs"
+        return f"{base}/lessons"
+
+    def resolve_lesson_counter(self) -> tuple[str, int, int, int]:
+        """Return `(prefix, start, pad, step)` for lessons learned."""
+        raw = self.counters.get("lesson")
+        if raw is None:
+            return ("LL-", 1, 4, 1)
+        base = self.counters.get(raw.counter) if raw.counter else None
+        prefix = (
+            raw.prefix
+            if raw.prefix is not None
+            else (base.prefix if base and base.prefix is not None else "LL-")
+        )
+        start = (
+            raw.start
+            if raw.start is not None
+            else (base.start if base and base.start is not None else 1)
+        )
+        pad = raw.pad if raw.pad is not None else (base.pad if base and base.pad is not None else 4)
+        step = (
+            raw.step
+            if raw.step is not None
+            else (base.step if base and base.step is not None else 1)
+        )
+        return (prefix, start, pad, step)
 
     def resolve_decision_counter(self) -> tuple[str, int, int, int]:
         """Return `(prefix, start, pad, step)` for architectural decisions."""

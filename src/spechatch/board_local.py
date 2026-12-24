@@ -13,7 +13,9 @@ from urllib.parse import urlparse
 
 from spechatch.config import ProjectConfig
 from spechatch.decisions import collect_decisions
-from spechatch.specs import discover_specs
+from spechatch.lessons import collect_lessons
+from spechatch.repair_loop import load_run_ledger
+from spechatch.specs import compute_upstream_invalidation, discover_specs
 from spechatch.versioning import VersionError, detect_project_version
 
 _STATIC_DIR = Path(__file__).resolve().parent / "incubator" / "static"
@@ -45,6 +47,9 @@ def compute_local_board_fingerprint(config: ProjectConfig, cwd: Path) -> str:
     decisions_root = (cwd / config.resolved_decisions_dir()).resolve()
     if decisions_root != specs_root and specs_root not in decisions_root.parents:
         roots.append(decisions_root)
+    lessons_root = (cwd / config.resolved_lessons_dir()).resolve()
+    if lessons_root not in roots and specs_root not in lessons_root.parents:
+        roots.append(lessons_root)
 
     entries: list[str] = []
     for root in roots:
@@ -69,7 +74,9 @@ def compute_local_board_fingerprint(config: ProjectConfig, cwd: Path) -> str:
 def build_local_board_data(config: ProjectConfig, cwd: Path) -> dict[str, Any]:
     """Build a BoardDataResponse-compatible payload directly from local specs & decisions."""
     specs, _parse_errors = discover_specs(config, cwd)
+    stale_map = compute_upstream_invalidation(specs, depth=config.verify.invalidation_depth)
     decisions = collect_decisions(specs, status="all", config=config, cwd=cwd)
+    lessons, _lesson_errors = collect_lessons(config, cwd, status="all")
     now_iso = datetime.now(UTC).isoformat()
 
     known_ids = {s.id for s in specs}
@@ -100,6 +107,8 @@ def build_local_board_data(config: ProjectConfig, cwd: Path) -> dict[str, Any]:
             for lk in spec.links
         ]
 
+        node_stale = stale_map.get(spec.id, [])
+        node_ledger = load_run_ledger(cwd, spec.id)
         nodes.append(
             {
                 "id": spec.id,
@@ -114,6 +123,10 @@ def build_local_board_data(config: ProjectConfig, cwd: Path) -> dict[str, Any]:
                 "tasks_total": spec.tasks_total,
                 "test_status": "none",
                 "health": "untested",
+                "needs_revalidation": bool(node_stale),
+                "stale_upstream_ids": node_stale,
+                "needs_human": bool(node_ledger.needs_human) if node_ledger is not None else False,
+                "repair_verdict": node_ledger.verdict if node_ledger is not None else None,
                 "closed_reason": spec.closed_reason,
                 "lease": None,
                 "links": links_payload,
@@ -122,10 +135,19 @@ def build_local_board_data(config: ProjectConfig, cwd: Path) -> dict[str, Any]:
         )
 
         if spec.epic_id and spec.epic_id in known_ids:
-            edges.append({"source": spec.epic_id, "target": spec.id, "kind": "epic"})
+            edges.append(
+                {"source": spec.epic_id, "target": spec.id, "kind": "epic", "stale": False}
+            )
         for dep_id in spec.depends_on:
             if dep_id in known_ids:
-                edges.append({"source": dep_id, "target": spec.id, "kind": "depends_on"})
+                edges.append(
+                    {
+                        "source": dep_id,
+                        "target": spec.id,
+                        "kind": "depends_on",
+                        "stale": dep_id in node_stale,
+                    }
+                )
 
     ordered_statuses = list(config.statuses.definitions.keys())
     for st in observed_statuses:
@@ -152,6 +174,22 @@ def build_local_board_data(config: ProjectConfig, cwd: Path) -> dict[str, Any]:
     except VersionError:
         current_version = None
 
+    lesson_views = [
+        {
+            "id": item.id,
+            "title": item.title,
+            "status": item.status,
+            "severity": item.severity,
+            "source_spec": item.source_spec,
+            "scope": list(item.scope),
+            "tags": list(item.tags),
+            "error_signature": item.error_signature,
+            "promoted_to": item.promoted_to,
+            "file_path": item.file_path,
+        }
+        for item in lessons
+    ]
+
     return {
         "local_mode": True,
         "fingerprint": compute_local_board_fingerprint(config, cwd),
@@ -171,6 +209,7 @@ def build_local_board_data(config: ProjectConfig, cwd: Path) -> dict[str, Any]:
         "nodes": nodes,
         "edges": edges,
         "decisions": dec_views,
+        "lessons": lesson_views,
     }
 
 

@@ -17,7 +17,7 @@
 
 <div align="center">
 
-![Version](https://img.shields.io/badge/version-0.120.0-6366f1)
+![Version](https://img.shields.io/badge/version-0.125.4-6366f1)
 [![CI](https://github.com/ctasca/spechatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ctasca/spechatch/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/ctasca/spechatch/blob/main/LICENSE)
@@ -154,6 +154,7 @@ Read the full interactive docs on **[spechatch.dev](https://spechatch.dev)** or 
 | **[Getting Started (Local SDD)](https://github.com/ctasca/spechatch/blob/main/docs/getting-started.md)** | Repo scanning, spec authoring & promotion, `ROADMAP.md`, versioning & `CHANGELOG.md` |
 | **[Methodology & Philosophy](https://github.com/ctasca/spechatch/blob/main/docs/methodology-and-philosophy.md)** | SDD + TDLE + TDD + BDD (`GIVEN / WHEN / THEN`), anti-fake-green linting, Truth Bundles & canonical entrypoints |
 | **[Truth-Driven Lifecycle Engineering (TDLE)](https://github.com/ctasca/spechatch/blob/main/docs/truth-driven-lifecycle-engineering.md)** | Polyglot anti-fake-green test linting (`verify.lint_tests`), `--staged`/`--diff` team scoping & SHA-256 `spechatch attest` Truth Bundles |
+| **[Harness Engineering (Lessons, Invalidation & Repair Loops)](https://github.com/ctasca/spechatch/blob/main/docs/harness-engineering.md)** | Compounding `LL-*` lessons + JUnit `error_signature` matching, selective `depends_on:` invalidation, bounded repair loops & `--review-package` |
 | **[External Spec Linking](https://github.com/ctasca/spechatch/blob/main/docs/external-spec-linking.md)** | 13 tracker providers (Jira, GitHub Issues/PRs/Projects, Linear, etc.), `spechatch link`, Incubator REST API & `spec.linked` webhooks |
 | **[`spechatch.project.yml` & `SPECHATCH_*` Env Reference](https://github.com/ctasca/spechatch/blob/main/docs/project-config-reference.md)** | Full project config schema, multi-language test runners & every `SPECHATCH_*` variable |
 | **[AI Agents & Native MCP](https://github.com/ctasca/spechatch/blob/main/docs/ai-agents-and-mcp.md)** | Bundled skills/rules catalog, custom packs, IDE integration & 11-tool MCP server |

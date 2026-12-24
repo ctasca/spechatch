@@ -148,7 +148,7 @@ def test_completion_chains_spec_ids_for_multi_spec_commands() -> None:
         assert "'*:spec_id:_spechatch_spec_ids'" in block, f"zsh {cmd} should chain spec IDs"
 
     for single_cmd in ("promote", "revise"):
-        cmd_idx = zsh_script.index(f"                {single_cmd})")
+        cmd_idx = zsh_script.index(f"\n                {single_cmd})")
         next_break = zsh_script.index("                    ;;", cmd_idx)
         block = zsh_script[cmd_idx:next_break]
         assert "'1:spec_id:_spechatch_spec_ids'" in block

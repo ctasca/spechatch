@@ -17,10 +17,15 @@ from spechatch.decisions import (
     scope_matches_path,
     validate_decisions_integrity,
 )
+from spechatch.lessons import (
+    collect_lessons,
+    find_dead_lesson_scopes,
+    match_lessons_for_files,
+)
 from spechatch.links import find_unsafe_link_issues
 from spechatch.roadmap import diff_roadmap
 from spechatch.runner import validate_specs
-from spechatch.specs import SpecRecord, discover_specs
+from spechatch.specs import SpecRecord, compute_upstream_invalidation, discover_specs
 from spechatch.test_lint import lint_linked_tests
 
 
@@ -436,6 +441,51 @@ def verify_repository(
             )
         )
 
+    active_lessons, _lesson_errors = collect_lessons(config, cwd, status="active")
+    for lesson, dead_pat in find_dead_lesson_scopes(active_lessons, cwd):
+        findings.append(
+            VerifyFinding(
+                code="dead_lesson_scope",
+                message=(
+                    f"Active lesson {lesson.id} ('{lesson.title}') has scope glob '{dead_pat}' "
+                    "matching 0 repository files. Update its scope or run "
+                    f"'spechatch lessons retire {lesson.id}'."
+                ),
+                severity="warning",
+                spec_id=lesson.source_spec,
+                path=lesson.file_path,
+            )
+        )
+
+    stale_map = compute_upstream_invalidation(specs, depth=config.verify.invalidation_depth)
+    specs_by_id = {s.id: s for s in specs}
+    for stale_id, stale_upstreams in stale_map.items():
+        if spec_id is not None and stale_id != spec_id:
+            continue
+        stale_spec = specs_by_id.get(stale_id)
+        sev: Literal["error", "warning"] = (
+            "error"
+            if (
+                config.verify.block_stale_done
+                and stale_spec is not None
+                and stale_spec.status == "done"
+            )
+            else "warning"
+        )
+        findings.append(
+            VerifyFinding(
+                code="upstream_needs_revalidation",
+                message=(
+                    f"Spec {stale_id} needs revalidation: upstream dependency hash(es) changed "
+                    f"({', '.join(stale_upstreams)}). Review upstream changes and run "
+                    f"'spechatch revalidate {stale_id}'."
+                ),
+                severity=sev,
+                spec_id=stale_id,
+                path=str(stale_spec.primary_file) if stale_spec is not None else None,
+            )
+        )
+
     staged_list: list[str] = []
     if changed_files is not None:
         staged_list = [_normalize_rel(f) for f in changed_files]
@@ -465,6 +515,24 @@ def verify_repository(
             )
         )
         findings.extend(detect_active_decision_scopes(specs, staged_list, config=config, cwd=cwd))
+        matched_lessons = [
+            item
+            for item in match_lessons_for_files(active_lessons, staged_list, limit=10)
+            if item.matches_touched_files
+        ]
+        for lesson in matched_lessons:
+            findings.append(
+                VerifyFinding(
+                    code="active_lesson_scope",
+                    message=(
+                        f"Active lesson {lesson.id} [{lesson.severity}] applies to touched files: "
+                        f"{lesson.title} (see {lesson.file_path})."
+                    ),
+                    severity="warning",
+                    spec_id=lesson.source_spec,
+                    path=lesson.file_path,
+                )
+            )
 
     effective_lint_tests = config.verify.lint_tests if lint_tests is None else lint_tests
     if effective_lint_tests:

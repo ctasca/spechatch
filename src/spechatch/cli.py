@@ -101,12 +101,23 @@ from spechatch.i18n import SUPPORTED_LOCALES, LocaleError, resolve_locale
 from spechatch.incubator_init import IncubatorInitError, init_incubator_docker
 from spechatch.junit import (
     JUnitParseError,
+    LessonMatch,
     attribute_cases_to_specs,
     detect_git_commit_and_branch,
+    match_failed_cases_to_lessons,
     parse_junit_files,
     run_configured_runners,
 )
 from spechatch.justfile_gen import JustfileGenError, create_justfile
+from spechatch.lessons import (
+    LessonEntry,
+    LessonError,
+    collect_lessons,
+    create_lesson,
+    get_lesson,
+    promote_lesson,
+    retire_lesson,
+)
 from spechatch.links import (
     VALID_LINK_KINDS,
     VALID_LINK_PROVIDERS,
@@ -159,10 +170,12 @@ from spechatch.specs import (
     _resolve_effective_counter,
     append_revision_delta,
     compute_constitution_hash,
+    compute_upstream_invalidation,
     create_spec,
     discover_specs,
     next_local_counter_value,
     promote_spec,
+    revalidate_spec,
     rewrite_spec_id_on_disk,
     slugify,
     transition_spec_status,
@@ -2654,15 +2667,40 @@ def _cmd_test_ingest(
 
     specs, _ = discover_specs(config, cwd)
     attributions = attribute_cases_to_specs(cases, specs)
+    active_lessons, _ = collect_lessons(config, cwd, status="active")
+    lesson_matches = match_failed_cases_to_lessons(cases, active_lessons)
+    lessons_by_test: dict[str, list[LessonMatch]] = {}
+    for lm in lesson_matches:
+        for tid in lm.matched_tests:
+            lessons_by_test.setdefault(tid, []).append(lm)
 
     regressed = [a for a in attributions if a.failed_count > 0]
+    printed_tests: set[str] = set()
     for item in attributions:
         label = "REGRESSED" if item.failed_count > 0 else "HEALTHY"
         print(
             f"[{label}] {item.spec_id}: {item.executed_count} executed, {item.failed_count} failed"
         )
         for test_id in item.failed_tests:
+            printed_tests.add(test_id)
             print(f"  - {test_id}")
+            for lm in lessons_by_test.get(test_id, []):
+                print(
+                    f"    -> Matched Lesson {lm.lesson_id} [{lm.severity}]: {lm.title} "
+                    f"— see {lm.file_path}"
+                )
+
+    unattributed_matches = [
+        lm for lm in lesson_matches if any(tid not in printed_tests for tid in lm.matched_tests)
+    ]
+    if unattributed_matches:
+        print("Matched Lessons (failed tests):")
+        for lm in unattributed_matches:
+            tests_str = ", ".join(lm.matched_tests)
+            print(
+                f"  -> {lm.lesson_id} [{lm.severity}]: {lm.title} "
+                f"(tests: {tests_str}) — see {lm.file_path}"
+            )
 
     settings = load_settings(cwd=cwd, global_env=global_env)
     use_remote, is_auto = _resolve_cli_remote(args, settings)
@@ -2720,7 +2758,15 @@ def _cmd_test_run(
 
     specs, _ = discover_specs(config, cwd)
     attributions = attribute_cases_to_specs(cases, specs)
+    active_lessons, _ = collect_lessons(config, cwd, status="active")
+    lesson_matches = match_failed_cases_to_lessons(cases, active_lessons)
+    lessons_by_test: dict[str, list[LessonMatch]] = {}
+    for lm in lesson_matches:
+        for tid in lm.matched_tests:
+            lessons_by_test.setdefault(tid, []).append(lm)
+
     regressed = [a for a in attributions if a.failed_count > 0]
+    printed_tests: set[str] = set()
 
     for item in attributions:
         label = "REGRESSED" if item.failed_count > 0 else "HEALTHY"
@@ -2728,7 +2774,25 @@ def _cmd_test_run(
             f"[{label}] {item.spec_id}: {item.executed_count} executed, {item.failed_count} failed"
         )
         for test_id in item.failed_tests:
+            printed_tests.add(test_id)
             print(f"  - {test_id}")
+            for lm in lessons_by_test.get(test_id, []):
+                print(
+                    f"    -> Matched Lesson {lm.lesson_id} [{lm.severity}]: {lm.title} "
+                    f"— see {lm.file_path}"
+                )
+
+    unattributed_matches = [
+        lm for lm in lesson_matches if any(tid not in printed_tests for tid in lm.matched_tests)
+    ]
+    if unattributed_matches:
+        print("Matched Lessons (failed tests):")
+        for lm in unattributed_matches:
+            tests_str = ", ".join(lm.matched_tests)
+            print(
+                f"  -> {lm.lesson_id} [{lm.severity}]: {lm.title} "
+                f"(tests: {tests_str}) — see {lm.file_path}"
+            )
 
     settings = load_settings(cwd=cwd, global_env=global_env)
     use_remote, is_auto = _resolve_cli_remote(args, settings)
@@ -2912,6 +2976,265 @@ def _sync_decisions_to_incubator(
         pad=pad,
         step=step,
     )
+
+
+def _cmd_revalidate(args: argparse.Namespace, cwd: Path) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    specs, _ = discover_specs(config, cwd)
+    target_ids: list[str] = list(args.spec_ids or [])
+    if args.all_stale:
+        stale_map = compute_upstream_invalidation(specs, depth=config.verify.invalidation_depth)
+        for sid in stale_map:
+            if sid not in target_ids:
+                target_ids.append(sid)
+
+    if not target_ids:
+        if args.as_json:
+            print(json.dumps({"revalidated": []}, indent=2))
+        else:
+            print("No stale specs to revalidate.")
+        return 0
+
+    revalidated: list[dict[str, Any]] = []
+    for sid in target_ids:
+        try:
+            updated_spec, hashes = revalidate_spec(config, cwd, sid)
+        except SpecError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        revalidated.append({"spec_id": updated_spec.id, "upstream_hashes": hashes})
+
+    sync_roadmap(config, cwd, dry_run=False)
+    if args.as_json:
+        print(json.dumps({"revalidated": revalidated}, indent=2))
+        return 0
+    for item in revalidated:
+        count = len(item["upstream_hashes"])
+        print(f"Revalidated {item['spec_id']} ({count} upstream hash(es) refreshed).")
+    return 0
+
+
+def _lesson_to_sync_payload(entry: LessonEntry) -> dict[str, Any]:
+    return {
+        "lesson_id": entry.id,
+        "title": entry.title,
+        "status": entry.status,
+        "severity": entry.severity,
+        "source_spec": entry.source_spec,
+        "scope": list(entry.scope),
+        "tags": list(entry.tags),
+        "error_signature": entry.error_signature,
+        "promoted_to": entry.promoted_to,
+        "version": entry.version,
+        "authors": list(entry.authors),
+        "file_path": entry.file_path,
+    }
+
+
+def _maybe_sync_lesson_remote(
+    args: argparse.Namespace,
+    config: ProjectConfig,
+    cwd: Path,
+    entry: LessonEntry,
+    *,
+    global_env: Path | None = None,
+) -> bool:
+    settings = load_settings(cwd=cwd, global_env=global_env)
+    use_remote, is_auto = _resolve_cli_remote(args, settings)
+    if not use_remote:
+        return False
+    try:
+        client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+        client.upsert_lesson(
+            config.project,
+            entry.id,
+            lesson=_lesson_to_sync_payload(entry),
+        )
+        return True
+    except IncubatorClientError as exc:
+        if is_auto:
+            print(f"Warning: auto-sync skipped lesson upsert ({exc}).", file=sys.stderr)
+            return False
+        print(f"Error syncing lesson to incubator: {exc}", file=sys.stderr)
+        raise
+
+
+def _cmd_lessons(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    try:
+        active_locale = _resolve_active_locale(
+            args, cwd, project_locale=config.locale, global_env=global_env
+        )
+    except LocaleError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    sub = args.subcommand
+
+    if sub == "list":
+        entries, errors = collect_lessons(
+            config,
+            cwd,
+            status=args.status,
+            severity=args.severity,
+            tag=args.tag,
+            path_filter=args.path,
+        )
+        if args.as_json:
+            print(
+                json.dumps(
+                    {
+                        "lessons": [e.model_dump(mode="json") for e in entries],
+                        "parse_errors": errors,
+                    },
+                    indent=2,
+                )
+            )
+            return 0
+        if not entries:
+            print("No matching lessons found.")
+            return 0
+        for entry in entries:
+            scope_str = ", ".join(entry.scope) if entry.scope else "repo-wide"
+            src = f" ({entry.source_spec})" if entry.source_spec else ""
+            promo = f" -> promoted to {entry.promoted_to}" if entry.promoted_to else ""
+            print(
+                f"{entry.id} [{entry.status}/{entry.severity}] {entry.title}{src}{promo} "
+                f"(scope: {scope_str})"
+            )
+        return 0
+
+    if sub == "show":
+        try:
+            entry = get_lesson(args.lesson_id, config, cwd)
+        except LessonError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        if args.as_json:
+            print(json.dumps(entry.model_dump(mode="json"), indent=2))
+            return 0
+        print(f"{entry.id} — {entry.title}")
+        print(f"Status: {entry.status} | Severity: {entry.severity} | File: {entry.file_path}")
+        if entry.source_spec:
+            print(f"Source Spec: {entry.source_spec}")
+        if entry.scope:
+            print(f"Scope: {', '.join(entry.scope)}")
+        if entry.tags:
+            print(f"Tags: {', '.join(entry.tags)}")
+        if entry.error_signature:
+            print(f"Error Signature: {entry.error_signature}")
+        if entry.promoted_to:
+            print(f"Promoted To: {entry.promoted_to}")
+        print()
+        print(entry.body.strip())
+        return 0
+
+    if sub == "add":
+        authors: list[str] = []
+        if args.author:
+            authors = [args.author.strip()]
+        else:
+            settings = load_settings(cwd=cwd, global_env=global_env)
+            if settings.author:
+                authors = [settings.author]
+        try:
+            entry, path = create_lesson(
+                config,
+                cwd,
+                title=args.title,
+                severity=args.severity,
+                source_spec=args.source_spec,
+                scope=args.scope or [],
+                tags=args.tag or [],
+                error_signature=args.error_signature,
+                what_happened=args.what_happened or "",
+                root_cause=args.root_cause or "",
+                prevention=args.prevention or "",
+                verification=args.verification or "",
+                authors=authors,
+                locale=active_locale,
+            )
+        except LessonError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        try:
+            synced = _maybe_sync_lesson_remote(args, config, cwd, entry, global_env=global_env)
+        except IncubatorClientError:
+            return 1
+        if args.as_json:
+            payload = entry.model_dump(mode="json")
+            payload["synced_remote"] = synced
+            print(json.dumps(payload, indent=2))
+            return 0
+        print(f"Created lesson {entry.id}: {path.relative_to(cwd.resolve()).as_posix()}")
+        return 0
+
+    if sub == "retire":
+        try:
+            entry = retire_lesson(args.lesson_id, config, cwd, reason=args.reason)
+        except LessonError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        try:
+            synced = _maybe_sync_lesson_remote(args, config, cwd, entry, global_env=global_env)
+        except IncubatorClientError:
+            return 1
+        if args.as_json:
+            payload = entry.model_dump(mode="json")
+            payload["synced_remote"] = synced
+            print(json.dumps(payload, indent=2))
+            return 0
+        print(f"Retired lesson {entry.id} ({entry.file_path}).")
+        return 0
+
+    if sub == "promote":
+
+        def _confirm(prompt: str) -> bool:
+            if not sys.stdin.isatty():
+                return False
+            answer = input(f"{prompt} [y/N]: ").strip().lower()
+            return answer in {"y", "yes"}
+
+        try:
+            entry, target_path = promote_lesson(
+                args.lesson_id,
+                config,
+                cwd,
+                to=args.to,
+                yes=bool(args.yes),
+                interactive_confirm=_confirm,
+            )
+        except LessonError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        try:
+            synced = _maybe_sync_lesson_remote(args, config, cwd, entry, global_env=global_env)
+        except IncubatorClientError:
+            return 1
+        rel_target = target_path.resolve().relative_to(cwd.resolve()).as_posix()
+        if args.as_json:
+            payload = entry.model_dump(mode="json")
+            payload["target_path"] = rel_target
+            payload["synced_remote"] = synced
+            print(json.dumps(payload, indent=2))
+            return 0
+        print(f"Promoted {entry.id} to {args.to}: {rel_target}")
+        return 0
+
+    print("Error: specify a subcommand: add, list, show, retire, or promote.", file=sys.stderr)
+    return 1
 
 
 def _cmd_decisions(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
@@ -3380,6 +3703,22 @@ def _cmd_roadmap(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
                         specs=specs,
                         constitution_hash=const_hash,
                     )
+                    local_lessons, _ = collect_lessons(config, cwd, status="all")
+                    if local_lessons or do_prune:
+                        try:
+                            client.sync_lessons(
+                                config.project,
+                                lessons=[_lesson_to_sync_payload(item) for item in local_lessons],
+                                prune=do_prune,
+                            )
+                        except IncubatorClientError as les_exc:
+                            if "404" in str(les_exc):
+                                print(
+                                    "Warning: skipped remote lessons sync (Incubator lacks /lessons/sync).",
+                                    file=sys.stderr,
+                                )
+                            else:
+                                raise
             except IncubatorClientError as exc:
                 if is_auto and not do_prune:
                     print(
@@ -3728,6 +4067,8 @@ LOCAL_COMMANDS: frozenset[str] = frozenset(
         "constitute",
         "create",
         "decisions",
+        "lessons",
+        "revalidate",
         "doctor",
         "hatch",
         "init",
@@ -5007,6 +5348,32 @@ def _cmd_understand(
     except ConfigError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
+
+    if bool(getattr(args, "review_package", False)):
+        from spechatch.repair_loop import build_review_package, render_review_package_markdown
+
+        try:
+            pkg = build_review_package(config, cwd, args.spec_id)
+        except SpecError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        as_json = bool(getattr(args, "as_json", False)) or args.format == "json"
+        out_text = (
+            json.dumps(pkg.model_dump(mode="json"), indent=2) + "\n"
+            if as_json
+            else render_review_package_markdown(pkg)
+        )
+        out_file = getattr(args, "output", None)
+        if out_file:
+            target_path = Path(out_file)
+            if not target_path.is_absolute():
+                target_path = cwd / target_path
+            target_path.parent.mkdir(parents=True, exist_ok=True)
+            target_path.write_text(out_text, encoding="utf-8")
+            print(f"Wrote Human Review Package to {out_file}.")
+        else:
+            print(out_text, end="")
+        return 0
 
     try:
         report = understand_spec(
@@ -7634,6 +8001,179 @@ def build_parser() -> argparse.ArgumentParser:
         help="Output the structured StatusSnapshot as JSON.",
     )
 
+    revalidate_parser = subparsers.add_parser(
+        "revalidate",
+        help="Refresh upstream_hashes on downstream specs after reviewing upstream changes.",
+    )
+    revalidate_parser.add_argument(
+        "spec_ids",
+        nargs="*",
+        metavar="SPEC_ID",
+        help="Spec ID(s) to revalidate (e.g. 000042).",
+    )
+    revalidate_parser.add_argument(
+        "--all-stale",
+        action="store_true",
+        help="Revalidate all specs currently flagged as needing revalidation.",
+    )
+    revalidate_parser.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Output revalidated spec IDs and refreshed hashes as JSON.",
+    )
+
+    lessons_parser = subparsers.add_parser(
+        "lessons",
+        help="Manage Git-first retrospective lessons learned (LL-*).",
+    )
+    lessons_sub = lessons_parser.add_subparsers(dest="subcommand")
+
+    les_list = lessons_sub.add_parser(
+        "list",
+        help="List lessons learned (defaults to active only).",
+    )
+    les_list.add_argument(
+        "--status",
+        choices=("active", "promoted", "retired", "all"),
+        default="active",
+        help="Filter by lesson status (default: active).",
+    )
+    les_list.add_argument(
+        "--severity",
+        choices=("low", "medium", "high", "critical"),
+        default=None,
+        help="Filter by lesson severity.",
+    )
+    les_list.add_argument(
+        "--tag",
+        default=None,
+        help="Filter by tag.",
+    )
+    les_list.add_argument(
+        "--path",
+        default=None,
+        metavar="PATH",
+        help="Show lessons whose scope matches PATH.",
+    )
+    les_list.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Output matching lessons as JSON.",
+    )
+
+    les_show = lessons_sub.add_parser(
+        "show",
+        help="Display full details and body for a lesson learned.",
+    )
+    les_show.add_argument("lesson_id", metavar="LL_ID", help="Lesson ID (e.g. LL-0001).")
+    les_show.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Output lesson details as JSON.",
+    )
+
+    les_add = lessons_sub.add_parser(
+        "add",
+        help="Record a new retrospective lesson learned (LL-*).",
+    )
+    les_add.add_argument("--title", required=True, help="Concise lesson title.")
+    les_add.add_argument(
+        "--severity",
+        choices=("low", "medium", "high", "critical"),
+        default="medium",
+        help="Lesson severity (default: medium).",
+    )
+    les_add.add_argument(
+        "--source-spec",
+        default=None,
+        metavar="SPEC_ID",
+        help="Originating spec, bugfix, or hotfix ID (e.g. HF-0027).",
+    )
+    les_add.add_argument(
+        "--scope",
+        action="append",
+        default=None,
+        metavar="GLOB",
+        help="Repo-relative path or glob where this lesson applies (repeatable).",
+    )
+    les_add.add_argument(
+        "--tag",
+        action="append",
+        default=None,
+        metavar="TAG",
+        help="Categorization tag (repeatable).",
+    )
+    les_add.add_argument(
+        "--error-signature",
+        default=None,
+        help="Optional substring or 're:<pattern>' error signature for JUnit matching.",
+    )
+    les_add.add_argument("--what-happened", default="", help="Summary of the incident/gotcha.")
+    les_add.add_argument("--root-cause", default="", help="Technical root cause.")
+    les_add.add_argument("--prevention", default="", help="Concrete guardrail or pattern.")
+    les_add.add_argument("--verification", default="", help="Test or check verifying the fix.")
+    les_add.add_argument("--author", default=None, help="Author handle.")
+    les_add.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Output created lesson as JSON.",
+    )
+
+    les_retire = lessons_sub.add_parser(
+        "retire",
+        help="Retire an obsolete lesson learned.",
+    )
+    les_retire.add_argument("lesson_id", metavar="LL_ID", help="Lesson ID (e.g. LL-0001).")
+    les_retire.add_argument("--reason", default=None, help="Optional retirement reason.")
+    les_retire.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Output retired lesson as JSON.",
+    )
+
+    les_promote = lessons_sub.add_parser(
+        "promote",
+        help="Promote a recurring lesson to an .agents/rules/ rule or DEC-* decision.",
+    )
+    les_promote.add_argument("lesson_id", metavar="LL_ID", help="Lesson ID (e.g. LL-0001).")
+    les_promote.add_argument(
+        "--to",
+        choices=("rule", "decision"),
+        required=True,
+        help="Promotion target: 'rule' (.agents/rules/) or 'decision' (DEC-*).",
+    )
+    les_promote.add_argument(
+        "--yes",
+        action="store_true",
+        help="Confirm writing the promoted rule or decision non-interactively.",
+    )
+    les_promote.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Output promoted lesson metadata as JSON.",
+    )
+
+    for _les_sub in (les_add, les_retire, les_promote):
+        _les_sync_grp = _les_sub.add_mutually_exclusive_group()
+        _les_sync_grp.add_argument(
+            "--remote",
+            action="store_true",
+            default=False,
+            help="Sync lesson to the Incubator server.",
+        )
+        _les_sync_grp.add_argument(
+            "--local",
+            action="store_true",
+            default=False,
+            help="Keep lesson local only (skip Incubator auto-sync).",
+        )
+
     decisions_parser = subparsers.add_parser(
         "decisions",
         help="Manage first-class architectural decision memory across specs.",
@@ -8310,6 +8850,25 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Skip Git commit history inspection.",
     )
+    understand_parser.add_argument(
+        "--review-package",
+        dest="review_package",
+        action="store_true",
+        help="Generate a deterministic Human Review Package for an in_review checkpoint.",
+    )
+    understand_parser.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Output JSON (shortcut for --format json when using --review-package).",
+    )
+    understand_parser.add_argument(
+        "-o",
+        "--output",
+        default=None,
+        metavar="FILE",
+        help="Write the Human Review Package to FILE instead of stdout.",
+    )
 
     setup_parser = subparsers.add_parser(
         "setup",
@@ -8697,6 +9256,10 @@ def _dispatch_cli(
         return _cmd_status(args, work_dir, global_env=global_env)
     if args.command == "decisions":
         return _cmd_decisions(args, work_dir, global_env=global_env)
+    if args.command == "lessons":
+        return _cmd_lessons(args, work_dir, global_env=global_env)
+    if args.command == "revalidate":
+        return _cmd_revalidate(args, work_dir)
     if args.command == "roadmap":
         return _cmd_roadmap(args, work_dir, global_env=global_env)
     if args.command == "secret":

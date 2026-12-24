@@ -39,6 +39,15 @@ _FRONTMATTER_KEY_ALIASES: dict[str, str] = {
 }
 
 
+class SpecLimits(BaseModel):
+    """Optional per-spec bounded repair loop overrides in YAML frontmatter."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    max_attempts: int | None = Field(default=None, ge=1)
+    stall_threshold: int | None = Field(default=None, ge=1)
+
+
 class SpecFrontmatter(BaseModel):
     """Strict schema for YAML frontmatter in SpecHatch specification documents.
 
@@ -55,6 +64,8 @@ class SpecFrontmatter(BaseModel):
     status: str
     epic_id: str | None = None
     depends_on: list[str] = Field(default_factory=list)
+    upstream_hashes: dict[str, str] = Field(default_factory=dict)
+    limits: SpecLimits | None = None
     version: str | None = None
     authors: list[str] = Field(default_factory=list)
     created: str | None = None
@@ -190,6 +201,8 @@ class SpecRecord(BaseModel):
     primary_file: Path
     epic_id: str | None = None
     depends_on: list[str] = Field(default_factory=list)
+    upstream_hashes: dict[str, str] = Field(default_factory=dict)
+    limits: SpecLimits | None = None
     version: str | None = None
     authors: list[str] = Field(default_factory=list)
     created: str | None = None
@@ -380,6 +393,8 @@ def _parse_spec_file(
         primary_file=primary_file,
         epic_id=validated.epic_id,
         depends_on=validated.depends_on,
+        upstream_hashes=dict(validated.upstream_hashes),
+        limits=validated.limits,
         version=validated.version,
         authors=validated.authors,
         created=validated.created,
@@ -428,12 +443,16 @@ def discover_specs(
     decisions_dir = Path(config.resolved_decisions_dir())
     if not decisions_dir.is_absolute():
         decisions_dir = cwd / decisions_dir
+    lessons_dir = Path(config.resolved_lessons_dir())
+    if not lessons_dir.is_absolute():
+        lessons_dir = cwd / lessons_dir
     kind_subdirs = {
         (specs_root / subdir).resolve()
         for subdir in config.paths.kinds.values()
         if subdir not in ("", ".")
     }
     kind_subdirs.add(decisions_dir.resolve())
+    kind_subdirs.add(lessons_dir.resolve())
 
     records: list[SpecRecord] = []
     errors: list[str] = []
@@ -886,10 +905,31 @@ def transition_spec_status(
                 f"Resolve with 'spechatch clarify {spec.id}' or pass --force."
             )
 
+    if target_status == "done" and config.verify.block_stale_done and not force:
+        stale_map = compute_upstream_invalidation(specs, depth=config.verify.invalidation_depth)
+        stale_deps = stale_map.get(spec.id, [])
+        if stale_deps:
+            deps_str = ", ".join(stale_deps)
+            raise SpecError(
+                f"Cannot transition '{spec.id}' to 'done': upstream dependency hash(es) changed "
+                f"({deps_str}). Review changes and run 'spechatch revalidate {spec.id}' first "
+                "(or pass --force)."
+            )
+
     if changed:
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
         raw = spec.primary_file.read_text(encoding="utf-8")
         updated_text = set_frontmatter_status(raw, target_status, now_str)
+        if target_status in ("approved", "in_progress") and spec.depends_on:
+            by_id = {s.id: s for s in specs}
+            merged_hashes = dict(spec.upstream_hashes)
+            added_any = False
+            for dep_id in spec.depends_on:
+                if dep_id not in merged_hashes and dep_id in by_id and by_id[dep_id].content_hash:
+                    merged_hashes[dep_id] = by_id[dep_id].content_hash
+                    added_any = True
+            if added_any:
+                updated_text = set_frontmatter_upstream_hashes(updated_text, merged_hashes, now_str)
         spec.primary_file.write_text(updated_text, encoding="utf-8", newline="\n")
 
     updated_spec, parse_err = _parse_spec_file(spec.primary_file, spec.path)
@@ -908,3 +948,92 @@ def transition_spec_status(
         requires_human_approval=status_def.requires_human_approval,
         roadmap_updated=roadmap_changed,
     )
+
+
+def compute_upstream_invalidation(
+    specs: list[SpecRecord],
+    *,
+    depth: str = "direct",
+) -> dict[str, list[str]]:
+    """Return `{spec_id: [stale_upstream_ids...]}` for specs whose `depends_on` hashes diverged."""
+    by_id: dict[str, SpecRecord] = {s.id: s for s in specs}
+    dependents: dict[str, list[str]] = {}
+    for s in specs:
+        for dep_id in s.depends_on:
+            dependents.setdefault(dep_id, []).append(s.id)
+
+    stale: dict[str, set[str]] = {}
+    for s in specs:
+        if not s.upstream_hashes or not s.depends_on:
+            continue
+        for dep_id in s.depends_on:
+            recorded = s.upstream_hashes.get(dep_id)
+            upstream = by_id.get(dep_id)
+            if recorded and upstream is not None and upstream.content_hash != recorded:
+                stale.setdefault(s.id, set()).add(dep_id)
+
+    if depth == "transitive" and stale:
+        queue = list(stale.keys())
+        visited: set[str] = set(queue)
+        while queue:
+            cur = queue.pop(0)
+            for child_id in dependents.get(cur, []):
+                stale.setdefault(child_id, set()).add(cur)
+                if child_id not in visited:
+                    visited.add(child_id)
+                    queue.append(child_id)
+
+    return {sid: sorted(deps) for sid, deps in sorted(stale.items()) if deps}
+
+
+def set_frontmatter_upstream_hashes(
+    text: str,
+    upstream_hashes: dict[str, str],
+    updated_ts: str,
+) -> str:
+    """Update `upstream_hashes` and `updated` in YAML frontmatter cleanly."""
+    match = _FRONTMATTER_RE.match(text)
+    if not match:
+        raise SpecError("Cannot update upstream_hashes: missing YAML frontmatter.")
+    fm = yaml.safe_load(match.group(1))
+    if not isinstance(fm, dict):
+        raise SpecError("Cannot update upstream_hashes: frontmatter is not a YAML mapping.")
+    if upstream_hashes:
+        fm["upstream_hashes"] = dict(sorted(upstream_hashes.items()))
+    else:
+        fm.pop("upstream_hashes", None)
+    fm["updated"] = updated_ts
+    body = text[match.end() :]
+    dumped = yaml.safe_dump(
+        fm, sort_keys=False, default_flow_style=False, allow_unicode=True
+    ).strip()
+    return f"---\n{dumped}\n---\n{body}"
+
+
+def revalidate_spec(
+    config: ProjectConfig,
+    cwd: Path,
+    spec_id: str,
+) -> tuple[SpecRecord, dict[str, str]]:
+    """Refresh `upstream_hashes` on `spec_id` to current `depends_on` content hashes."""
+    specs, _ = discover_specs(config, cwd)
+    by_id = {s.id: s for s in specs}
+    spec = by_id.get(spec_id)
+    if spec is None:
+        raise SpecError(f"Spec '{spec_id}' not found.")
+
+    refreshed: dict[str, str] = {}
+    for dep_id in spec.depends_on:
+        upstream = by_id.get(dep_id)
+        if upstream is not None and upstream.content_hash:
+            refreshed[dep_id] = upstream.content_hash
+
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+    raw = spec.primary_file.read_text(encoding="utf-8")
+    updated_text = set_frontmatter_upstream_hashes(raw, refreshed, now_str)
+    spec.primary_file.write_text(updated_text, encoding="utf-8", newline="\n")
+
+    updated_spec, parse_err = _parse_spec_file(spec.primary_file, spec.path)
+    if parse_err is not None or updated_spec is None:
+        raise SpecError(f"Revalidated spec '{spec.id}' failed validation: {parse_err}")
+    return updated_spec, refreshed

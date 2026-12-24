@@ -9,7 +9,8 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Query, status
 from pydantic import BaseModel
 from pydantic import Field as PydanticField
-from sqlmodel import col, select
+from sqlalchemy.exc import IntegrityError
+from sqlmodel import Session, col, select
 
 from spechatch.changelog import parse_semver_key
 from spechatch.incubator.crypto import new_id
@@ -31,6 +32,8 @@ from spechatch.incubator.models import (
     DecisionLedgerRow,
     DecisionLedgerView,
     IdempotencyRecord,
+    LessonLedgerRow,
+    LessonLedgerView,
     Project,
     ProjectVersionView,
     RecordTestRequest,
@@ -42,6 +45,9 @@ from spechatch.incubator.models import (
     SpecTestRun,
     SyncDecisionsRequest,
     SyncDecisionsResponse,
+    SyncLessonItem,
+    SyncLessonsRequest,
+    SyncLessonsResponse,
     TestRunView,
     UpsertRoadmapRequest,
 )
@@ -1452,3 +1458,234 @@ def list_decisions_route(
         stmt = stmt.where(DecisionLedgerRow.status == cleaned)
     rows = list(session.exec(stmt.order_by(col(DecisionLedgerRow.decision_id))).all())
     return [_to_decision_view(r) for r in rows]
+
+
+def _to_lesson_view(row: LessonLedgerRow) -> LessonLedgerView:
+    return LessonLedgerView(
+        lesson_id=row.lesson_id,
+        title=row.title,
+        status=row.status,
+        severity=row.severity,
+        source_spec=row.source_spec,
+        scope=parse_json_list(row.scope_json),
+        tags=parse_json_list(row.tags_json),
+        error_signature=row.error_signature,
+        promoted_to=row.promoted_to,
+        version=row.version,
+        authors=parse_json_list(row.authors_json),
+        file_path=row.file_path,
+        org_wide=bool(row.org_wide),
+        created_at=row.created_at,
+        updated_at=row.updated_at,
+    )
+
+
+def _upsert_lesson_row(
+    session: Session,
+    project_id: str,
+    item: SyncLessonItem,
+    *,
+    now: datetime,
+) -> tuple[LessonLedgerRow, str]:
+    """Upsert a single lesson row with `IntegrityError` retry for multi-DB concurrency."""
+    scope_j = json.dumps(item.scope)
+    tags_j = json.dumps(item.tags)
+    authors_j = json.dumps(item.authors)
+
+    for attempt in range(3):
+        existing = session.exec(
+            select(LessonLedgerRow).where(
+                LessonLedgerRow.project_id == project_id,
+                LessonLedgerRow.lesson_id == item.lesson_id,
+            )
+        ).first()
+        if existing is None:
+            row = LessonLedgerRow(
+                id=new_id("les"),
+                project_id=project_id,
+                lesson_id=item.lesson_id,
+                title=item.title,
+                status=item.status,
+                severity=item.severity,
+                source_spec=item.source_spec,
+                scope_json=scope_j,
+                tags_json=tags_j,
+                error_signature=item.error_signature,
+                promoted_to=item.promoted_to,
+                version=item.version,
+                authors_json=authors_j,
+                file_path=item.file_path,
+                org_wide=bool(item.org_wide),
+                created_at=now,
+                updated_at=now,
+            )
+            session.add(row)
+            try:
+                session.commit()
+                session.refresh(row)
+                return row, "created"
+            except IntegrityError:
+                session.rollback()
+                session.expire_all()
+                if attempt == 2:
+                    raise
+                continue
+
+        changed = (
+            existing.title != item.title
+            or existing.status != item.status
+            or existing.severity != item.severity
+            or existing.source_spec != item.source_spec
+            or existing.scope_json != scope_j
+            or existing.tags_json != tags_j
+            or existing.error_signature != item.error_signature
+            or existing.promoted_to != item.promoted_to
+            or existing.version != item.version
+            or existing.authors_json != authors_j
+            or existing.file_path != item.file_path
+            or bool(existing.org_wide) != bool(item.org_wide)
+        )
+        if not changed:
+            return existing, "unchanged"
+
+        existing.title = item.title
+        existing.status = item.status
+        existing.severity = item.severity
+        existing.source_spec = item.source_spec
+        existing.scope_json = scope_j
+        existing.tags_json = tags_j
+        existing.error_signature = item.error_signature
+        existing.promoted_to = item.promoted_to
+        existing.version = item.version
+        existing.authors_json = authors_j
+        existing.file_path = item.file_path
+        existing.org_wide = bool(item.org_wide)
+        existing.updated_at = now
+        session.add(existing)
+        session.commit()
+        session.refresh(existing)
+        return existing, "updated"
+
+    raise RuntimeError("Lesson upsert exhausted retries")
+
+
+@router.get("/lessons", response_model=list[LessonLedgerView])
+def list_lessons_route(
+    slug: str,
+    session: SessionDep,
+    principal: PrincipalDep,
+    status_filter: str = Query(default="active", alias="status"),
+    severity: str | None = Query(default=None),
+    tag: str | None = Query(default=None),
+) -> list[LessonLedgerView]:
+    """List synced retrospective lessons learned (LL-*) for a project."""
+    project = assert_project_access(session, principal, slug, min_role="viewer")
+    stmt = select(LessonLedgerRow).where(LessonLedgerRow.project_id == project.id)
+    cleaned = status_filter.strip().lower()
+    if cleaned and cleaned != "all":
+        stmt = stmt.where(LessonLedgerRow.status == cleaned)
+    if severity and severity.strip():
+        stmt = stmt.where(LessonLedgerRow.severity == severity.strip().lower())
+    rows = list(session.exec(stmt.order_by(col(LessonLedgerRow.lesson_id))).all())
+    views = [_to_lesson_view(r) for r in rows]
+    if tag and tag.strip():
+        wanted = tag.strip().lower()
+        views = [v for v in views if any(t.lower() == wanted for t in v.tags)]
+    return views
+
+
+@router.put("/lessons/{lesson_id}", response_model=LessonLedgerView)
+def upsert_lesson_route(
+    slug: str,
+    lesson_id: str,
+    payload: SyncLessonItem,
+    session: SessionDep,
+    principal: PrincipalDep,
+) -> LessonLedgerView:
+    """Create or update a single lesson learned and publish post-commit SSE event."""
+    project = assert_project_access(session, principal, slug, min_role="developer")
+    now = datetime.now(UTC)
+    normalized = payload.model_copy(update={"lesson_id": lesson_id.strip()})
+    row, outcome = _upsert_lesson_row(session, project.id, normalized, now=now)
+    view = _to_lesson_view(row)
+    # Publish strictly AFTER DB commit (HF-0027)
+    if outcome in ("created", "updated"):
+        get_event_bus().publish(
+            event="lesson.updated",
+            project_slug=project.slug,
+            actor=principal.username,
+            spec_id=row.source_spec,
+            next_action=f"Review lesson {row.lesson_id}",
+            data={
+                "lesson_id": row.lesson_id,
+                "title": row.title,
+                "status": row.status,
+                "severity": row.severity,
+                "outcome": outcome,
+            },
+        )
+    return view
+
+
+@router.post("/lessons/sync", response_model=SyncLessonsResponse)
+def sync_lessons_route(
+    slug: str,
+    payload: SyncLessonsRequest,
+    session: SessionDep,
+    principal: PrincipalDep,
+) -> SyncLessonsResponse:
+    """Bulk-upsert local `LL-*` lessons into Incubator and publish post-commit SSE event."""
+    project = assert_project_access(session, principal, slug, min_role="developer")
+    now = datetime.now(UTC)
+    created_count = 0
+    updated_count = 0
+    unchanged_count = 0
+    pruned_count = 0
+
+    incoming_ids: set[str] = set()
+    for item in payload.lessons:
+        incoming_ids.add(item.lesson_id)
+        _row, outcome = _upsert_lesson_row(session, project.id, item, now=now)
+        if outcome == "created":
+            created_count += 1
+        elif outcome == "updated":
+            updated_count += 1
+        else:
+            unchanged_count += 1
+
+    if payload.prune:
+        existing_rows = list(
+            session.exec(
+                select(LessonLedgerRow).where(LessonLedgerRow.project_id == project.id)
+            ).all()
+        )
+        for row in existing_rows:
+            if row.lesson_id not in incoming_ids:
+                session.delete(row)
+                pruned_count += 1
+        if pruned_count > 0:
+            session.commit()
+
+    # Publish strictly AFTER all DB commits (HF-0027)
+    if created_count or updated_count or pruned_count:
+        get_event_bus().publish(
+            event="lesson.synced",
+            project_slug=project.slug,
+            actor=principal.username,
+            spec_id=None,
+            next_action="Refresh Lessons tab on Spec Board",
+            data={
+                "created": created_count,
+                "updated": updated_count,
+                "unchanged": unchanged_count,
+                "pruned": pruned_count,
+            },
+        )
+
+    return SyncLessonsResponse(
+        project_slug=project.slug,
+        created=created_count,
+        updated=updated_count,
+        unchanged=unchanged_count,
+        pruned=pruned_count,
+    )
