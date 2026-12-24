@@ -39,6 +39,15 @@ _FRONTMATTER_KEY_ALIASES: dict[str, str] = {
 }
 
 
+class SpecLimits(BaseModel):
+    """Optional per-spec bounded repair loop overrides in YAML frontmatter."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    max_attempts: int | None = Field(default=None, ge=1)
+    stall_threshold: int | None = Field(default=None, ge=1)
+
+
 class SpecFrontmatter(BaseModel):
     """Strict schema for YAML frontmatter in SpecHatch specification documents.
 
@@ -56,6 +65,7 @@ class SpecFrontmatter(BaseModel):
     epic_id: str | None = None
     depends_on: list[str] = Field(default_factory=list)
     upstream_hashes: dict[str, str] = Field(default_factory=dict)
+    limits: SpecLimits | None = None
     version: str | None = None
     authors: list[str] = Field(default_factory=list)
     created: str | None = None
@@ -192,6 +202,7 @@ class SpecRecord(BaseModel):
     epic_id: str | None = None
     depends_on: list[str] = Field(default_factory=list)
     upstream_hashes: dict[str, str] = Field(default_factory=dict)
+    limits: SpecLimits | None = None
     version: str | None = None
     authors: list[str] = Field(default_factory=list)
     created: str | None = None
@@ -383,6 +394,7 @@ def _parse_spec_file(
         epic_id=validated.epic_id,
         depends_on=validated.depends_on,
         upstream_hashes=dict(validated.upstream_hashes),
+        limits=validated.limits,
         version=validated.version,
         authors=validated.authors,
         created=validated.created,

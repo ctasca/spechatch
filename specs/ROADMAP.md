@@ -156,6 +156,7 @@
 | `000133` | [Automatic error_signature JUnit Matching in spechatch test run](000133-automatic-error-signature-junit-matching-in-spechatch-test-r/specification.md) | `done` | `E-0010` | `0.122.0` | 4/4 | 2026-12-24 09:20 |
 | `000134` | [Incubator Lessons Sync, Live Board SSE and Multi-Dev Concurrency](000134-incubator-lessons-sync-live-board-sse-and-multi-dev-concurre/specification.md) | `done` | `E-0010` | `0.123.0` | 5/5 | 2026-12-24 09:47 |
 | `000135` | [Selective Upstream Invalidation (needs_revalidation) on depends_on Edges](000135-selective-upstream-invalidation-needs-revalidation-on-depend/specification.md) | `done` | - | `0.124.0` | 5/5 | 2026-12-24 10:07 |
+| `000136` | [Bounded Repair Loop, Stall Detection, and Human Review Package](000136-bounded-repair-loop-stall-detection-and-human-review-package/specification.md) | `done` | - | `0.125.0` | 5/5 | 2026-12-24 10:31 |
 
 ## Bugfixes
 
@@ -223,7 +224,7 @@
 | `BS-0005` | [Universal Agent Rules and Skills Compiler](brainstorms/BS-0005-universal-agent-rules-and-skills-compiler.md) | `done` | 2026-12-06 10:38 |
 | `BS-0006` | [Lessons Learned Memory (LL-*) for Git-First Retrospective Learning](brainstorms/BS-0006-lessons-learned-memory-ll-for-git-first-retrospective-learni.md) | `done` | 2026-12-24 08:43 |
 | `BS-0007` | [Selective Upstream Invalidation (needs_revalidation) on depends_on Edges](brainstorms/BS-0007-selective-upstream-invalidation-needs-revalidation-on-depend.md) | `done` | 2026-12-24 09:54 |
-| `BS-0008` | [Bounded Repair Loop, Stall Detection, and Human Review Package](brainstorms/BS-0008-bounded-repair-loop-stall-detection-and-human-review-package.md) | `draft` | 2026-12-24 08:36 |
+| `BS-0008` | [Bounded Repair Loop, Stall Detection, and Human Review Package](brainstorms/BS-0008-bounded-repair-loop-stall-detection-and-human-review-package.md) | `done` | 2026-12-24 10:13 |
 
 ## Nice-to-Have
 
@@ -234,3 +235,9 @@
 | `NTH-0003` | [AC-Level Test Traceability and Acceptance Criteria Coverage Matrix](nice-to-have/NTH-0003-ac-level-test-traceability-and-acceptance-criteria-coverage.md) | `wont_fix` | 2026-12-19 10:50 |
 | `NTH-0004` | [Spec-to-Code Scope Guard and Living-Spec Drift Detection](nice-to-have/NTH-0004-spec-to-code-scope-guard-and-living-spec-drift-detection.md) | `done` | 2026-12-20 12:02 |
 | `NTH-0005` | [Opt-In Automatic CHANGELOG.md Sync on Roadmap Sync and Version Bump](nice-to-have/NTH-0005-opt-in-automatic-changelog-md-sync-on-roadmap-sync-and-versi.md) | `draft` | 2026-12-19 11:32 |
+
+## Lessons Learned (`LL-*`)
+
+| ID | Severity | Lesson | Source | Scope |
+| --- | --- | --- | --- | --- |
+| `LL-0001` | `medium` | [Keep spechatch.project.yml in sync when adding ProjectConfig schema fields](lessons/LL-0001-keep-spechatch-project-yml-in-sync-when-adding-p.md) | `000136` | `src/spechatch/config.py`, `spechatch.project.yml` |

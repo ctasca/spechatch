@@ -332,6 +332,8 @@ class VerifyConfig(BaseModel):
     lint_tests: bool = False
     invalidation_depth: Literal["direct", "transitive"] = "direct"
     block_stale_done: bool = False
+    max_attempts: int = Field(default=5, ge=1)
+    stall_threshold: int = Field(default=2, ge=1)
 
 
 class ProjectConfig(BaseModel):

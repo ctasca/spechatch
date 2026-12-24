@@ -533,6 +533,12 @@ body {
   color: #f59e0b;
 }
 
+.sh-chip-needs-human {
+  border-color: rgba(236, 72, 153, 0.55);
+  background: rgba(236, 72, 153, 0.14);
+  color: #ec4899;
+}
+
 .sh-health-dot {
   width: 7px;
   height: 7px;

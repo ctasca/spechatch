@@ -31,6 +31,7 @@ from spechatch.junit import (
     run_configured_runners,
 )
 from spechatch.lessons import collect_lessons, match_lessons_for_files
+from spechatch.repair_loop import DefectItem, load_run_ledger, record_attempt
 from spechatch.roadmap import render_roadmap, sync_roadmap
 from spechatch.search import SearchError, search_repository
 from spechatch.settings import load_settings
@@ -274,6 +275,7 @@ class SpechatchMCPToolset:
 
         if matched is not None:
             matched_stale = stale_map.get(matched.id, [])
+            matched_ledger = load_run_ledger(self.cwd, matched.id)
             result["spec"] = {
                 "id": matched.id,
                 "kind": matched.kind,
@@ -283,6 +285,9 @@ class SpechatchMCPToolset:
                 "depends_on": matched.depends_on,
                 "needs_revalidation": bool(matched_stale),
                 "stale_upstream_ids": matched_stale,
+                "repair_loop": matched_ledger.compact_summary()
+                if matched_ledger is not None
+                else None,
                 "version": matched.version,
                 "tasks_done": matched.tasks_done,
                 "tasks_total": matched.tasks_total,
@@ -641,7 +646,24 @@ class SpechatchMCPToolset:
                 check_roadmap=check_roadmap,
                 locale=active_locale,
             )
-            return report.model_dump(mode="json")
+            payload = report.model_dump(mode="json")
+            if spec_id is not None:
+                specs, _ = discover_specs(config, self.cwd)
+                target_spec = next((s for s in specs if s.id == spec_id), None)
+                if target_spec is not None:
+                    defects = [
+                        DefectItem(
+                            code=f.code,
+                            source="verify",
+                            path=f.path,
+                            message=f.message,
+                        )
+                        for f in report.findings
+                        if f.severity == "error"
+                    ]
+                    ledger = record_attempt(config, self.cwd, target_spec, defects)
+                    payload["repair_loop"] = ledger.compact_summary()
+            return payload
         except (ConfigError, LocaleError, SpecError, VerifyError) as exc:
             return {"error": str(exc)}
 

@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.125.0] - 2026-12-24
+
+### Features
+
+- **000136**: Bounded Repair Loop, Stall Detection, and Human Review Package ([000136](specs/000136-bounded-repair-loop-stall-detection-and-human-review-package/specification.md))
+
 ## [0.124.0] - 2026-12-24
 
 ### Features
