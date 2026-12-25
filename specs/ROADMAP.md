@@ -159,6 +159,7 @@
 | `000136` | [Bounded Repair Loop, Stall Detection, and Human Review Package](000136-bounded-repair-loop-stall-detection-and-human-review-package/specification.md) | `done` | - | `0.125.0` | 5/5 | 2026-12-24 10:31 |
 | `000137` | [Extend Multi-Dev Concurrency Simulation for 000133, 000135, 000136 and Record DEC-0001](000137-extend-multi-dev-concurrency-simulation-for-000133-000135-00/specification.md) | `done` | - | `0.125.1` | 3/3 | 2026-12-24 10:48 |
 | `000138` | [Bundled spechatch-checkpoint Session Readiness Skill](000138-bundled-spechatch-checkpoint-session-readiness-skill/specification.md) | `done` | - | `0.126.0` | 4/4 | 2026-12-25 09:16 |
+| `000139` | [Batch SSE Test Ingest Events and Debounce Live Board Refreshes](000139-batch-sse-test-ingest-events-and-debounce-live-board-refresh/specification.md) | `done` | - | `0.127.0` | 4/4 | 2026-12-25 09:39 |
 
 ## Bugfixes
 

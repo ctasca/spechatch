@@ -115,6 +115,12 @@ def test_board_static_assets_zero_xss_and_enterprise_features() -> None:
         "renderDecisionsView",
         "renderDrawer",
         "doneCollapsed",
+        "REFRESH_DEBOUNCE_MS",
+        "scheduleBoardRefresh",
+        "refreshInFlight",
+        "refreshQueued",
+        "pendingPulseIds",
+        "spec_ids",
     ):
         assert token in js_text, f"Missing expected feature token '{token}' in board.js"
 
