@@ -1014,7 +1014,41 @@ class IngestSpecResult(BaseModel):
 class IngestTestsRequest(BaseModel):
     commit_sha: str | None = None
     branch: str | None = None
+    run_id: str | None = None
     results: list[IngestSpecResult] = PydanticField(default_factory=list)
+
+
+class StartTestRunRequest(BaseModel):
+    run_id: str | None = None
+    runner: str | None = None
+    branch: str | None = None
+    commit_sha: str | None = None
+    mode: Literal["auto", "standard", "regression"] = "auto"
+    target_spec_ids: list[str] = PydanticField(default_factory=list)
+    ttl_seconds: int = PydanticField(default=600, ge=10, le=3600)
+
+
+class FinishTestRunRequest(BaseModel):
+    run_id: str | None = None
+    runner: str | None = None
+    branch: str | None = None
+
+
+class ActiveTestRunView(BaseModel):
+    run_id: str
+    actor: str
+    runner: str | None = None
+    branch: str | None = None
+    commit_sha: str | None = None
+    mode: Literal["standard", "regression"] = "standard"
+    target_spec_ids: list[str] = PydanticField(default_factory=list)
+    started_at: datetime
+    expires_at: datetime
+
+
+class FinishTestRunResponse(BaseModel):
+    project_slug: str
+    cleared_run_ids: list[str] = PydanticField(default_factory=list)
 
 
 class IngestTestsResponse(BaseModel):

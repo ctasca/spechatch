@@ -2744,80 +2744,108 @@ def _cmd_test_run(
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
-    try:
-        with cli_spinner("Running configured test runners...", cwd=cwd, global_env=global_env):
-            cases, runner_errors, any_failed = run_configured_runners(
-                config, cwd, runner_filter=getattr(args, "runner", None)
-            )
-    except JUnitParseError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
-        return 1
-
-    for err in runner_errors:
-        print(f"Error: {err}", file=sys.stderr)
-
-    specs, _ = discover_specs(config, cwd)
-    attributions = attribute_cases_to_specs(cases, specs)
-    active_lessons, _ = collect_lessons(config, cwd, status="active")
-    lesson_matches = match_failed_cases_to_lessons(cases, active_lessons)
-    lessons_by_test: dict[str, list[LessonMatch]] = {}
-    for lm in lesson_matches:
-        for tid in lm.matched_tests:
-            lessons_by_test.setdefault(tid, []).append(lm)
-
-    regressed = [a for a in attributions if a.failed_count > 0]
-    printed_tests: set[str] = set()
-
-    for item in attributions:
-        label = "REGRESSED" if item.failed_count > 0 else "HEALTHY"
-        print(
-            f"[{label}] {item.spec_id}: {item.executed_count} executed, {item.failed_count} failed"
-        )
-        for test_id in item.failed_tests:
-            printed_tests.add(test_id)
-            print(f"  - {test_id}")
-            for lm in lessons_by_test.get(test_id, []):
-                print(
-                    f"    -> Matched Lesson {lm.lesson_id} [{lm.severity}]: {lm.title} "
-                    f"— see {lm.file_path}"
-                )
-
-    unattributed_matches = [
-        lm for lm in lesson_matches if any(tid not in printed_tests for tid in lm.matched_tests)
-    ]
-    if unattributed_matches:
-        print("Matched Lessons (failed tests):")
-        for lm in unattributed_matches:
-            tests_str = ", ".join(lm.matched_tests)
-            print(
-                f"  -> {lm.lesson_id} [{lm.severity}]: {lm.title} "
-                f"(tests: {tests_str}) — see {lm.file_path}"
-            )
-
     settings = load_settings(cwd=cwd, global_env=global_env)
     use_remote, is_auto = _resolve_cli_remote(args, settings)
-    if use_remote and attributions:
-        auto_commit, auto_branch = detect_git_commit_and_branch(cwd)
-        commit_sha = args.commit or auto_commit
-        branch = args.branch or auto_branch
-        client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
+    auto_commit, auto_branch = detect_git_commit_and_branch(cwd)
+    commit_sha = args.commit or auto_commit
+    branch = args.branch or auto_branch
+    runner_filter = getattr(args, "runner", None)
+
+    active_run_id: str | None = None
+    remote_client: IncubatorClient | None = None
+    if use_remote:
+        remote_client = IncubatorClient.from_project(config, cwd=cwd, global_env=global_env)
         try:
-            res = client.ingest_tests(
+            started = remote_client.start_test_run(
                 config.project,
-                commit_sha=commit_sha,
+                runner=runner_filter or (", ".join(sorted(config.tests.runners)) or "tests"),
                 branch=branch,
-                results=[a.model_dump() for a in attributions],
+                commit_sha=commit_sha,
             )
+            rid = started.get("run_id")
+            if isinstance(rid, str) and rid:
+                active_run_id = rid
+        except IncubatorClientError:
+            active_run_id = None
+
+    ingested_ok = False
+    try:
+        try:
+            with cli_spinner("Running configured test runners...", cwd=cwd, global_env=global_env):
+                cases, runner_errors, any_failed = run_configured_runners(
+                    config, cwd, runner_filter=runner_filter
+                )
+        except JUnitParseError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+        for err in runner_errors:
+            print(f"Error: {err}", file=sys.stderr)
+
+        specs, _ = discover_specs(config, cwd)
+        attributions = attribute_cases_to_specs(cases, specs)
+        active_lessons, _ = collect_lessons(config, cwd, status="active")
+        lesson_matches = match_failed_cases_to_lessons(cases, active_lessons)
+        lessons_by_test: dict[str, list[LessonMatch]] = {}
+        for lm in lesson_matches:
+            for tid in lm.matched_tests:
+                lessons_by_test.setdefault(tid, []).append(lm)
+
+        regressed = [a for a in attributions if a.failed_count > 0]
+        printed_tests: set[str] = set()
+
+        for item in attributions:
+            label = "REGRESSED" if item.failed_count > 0 else "HEALTHY"
             print(
-                f"Ingested {res['specs_updated']} spec(s) to incubator "
-                f"({len(res['regressed_spec_ids'])} regressed, {len(res['healthy_spec_ids'])} healthy)."
+                f"[{label}] {item.spec_id}: {item.executed_count} executed, {item.failed_count} failed"
             )
-        except IncubatorClientError as exc:
-            if is_auto:
-                print(f"Warning: auto-sync skipped test ingest ({exc}).", file=sys.stderr)
-            else:
-                print(f"Error: {exc}", file=sys.stderr)
-                return 1
+            for test_id in item.failed_tests:
+                printed_tests.add(test_id)
+                print(f"  - {test_id}")
+                for lm in lessons_by_test.get(test_id, []):
+                    print(
+                        f"    -> Matched Lesson {lm.lesson_id} [{lm.severity}]: {lm.title} "
+                        f"— see {lm.file_path}"
+                    )
+
+        unattributed_matches = [
+            lm for lm in lesson_matches if any(tid not in printed_tests for tid in lm.matched_tests)
+        ]
+        if unattributed_matches:
+            print("Matched Lessons (failed tests):")
+            for lm in unattributed_matches:
+                tests_str = ", ".join(lm.matched_tests)
+                print(
+                    f"  -> {lm.lesson_id} [{lm.severity}]: {lm.title} "
+                    f"(tests: {tests_str}) — see {lm.file_path}"
+                )
+
+        if use_remote and attributions and remote_client is not None:
+            try:
+                res = remote_client.ingest_tests(
+                    config.project,
+                    commit_sha=commit_sha,
+                    branch=branch,
+                    run_id=active_run_id,
+                    results=[a.model_dump() for a in attributions],
+                )
+                ingested_ok = True
+                print(
+                    f"Ingested {res['specs_updated']} spec(s) to incubator "
+                    f"({len(res['regressed_spec_ids'])} regressed, {len(res['healthy_spec_ids'])} healthy)."
+                )
+            except IncubatorClientError as exc:
+                if is_auto:
+                    print(f"Warning: auto-sync skipped test ingest ({exc}).", file=sys.stderr)
+                else:
+                    print(f"Error: {exc}", file=sys.stderr)
+                    return 1
+    finally:
+        if active_run_id and not ingested_ok and remote_client is not None:
+            try:
+                remote_client.finish_test_run(config.project, run_id=active_run_id)
+            except IncubatorClientError:
+                pass
 
     print(
         f"Ran tests: {len(cases)} case(s) across {len(attributions)} spec(s): "

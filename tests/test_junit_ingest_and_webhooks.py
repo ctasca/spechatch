@@ -1329,4 +1329,123 @@ def test_ingest_batches_sse_events_and_preserves_replay_buffer(
     clear_engine_cache()
     get_settings.cache_clear()
     bus.clear()
+
+
+def test_active_test_run_lifecycle_multi_user_regression_and_ttl(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """000142 (AC-1, AC-2): Active test run start/finish, auto-regression detection, multi-user isolation, and TTL expiry."""
+    from datetime import UTC, datetime, timedelta
+
+    from spechatch.incubator.active_runs import get_active_test_run_registry
+
+    db_file = tmp_path / "active_runs.db"
+    monkeypatch.setenv("SPECHATCH_DATABASE_URL", f"sqlite:///{db_file}")
+    monkeypatch.setenv("SPECHATCH_AUTH_ENABLED", "false")
+    clear_engine_cache()
+    get_settings.cache_clear()
+    bus = get_event_bus()
+    bus.clear()
+    reg = get_active_test_run_registry()
+    reg.clear()
+
+    app = create_app()
+    with TestClient(app) as client:
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects",
+                json={"slug": "actrun", "name": "Active Runs"},
+            ).status_code
+            == 201
+        )
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects/actrun/roadmap",
+                json={
+                    "spec_id": "000001",
+                    "kind": "spec",
+                    "title": "Auth Core",
+                    "status": "in_progress",
+                },
+            ).status_code
+            == 200
+        )
+
+        # 1. Start standard run (no regressed specs yet) -> mode == "standard"
+        r1 = client.post(
+            "/api/spechatch/v1/projects/actrun/tests/start",
+            json={"run_id": "run_std_1", "runner": "pytest", "branch": "feat/a", "mode": "auto"},
+        )
+        assert r1.status_code == 200
+        d1 = r1.json()
+        assert d1["run_id"] == "run_std_1"
+        assert d1["mode"] == "standard"
+        assert d1["target_spec_ids"] == []
+
+        # Board data reflects active_test_runs
+        bd = client.get("/api/spechatch/v1/projects/actrun/board/data")
+        assert bd.status_code == 200
+        assert [r["run_id"] for r in bd.json()["active_test_runs"]] == ["run_std_1"]
+        assert any(ev.event == "tests.started" for ev in bus.recent("actrun", limit=20))
+
+        # 2. Ingest a failing test for 000001 with run_id -> auto-clears run_std_1 & marks 000001 regressed
+        ing = client.post(
+            "/api/spechatch/v1/projects/actrun/tests/ingest",
+            json={
+                "commit_sha": "abc1234",
+                "branch": "feat/a",
+                "run_id": "run_std_1",
+                "results": [
+                    {
+                        "spec_id": "000001",
+                        "executed_count": 1,
+                        "failed_count": 1,
+                        "failed_tests": ["tests/test_a.py::test_fail"],
+                    }
+                ],
+            },
+        )
+        assert ing.status_code == 200
+        bd2 = client.get("/api/spechatch/v1/projects/actrun/board/data")
+        assert bd2.json()["active_test_runs"] == []
+        assert any(ev.event == "tests.finished" for ev in bus.recent("actrun", limit=20))
+
+        # 3. Start next run with mode="auto" while 000001 is regressed -> auto-classified as "regression"
+        r2 = client.post(
+            "/api/spechatch/v1/projects/actrun/tests/start",
+            json={"run_id": "run_reg_1", "runner": "pytest", "branch": "fix/auth", "mode": "auto"},
+        )
+        assert r2.status_code == 200
+        d2 = r2.json()
+        assert d2["mode"] == "regression"
+        assert d2["target_spec_ids"] == ["000001"]
+
+        # 4. Concurrent second run stays isolated when run_reg_1 finishes explicitly
+        r3 = client.post(
+            "/api/spechatch/v1/projects/actrun/tests/start",
+            json={
+                "run_id": "run_other_2",
+                "runner": "vitest",
+                "branch": "feat/ui",
+                "mode": "standard",
+            },
+        )
+        assert r3.status_code == 200
+        fin = client.post(
+            "/api/spechatch/v1/projects/actrun/tests/finish",
+            json={"run_id": "run_reg_1"},
+        )
+        assert fin.status_code == 200
+        assert fin.json()["cleared_run_ids"] == ["run_reg_1"]
+        bd3 = client.get("/api/spechatch/v1/projects/actrun/board/data")
+        assert [r["run_id"] for r in bd3.json()["active_test_runs"]] == ["run_other_2"]
+
+        # 5. TTL auto-expiry prunes orphaned runs cleanly
+        future = datetime.now(UTC) + timedelta(seconds=700)
+        assert reg.list_active("actrun", now=future) == []
+
+    clear_engine_cache()
+    get_settings.cache_clear()
+    bus.clear()
+    reg.clear()
     get_event_bus().clear()

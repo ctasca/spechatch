@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.130.0] - 2026-12-25
+
+### Features
+
+- **000142**: Live Board Per-User Test Run and Regression Spinners ([000142](specs/000142-live-board-per-user-test-run-and-regression-spinners/specification.md))
+
 ## [0.129.0] - 2026-12-25
 
 ### Features

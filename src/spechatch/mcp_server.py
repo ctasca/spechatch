@@ -985,52 +985,81 @@ class SpechatchMCPToolset:
             return {"error": str(exc)}
 
         use_remote, is_auto = self._resolve_remote(remote)
-        try:
-            cases, runner_errors, any_failed = run_configured_runners(
-                config, self.cwd, runner_filter=runner
-            )
-        except JUnitParseError as exc:
-            return {"error": str(exc)}
+        auto_commit, auto_branch = detect_git_commit_and_branch(self.cwd)
+        commit_sha = commit or auto_commit
+        branch_name = branch or auto_branch
 
-        specs, _ = discover_specs(config, self.cwd)
-        attributions = attribute_cases_to_specs(cases, specs)
-        active_lessons, _ = collect_lessons(config, self.cwd, status="active")
-        matched_lessons = match_failed_cases_to_lessons(cases, active_lessons)
-        regressed = [a.spec_id for a in attributions if a.failed_count > 0]
-        healthy = [a.spec_id for a in attributions if a.failed_count == 0 and a.executed_count > 0]
-
-        result: dict[str, Any] = {
-            "passed": not (any_failed or bool(runner_errors) or bool(regressed)),
-            "cases_executed": len(cases),
-            "specs_attributed": len(attributions),
-            "healthy_spec_ids": healthy,
-            "regressed_spec_ids": regressed,
-            "attributions": [a.model_dump() for a in attributions],
-            "matched_lessons": [m.model_dump() for m in matched_lessons],
-            "runner_errors": runner_errors,
-        }
-
-        if use_remote and attributions:
-            auto_commit, auto_branch = detect_git_commit_and_branch(self.cwd)
-            commit_sha = commit or auto_commit
-            branch_name = branch or auto_branch
+        active_run_id: str | None = None
+        remote_client: IncubatorClient | None = None
+        if use_remote:
+            remote_client = self._client(config)
             try:
-                client = self._client(config)
-                ingested = client.ingest_tests(
+                started = remote_client.start_test_run(
                     config.project,
-                    commit_sha=commit_sha,
+                    runner=runner or (", ".join(sorted(config.tests.runners)) or "tests"),
                     branch=branch_name,
-                    results=[a.model_dump() for a in attributions],
+                    commit_sha=commit_sha,
                 )
-                result["ingested"] = ingested
-                if is_auto:
-                    result["auto_synced"] = True
-            except IncubatorClientError as exc:
-                if is_auto:
-                    result["auto_synced"] = False
-                    result["warning"] = f"Auto-sync skipped: {exc}"
-                else:
-                    return {"error": str(exc)}
+                rid = started.get("run_id")
+                if isinstance(rid, str) and rid:
+                    active_run_id = rid
+            except IncubatorClientError:
+                active_run_id = None
+
+        ingested_ok = False
+        try:
+            try:
+                cases, runner_errors, any_failed = run_configured_runners(
+                    config, self.cwd, runner_filter=runner
+                )
+            except JUnitParseError as exc:
+                return {"error": str(exc)}
+
+            specs, _ = discover_specs(config, self.cwd)
+            attributions = attribute_cases_to_specs(cases, specs)
+            active_lessons, _ = collect_lessons(config, self.cwd, status="active")
+            matched_lessons = match_failed_cases_to_lessons(cases, active_lessons)
+            regressed = [a.spec_id for a in attributions if a.failed_count > 0]
+            healthy = [
+                a.spec_id for a in attributions if a.failed_count == 0 and a.executed_count > 0
+            ]
+
+            result: dict[str, Any] = {
+                "passed": not (any_failed or bool(runner_errors) or bool(regressed)),
+                "cases_executed": len(cases),
+                "specs_attributed": len(attributions),
+                "healthy_spec_ids": healthy,
+                "regressed_spec_ids": regressed,
+                "attributions": [a.model_dump() for a in attributions],
+                "matched_lessons": [m.model_dump() for m in matched_lessons],
+                "runner_errors": runner_errors,
+            }
+
+            if use_remote and attributions and remote_client is not None:
+                try:
+                    ingested = remote_client.ingest_tests(
+                        config.project,
+                        commit_sha=commit_sha,
+                        branch=branch_name,
+                        run_id=active_run_id,
+                        results=[a.model_dump() for a in attributions],
+                    )
+                    ingested_ok = True
+                    result["ingested"] = ingested
+                    if is_auto:
+                        result["auto_synced"] = True
+                except IncubatorClientError as exc:
+                    if is_auto:
+                        result["auto_synced"] = False
+                        result["warning"] = f"Auto-sync skipped: {exc}"
+                    else:
+                        return {"error": str(exc)}
+        finally:
+            if active_run_id and not ingested_ok and remote_client is not None:
+                try:
+                    remote_client.finish_test_run(config.project, run_id=active_run_id)
+                except IncubatorClientError:
+                    pass
 
         return result
 
