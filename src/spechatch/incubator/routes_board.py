@@ -22,6 +22,7 @@ from pydantic import BaseModel
 from pydantic import Field as PydanticField
 from sqlmodel import Session, select
 
+from spechatch.incubator.active_runs import get_active_test_run_registry
 from spechatch.incubator.crypto import hash_secret, new_id
 from spechatch.incubator.dependencies import (
     PrincipalDep,
@@ -32,6 +33,7 @@ from spechatch.incubator.dependencies import (
     unauthorized,
 )
 from spechatch.incubator.models import (
+    ActiveTestRunView,
     BoardSession,
     DecisionLedgerRow,
     LessonLedgerRow,
@@ -195,6 +197,7 @@ class BoardDataResponse(BaseModel):
     edges: list[BoardEdgeView] = PydanticField(default_factory=list)
     decisions: list[BoardDecisionView] = PydanticField(default_factory=list)
     lessons: list[BoardLessonView] = PydanticField(default_factory=list)
+    active_test_runs: list[ActiveTestRunView] = PydanticField(default_factory=list)
 
 
 class BoardLogoutResponse(BaseModel):
@@ -596,6 +599,21 @@ def get_board_data(
         for item in lesson_rows
     ]
 
+    active_test_runs = [
+        ActiveTestRunView(
+            run_id=item.run_id,
+            actor=item.actor,
+            runner=item.runner,
+            branch=item.branch,
+            commit_sha=item.commit_sha,
+            mode=item.mode,
+            target_spec_ids=item.target_spec_ids,
+            started_at=item.started_at,
+            expires_at=item.expires_at,
+        )
+        for item in get_active_test_run_registry().list_active(project.slug, now=now)
+    ]
+
     return BoardDataResponse(
         project=BoardProjectMeta(
             slug=project.slug,
@@ -614,6 +632,7 @@ def get_board_data(
         edges=edges,
         decisions=decisions,
         lessons=lessons,
+        active_test_runs=active_test_runs,
     )
 
 

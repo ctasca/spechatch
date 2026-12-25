@@ -523,6 +523,53 @@ class IncubatorClient:
         result: dict[str, Any] = self._request("GET", path)
         return result
 
+    def start_test_run(
+        self,
+        project_slug: str,
+        *,
+        run_id: str | None = None,
+        runner: str | None = None,
+        branch: str | None = None,
+        commit_sha: str | None = None,
+        mode: str = "auto",
+        target_spec_ids: list[str] | None = None,
+        ttl_seconds: int = 600,
+    ) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "run_id": run_id,
+            "runner": runner,
+            "branch": branch,
+            "commit_sha": commit_sha,
+            "mode": mode,
+            "target_spec_ids": target_spec_ids or [],
+            "ttl_seconds": ttl_seconds,
+        }
+        result: dict[str, Any] = self._request(
+            "POST",
+            f"/api/spechatch/v1/projects/{project_slug}/tests/start",
+            payload=payload,
+        )
+        return result
+
+    def finish_test_run(
+        self,
+        project_slug: str,
+        *,
+        run_id: str | None = None,
+        runner: str | None = None,
+        branch: str | None = None,
+    ) -> dict[str, Any]:
+        result: dict[str, Any] = self._request(
+            "POST",
+            f"/api/spechatch/v1/projects/{project_slug}/tests/finish",
+            payload={
+                "run_id": run_id,
+                "runner": runner,
+                "branch": branch,
+            },
+        )
+        return result
+
     def ingest_tests(
         self,
         project_slug: str,
@@ -530,15 +577,19 @@ class IncubatorClient:
         results: list[dict[str, Any]],
         commit_sha: str | None = None,
         branch: str | None = None,
+        run_id: str | None = None,
     ) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "commit_sha": commit_sha,
+            "branch": branch,
+            "results": results,
+        }
+        if run_id is not None:
+            payload["run_id"] = run_id
         result: dict[str, Any] = self._request(
             "POST",
             f"/api/spechatch/v1/projects/{project_slug}/tests/ingest",
-            payload={
-                "commit_sha": commit_sha,
-                "branch": branch,
-                "results": results,
-            },
+            payload=payload,
         )
         return result
 
