@@ -598,6 +598,29 @@ def test_core_retro_skill_all_locales_and_sync(tmp_path: Path) -> None:
     assert MANAGED_MARKER in skill_md.read_text(encoding="utf-8")
 
 
+def test_all_bundled_skills_generalize_git_branches_and_custom_paths() -> None:
+    """BUG-0019 (AC-1, AC-2): No bundled skill hardcodes main/develop or default specs/ paths across all 5 locales."""
+    cfg = default_project_config("acme")
+    cfg.paths.specs_dir = "custom_specs"
+    cfg.paths.decisions_dir = "custom_specs/adrs"
+    cfg.paths.lessons_dir = "custom_specs/retro_lessons"
+    cfg.paths.constitution_file = "docs/CONSTITUTION.md"
+    cfg.paths.roadmap_file = "docs/ROADMAP.md"
+
+    for loc in SUPPORTED_LOCALES:
+        for skill_name in AVAILABLE_SKILLS:
+            rendered = render_skill(skill_name, cfg, locale=loc)
+            assert "`main`" not in rendered and "`develop`" not in rendered, (
+                f"Hardcoded GitFlow branch in {skill_name} ({loc})"
+            )
+            assert "specs/ROADMAP.md" not in rendered, (
+                f"Hardcoded specs/ROADMAP.md in {skill_name} ({loc})"
+            )
+            assert "specs/constitution.md" not in rendered, (
+                f"Hardcoded specs/constitution.md in {skill_name} ({loc})"
+            )
+
+
 def test_all_rendered_skills_and_rules_have_valid_yaml_frontmatter(tmp_path: Path) -> None:
     """HF-0014 (AC-1..AC-3): Every rendered skill & rule pack parses cleanly with yaml.safe_load()."""
     import yaml
