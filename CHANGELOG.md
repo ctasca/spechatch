@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.131.1] - 2026-12-25
+
+### Bug Fixes
+
+- **BUG-0019**: Generalize Git Branch Guidance and Custom Path Interpolation in Bundled Skills ([BUG-0019](specs/bugfixes/BUG-0019-generalize-git-branch-guidance-and-custom-path-interpolation.md))
+
 ## [0.131.0] - 2026-12-25
 
 ### Features
