@@ -1012,7 +1012,46 @@
     root.appendChild(main);
   }
 
-  async function fetchBoardData(pulseSpecId) {
+  const REFRESH_DEBOUNCE_MS = 150;
+  let refreshTimer = null;
+  let refreshInFlight = false;
+  let refreshQueued = false;
+  const pendingPulseIds = new Set();
+
+  function scheduleBoardRefresh(specIds) {
+    if (Array.isArray(specIds)) {
+      for (const sid of specIds) {
+        if (sid) pendingPulseIds.add(sid);
+      }
+    } else if (specIds) {
+      pendingPulseIds.add(specIds);
+    }
+    if (refreshInFlight) {
+      refreshQueued = true;
+      return;
+    }
+    if (refreshTimer !== null) {
+      window.clearTimeout(refreshTimer);
+    }
+    refreshTimer = window.setTimeout(() => {
+      refreshTimer = null;
+      const ids = Array.from(pendingPulseIds);
+      pendingPulseIds.clear();
+      fetchBoardData(ids);
+    }, REFRESH_DEBOUNCE_MS);
+  }
+
+  async function fetchBoardData(pulseSpecIds) {
+    if (refreshInFlight) {
+      scheduleBoardRefresh(pulseSpecIds);
+      return;
+    }
+    refreshInFlight = true;
+    const pulseList = Array.isArray(pulseSpecIds)
+      ? pulseSpecIds.filter(Boolean)
+      : pulseSpecIds
+        ? [pulseSpecIds]
+        : [];
     try {
       const resp = await fetch(
         "/api/spechatch/v1/projects/" + encodeURIComponent(state.slug) + "/board/data",
@@ -1034,15 +1073,27 @@
       state.data = payload;
       if (payload.local_mode) state.localMode = true;
       if (payload.fingerprint) state.localFingerprint = payload.fingerprint;
-      if (pulseSpecId) {
-        state.pulsedIds.add(pulseSpecId);
+      if (pulseList.length > 0) {
+        for (const sid of pulseList) {
+          state.pulsedIds.add(sid);
+        }
         window.setTimeout(() => {
-          state.pulsedIds.delete(pulseSpecId);
+          for (const sid of pulseList) {
+            state.pulsedIds.delete(sid);
+          }
         }, 1600);
       }
       render();
     } catch (_err) {
       // Transient fetch failure; SSE reconnect or manual refresh will recover
+    } finally {
+      refreshInFlight = false;
+      if (refreshQueued) {
+        refreshQueued = false;
+        const queuedIds = Array.from(pendingPulseIds);
+        pendingPulseIds.clear();
+        fetchBoardData(queuedIds);
+      }
     }
   }
 
@@ -1128,14 +1179,19 @@
     ];
     for (const evName of refreshEvents) {
       es.addEventListener(evName, (msg) => {
-        let sid = null;
+        const sids = [];
         try {
           const parsed = JSON.parse(msg.data);
-          sid = parsed.spec_id || null;
+          if (parsed && parsed.spec_id) sids.push(parsed.spec_id);
+          if (parsed && parsed.data && Array.isArray(parsed.data.spec_ids)) {
+            for (const item of parsed.data.spec_ids) {
+              if (item) sids.push(item);
+            }
+          }
         } catch (_e) {
-          sid = null;
+          // Malformed SSE payload; still trigger coalesced refresh
         }
-        fetchBoardData(sid);
+        scheduleBoardRefresh(sids);
       });
     }
   }

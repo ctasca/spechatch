@@ -1183,4 +1183,150 @@ def test_ingest_tests_publishes_sse_strictly_after_db_commit(
 
     clear_engine_cache()
     get_settings.cache_clear()
+
+
+def test_ingest_batches_sse_events_and_preserves_replay_buffer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """000139 (AC-1, AC-2): Bulk tests/ingest batches SSE events, preserves replay buffer, and honors threshold=0."""
+    db_file = tmp_path / "sse_batch_ingest.db"
+    monkeypatch.setenv("SPECHATCH_DATABASE_URL", f"sqlite:///{db_file}")
+    monkeypatch.setenv("SPECHATCH_AUTH_ENABLED", "false")
+    monkeypatch.setenv("SPECHATCH_WEBHOOK_BATCH_THRESHOLD", "3")
+    clear_engine_cache()
+    get_settings.cache_clear()
+    bus = get_event_bus()
+    bus.clear()
+
+    app = create_app()
+    with TestClient(app) as client:
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects",
+                json={"slug": "ssebatch", "name": "SSE Batch"},
+            ).status_code
+            == 201
+        )
+        # Create 60 specs (exceeds ProjectEventBus history_limit=50)
+        for i in range(1, 61):
+            assert (
+                client.post(
+                    "/api/spechatch/v1/projects/ssebatch/roadmap",
+                    json={
+                        "spec_id": f"{i:06d}",
+                        "kind": "spec",
+                        "title": f"Spec {i}",
+                        "status": "in_progress",
+                    },
+                ).status_code
+                == 200
+            )
+        # Publish a sentinel event that must survive a 60-spec regression burst
+        bus.publish(
+            event="version.bumped",
+            project_slug="ssebatch",
+            actor="tester",
+            data={"version": "0.127.0"},
+        )
+
+        # AC-1: 60 specs regress -> 1 batched spec.regressed SSE event (replay buffer preserved!)
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects/ssebatch/tests/ingest",
+                json={
+                    "commit_sha": "deadbeef111",
+                    "branch": "develop",
+                    "results": [
+                        {
+                            "spec_id": f"{i:06d}",
+                            "executed_count": 1,
+                            "failed_count": 1,
+                            "failed_tests": ["tests/test_shared.py::test_boom"],
+                        }
+                        for i in range(1, 61)
+                    ],
+                },
+            ).status_code
+            == 200
+        )
+        recent = bus.recent("ssebatch", limit=50)
+        reg_events = [ev for ev in recent if ev.event == "spec.regressed"]
+        assert len(reg_events) == 1
+        assert reg_events[0].spec_id is None
+        assert reg_events[0].data.get("batched") is True
+        assert reg_events[0].data.get("count") == 60
+        assert len(reg_events[0].data.get("spec_ids", [])) == 60
+        assert any(ev.event == "version.bumped" for ev in recent), (
+            "Sentinel event was evicted from 50-event replay buffer"
+        )
+
+        # Mixed: 50 recover (> threshold -> 1 batched) + 2 stay regressed (<= threshold -> 2 individual)
+        bus.clear()
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects/ssebatch/tests/ingest",
+                json={
+                    "commit_sha": "deadbeef222",
+                    "branch": "develop",
+                    "results": [
+                        {
+                            "spec_id": f"{i:06d}",
+                            "executed_count": 1,
+                            "failed_count": 0,
+                            "failed_tests": [],
+                        }
+                        for i in range(1, 51)
+                    ]
+                    + [
+                        {
+                            "spec_id": f"{i:06d}",
+                            "executed_count": 1,
+                            "failed_count": 1,
+                            "failed_tests": ["tests/test_shared.py::test_still_bad"],
+                        }
+                        for i in range(51, 53)
+                    ],
+                },
+            ).status_code
+            == 200
+        )
+        mixed_recent = bus.recent("ssebatch", limit=50)
+        rec_events = [ev for ev in mixed_recent if ev.event == "spec.recovered"]
+        ind_reg_events = [ev for ev in mixed_recent if ev.event == "spec.regressed"]
+        assert len(rec_events) == 1
+        assert rec_events[0].data.get("batched") is True
+        assert rec_events[0].data.get("count") == 50
+        assert len(ind_reg_events) == 2
+        assert {ev.spec_id for ev in ind_reg_events} == {"000051", "000052"}
+
+        # AC-2: threshold=0 disables SSE batching
+        monkeypatch.setenv("SPECHATCH_WEBHOOK_BATCH_THRESHOLD", "0")
+        get_settings.cache_clear()
+        bus.clear()
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects/ssebatch/tests/ingest",
+                json={
+                    "commit_sha": "deadbeef333",
+                    "branch": "develop",
+                    "results": [
+                        {
+                            "spec_id": f"{i:06d}",
+                            "executed_count": 1,
+                            "failed_count": 1,
+                            "failed_tests": ["tests/test_a.py::test_x"],
+                        }
+                        for i in range(1, 6)
+                    ],
+                },
+            ).status_code
+            == 200
+        )
+        unbatched = [ev for ev in bus.recent("ssebatch", limit=50) if ev.event == "spec.regressed"]
+        assert len(unbatched) == 5
+        assert all(ev.spec_id is not None for ev in unbatched)
+
+    clear_engine_cache()
+    get_settings.cache_clear()
+    bus.clear()
     get_event_bus().clear()

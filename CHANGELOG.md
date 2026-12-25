@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.127.0] - 2026-12-25
+
+### Features
+
+- **000139**: Batch SSE Test Ingest Events and Debounce Live Board Refreshes ([000139](specs/000139-batch-sse-test-ingest-events-and-debounce-live-board-refresh/specification.md))
+
 ## [0.126.0] - 2026-12-25
 
 ### Features

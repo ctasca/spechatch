@@ -32,6 +32,7 @@ from spechatch.incubator.models import (
     DecisionLedgerView,
     EpicNextResponse,
     EpicProgressView,
+    IncubatorEvent,
     IngestTestsRequest,
     IngestTestsResponse,
     LessonLedgerRow,
@@ -897,13 +898,36 @@ def ingest_test_results(
     # triggered by `spec.regressed` / `spec.recovered` always read committed health (HF-0027).
     session.commit()
 
-    events_to_dispatch = [get_event_bus().publish(**ev_kwargs) for ev_kwargs in pending_events]
-
-    webhook_events = batch_webhook_events(
-        events_to_dispatch,
+    # Batch high-volume regression/recovery bursts before publishing to SSE & webhooks
+    # so bulk test runs do not flood subscribers or evict the 50-event replay buffer (000139).
+    raw_events = [
+        IncubatorEvent(
+            event=str(ev_kwargs["event"]),
+            project_slug=str(ev_kwargs["project_slug"]),
+            spec_id=ev_kwargs.get("spec_id"),
+            actor=str(ev_kwargs.get("actor", "system")),
+            next_action=ev_kwargs.get("next_action"),
+            data=dict(ev_kwargs.get("data") or {}),
+            timestamp=now,
+        )
+        for ev_kwargs in pending_events
+    ]
+    batched_events = batch_webhook_events(
+        raw_events,
         threshold=get_settings().webhook_batch_threshold,
     )
-    for ev in webhook_events:
+    published_events = [
+        get_event_bus().publish(
+            event=ev.event,
+            project_slug=ev.project_slug,
+            spec_id=ev.spec_id,
+            actor=ev.actor,
+            next_action=ev.next_action,
+            data=ev.data,
+        )
+        for ev in batched_events
+    ]
+    for ev in published_events:
         schedule_webhook_dispatch(background_tasks, session, project.id, ev)
 
     return IngestTestsResponse(
