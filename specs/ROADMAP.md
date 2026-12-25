@@ -163,6 +163,7 @@
 | `000140` | [Surface Active Lessons Learned in spechatch status](000140-surface-active-lessons-learned-in-spechatch-status/specification.md) | `done` | - | `0.128.0` | 3/3 | 2026-12-25 10:00 |
 | `000141` | [Install-Aware Version Update Checks in Doctor, Status, and MCP Context](000141-install-aware-version-update-checks-in-doctor-status-and-mcp/specification.md) | `done` | - | `0.129.0` | 3/3 | 2026-12-25 10:32 |
 | `000142` | [Live Board Per-User Test Run and Regression Spinners](000142-live-board-per-user-test-run-and-regression-spinners/specification.md) | `done` | - | `0.130.0` | 4/4 | 2026-12-25 10:49 |
+| `000143` | [Evidence-Based Sprint and Release Retrospectives (spechatch retro)](000143-evidence-based-sprint-and-release-retrospectives-spechatch-r/specification.md) | `done` | - | `0.131.0` | 4/4 | 2026-12-25 11:15 |
 
 ## Bugfixes
 

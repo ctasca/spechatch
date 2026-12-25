@@ -91,6 +91,12 @@ SKILL_CATALOG: tuple[CatalogEntry, ...] = (
         summary="Capture, query, retire, and promote file-scoped retrospective lessons learned (LL-*) grounded in spechatch lessons.",
     ),
     CatalogEntry(
+        name="spechatch-retro",
+        kind="skill",
+        tier="core",
+        summary="Run evidence-based sprint, release, or epic retrospectives grounded in spechatch retro and turn friction/defect findings into LL-* lessons or DEC-* decisions.",
+    ),
+    CatalogEntry(
         name="spechatch-ask",
         kind="skill",
         tier="core",
@@ -666,6 +672,7 @@ def render_skill(
             "spechatch-roadmap-summarize",
             "spechatch-decisions",
             "spechatch-lessons",
+            "spechatch-retro",
             "spechatch-ask",
             "spechatch-search",
             "spechatch-link-spec",
