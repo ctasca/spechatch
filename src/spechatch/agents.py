@@ -55,6 +55,12 @@ SKILL_CATALOG: tuple[CatalogEntry, ...] = (
         summary="Start-of-session SDD orientation (constitution, active specs, roadmap, branch status).",
     ),
     CatalogEntry(
+        name="spechatch-checkpoint",
+        kind="skill",
+        tier="core",
+        summary="Start-of-session readiness checkpoint: gather SDD context, load the spechatch-driven-development workflow, verify MCP server and Incubator health, and check Git branch state.",
+    ),
+    CatalogEntry(
         name="spechatch-sync-cursor",
         kind="skill",
         tier="core",
@@ -655,6 +661,7 @@ def render_skill(
     if (
         name
         in (
+            "spechatch-checkpoint",
             "spechatch-understand",
             "spechatch-roadmap-summarize",
             "spechatch-decisions",
@@ -679,7 +686,11 @@ def render_skill(
             project=config.project,
             bump_cmd=bump_cmd,
             check_cmd=check_cmd,
+            constitution_file=config.paths.constitution_file,
+            specs_dir=config.paths.specs_dir,
+            decisions_dir=config.resolved_decisions_dir(),
             lessons_dir=config.resolved_lessons_dir(),
+            roadmap_file=config.paths.roadmap_file,
         )
         description = _LOCALIZED_SKILLS.get(
             name,

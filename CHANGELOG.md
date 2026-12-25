@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.126.0] - 2026-12-25
+
+### Features
+
+- **000138**: Bundled spechatch-checkpoint Session Readiness Skill ([000138](specs/000138-bundled-spechatch-checkpoint-session-readiness-skill/specification.md))
+
 ## [0.125.2] - 2026-12-24
 
 ### Bug Fixes

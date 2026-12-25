@@ -170,6 +170,7 @@ agents:
   skills:
   - spechatch-driven-development
   - spechatch-context
+  - spechatch-checkpoint
   - spechatch-sync-cursor
   - spechatch-understand
   - spechatch-roadmap-summarize
