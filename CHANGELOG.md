@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.129.0] - 2026-12-25
+
+### Features
+
+- **000141**: Install-Aware Version Update Checks in Doctor, Status, and MCP Context ([000141](specs/000141-install-aware-version-update-checks-in-doctor-status-and-mcp/specification.md))
+
 ## [0.128.0] - 2026-12-25
 
 ### Features

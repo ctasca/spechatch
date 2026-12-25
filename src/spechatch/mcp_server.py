@@ -273,6 +273,21 @@ class SpechatchMCPToolset:
             "parse_errors": [*parse_errors, *lesson_parse_errors],
         }
 
+        from spechatch.version_check import check_for_update
+
+        upd = check_for_update(
+            allow_network=False,
+            no_update_check=load_settings(cwd=self.cwd, global_env=self.global_env).no_update_check,
+        )
+        if upd.update_available and upd.latest:
+            result["update_available"] = {
+                "current": upd.current,
+                "latest": upd.latest,
+                "install_method": upd.install_method,
+                "editable": upd.editable,
+                "upgrade_hint": upd.upgrade_hint,
+            }
+
         if matched is not None:
             matched_stale = stale_map.get(matched.id, [])
             matched_ledger = load_run_ledger(self.cwd, matched.id)

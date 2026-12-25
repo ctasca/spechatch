@@ -27,6 +27,7 @@ from spechatch.secrets import global_secrets_path, local_secrets_path
 from spechatch.settings import SpechatchSettings, load_settings
 from spechatch.specs import discover_specs, parse_frontmatter
 from spechatch.verify import VerifyError, verify_repository
+from spechatch.version_check import check_for_update
 
 DEFAULT_TOKEN_BUDGET: int = 4000
 
@@ -425,12 +426,12 @@ def _check_windows_console(*, stdout_encoding: str | None) -> DoctorCheck:
     )
 
 
-def _check_incubator(
+def _check_incubator_with_version(
     settings: SpechatchSettings,
     *,
     timeout: float,
     secret_prefix: str | None = None,
-) -> DoctorCheck:
+) -> tuple[DoctorCheck, str | None]:
     client = IncubatorClient(
         base_url=settings.url,
         api_key=settings.effective_api_key,
@@ -439,23 +440,32 @@ def _check_incubator(
     try:
         data = client.health()
     except IncubatorClientError as exc:
-        return DoctorCheck(
-            name="incubator",
-            status="warn",
-            summary=f"Unreachable at {settings.url} ({exc})",
-            hint="Start the server with 'spechatch serve' or pass '--skip-remote' for offline checks.",
+        return (
+            DoctorCheck(
+                name="incubator",
+                status="warn",
+                summary=f"Unreachable at {settings.url} ({exc})",
+                hint="Start the server with 'spechatch serve' or pass '--skip-remote' for offline checks.",
+            ),
+            None,
         )
+
+    raw_ver = data.get("version")
+    server_version = str(raw_ver) if isinstance(raw_ver, str) and raw_ver.strip() else None
 
     is_ok = data.get("status") == "ok" and data.get("db_status", "ok") == "ok"
     if not is_ok:
-        return DoctorCheck(
-            name="incubator",
-            status="error",
-            summary=(
-                f"Degraded at {settings.url} "
-                f"(db={data.get('db_status', 'error')}: {data.get('db_error') or 'probe failed'})"
+        return (
+            DoctorCheck(
+                name="incubator",
+                status="error",
+                summary=(
+                    f"Degraded at {settings.url} "
+                    f"(db={data.get('db_status', 'error')}: {data.get('db_error') or 'probe failed'})"
+                ),
+                hint="Run 'spechatch ping --db' to diagnose database connectivity.",
             ),
-            hint="Run 'spechatch ping --db' to diagnose database connectivity.",
+            server_version,
         )
 
     base_summary = (
@@ -465,51 +475,124 @@ def _check_incubator(
     )
     auth_enabled = bool(data.get("auth_enabled", False))
     if not auth_enabled:
-        return DoctorCheck(
-            name="incubator",
-            status="ok",
-            summary=base_summary,
+        return (
+            DoctorCheck(
+                name="incubator",
+                status="ok",
+                summary=base_summary,
+            ),
+            server_version,
         )
 
     key_var = f"SPECHATCH_{secret_prefix}_API_KEY" if secret_prefix else "SPECHATCH_API_KEY"
     if not settings.effective_api_key:
-        return DoctorCheck(
-            name="incubator",
-            status="error",
-            summary=f"{base_summary} — authentication required but no API key is configured",
-            hint=(
-                "Configure an Incubator API key with "
-                f"'spechatch secret put API_KEY <shk_...> --global --shared' (or '{key_var}')."
+        return (
+            DoctorCheck(
+                name="incubator",
+                status="error",
+                summary=f"{base_summary} — authentication required but no API key is configured",
+                hint=(
+                    "Configure an Incubator API key with "
+                    f"'spechatch secret put API_KEY <shk_...> --global --shared' (or '{key_var}')."
+                ),
             ),
+            server_version,
         )
 
     try:
         principal = client.auth_me()
     except IncubatorClientError as exc:
         if exc.status_code == 401:
-            return DoctorCheck(
-                name="incubator",
-                status="error",
-                summary=f"{base_summary} — API key rejected (HTTP 401: Invalid API key)",
-                hint=(
-                    f"The active API key ({key_var} or SPECHATCH_API_KEY) is not valid for {settings.url}. "
-                    "One Incubator serves all projects — reuse your working key via "
-                    "'spechatch secret delete API_KEY --global && "
-                    "spechatch secret put API_KEY <working_shk_key> --global --shared'."
+            return (
+                DoctorCheck(
+                    name="incubator",
+                    status="error",
+                    summary=f"{base_summary} — API key rejected (HTTP 401: Invalid API key)",
+                    hint=(
+                        f"The active API key ({key_var} or SPECHATCH_API_KEY) is not valid for {settings.url}. "
+                        "One Incubator serves all projects — reuse your working key via "
+                        "'spechatch secret delete API_KEY --global && "
+                        "spechatch secret put API_KEY <working_shk_key> --global --shared'."
+                    ),
                 ),
+                server_version,
             )
-        return DoctorCheck(
-            name="incubator",
-            status="warn",
-            summary=f"{base_summary} — auth check failed ({exc})",
-            hint="Verify Incubator connectivity and credentials.",
+        return (
+            DoctorCheck(
+                name="incubator",
+                status="warn",
+                summary=f"{base_summary} — auth check failed ({exc})",
+                hint="Verify Incubator connectivity and credentials.",
+            ),
+            server_version,
         )
 
     username = str(principal.get("username") or "authenticated")
+    return (
+        DoctorCheck(
+            name="incubator",
+            status="ok",
+            summary=f"{base_summary}, auth={username}",
+        ),
+        server_version,
+    )
+
+
+def _check_incubator(
+    settings: SpechatchSettings,
+    *,
+    timeout: float,
+    secret_prefix: str | None = None,
+) -> DoctorCheck:
+    check, _server_version = _check_incubator_with_version(
+        settings,
+        timeout=timeout,
+        secret_prefix=secret_prefix,
+    )
+    return check
+
+
+def _check_version(
+    settings: SpechatchSettings,
+    *,
+    skip_remote: bool,
+    timeout: float,
+    incubator_version: str | None = None,
+) -> DoctorCheck:
+    res = check_for_update(
+        allow_network=not skip_remote,
+        timeout=min(timeout, 2.0),
+        no_update_check=settings.no_update_check,
+        incubator_version=incubator_version,
+    )
+    notes: list[str] = []
+    hints: list[str] = []
+    if res.update_available and res.latest:
+        notes.append(f"v{res.latest} available on PyPI")
+        if res.upgrade_hint:
+            hints.append(res.upgrade_hint)
+    if res.incubator_skew and res.incubator_version:
+        notes.append(f"Incubator is v{res.incubator_version}")
+        if res.incubator_hint:
+            hints.append(res.incubator_hint)
+
+    if notes:
+        return DoctorCheck(
+            name="version",
+            status="warn",
+            summary=f"spechatch v{res.current} ({res.install_method}) — {'; '.join(notes)}",
+            hint=" ".join(hints) if hints else None,
+        )
+
+    detail: str = res.install_method
+    if res.latest:
+        detail = f"{res.install_method}, up to date"
+    elif skip_remote or settings.no_update_check:
+        detail = f"{res.install_method}, remote check skipped"
     return DoctorCheck(
-        name="incubator",
+        name="version",
         status="ok",
-        summary=f"{base_summary}, auth={username}",
+        summary=f"spechatch v{res.current} ({detail})",
     )
 
 
@@ -768,14 +851,23 @@ def run_doctor(
     checks.append(_check_shell_docs(is_windows=windows))
     if windows:
         checks.append(_check_windows_console(stdout_encoding=stdout_encoding))
+    incubator_version: str | None = None
     if not skip_remote:
-        checks.append(
-            _check_incubator(
-                settings,
-                timeout=timeout,
-                secret_prefix=config.secret_prefix if config is not None else None,
-            )
+        inc_check, incubator_version = _check_incubator_with_version(
+            settings,
+            timeout=timeout,
+            secret_prefix=config.secret_prefix if config is not None else None,
         )
+        checks.append(inc_check)
+
+    checks.append(
+        _check_version(
+            settings,
+            skip_remote=skip_remote,
+            timeout=timeout,
+            incubator_version=incubator_version,
+        )
+    )
 
     budget_report: TokenBudgetReport | None = None
     if include_tokens:

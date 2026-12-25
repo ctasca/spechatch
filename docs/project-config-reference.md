@@ -632,6 +632,7 @@ See [.env.example](../.env.example) for a ready-to-copy template.
 | `SPECHATCH_INCUBATOR_AUTO_SYNC` | `false` | Set `true` so both CLI commands (`new`, `promote`, `roadmap sync`, `step`, `test run`/`ingest`, `version`; pass `--local` to opt out) and MCP tools automatically sync with the Incubator (gracefully warns and continues locally if unreachable). |
 | `SPECHATCH_MCP_PROFILE` | `full` | MCP tool exposure profile for `spechatch mcp`: `full` (default, all 11 tools) or `core` (5 essential lifecycle tools to reduce prompt tool-schema footprint; overridden by `--profile`). |
 | `SPECHATCH_NO_SPINNER` | `false` | Set `true` to disable interactive CLI progress spinners on `stderr` (also auto-disabled in CI, pipes, and non-TTY streams). |
+| `SPECHATCH_NO_UPDATE_CHECK` | `false` | Set `true` to disable PyPI version update checks in `spechatch doctor`, `spechatch status`, and `spechatch_context`. |
 | `SPECHATCH_API_KEY` | *(unset)* | Bearer API key (`shk_...`) for authenticating against the incubator. |
 | `SPECHATCH_API_TOKEN` | *(unset)* | Legacy alias for `SPECHATCH_API_KEY`. |
 | `SPECHATCH_DATABASE_URL` | `sqlite:///spechatch.db` | PostgreSQL/Neon (`postgres://`/`postgresql://` → `postgresql+psycopg://`), MySQL/MariaDB (`mysql://`/`mariadb://` → `mysql+pymysql://`, requires `[mysql]` extra), or local SQLite fallback. |
