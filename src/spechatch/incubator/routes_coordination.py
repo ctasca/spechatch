@@ -14,6 +14,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlmodel import Session, col, select
 
+from spechatch.incubator.active_runs import TestRunMode, get_active_test_run_registry
 from spechatch.incubator.crypto import new_id
 from spechatch.incubator.database import get_db_engine
 from spechatch.incubator.dependencies import (
@@ -23,6 +24,7 @@ from spechatch.incubator.dependencies import (
 )
 from spechatch.incubator.events import get_event_bus
 from spechatch.incubator.models import (
+    ActiveTestRunView,
     ApprovalCreateRequest,
     ApprovalView,
     ClaimRequest,
@@ -32,6 +34,9 @@ from spechatch.incubator.models import (
     DecisionLedgerView,
     EpicNextResponse,
     EpicProgressView,
+    FinishTestRunRequest,
+    FinishTestRunResponse,
+    IncubatorEvent,
     IngestTestsRequest,
     IngestTestsResponse,
     LessonLedgerRow,
@@ -48,6 +53,7 @@ from spechatch.incubator.models import (
     SpecLink,
     SpecRevision,
     SpecTestRun,
+    StartTestRunRequest,
     WebhookCreateRequest,
     WebhookDelivery,
     WebhookDeliveryView,
@@ -801,6 +807,103 @@ async def stream_events(
 
 
 # ==============================================================================
+# Live Test Run Activity (`POST /tests/start`, `POST /tests/finish`) (000142)
+# ==============================================================================
+
+
+@router.post("/tests/start", response_model=ActiveTestRunView)
+def start_test_run(
+    slug: str,
+    payload: StartTestRunRequest,
+    session: SessionDep,
+    principal: PrincipalDep,
+) -> ActiveTestRunView:
+    """Register an active per-user test run for Live Spec Board spinner visibility."""
+    project = assert_project_access(session, principal, slug, min_role="developer")
+    effective_mode: TestRunMode
+    target_ids = list(dict.fromkeys(payload.target_spec_ids))
+
+    if payload.mode == "auto":
+        regressed_rows = session.exec(
+            select(SpecLedgerRow).where(
+                SpecLedgerRow.project_id == project.id,
+                SpecLedgerRow.health == "regressed",
+            )
+        ).all()
+        regressed_ids = [r.spec_id for r in regressed_rows]
+        if regressed_ids or target_ids:
+            effective_mode = "regression"
+            if not target_ids:
+                target_ids = regressed_ids
+        else:
+            effective_mode = "standard"
+    else:
+        effective_mode = payload.mode
+
+    active = get_active_test_run_registry().start(
+        project.slug,
+        actor=principal.username,
+        run_id=payload.run_id,
+        runner=payload.runner,
+        branch=payload.branch,
+        commit_sha=payload.commit_sha,
+        mode=effective_mode,
+        target_spec_ids=target_ids,
+        ttl_seconds=payload.ttl_seconds,
+    )
+    get_event_bus().publish(
+        event="tests.started",
+        project_slug=project.slug,
+        actor=principal.username,
+        data={
+            "run_id": active.run_id,
+            "runner": active.runner,
+            "branch": active.branch,
+            "mode": active.mode,
+            "target_spec_ids": active.target_spec_ids,
+        },
+    )
+    return ActiveTestRunView(
+        run_id=active.run_id,
+        actor=active.actor,
+        runner=active.runner,
+        branch=active.branch,
+        commit_sha=active.commit_sha,
+        mode=active.mode,
+        target_spec_ids=active.target_spec_ids,
+        started_at=active.started_at,
+        expires_at=active.expires_at,
+    )
+
+
+@router.post("/tests/finish", response_model=FinishTestRunResponse)
+def finish_test_run(
+    slug: str,
+    payload: FinishTestRunRequest,
+    session: SessionDep,
+    principal: PrincipalDep,
+) -> FinishTestRunResponse:
+    """Explicitly clear an active per-user test run (e.g. runner crash/abort)."""
+    project = assert_project_access(session, principal, slug, min_role="developer")
+    cleared = get_active_test_run_registry().finish(
+        project.slug,
+        run_id=payload.run_id,
+        actor=principal.username,
+        runner=payload.runner,
+        branch=payload.branch,
+    )
+    cleared_ids = [item.run_id for item in cleared]
+    if cleared_ids:
+        get_event_bus().publish(
+            event="tests.finished",
+            project_slug=project.slug,
+            actor=principal.username,
+            data={"cleared_run_ids": cleared_ids},
+        )
+    return FinishTestRunResponse(project_slug=project.slug, cleared_run_ids=cleared_ids)
+
+
+# ==============================================================================
 # CI JUnit Regression Attribution (`POST /tests/ingest`)
 # ==============================================================================
 
@@ -897,13 +1000,51 @@ def ingest_test_results(
     # triggered by `spec.regressed` / `spec.recovered` always read committed health (HF-0027).
     session.commit()
 
-    events_to_dispatch = [get_event_bus().publish(**ev_kwargs) for ev_kwargs in pending_events]
+    # Clear any matching active test run for this actor/run_id (000142)
+    cleared_runs = get_active_test_run_registry().finish(
+        project.slug,
+        run_id=payload.run_id,
+        actor=principal.username,
+        branch=payload.branch,
+    )
+    if cleared_runs:
+        get_event_bus().publish(
+            event="tests.finished",
+            project_slug=project.slug,
+            actor=principal.username,
+            data={"cleared_run_ids": [r.run_id for r in cleared_runs]},
+        )
 
-    webhook_events = batch_webhook_events(
-        events_to_dispatch,
+    # Batch high-volume regression/recovery bursts before publishing to SSE & webhooks
+    # so bulk test runs do not flood subscribers or evict the 50-event replay buffer (000139).
+    raw_events = [
+        IncubatorEvent(
+            event=str(ev_kwargs["event"]),
+            project_slug=str(ev_kwargs["project_slug"]),
+            spec_id=ev_kwargs.get("spec_id"),
+            actor=str(ev_kwargs.get("actor", "system")),
+            next_action=ev_kwargs.get("next_action"),
+            data=dict(ev_kwargs.get("data") or {}),
+            timestamp=now,
+        )
+        for ev_kwargs in pending_events
+    ]
+    batched_events = batch_webhook_events(
+        raw_events,
         threshold=get_settings().webhook_batch_threshold,
     )
-    for ev in webhook_events:
+    published_events = [
+        get_event_bus().publish(
+            event=ev.event,
+            project_slug=ev.project_slug,
+            spec_id=ev.spec_id,
+            actor=ev.actor,
+            next_action=ev.next_action,
+            data=ev.data,
+        )
+        for ev in batched_events
+    ]
+    for ev in published_events:
         schedule_webhook_dispatch(background_tasks, session, project.id, ev)
 
     return IngestTestsResponse(

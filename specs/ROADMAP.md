@@ -158,6 +158,12 @@
 | `000135` | [Selective Upstream Invalidation (needs_revalidation) on depends_on Edges](000135-selective-upstream-invalidation-needs-revalidation-on-depend/specification.md) | `done` | - | `0.124.0` | 5/5 | 2026-12-24 10:07 |
 | `000136` | [Bounded Repair Loop, Stall Detection, and Human Review Package](000136-bounded-repair-loop-stall-detection-and-human-review-package/specification.md) | `done` | - | `0.125.0` | 5/5 | 2026-12-24 10:31 |
 | `000137` | [Extend Multi-Dev Concurrency Simulation for 000133, 000135, 000136 and Record DEC-0001](000137-extend-multi-dev-concurrency-simulation-for-000133-000135-00/specification.md) | `done` | - | `0.125.1` | 3/3 | 2026-12-24 10:48 |
+| `000138` | [Bundled spechatch-checkpoint Session Readiness Skill](000138-bundled-spechatch-checkpoint-session-readiness-skill/specification.md) | `done` | - | `0.126.0` | 4/4 | 2026-12-25 09:16 |
+| `000139` | [Batch SSE Test Ingest Events and Debounce Live Board Refreshes](000139-batch-sse-test-ingest-events-and-debounce-live-board-refresh/specification.md) | `done` | - | `0.127.0` | 4/4 | 2026-12-25 09:39 |
+| `000140` | [Surface Active Lessons Learned in spechatch status](000140-surface-active-lessons-learned-in-spechatch-status/specification.md) | `done` | - | `0.128.0` | 3/3 | 2026-12-25 10:00 |
+| `000141` | [Install-Aware Version Update Checks in Doctor, Status, and MCP Context](000141-install-aware-version-update-checks-in-doctor-status-and-mcp/specification.md) | `done` | - | `0.129.0` | 3/3 | 2026-12-25 10:32 |
+| `000142` | [Live Board Per-User Test Run and Regression Spinners](000142-live-board-per-user-test-run-and-regression-spinners/specification.md) | `done` | - | `0.130.0` | 4/4 | 2026-12-25 10:49 |
+| `000143` | [Evidence-Based Sprint and Release Retrospectives (spechatch retro)](000143-evidence-based-sprint-and-release-retrospectives-spechatch-r/specification.md) | `done` | - | `0.131.0` | 4/4 | 2026-12-25 11:15 |
 
 ## Bugfixes
 
@@ -181,6 +187,7 @@
 | `BUG-0016` | [Align spechatch-roadmap-summarize skill CLI flags across all locales](bugfixes/BUG-0016-align-spechatch-roadmap-summarize-skill-cli-flags-across-all.md) | `done` | `0.92.1` | 2026-12-17 10:27 |
 | `BUG-0017` | [Graceful CTRL+C shutdown for Incubator server with active SSE connections](bugfixes/BUG-0017-graceful-ctrl-c-shutdown-for-incubator-server-with-active-ss.md) | `done` | `0.111.2` | 2026-12-22 13:17 |
 | `BUG-0018` | [Release DB Session Before Streaming SSE Events in Incubator](bugfixes/BUG-0018-release-db-session-before-streaming-sse-events-in-incubator.md) | `done` | `0.114.1` | 2026-12-22 14:57 |
+| `BUG-0019` | [Generalize Git Branch Guidance and Custom Path Interpolation in Bundled Skills](bugfixes/BUG-0019-generalize-git-branch-guidance-and-custom-path-interpolation.md) | `done` | `0.131.1` | 2026-12-25 11:28 |
 
 ## Hotfixes
 

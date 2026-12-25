@@ -153,6 +153,34 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
         files=(("spechatch.project.yml", "Project slug and counter definitions."),),
         see_also=("serve", "roadmap", "sync"),
     ),
+    "retro": CommandDoc(
+        description=(
+            "Generate an offline-first, deterministic sprint, release, or epic retrospective "
+            "report (Markdown, JSON, or plain text) from local SDD lifecycle data: delivery "
+            "and defect mix, friction hotspots (repair-loop stalls, post-merge Change Delta "
+            "revisions, blocked/stale specs), captured DEC-*/LL-* memory, and defects missing "
+            "retrospective lessons."
+        ),
+        examples=(
+            (
+                "spechatch retro --since 14d",
+                "Render a Markdown retrospective for the last 14 days.",
+            ),
+            (
+                "spechatch retro --epic E-0009 --format json",
+                "Emit a structured JSON retrospective for epic E-0009.",
+            ),
+            (
+                "spechatch retro --since 1m -o reports/retro.md",
+                "Write the monthly retrospective report to reports/retro.md.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "Retrospective report generated successfully."),
+            ("1", "Configuration error or invalid date/filter arguments."),
+        ),
+        see_also=("roadmap", "lessons", "decisions", "changelog"),
+    ),
     "changelog": CommandDoc(
         description=(
             "Generate a deterministic Keep a Changelog Markdown document (or structured JSON) "

@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from spechatch.agent_compiler import check_agent_compiler_drift
 from spechatch.config import ProjectConfig
 from spechatch.decisions import DecisionEntry, collect_decisions
+from spechatch.lessons import LessonEntry, collect_lessons
 from spechatch.roadmap import diff_roadmap
 from spechatch.specs import SpecRecord, discover_specs
 from spechatch.versioning import VersionError, detect_project_version
@@ -29,6 +30,7 @@ class StatusHealth(BaseModel):
     compiler_ok: bool = True
     compiler_drifted_files: list[str] = Field(default_factory=list)
     active_decisions_count: int = 0
+    active_lessons_count: int = 0
     parse_errors_count: int = 0
 
 
@@ -96,6 +98,7 @@ class StatusSnapshot(BaseModel):
     active_specs: list[StatusSpecItem] = Field(default_factory=list)
     recent_shipped: list[StatusSpecItem] = Field(default_factory=list)
     active_decisions: list[DecisionEntry] = Field(default_factory=list)
+    active_lessons: list[LessonEntry] = Field(default_factory=list)
     epics: list[StatusEpicGroup] = Field(default_factory=list)
     standalone_graph: list[StatusSpecItem] = Field(default_factory=list)
     remote: StatusRemoteInfo | None = None
@@ -254,6 +257,7 @@ def build_status_snapshot(
     )[:recent_limit]
 
     active_decisions = collect_decisions(filtered, status="active", config=config, cwd=cwd)
+    active_lessons, lesson_parse_errors = collect_lessons(config, cwd, status="active")
 
     # Health checks
     try:
@@ -311,7 +315,8 @@ def build_status_snapshot(
             compiler_ok=len(compiler_drifted) == 0,
             compiler_drifted_files=compiler_drifted,
             active_decisions_count=len(active_decisions),
-            parse_errors_count=len(parse_errors),
+            active_lessons_count=len(active_lessons),
+            parse_errors_count=len(parse_errors) + len(lesson_parse_errors),
         ),
         summary=StatusSummary(
             total=total,
@@ -324,6 +329,7 @@ def build_status_snapshot(
         active_specs=active_specs,
         recent_shipped=recent_shipped,
         active_decisions=active_decisions,
+        active_lessons=active_lessons,
         epics=epic_groups,
         standalone_graph=standalone_graph,
         remote=remote_info,
@@ -403,6 +409,7 @@ def render_status_cockpit(
     else:
         comp_label = "Compiler off"
     dec_label = f"Decisions: {snapshot.health.active_decisions_count} active"
+    les_label = f"Lessons: {snapshot.health.active_lessons_count} active"
 
     remote_parts: list[str] = []
     if snapshot.remote is not None:
@@ -417,7 +424,7 @@ def render_status_cockpit(
         else:
             remote_parts.append(_c("Incubator: offline", "33", color=color))
 
-    health_parts = [rm_label, comp_label, dec_label, *remote_parts]
+    health_parts = [rm_label, comp_label, dec_label, les_label, *remote_parts]
     line2 = f" Health: {dot.join(health_parts)}"
     line2_plain_len = len(re.sub(r"\x1b\[[0-9;]*m", "", line2))
 
@@ -487,6 +494,34 @@ def render_status_cockpit(
         if len(snapshot.active_decisions) > 6:
             lines.append(
                 f"  ... and {len(snapshot.active_decisions) - 6} more (run 'spechatch decisions list')"
+            )
+    lines.append("")
+
+    # Active Lessons Learned
+    lines.append(
+        _c(
+            f"ACTIVE LESSONS LEARNED ({len(snapshot.active_lessons)})",
+            "1;36",
+            color=color,
+        )
+    )
+    if not snapshot.active_lessons:
+        lines.append("  None recorded yet. Use 'spechatch lessons add --title ...'.")
+    else:
+        for les in snapshot.active_lessons[:6]:
+            sev_color = (
+                "31"
+                if les.severity in ("critical", "high")
+                else ("33" if les.severity == "medium" else "2")
+            )
+            sev_tag = _c(f"[{les.severity}]", sev_color, color=color)
+            scope_str = f"scope: {', '.join(les.scope)}" if les.scope else "scope: project-wide"
+            lines.append(
+                f"  {les.id:<8} {sev_tag:<10} {_truncate(les.title, 36):<36}  {_c(scope_str, '2', color=color)}"
+            )
+        if len(snapshot.active_lessons) > 6:
+            lines.append(
+                f"  ... and {len(snapshot.active_lessons) - 6} more (run 'spechatch lessons list')"
             )
     lines.append("")
 

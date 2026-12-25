@@ -55,6 +55,12 @@ SKILL_CATALOG: tuple[CatalogEntry, ...] = (
         summary="Start-of-session SDD orientation (constitution, active specs, roadmap, branch status).",
     ),
     CatalogEntry(
+        name="spechatch-checkpoint",
+        kind="skill",
+        tier="core",
+        summary="Start-of-session readiness checkpoint: gather SDD context, load the spechatch-driven-development workflow, verify MCP server and Incubator health, and check Git branch state.",
+    ),
+    CatalogEntry(
         name="spechatch-sync-cursor",
         kind="skill",
         tier="core",
@@ -83,6 +89,12 @@ SKILL_CATALOG: tuple[CatalogEntry, ...] = (
         kind="skill",
         tier="core",
         summary="Capture, query, retire, and promote file-scoped retrospective lessons learned (LL-*) grounded in spechatch lessons.",
+    ),
+    CatalogEntry(
+        name="spechatch-retro",
+        kind="skill",
+        tier="core",
+        summary="Run evidence-based sprint, release, or epic retrospectives grounded in spechatch retro and turn friction/defect findings into LL-* lessons or DEC-* decisions.",
     ),
     CatalogEntry(
         name="spechatch-ask",
@@ -587,7 +599,7 @@ Run this quick orientation checklist at the start of any work session:
 1. **Automated Orientation (MCP / CLI):** Call `spechatch_context` (passing `spec_id` or `touched_files` when known) — or run `spechatch status` / `spechatch board --local` if MCP is unavailable — to load constitution hash, active specs, active architectural decisions, and any parse errors in one step.
 2. **Constitution Guardrails:** Read `{config.paths.constitution_file}` to load immutable stack, architecture, and security constraints.
 3. **Active Architectural Decisions & Lessons Learned:** Review `active_decisions` (`spechatch decisions list` / `{decisions_dir}`) and `active_lessons` (`spechatch lessons list` / `{lessons_dir}`) to respect deliberate choices, **rejected alternatives**, and file-scoped retrospective guardrails (`LL-*`) before editing code.
-4. **Git State:** Run `git status` and `git branch` to confirm you are on an appropriate feature/chore/fix branch (not `main` or `develop`).
+4. **Git State:** Run `git status` and `git branch` to inspect the working tree and confirm you are on an appropriate branch for this repository's branching convention (avoiding direct edits on protected/default branches unless allowed by repository rules).
 5. **Active Specs, Epics, Roadmap & Health:** Inspect `{config.paths.roadmap_file}` (if present) and active spec folders under `{config.paths.specs_dir}` (or call `spechatch_epic(epic_id=..., action="status"|"next")` for multi-spec epics); run `spechatch verify` / `spechatch_verify`, `spechatch doctor` / `spechatch_doctor`, or `spechatch config show` if drift, stale decision scopes, or connectivity issues are flagged.
 6. **Repository Rules:** Review active rules in `{rules_dir}` so all workflow gates (testing, branching, SemVer, command entrypoints) are respected.
 """
@@ -655,10 +667,12 @@ def render_skill(
     if (
         name
         in (
+            "spechatch-checkpoint",
             "spechatch-understand",
             "spechatch-roadmap-summarize",
             "spechatch-decisions",
             "spechatch-lessons",
+            "spechatch-retro",
             "spechatch-ask",
             "spechatch-search",
             "spechatch-link-spec",
@@ -679,7 +693,11 @@ def render_skill(
             project=config.project,
             bump_cmd=bump_cmd,
             check_cmd=check_cmd,
+            constitution_file=config.paths.constitution_file,
+            specs_dir=config.paths.specs_dir,
+            decisions_dir=config.resolved_decisions_dir(),
             lessons_dir=config.resolved_lessons_dir(),
+            roadmap_file=config.paths.roadmap_file,
         )
         description = _LOCALIZED_SKILLS.get(
             name,

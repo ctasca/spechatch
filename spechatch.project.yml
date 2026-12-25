@@ -170,6 +170,7 @@ agents:
   skills:
   - spechatch-driven-development
   - spechatch-context
+  - spechatch-checkpoint
   - spechatch-sync-cursor
   - spechatch-understand
   - spechatch-roadmap-summarize
@@ -183,6 +184,7 @@ agents:
   - spechatch-triage
   - spechatch-onboard
   - spechatch-lessons
+  - spechatch-retro
   rule_packs:
   - spechatch-core
   - acceptance-criteria

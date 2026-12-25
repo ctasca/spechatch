@@ -235,6 +235,20 @@
     if (healthKey === "regressed") {
       meta.appendChild(el("span", "sh-chip sh-chip-regressed", "regressed"));
     }
+    const activeRuns = (state.data && state.data.active_test_runs) || [];
+    const matchingRegRuns = activeRuns.filter(
+      (r) =>
+        r.mode === "regression" &&
+        ((Array.isArray(r.target_spec_ids) && r.target_spec_ids.includes(node.id)) ||
+          (healthKey === "regressed" && (!r.target_spec_ids || r.target_spec_ids.length === 0)))
+    );
+    if (matchingRegRuns.length > 0) {
+      const actors = Array.from(new Set(matchingRegRuns.map((r) => "@" + r.actor))).join(", ");
+      const badge = el("span", "sh-chip sh-card-testing");
+      badge.appendChild(el("span", "sh-spinner sh-spinner--sm"));
+      badge.appendChild(el("span", "", "testing " + actors));
+      meta.appendChild(badge);
+    }
     if (node.needs_revalidation) {
       const staleLabel =
         node.stale_upstream_ids && node.stale_upstream_ids.length
@@ -993,6 +1007,36 @@
     sub.appendChild(filters);
     root.appendChild(sub);
 
+    // Live Per-User Test Run & Regression Spinner Strip (000142)
+    const activeRuns = (state.data && state.data.active_test_runs) || [];
+    syncElapsedTimer(activeRuns.length > 0);
+    if (activeRuns.length > 0) {
+      const strip = el("div", "sh-run-strip");
+      for (const run of activeRuns) {
+        const isReg = run.mode === "regression";
+        const pill = el(
+          "div",
+          "sh-run-pill " + (isReg ? "sh-run-pill--regression" : "sh-run-pill--standard")
+        );
+        pill.appendChild(el("span", "sh-spinner"));
+        const modeText = isReg
+          ? "regression" +
+            (Array.isArray(run.target_spec_ids) && run.target_spec_ids.length
+              ? " (" + run.target_spec_ids.length + ")"
+              : "")
+          : run.runner || "tests";
+        const branchPart = run.branch ? " · " + run.branch : "";
+        const elapsed = formatElapsedSeconds(run.started_at);
+        const label = "@" + run.actor + " · " + modeText + branchPart;
+        pill.appendChild(el("span", "sh-run-label", label));
+        const timerEl = el("span", "sh-run-elapsed", elapsed);
+        timerEl.setAttribute("data-started-at", run.started_at || "");
+        pill.appendChild(timerEl);
+        strip.appendChild(pill);
+      }
+      root.appendChild(strip);
+    }
+
     // Main content + drawer
     const main = el("main", "sh-main");
     if (!state.data) {
@@ -1012,7 +1056,72 @@
     root.appendChild(main);
   }
 
-  async function fetchBoardData(pulseSpecId) {
+  let elapsedTimer = null;
+
+  function formatElapsedSeconds(isoStr) {
+    if (!isoStr) return "0s";
+    const startedMs = Date.parse(isoStr);
+    if (!Number.isFinite(startedMs)) return "0s";
+    const secs = Math.max(0, Math.floor((Date.now() - startedMs) / 1000));
+    if (secs < 60) return secs + "s";
+    const mins = Math.floor(secs / 60);
+    return mins + "m " + (secs % 60) + "s";
+  }
+
+  function syncElapsedTimer(hasActiveRuns) {
+    if (hasActiveRuns && elapsedTimer === null) {
+      elapsedTimer = window.setInterval(() => {
+        const nodes = document.querySelectorAll(".sh-run-elapsed[data-started-at]");
+        for (const elNode of nodes) {
+          elNode.textContent = formatElapsedSeconds(elNode.getAttribute("data-started-at"));
+        }
+      }, 1000);
+    } else if (!hasActiveRuns && elapsedTimer !== null) {
+      window.clearInterval(elapsedTimer);
+      elapsedTimer = null;
+    }
+  }
+
+  const REFRESH_DEBOUNCE_MS = 150;
+  let refreshTimer = null;
+  let refreshInFlight = false;
+  let refreshQueued = false;
+  const pendingPulseIds = new Set();
+
+  function scheduleBoardRefresh(specIds) {
+    if (Array.isArray(specIds)) {
+      for (const sid of specIds) {
+        if (sid) pendingPulseIds.add(sid);
+      }
+    } else if (specIds) {
+      pendingPulseIds.add(specIds);
+    }
+    if (refreshInFlight) {
+      refreshQueued = true;
+      return;
+    }
+    if (refreshTimer !== null) {
+      window.clearTimeout(refreshTimer);
+    }
+    refreshTimer = window.setTimeout(() => {
+      refreshTimer = null;
+      const ids = Array.from(pendingPulseIds);
+      pendingPulseIds.clear();
+      fetchBoardData(ids);
+    }, REFRESH_DEBOUNCE_MS);
+  }
+
+  async function fetchBoardData(pulseSpecIds) {
+    if (refreshInFlight) {
+      scheduleBoardRefresh(pulseSpecIds);
+      return;
+    }
+    refreshInFlight = true;
+    const pulseList = Array.isArray(pulseSpecIds)
+      ? pulseSpecIds.filter(Boolean)
+      : pulseSpecIds
+        ? [pulseSpecIds]
+        : [];
     try {
       const resp = await fetch(
         "/api/spechatch/v1/projects/" + encodeURIComponent(state.slug) + "/board/data",
@@ -1034,15 +1143,27 @@
       state.data = payload;
       if (payload.local_mode) state.localMode = true;
       if (payload.fingerprint) state.localFingerprint = payload.fingerprint;
-      if (pulseSpecId) {
-        state.pulsedIds.add(pulseSpecId);
+      if (pulseList.length > 0) {
+        for (const sid of pulseList) {
+          state.pulsedIds.add(sid);
+        }
         window.setTimeout(() => {
-          state.pulsedIds.delete(pulseSpecId);
+          for (const sid of pulseList) {
+            state.pulsedIds.delete(sid);
+          }
         }, 1600);
       }
       render();
     } catch (_err) {
       // Transient fetch failure; SSE reconnect or manual refresh will recover
+    } finally {
+      refreshInFlight = false;
+      if (refreshQueued) {
+        refreshQueued = false;
+        const queuedIds = Array.from(pendingPulseIds);
+        pendingPulseIds.clear();
+        fetchBoardData(queuedIds);
+      }
     }
   }
 
@@ -1112,6 +1233,8 @@
       "spec.released",
       "spec.tested",
       "spec.regressed",
+      "tests.started",
+      "tests.finished",
       "spec.needs_revalidation",
       "spec.stalled",
       "lesson.updated",
@@ -1128,14 +1251,19 @@
     ];
     for (const evName of refreshEvents) {
       es.addEventListener(evName, (msg) => {
-        let sid = null;
+        const sids = [];
         try {
           const parsed = JSON.parse(msg.data);
-          sid = parsed.spec_id || null;
+          if (parsed && parsed.spec_id) sids.push(parsed.spec_id);
+          if (parsed && parsed.data && Array.isArray(parsed.data.spec_ids)) {
+            for (const item of parsed.data.spec_ids) {
+              if (item) sids.push(item);
+            }
+          }
         } catch (_e) {
-          sid = null;
+          // Malformed SSE payload; still trigger coalesced refresh
         }
-        fetchBoardData(sid);
+        scheduleBoardRefresh(sids);
       });
     }
   }

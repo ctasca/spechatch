@@ -1043,6 +1043,157 @@ def test_five_concurrent_developers_mcp_and_live_board(
         )
         assert watcher_result.mid_burst_snapshots >= 1
 
+        # 000139 (AC-4 / DEC-0001): Concurrent bulk POST /tests/ingest batches SSE events
+        # without overflowing the 50-event replay buffer or corrupting committed spec health.
+        from concurrent.futures import ThreadPoolExecutor
+
+        def _bulk_regress(dev_item: DevAccount) -> tuple[int, object]:
+            return _http_json(
+                base_url,
+                "POST",
+                f"/api/spechatch/v1/projects/{project_slug}/tests/ingest",
+                headers={"Authorization": f"Bearer {dev_item.api_key}"},
+                payload={
+                    "commit_sha": f"bulkreg-{dev_item.index}",
+                    "branch": f"feature/dev-{dev_item.index}",
+                    "results": [
+                        {
+                            "spec_id": sid,
+                            "executed_count": 2,
+                            "failed_count": 1,
+                            "failed_tests": [f"tests/test_dev_{dev_item.index}.py::test_bulk"],
+                        }
+                        for sid in allocated_ids
+                    ],
+                },
+            )
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            bulk_reg_results = list(pool.map(_bulk_regress, devs[:2]))
+        for status_code, body in bulk_reg_results:
+            assert status_code == 200, f"Concurrent bulk regress failed: {status_code} {body}"
+            assert isinstance(body, dict) and body.get("specs_updated") == NUM_DEVS
+
+        # Recover all 5 specs in one bulk ingest -> 1 batched spec.recovered SSE event
+        rec_st, rec_body = _http_json(
+            base_url,
+            "POST",
+            f"/api/spechatch/v1/projects/{project_slug}/tests/ingest",
+            headers={"Authorization": f"Bearer {devs[0].api_key}"},
+            payload={
+                "commit_sha": "bulkrec-0",
+                "branch": "develop",
+                "results": [
+                    {
+                        "spec_id": sid,
+                        "executed_count": 2,
+                        "failed_count": 0,
+                        "failed_tests": [],
+                    }
+                    for sid in allocated_ids
+                ],
+            },
+        )
+        assert rec_st == 200 and isinstance(rec_body, dict)
+        assert rec_body.get("specs_updated") == NUM_DEVS
+
+        recent_events = get_event_bus().recent(project_slug, limit=50)
+        batched_reg = [
+            ev
+            for ev in recent_events
+            if ev.event == "spec.regressed" and ev.data.get("batched") is True
+        ]
+        batched_rec = [
+            ev
+            for ev in recent_events
+            if ev.event == "spec.recovered" and ev.data.get("batched") is True
+        ]
+        assert len(batched_reg) == 2, f"Expected 2 batched spec.regressed events, got {batched_reg}"
+        assert len(batched_rec) == 1, f"Expected 1 batched spec.recovered event, got {batched_rec}"
+        assert set(batched_rec[0].data.get("spec_ids", [])) == set(allocated_ids)
+
+        st_after, board_after = _http_json(
+            base_url,
+            "GET",
+            f"/api/spechatch/v1/projects/{project_slug}/board/data",
+            headers={"Cookie": board_cookie},
+        )
+        assert st_after == 200 and isinstance(board_after, dict)
+        assert board_after["summary"]["regressed"] == 0
+
+        # 000142 (AC-5 / DEC-0001): Concurrent multi-developer active test run spinners
+        # do not clobber each other across overlapping start -> board/data -> finish calls.
+        def _start_dev_run(dev_item: DevAccount) -> tuple[int, object]:
+            return _http_json(
+                base_url,
+                "POST",
+                f"/api/spechatch/v1/projects/{project_slug}/tests/start",
+                headers={"Authorization": f"Bearer {dev_item.api_key}"},
+                payload={
+                    "run_id": f"sim_run_{dev_item.index}",
+                    "runner": "pytest",
+                    "branch": f"feature/dev-{dev_item.index}",
+                    "mode": "standard",
+                },
+            )
+
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            start_results = list(pool.map(_start_dev_run, devs[:3]))
+        for st_s, body_s in start_results:
+            assert st_s == 200 and isinstance(body_s, dict)
+
+        st_mid, board_mid = _http_json(
+            base_url,
+            "GET",
+            f"/api/spechatch/v1/projects/{project_slug}/board/data",
+            headers={"Cookie": board_cookie},
+        )
+        assert st_mid == 200 and isinstance(board_mid, dict)
+        active_actors = {r["actor"] for r in board_mid.get("active_test_runs", [])}
+        assert active_actors == {d.username for d in devs[:3]}
+
+        # Finishing dev-0's run leaves dev-1 and dev-2 active
+        f0_st, f0_body = _http_json(
+            base_url,
+            "POST",
+            f"/api/spechatch/v1/projects/{project_slug}/tests/finish",
+            headers={"Authorization": f"Bearer {devs[0].api_key}"},
+            payload={"run_id": f"sim_run_{devs[0].index}"},
+        )
+        assert f0_st == 200 and isinstance(f0_body, dict)
+        assert f0_body.get("cleared_run_ids") == [f"sim_run_{devs[0].index}"]
+
+        st_rem, board_rem = _http_json(
+            base_url,
+            "GET",
+            f"/api/spechatch/v1/projects/{project_slug}/board/data",
+            headers={"Cookie": board_cookie},
+        )
+        assert st_rem == 200 and isinstance(board_rem, dict)
+        assert {r["actor"] for r in board_rem.get("active_test_runs", [])} == {
+            d.username for d in devs[1:3]
+        }
+
+        # Clean up remaining simulated runs
+        for d_rem in devs[1:3]:
+            fin_st, _ = _http_json(
+                base_url,
+                "POST",
+                f"/api/spechatch/v1/projects/{project_slug}/tests/finish",
+                headers={"Authorization": f"Bearer {d_rem.api_key}"},
+                payload={"run_id": f"sim_run_{d_rem.index}"},
+            )
+            assert fin_st == 200
+
+        st_done, board_done = _http_json(
+            base_url,
+            "GET",
+            f"/api/spechatch/v1/projects/{project_slug}/board/data",
+            headers={"Cookie": board_cookie},
+        )
+        assert st_done == 200 and isinstance(board_done, dict)
+        assert board_done.get("active_test_runs") == []
+
     finally:
         stop_polling.set()
         # AC-5: Verify Incubator shuts down cleanly even with an active Board SSE client attached

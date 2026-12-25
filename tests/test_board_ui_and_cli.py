@@ -115,6 +115,18 @@ def test_board_static_assets_zero_xss_and_enterprise_features() -> None:
         "renderDecisionsView",
         "renderDrawer",
         "doneCollapsed",
+        "REFRESH_DEBOUNCE_MS",
+        "scheduleBoardRefresh",
+        "refreshInFlight",
+        "refreshQueued",
+        "pendingPulseIds",
+        "spec_ids",
+        "active_test_runs",
+        "tests.started",
+        "tests.finished",
+        "sh-run-strip",
+        "sh-run-pill--regression",
+        "sh-card-testing",
     ):
         assert token in js_text, f"Missing expected feature token '{token}' in board.js"
 
@@ -126,6 +138,10 @@ def test_board_static_assets_zero_xss_and_enterprise_features() -> None:
         ".kd-epic",
         ".kd-hotfix",
         ".sh-drawer",
+        "@keyframes sh-spin",
+        ".sh-run-pill--standard",
+        ".sh-run-pill--regression",
+        ".sh-card-testing",
     ):
         assert css_token in css_text, f"Missing expected style token '{css_token}' in board.css"
 

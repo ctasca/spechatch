@@ -598,6 +598,77 @@ body {
 .sh-sev-medium { color: #eab308; border-color: rgba(234, 179, 8, 0.4); }
 .sh-sev-low { color: #38bdf8; border-color: rgba(56, 189, 248, 0.4); }
 
+/* Live Per-User Test Run & Regression Spinners (000142) */
+@keyframes sh-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.sh-run-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.sh-run-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+
+.sh-run-pill--standard {
+  color: #38bdf8;
+  border-color: rgba(56, 189, 248, 0.4);
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.sh-run-pill--regression {
+  color: #f97316;
+  border-color: rgba(249, 115, 22, 0.45);
+  background: rgba(249, 115, 22, 0.14);
+}
+
+.sh-spinner {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  animation: sh-spin 0.8s linear infinite;
+  flex-shrink: 0;
+}
+
+.sh-spinner--sm {
+  width: 9px;
+  height: 9px;
+  border-width: 1.5px;
+}
+
+.sh-run-elapsed {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  opacity: 0.85;
+}
+
+.sh-card-testing {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #f97316;
+  border-color: rgba(249, 115, 22, 0.45);
+  background: rgba(249, 115, 22, 0.14);
+}
+
 /* Progress Bar */
 .sh-progress {
   height: 4px;

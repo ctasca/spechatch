@@ -10,10 +10,13 @@ __pycache__/
 .agents/skills/*
 !.agents/skills/spechatch-driven-development/
 !.agents/skills/spechatch-context/
+!.agents/skills/spechatch-checkpoint/
 !.agents/skills/spechatch-sync-cursor/
 !.agents/skills/spechatch-understand/
 !.agents/skills/spechatch-roadmap-summarize/
 !.agents/skills/spechatch-decisions/
+!.agents/skills/spechatch-lessons/
+!.agents/skills/spechatch-retro/
 !.agents/skills/spechatch-ask/
 !.agents/skills/spechatch-search/
 !.agents/skills/spechatch-link-spec/

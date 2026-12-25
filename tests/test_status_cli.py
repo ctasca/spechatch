@@ -209,3 +209,66 @@ def test_status_remote_error_and_auto_sync_graceful_fallback(
     captured = capsys.readouterr()
     assert "Warning: auto-sync skipped remote status" in captured.err
     assert "Incubator: offline" in captured.out
+
+
+def test_status_surfaces_active_lessons_cockpit_json_overflow_and_parse_errors(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """000140 (AC-1..AC-4): spechatch status surfaces active LL-* lessons, excludes retired, caps cockpit at 6, and counts parse errors."""
+    assert run_cli(["init", "--project", "lessons-status"], cwd=tmp_path) == 0
+    capsys.readouterr()
+
+    # AC-3: Empty state (no specs/lessons directory yet)
+    assert run_cli(["status", "--local", "--no-color"], cwd=tmp_path) == 0
+    empty_out = capsys.readouterr().out
+    assert "Lessons: 0 active" in empty_out
+    assert "ACTIVE LESSONS LEARNED (0)" in empty_out
+    assert "None recorded yet. Use 'spechatch lessons add --title ...'." in empty_out
+
+    # Seed 7 active lessons + 1 retired lesson + 1 malformed lesson
+    lessons_dir = tmp_path / "specs" / "lessons"
+    lessons_dir.mkdir(parents=True, exist_ok=True)
+    for i in range(1, 8):
+        sev = "high" if i == 1 else "medium"
+        (lessons_dir / f"LL-{i:04d}-lesson-{i}.md").write_text(
+            f"---\n"
+            f"id: LL-{i:04d}\n"
+            f"title: Guardrail Lesson {i}\n"
+            f"status: active\n"
+            f"severity: {sev}\n"
+            f"scope:\n"
+            f"  - src/mod_{i}.py\n"
+            f"---\n\n# LL-{i:04d}\n",
+            encoding="utf-8",
+        )
+    (lessons_dir / "LL-0099-retired.md").write_text(
+        "---\nid: LL-0099\ntitle: Retired Lesson\nstatus: retired\nseverity: low\n---\n\n# LL-0099\n",
+        encoding="utf-8",
+    )
+    (lessons_dir / "LL-9999-broken.md").write_text(
+        "not valid frontmatter at all\n",
+        encoding="utf-8",
+    )
+
+    # AC-2: Cockpit shows count, first 6 active lessons with severity & scope, and overflow hint
+    assert run_cli(["status", "--local", "--no-color"], cwd=tmp_path) == 0
+    out = capsys.readouterr().out
+    assert "Lessons: 7 active" in out
+    assert "ACTIVE LESSONS LEARNED (7)" in out
+    assert "LL-0001" in out
+    assert "[high]" in out
+    assert "Guardrail Lesson 1" in out
+    assert "scope: src/mod_1.py" in out
+    assert "LL-0006" in out
+    assert "LL-0007" not in out  # capped at 6 in cockpit
+    assert "LL-0099" not in out  # retired excluded
+    assert "... and 1 more (run 'spechatch lessons list')" in out
+
+    # AC-1 & AC-4: JSON returns all 7 active lessons, excludes retired, and counts malformed lesson parse error
+    assert run_cli(["status", "--local", "--json"], cwd=tmp_path) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["health"]["active_lessons_count"] == 7
+    assert payload["health"]["parse_errors_count"] >= 1
+    assert [item["id"] for item in payload["active_lessons"]] == [
+        f"LL-{i:04d}" for i in range(1, 8)
+    ]

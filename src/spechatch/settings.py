@@ -30,6 +30,7 @@ class SpechatchSettings(BaseSettings):
     incubator_auto_sync: bool = False
     mcp_profile: Literal["full", "core"] = "full"
     no_spinner: bool = False
+    no_update_check: bool = False
     api_key: str | None = None
     api_token: str | None = None
     database_url: str | None = None
@@ -76,6 +77,7 @@ class _OptionalSettingsFields(BaseSettings):
     incubator_auto_sync: bool | None = None
     mcp_profile: Literal["full", "core"] | None = None
     no_spinner: bool | None = None
+    no_update_check: bool | None = None
     api_key: str | None = None
     api_token: str | None = None
     database_url: str | None = None

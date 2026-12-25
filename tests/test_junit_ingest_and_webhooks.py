@@ -1183,4 +1183,269 @@ def test_ingest_tests_publishes_sse_strictly_after_db_commit(
 
     clear_engine_cache()
     get_settings.cache_clear()
+
+
+def test_ingest_batches_sse_events_and_preserves_replay_buffer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """000139 (AC-1, AC-2): Bulk tests/ingest batches SSE events, preserves replay buffer, and honors threshold=0."""
+    db_file = tmp_path / "sse_batch_ingest.db"
+    monkeypatch.setenv("SPECHATCH_DATABASE_URL", f"sqlite:///{db_file}")
+    monkeypatch.setenv("SPECHATCH_AUTH_ENABLED", "false")
+    monkeypatch.setenv("SPECHATCH_WEBHOOK_BATCH_THRESHOLD", "3")
+    clear_engine_cache()
+    get_settings.cache_clear()
+    bus = get_event_bus()
+    bus.clear()
+
+    app = create_app()
+    with TestClient(app) as client:
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects",
+                json={"slug": "ssebatch", "name": "SSE Batch"},
+            ).status_code
+            == 201
+        )
+        # Create 60 specs (exceeds ProjectEventBus history_limit=50)
+        for i in range(1, 61):
+            assert (
+                client.post(
+                    "/api/spechatch/v1/projects/ssebatch/roadmap",
+                    json={
+                        "spec_id": f"{i:06d}",
+                        "kind": "spec",
+                        "title": f"Spec {i}",
+                        "status": "in_progress",
+                    },
+                ).status_code
+                == 200
+            )
+        # Publish a sentinel event that must survive a 60-spec regression burst
+        bus.publish(
+            event="version.bumped",
+            project_slug="ssebatch",
+            actor="tester",
+            data={"version": "0.127.0"},
+        )
+
+        # AC-1: 60 specs regress -> 1 batched spec.regressed SSE event (replay buffer preserved!)
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects/ssebatch/tests/ingest",
+                json={
+                    "commit_sha": "deadbeef111",
+                    "branch": "develop",
+                    "results": [
+                        {
+                            "spec_id": f"{i:06d}",
+                            "executed_count": 1,
+                            "failed_count": 1,
+                            "failed_tests": ["tests/test_shared.py::test_boom"],
+                        }
+                        for i in range(1, 61)
+                    ],
+                },
+            ).status_code
+            == 200
+        )
+        recent = bus.recent("ssebatch", limit=50)
+        reg_events = [ev for ev in recent if ev.event == "spec.regressed"]
+        assert len(reg_events) == 1
+        assert reg_events[0].spec_id is None
+        assert reg_events[0].data.get("batched") is True
+        assert reg_events[0].data.get("count") == 60
+        assert len(reg_events[0].data.get("spec_ids", [])) == 60
+        assert any(ev.event == "version.bumped" for ev in recent), (
+            "Sentinel event was evicted from 50-event replay buffer"
+        )
+
+        # Mixed: 50 recover (> threshold -> 1 batched) + 2 stay regressed (<= threshold -> 2 individual)
+        bus.clear()
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects/ssebatch/tests/ingest",
+                json={
+                    "commit_sha": "deadbeef222",
+                    "branch": "develop",
+                    "results": [
+                        {
+                            "spec_id": f"{i:06d}",
+                            "executed_count": 1,
+                            "failed_count": 0,
+                            "failed_tests": [],
+                        }
+                        for i in range(1, 51)
+                    ]
+                    + [
+                        {
+                            "spec_id": f"{i:06d}",
+                            "executed_count": 1,
+                            "failed_count": 1,
+                            "failed_tests": ["tests/test_shared.py::test_still_bad"],
+                        }
+                        for i in range(51, 53)
+                    ],
+                },
+            ).status_code
+            == 200
+        )
+        mixed_recent = bus.recent("ssebatch", limit=50)
+        rec_events = [ev for ev in mixed_recent if ev.event == "spec.recovered"]
+        ind_reg_events = [ev for ev in mixed_recent if ev.event == "spec.regressed"]
+        assert len(rec_events) == 1
+        assert rec_events[0].data.get("batched") is True
+        assert rec_events[0].data.get("count") == 50
+        assert len(ind_reg_events) == 2
+        assert {ev.spec_id for ev in ind_reg_events} == {"000051", "000052"}
+
+        # AC-2: threshold=0 disables SSE batching
+        monkeypatch.setenv("SPECHATCH_WEBHOOK_BATCH_THRESHOLD", "0")
+        get_settings.cache_clear()
+        bus.clear()
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects/ssebatch/tests/ingest",
+                json={
+                    "commit_sha": "deadbeef333",
+                    "branch": "develop",
+                    "results": [
+                        {
+                            "spec_id": f"{i:06d}",
+                            "executed_count": 1,
+                            "failed_count": 1,
+                            "failed_tests": ["tests/test_a.py::test_x"],
+                        }
+                        for i in range(1, 6)
+                    ],
+                },
+            ).status_code
+            == 200
+        )
+        unbatched = [ev for ev in bus.recent("ssebatch", limit=50) if ev.event == "spec.regressed"]
+        assert len(unbatched) == 5
+        assert all(ev.spec_id is not None for ev in unbatched)
+
+    clear_engine_cache()
+    get_settings.cache_clear()
+    bus.clear()
+
+
+def test_active_test_run_lifecycle_multi_user_regression_and_ttl(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """000142 (AC-1, AC-2): Active test run start/finish, auto-regression detection, multi-user isolation, and TTL expiry."""
+    from datetime import UTC, datetime, timedelta
+
+    from spechatch.incubator.active_runs import get_active_test_run_registry
+
+    db_file = tmp_path / "active_runs.db"
+    monkeypatch.setenv("SPECHATCH_DATABASE_URL", f"sqlite:///{db_file}")
+    monkeypatch.setenv("SPECHATCH_AUTH_ENABLED", "false")
+    clear_engine_cache()
+    get_settings.cache_clear()
+    bus = get_event_bus()
+    bus.clear()
+    reg = get_active_test_run_registry()
+    reg.clear()
+
+    app = create_app()
+    with TestClient(app) as client:
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects",
+                json={"slug": "actrun", "name": "Active Runs"},
+            ).status_code
+            == 201
+        )
+        assert (
+            client.post(
+                "/api/spechatch/v1/projects/actrun/roadmap",
+                json={
+                    "spec_id": "000001",
+                    "kind": "spec",
+                    "title": "Auth Core",
+                    "status": "in_progress",
+                },
+            ).status_code
+            == 200
+        )
+
+        # 1. Start standard run (no regressed specs yet) -> mode == "standard"
+        r1 = client.post(
+            "/api/spechatch/v1/projects/actrun/tests/start",
+            json={"run_id": "run_std_1", "runner": "pytest", "branch": "feat/a", "mode": "auto"},
+        )
+        assert r1.status_code == 200
+        d1 = r1.json()
+        assert d1["run_id"] == "run_std_1"
+        assert d1["mode"] == "standard"
+        assert d1["target_spec_ids"] == []
+
+        # Board data reflects active_test_runs
+        bd = client.get("/api/spechatch/v1/projects/actrun/board/data")
+        assert bd.status_code == 200
+        assert [r["run_id"] for r in bd.json()["active_test_runs"]] == ["run_std_1"]
+        assert any(ev.event == "tests.started" for ev in bus.recent("actrun", limit=20))
+
+        # 2. Ingest a failing test for 000001 with run_id -> auto-clears run_std_1 & marks 000001 regressed
+        ing = client.post(
+            "/api/spechatch/v1/projects/actrun/tests/ingest",
+            json={
+                "commit_sha": "abc1234",
+                "branch": "feat/a",
+                "run_id": "run_std_1",
+                "results": [
+                    {
+                        "spec_id": "000001",
+                        "executed_count": 1,
+                        "failed_count": 1,
+                        "failed_tests": ["tests/test_a.py::test_fail"],
+                    }
+                ],
+            },
+        )
+        assert ing.status_code == 200
+        bd2 = client.get("/api/spechatch/v1/projects/actrun/board/data")
+        assert bd2.json()["active_test_runs"] == []
+        assert any(ev.event == "tests.finished" for ev in bus.recent("actrun", limit=20))
+
+        # 3. Start next run with mode="auto" while 000001 is regressed -> auto-classified as "regression"
+        r2 = client.post(
+            "/api/spechatch/v1/projects/actrun/tests/start",
+            json={"run_id": "run_reg_1", "runner": "pytest", "branch": "fix/auth", "mode": "auto"},
+        )
+        assert r2.status_code == 200
+        d2 = r2.json()
+        assert d2["mode"] == "regression"
+        assert d2["target_spec_ids"] == ["000001"]
+
+        # 4. Concurrent second run stays isolated when run_reg_1 finishes explicitly
+        r3 = client.post(
+            "/api/spechatch/v1/projects/actrun/tests/start",
+            json={
+                "run_id": "run_other_2",
+                "runner": "vitest",
+                "branch": "feat/ui",
+                "mode": "standard",
+            },
+        )
+        assert r3.status_code == 200
+        fin = client.post(
+            "/api/spechatch/v1/projects/actrun/tests/finish",
+            json={"run_id": "run_reg_1"},
+        )
+        assert fin.status_code == 200
+        assert fin.json()["cleared_run_ids"] == ["run_reg_1"]
+        bd3 = client.get("/api/spechatch/v1/projects/actrun/board/data")
+        assert [r["run_id"] for r in bd3.json()["active_test_runs"]] == ["run_other_2"]
+
+        # 5. TTL auto-expiry prunes orphaned runs cleanly
+        future = datetime.now(UTC) + timedelta(seconds=700)
+        assert reg.list_active("actrun", now=future) == []
+
+    clear_engine_cache()
+    get_settings.cache_clear()
+    bus.clear()
+    reg.clear()
     get_event_bus().clear()

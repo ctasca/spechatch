@@ -4,6 +4,48 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.131.1] - 2026-12-25
+
+### Bug Fixes
+
+- **BUG-0019**: Generalize Git Branch Guidance and Custom Path Interpolation in Bundled Skills ([BUG-0019](specs/bugfixes/BUG-0019-generalize-git-branch-guidance-and-custom-path-interpolation.md))
+
+## [0.131.0] - 2026-12-25
+
+### Features
+
+- **000143**: Evidence-Based Sprint and Release Retrospectives (spechatch retro) ([000143](specs/000143-evidence-based-sprint-and-release-retrospectives-spechatch-r/specification.md))
+
+## [0.130.0] - 2026-12-25
+
+### Features
+
+- **000142**: Live Board Per-User Test Run and Regression Spinners ([000142](specs/000142-live-board-per-user-test-run-and-regression-spinners/specification.md))
+
+## [0.129.0] - 2026-12-25
+
+### Features
+
+- **000141**: Install-Aware Version Update Checks in Doctor, Status, and MCP Context ([000141](specs/000141-install-aware-version-update-checks-in-doctor-status-and-mcp/specification.md))
+
+## [0.128.0] - 2026-12-25
+
+### Features
+
+- **000140**: Surface Active Lessons Learned in spechatch status ([000140](specs/000140-surface-active-lessons-learned-in-spechatch-status/specification.md))
+
+## [0.127.0] - 2026-12-25
+
+### Features
+
+- **000139**: Batch SSE Test Ingest Events and Debounce Live Board Refreshes ([000139](specs/000139-batch-sse-test-ingest-events-and-debounce-live-board-refresh/specification.md))
+
+## [0.126.0] - 2026-12-25
+
+### Features
+
+- **000138**: Bundled spechatch-checkpoint Session Readiness Skill ([000138](specs/000138-bundled-spechatch-checkpoint-session-readiness-skill/specification.md))
+
 ## [0.125.2] - 2026-12-24
 
 ### Bug Fixes
