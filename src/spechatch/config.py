@@ -191,6 +191,7 @@ class AgentsConfig(BaseModel):
         default_factory=lambda: [
             "spechatch-driven-development",
             "spechatch-context",
+            "spechatch-checkpoint",
             "spechatch-sync-cursor",
             "spechatch-understand",
             "spechatch-roadmap-summarize",

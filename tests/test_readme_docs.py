@@ -356,7 +356,8 @@ def test_narrative_docs_freshness_v096() -> None:
 
     ai_doc = (docs_dir / "ai-agents-and-mcp.md").read_text(encoding="utf-8")
     for required in (
-        "43 bundled packs",
+        "46 bundled packs",
+        "spechatch-checkpoint",
         "spechatch-understand",
         "spechatch-roadmap-summarize",
         "spechatch-decisions",
