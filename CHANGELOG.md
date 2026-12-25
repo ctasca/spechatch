@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.128.0] - 2026-12-25
+
+### Features
+
+- **000140**: Surface Active Lessons Learned in spechatch status ([000140](specs/000140-surface-active-lessons-learned-in-spechatch-status/specification.md))
+
 ## [0.127.0] - 2026-12-25
 
 ### Features
