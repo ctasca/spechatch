@@ -184,6 +184,7 @@ agents:
   - spechatch-triage
   - spechatch-onboard
   - spechatch-lessons
+  - spechatch-retro
   rule_packs:
   - spechatch-core
   - acceptance-criteria

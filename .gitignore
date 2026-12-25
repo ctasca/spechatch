@@ -16,6 +16,7 @@ __pycache__/
 !.agents/skills/spechatch-roadmap-summarize/
 !.agents/skills/spechatch-decisions/
 !.agents/skills/spechatch-lessons/
+!.agents/skills/spechatch-retro/
 !.agents/skills/spechatch-ask/
 !.agents/skills/spechatch-search/
 !.agents/skills/spechatch-link-spec/

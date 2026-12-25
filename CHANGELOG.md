@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.131.0] - 2026-12-25
+
+### Features
+
+- **000143**: Evidence-Based Sprint and Release Retrospectives (spechatch retro) ([000143](specs/000143-evidence-based-sprint-and-release-retrospectives-spechatch-r/specification.md))
+
 ## [0.130.0] - 2026-12-25
 
 ### Features

@@ -4114,6 +4114,7 @@ LOCAL_COMMANDS: frozenset[str] = frozenset(
         "create",
         "decisions",
         "lessons",
+        "retro",
         "revalidate",
         "doctor",
         "hatch",
@@ -5854,6 +5855,65 @@ def _cmd_changelog(args: argparse.Namespace, cwd: Path) -> int:
     return 0
 
 
+def _cmd_retro(args: argparse.Namespace, cwd: Path) -> int:
+    from datetime import date as _date
+
+    from spechatch.retro import build_retro_report, render_retro_markdown, render_retro_text
+    from spechatch.roadmap_summary import parse_since_window
+
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if args.since and args.date_from:
+        print("Error: --since and --from cannot be used together.", file=sys.stderr)
+        return 1
+
+    parsed_from: _date | None = None
+    parsed_to: _date | None = None
+    try:
+        if args.since:
+            parsed_from = parse_since_window(args.since)
+        elif args.date_from:
+            parsed_from = _date.fromisoformat(args.date_from)
+        if args.date_to:
+            parsed_to = _date.fromisoformat(args.date_to)
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    report = build_retro_report(
+        config,
+        cwd,
+        date_from=parsed_from,
+        date_to=parsed_to,
+        epic_id=args.epic,
+    )
+
+    fmt = args.output_format
+    if fmt == "json":
+        rendered = report.model_dump_json(indent=2) + "\n"
+    elif fmt == "text":
+        rendered = render_retro_text(report)
+    else:
+        rendered = render_retro_markdown(report)
+
+    if args.output:
+        out_path = Path(args.output)
+        if not out_path.is_absolute():
+            out_path = cwd / out_path
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(rendered, encoding="utf-8")
+        print(f"Wrote retrospective report to {out_path}")
+        return 0
+
+    print(rendered, end="")
+    return 0
+
+
 def _cmd_resolve(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
     config_path = _resolve_config_path(args.config, cwd)
     try:
@@ -7072,6 +7132,51 @@ def build_parser() -> argparse.ArgumentParser:
         dest="as_json",
         action="store_true",
         help="Emit structured JSON instead of Markdown.",
+    )
+
+    retro_parser = subparsers.add_parser(
+        "retro",
+        help="Generate an offline-first, evidence-based sprint, release, or epic retrospective.",
+    )
+    retro_parser.add_argument(
+        "--since",
+        default=None,
+        help="Relative lookback window (e.g. 7d, 2w, 1m). Mutually exclusive with --from.",
+    )
+    retro_parser.add_argument(
+        "--from",
+        dest="date_from",
+        default=None,
+        help="Start date (YYYY-MM-DD, inclusive).",
+    )
+    retro_parser.add_argument(
+        "--to",
+        dest="date_to",
+        default=None,
+        help="End date (YYYY-MM-DD, inclusive).",
+    )
+    retro_parser.add_argument(
+        "--epic",
+        default=None,
+        help="Filter retrospective to a single epic ID (e.g. E-0009).",
+    )
+    retro_parser.add_argument(
+        "--format",
+        dest="output_format",
+        choices=("markdown", "json", "text"),
+        default="markdown",
+        help="Output format: markdown (default), json, or text.",
+    )
+    retro_parser.add_argument(
+        "-o",
+        "--output",
+        default=None,
+        help="Write the retrospective report to a file instead of stdout.",
+    )
+    retro_parser.add_argument(
+        "--config",
+        default=None,
+        help="Path to spechatch.project.yml (default: spechatch.project.yml).",
     )
 
     ci_parser = subparsers.add_parser(
@@ -9268,6 +9373,8 @@ def _dispatch_cli(
         return _cmd_incubator(args, work_dir, global_env=global_env)
     if args.command == "changelog":
         return _cmd_changelog(args, work_dir)
+    if args.command == "retro":
+        return _cmd_retro(args, work_dir)
     if args.command == "ci":
         return _cmd_ci(args, work_dir, global_env=global_env)
     if args.command == "clarify":

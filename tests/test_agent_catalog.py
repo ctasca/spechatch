@@ -29,10 +29,11 @@ from spechatch.i18n import SUPPORTED_LOCALES
 
 
 def test_catalog_contains_all_core_methodology_and_tooling_entries() -> None:
-    assert len(SKILL_CATALOG) == 27
+    assert len(SKILL_CATALOG) == 28
     assert len(RULE_PACK_CATALOG) == 19
-    assert len(list_catalog(kind_filter="all")) == 46
+    assert len(list_catalog(kind_filter="all")) == 47
     assert "spechatch-checkpoint" in AVAILABLE_SKILLS
+    assert "spechatch-retro" in AVAILABLE_SKILLS
     assert "spechatch-understand" in AVAILABLE_SKILLS
     assert "spechatch-roadmap-summarize" in AVAILABLE_SKILLS
     assert "spechatch-decisions" in AVAILABLE_SKILLS
@@ -568,6 +569,33 @@ def test_core_checkpoint_skill_all_locales_and_sync(tmp_path: Path) -> None:
     assert MANAGED_MARKER in content
     assert "checkpointsync" in content
     assert run_cli(["agents", "sync", "--dry-run"], cwd=tmp_path, global_env=empty_env) == 0
+
+
+def test_core_retro_skill_all_locales_and_sync(tmp_path: Path) -> None:
+    """000143 (AC-4): spechatch-retro is core, localized across all 5 locales, and syncs cleanly."""
+    entry = next((e for e in SKILL_CATALOG if e.name == "spechatch-retro"), None)
+    assert entry is not None
+    assert entry.kind == "skill"
+    assert entry.tier == "core"
+    assert "spechatch-retro" in AVAILABLE_SKILLS
+
+    cfg = default_project_config("retroapp")
+    for loc in SUPPORTED_LOCALES:
+        rendered = render_skill("spechatch-retro", cfg, locale=loc)
+        assert "name: spechatch-retro" in rendered
+        assert MANAGED_MARKER in rendered
+        assert "retroapp" in rendered
+        assert "spechatch retro --format json" in rendered
+        assert "spechatch lessons add --source-spec" in rendered
+        assert "skill.spechatch-retro.body" not in rendered
+
+    empty_env = tmp_path / "empty.env"
+    assert run_cli(["init", "--project", "retrosync"], cwd=tmp_path, global_env=empty_env) == 0
+    assert run_cli(["agents", "add", "spechatch-retro"], cwd=tmp_path, global_env=empty_env) == 0
+    assert run_cli(["agents", "sync"], cwd=tmp_path, global_env=empty_env) == 0
+    skill_md = tmp_path / ".agents" / "skills" / "spechatch-retro" / "SKILL.md"
+    assert skill_md.is_file()
+    assert MANAGED_MARKER in skill_md.read_text(encoding="utf-8")
 
 
 def test_all_rendered_skills_and_rules_have_valid_yaml_frontmatter(tmp_path: Path) -> None:
