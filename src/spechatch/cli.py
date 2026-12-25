@@ -2940,6 +2940,24 @@ def _cmd_status(args: argparse.Namespace, cwd: Path, *, global_env: Path | None 
     else:
         rendered = render_status_cockpit(snapshot, color=color, unicode_ui=unicode_ui)
     print(rendered, end="")
+
+    # Passive stderr update nudge: interactive non-local non-CI TTY only (000141)
+    if (
+        not getattr(args, "local_only", False)
+        and not settings.no_update_check
+        and not os.environ.get("CI")
+        and getattr(sys.stdout, "isatty", lambda: False)()
+    ):
+        from spechatch.version_check import check_for_update, format_cli_update_nudge
+
+        upd = check_for_update(
+            allow_network=True,
+            timeout=1.0,
+            no_update_check=settings.no_update_check,
+        )
+        nudge = format_cli_update_nudge(upd)
+        if nudge:
+            print(nudge, file=sys.stderr)
     return 0
 
 

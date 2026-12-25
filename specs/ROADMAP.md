@@ -161,6 +161,7 @@
 | `000138` | [Bundled spechatch-checkpoint Session Readiness Skill](000138-bundled-spechatch-checkpoint-session-readiness-skill/specification.md) | `done` | - | `0.126.0` | 4/4 | 2026-12-25 09:16 |
 | `000139` | [Batch SSE Test Ingest Events and Debounce Live Board Refreshes](000139-batch-sse-test-ingest-events-and-debounce-live-board-refresh/specification.md) | `done` | - | `0.127.0` | 4/4 | 2026-12-25 09:39 |
 | `000140` | [Surface Active Lessons Learned in spechatch status](000140-surface-active-lessons-learned-in-spechatch-status/specification.md) | `done` | - | `0.128.0` | 3/3 | 2026-12-25 10:00 |
+| `000141` | [Install-Aware Version Update Checks in Doctor, Status, and MCP Context](000141-install-aware-version-update-checks-in-doctor-status-and-mcp/specification.md) | `done` | - | `0.129.0` | 3/3 | 2026-12-25 10:32 |
 
 ## Bugfixes
 
