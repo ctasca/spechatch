@@ -225,6 +225,7 @@
 | `HF-0026` | [Polish bundled link/semver rules, consolidated instructions, decision version prefix, and rule typos](hotfixes/HF-0026-polish-bundled-link-semver-rules-consolidated-instructions-d.md) | `done` | - | `0.118.1` | 2026-12-23 13:27 |
 | `HF-0027` | [Publish spec.regressed and spec.recovered SSE events strictly after DB commit in ingest_tests](hotfixes/HF-0027-publish-spec-regressed-and-spec-recovered-sse-events-strictl.md) | `done` | - | `0.119.1` | 2026-12-23 13:48 |
 | `HF-0028` | [Fix uppercase rationale and text overflow on Live Board decision and lesson cards](hotfixes/HF-0028-fix-uppercase-rationale-and-text-overflow-on-live-board-deci.md) | `done` | - | `0.125.2` | 2026-12-24 10:54 |
+| `HF-0029` | [Normalize CRLF line endings in compute_content_hash for cross-platform Windows CI parity](hotfixes/HF-0029-normalize-crlf-line-endings-in-compute-content-hash-for-cros.md) | `done` | - | `0.134.1` | 2026-12-26 13:21 |
 
 ## Brainstorms
 

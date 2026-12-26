@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.134.1] - 2026-12-26
+
+### Bug Fixes
+
+- **HF-0029**: Normalize CRLF line endings in compute_content_hash for cross-platform Windows CI parity ([HF-0029](specs/hotfixes/HF-0029-normalize-crlf-line-endings-in-compute-content-hash-for-cros.md))
+
 ## [0.134.0] - 2026-12-26
 
 ### Features
