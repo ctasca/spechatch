@@ -1269,7 +1269,7 @@ spechatch git pr [--title] [--description] [--from-branch FROM_BRANCH] [--to-bra
 | `--title` | Output only the suggested PR title (when omitted along with --description, outputs both). |
 | `--description` | Output only the rendered PR description Markdown (when omitted along with --title, outputs both). |
 | `--from-branch` `FROM_BRANCH` | Source branch or Git ref (default: git.default_from_branch or current HEAD branch). |
-| `--to-branch` `TO_BRANCH` | Target base branch or Git ref (default: git.default_base_branch or auto-detected base). |
+| `--to-branch` `TO_BRANCH` | Target base branch or Git ref (default: git.default_merge_branch for feature branches, git.default_base_branch from merge branch, or auto-detected). |
 | `--template` `TEMPLATE` | Path to a PR description template file (overrides git.pr_template). |
 | `--no-auto-check` | Keep template checklist items unchecked (- [ ]) instead of auto-checking (- [x]). |
 | `-o`, `--output` `OUTPUT` | Write the generated PR output to a UTF-8 file instead of stdout. |
@@ -1295,7 +1295,7 @@ spechatch git pr --description --template .spechatch/templates/release-pr.md -o 
 
 **Relevant Files:**
 
-- `spechatch.project.yml` — Optional `git:` defaults (default_base_branch, pr_template, auto_check_checklist).
+- `spechatch.project.yml` — Optional `git:` defaults (default_base_branch, default_merge_branch, pr_template, auto_check_checklist).
 - `.github/PULL_REQUEST_TEMPLATE.md` — Auto-discovered default Markdown PR template when configured or present.
 
 **Exit Codes:** `0` PR title and/or description generated successfully. · `1` Not a Git repository, invalid branch/ref, missing template, or config error.

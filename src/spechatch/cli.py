@@ -7263,7 +7263,7 @@ def build_parser() -> argparse.ArgumentParser:
     git_pr_p.add_argument(
         "--to-branch",
         default=None,
-        help="Target base branch or Git ref (default: git.default_base_branch or auto-detected base).",
+        help="Target base branch or Git ref (default: git.default_merge_branch for feature branches, git.default_base_branch from merge branch, or auto-detected).",
     )
     git_pr_p.add_argument(
         "--template",

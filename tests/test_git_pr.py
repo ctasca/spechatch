@@ -150,6 +150,39 @@ def test_branch_resolution_and_detached_head(tmp_path: Path) -> None:
     assert res_detached.to_branch == "develop"
 
 
+def test_gitflow_default_merge_and_base_branch_routing(tmp_path: Path) -> None:
+    """Gitflow config routes feature branches -> develop and develop -> main with zero flags."""
+    repo = _init_git_repo(tmp_path, base_branch="main")
+    cfg = load_project_config(repo / "spechatch.project.yml")
+    cfg.git.default_base_branch = "main"
+    cfg.git.default_merge_branch = "develop"
+    (repo / "spechatch.project.yml").write_text(render_project_config_yaml(cfg), encoding="utf-8")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-m", "chore: configure gitflow base and merge branches")
+
+    _git(repo, "checkout", "-b", "develop")
+    _write_spec(repo, "000040", "Gitflow Routing", version="0.4.0")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-m", "feat(git): ship on develop (spec 000040, v0.4.0)")
+
+    # On develop with zero flags -> automatically targets main (release PR)
+    res_release = generate_pr_content(repo, config=cfg)
+    assert res_release.from_branch == "develop"
+    assert res_release.to_branch == "main"
+    assert "000040" in res_release.description
+
+    # On feat/* with zero flags -> automatically targets develop
+    _git(repo, "checkout", "-b", "feat/next-item")
+    (repo / "next.py").write_text("y = 2\n", encoding="utf-8")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-m", "feat(git): next feature on branch")
+
+    res_feat = generate_pr_content(repo, config=cfg)
+    assert res_feat.from_branch == "feat/next-item"
+    assert res_feat.to_branch == "develop"
+    assert "next feature on branch" in res_feat.description
+
+
 def test_github_markdown_template_smart_fill_and_auto_check(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

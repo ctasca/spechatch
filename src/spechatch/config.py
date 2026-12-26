@@ -341,13 +341,20 @@ class GitConfig(BaseModel):
     """Optional `git:` configuration block in `spechatch.project.yml`."""
 
     default_base_branch: str | None = None
+    default_merge_branch: str | None = None
     default_from_branch: str | None = None
     pr_template: str | None = None
     include_diff_stat: bool = True
     include_spec_ac: bool = True
     auto_check_checklist: bool = True
 
-    @field_validator("default_base_branch", "default_from_branch", "pr_template", mode="before")
+    @field_validator(
+        "default_base_branch",
+        "default_merge_branch",
+        "default_from_branch",
+        "pr_template",
+        mode="before",
+    )
     @classmethod
     def _clean_optional_str(cls, v: Any) -> str | None:
         if v is None:

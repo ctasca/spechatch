@@ -147,19 +147,41 @@ def resolve_to_branch(
     repo_root: Path,
     explicit: str | None,
     config: ProjectConfig | None,
+    *,
+    from_branch: str | None = None,
 ) -> str:
-    """Resolve base branch via CLI flag -> config.git.default_base_branch -> auto-detect."""
+    """Resolve target base branch via CLI flag -> Gitflow merge/base defaults -> auto-detect.
+
+    When `git.default_merge_branch` is configured (e.g. `develop`) alongside
+    `git.default_base_branch` (e.g. `main`):
+    - Branches other than `default_merge_branch` target `default_merge_branch`.
+    - `from_branch == default_merge_branch` targets `default_base_branch` (release PR).
+    """
     if explicit and explicit.strip():
         return explicit.strip()
-    if config is not None and config.git.default_base_branch:
-        return config.git.default_base_branch
+
+    if config is not None:
+        merge_branch = config.git.default_merge_branch
+        base_branch = config.git.default_base_branch
+        if merge_branch:
+            if from_branch == merge_branch:
+                if base_branch:
+                    return base_branch
+            else:
+                return merge_branch
+        elif base_branch:
+            return base_branch
 
     origin_head = _run_git(repo_root, ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"])
     if origin_head.returncode == 0:
         candidate = origin_head.stdout.strip()
         if candidate.startswith("origin/"):
             candidate = candidate.removeprefix("origin/")
-        if candidate and _ref_exists(repo_root, candidate):
+        if candidate and candidate != from_branch and _ref_exists(repo_root, candidate):
+            return candidate
+
+    for candidate in ("develop", "main", "master"):
+        if candidate != from_branch and _ref_exists(repo_root, candidate):
             return candidate
 
     for candidate in ("develop", "main", "master"):
@@ -686,7 +708,7 @@ def generate_pr_content(
         locale or (config.locale if config is not None else DEFAULT_LOCALE)
     )
     resolved_from = resolve_from_branch(repo_root, from_branch, config)
-    resolved_to = resolve_to_branch(repo_root, to_branch, config)
+    resolved_to = resolve_to_branch(repo_root, to_branch, config, from_branch=resolved_from)
 
     if not _ref_exists(repo_root, resolved_from):
         raise GitPrError(f"Source branch or ref does not exist: '{resolved_from}'.")

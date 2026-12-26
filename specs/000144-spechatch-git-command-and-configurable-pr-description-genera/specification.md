@@ -82,3 +82,13 @@ This spec introduces an offline-first `spechatch git` CLI namespace starting wit
 ## Origin
 
 > Promoted from `BS-0009` ([specs/brainstorms/BS-0009-spechatch-git-command-and-configurable-pr-description-genera.md](specs/brainstorms/BS-0009-spechatch-git-command-and-configurable-pr-description-genera.md)) on 2026-12-26 10:26.
+
+## Revision 2 — Change Delta (2026-12-26 10:53)
+
+**Summary:** Add git.default_merge_branch for automatic Gitflow feature-to-develop and develop-to-main PR targeting
+
+### Added
+- Add optional git.default_merge_branch field to GitConfig and spechatch.project.yml (defaulting to develop alongside default_base_branch: main) so Gitflow repos automatically target develop from feature branches and main from develop with zero CLI flags.
+
+### Modified
+- Update resolve_to_branch() to route from_branch == default_merge_branch to default_base_branch and other branches to default_merge_branch when configured; update spechatch-pull-request skill across all 5 locales.

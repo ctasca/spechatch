@@ -214,7 +214,7 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
         files=(
             (
                 "spechatch.project.yml",
-                "Optional `git:` defaults (default_base_branch, pr_template, auto_check_checklist).",
+                "Optional `git:` defaults (default_base_branch, default_merge_branch, pr_template, auto_check_checklist).",
             ),
             (
                 ".github/PULL_REQUEST_TEMPLATE.md",
