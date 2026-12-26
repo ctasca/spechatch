@@ -97,6 +97,12 @@ SKILL_CATALOG: tuple[CatalogEntry, ...] = (
         summary="Run evidence-based sprint, release, or epic retrospectives grounded in spechatch retro and turn friction/defect findings into LL-* lessons or DEC-* decisions.",
     ),
     CatalogEntry(
+        name="spechatch-pull-request",
+        kind="skill",
+        tier="core",
+        summary="Prepare deterministic, template-backed Pull Request titles and ready-to-paste descriptions grounded in spechatch git pr.",
+    ),
+    CatalogEntry(
         name="spechatch-ask",
         kind="skill",
         tier="core",
@@ -673,6 +679,7 @@ def render_skill(
             "spechatch-decisions",
             "spechatch-lessons",
             "spechatch-retro",
+            "spechatch-pull-request",
             "spechatch-ask",
             "spechatch-search",
             "spechatch-link-spec",

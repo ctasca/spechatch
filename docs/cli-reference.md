@@ -21,7 +21,7 @@ spechatch [--version] [--config PATH] [--lang LOCALE] <command> [options]
 
 ## Commands Index
 
-- **Local SDD Commands:** [`agents`](#spechatch-agents) · [`ask`](#spechatch-ask) · [`attest`](#spechatch-attest) · [`board`](#spechatch-board) · [`changelog`](#spechatch-changelog) · [`ci`](#spechatch-ci) · [`clarify`](#spechatch-clarify) · [`completion`](#spechatch-completion) · [`config`](#spechatch-config) · [`constitute`](#spechatch-constitute) · [`create`](#spechatch-create) · [`decisions`](#spechatch-decisions) · [`doctor`](#spechatch-doctor) · [`hatch`](#spechatch-hatch) · [`init`](#spechatch-init) · [`inspect`](#spechatch-inspect) · [`install-hooks`](#spechatch-install-hooks) · [`lessons`](#spechatch-lessons) · [`link`](#spechatch-link) · [`man`](#spechatch-man) · [`mcp`](#spechatch-mcp) · [`new`](#spechatch-new) · [`promote`](#spechatch-promote) · [`resolve`](#spechatch-resolve) · [`retro`](#spechatch-retro) · [`revalidate`](#spechatch-revalidate) · [`roadmap`](#spechatch-roadmap) · [`rules`](#spechatch-rules) · [`sandbox`](#spechatch-sandbox) · [`search`](#spechatch-search) · [`secret`](#spechatch-secret) · [`security`](#spechatch-security) · [`setup`](#spechatch-setup) · [`skills`](#spechatch-skills) · [`status`](#spechatch-status) · [`step`](#spechatch-step) · [`test`](#spechatch-test) · [`transition`](#spechatch-transition) · [`understand`](#spechatch-understand) · [`verify`](#spechatch-verify) · [`version`](#spechatch-version)
+- **Local SDD Commands:** [`agents`](#spechatch-agents) · [`ask`](#spechatch-ask) · [`attest`](#spechatch-attest) · [`board`](#spechatch-board) · [`changelog`](#spechatch-changelog) · [`ci`](#spechatch-ci) · [`clarify`](#spechatch-clarify) · [`completion`](#spechatch-completion) · [`config`](#spechatch-config) · [`constitute`](#spechatch-constitute) · [`create`](#spechatch-create) · [`decisions`](#spechatch-decisions) · [`doctor`](#spechatch-doctor) · [`git`](#spechatch-git) · [`hatch`](#spechatch-hatch) · [`init`](#spechatch-init) · [`inspect`](#spechatch-inspect) · [`install-hooks`](#spechatch-install-hooks) · [`lessons`](#spechatch-lessons) · [`link`](#spechatch-link) · [`man`](#spechatch-man) · [`mcp`](#spechatch-mcp) · [`new`](#spechatch-new) · [`promote`](#spechatch-promote) · [`resolve`](#spechatch-resolve) · [`retro`](#spechatch-retro) · [`revalidate`](#spechatch-revalidate) · [`roadmap`](#spechatch-roadmap) · [`rules`](#spechatch-rules) · [`sandbox`](#spechatch-sandbox) · [`search`](#spechatch-search) · [`secret`](#spechatch-secret) · [`security`](#spechatch-security) · [`setup`](#spechatch-setup) · [`skills`](#spechatch-skills) · [`status`](#spechatch-status) · [`step`](#spechatch-step) · [`test`](#spechatch-test) · [`transition`](#spechatch-transition) · [`understand`](#spechatch-understand) · [`verify`](#spechatch-verify) · [`version`](#spechatch-version)
 - **Incubator & Team Commands (optional):** [`admin`](#spechatch-admin) · [`approve`](#spechatch-approve) · [`bootstrap`](#spechatch-bootstrap) · [`claim`](#spechatch-claim) · [`context`](#spechatch-context) · [`epic`](#spechatch-epic) · [`healthcheck`](#spechatch-healthcheck) · [`incubator`](#spechatch-incubator) · [`ping`](#spechatch-ping) · [`revise`](#spechatch-revise) · [`serve`](#spechatch-serve) · [`sync`](#spechatch-sync) · [`webhook`](#spechatch-webhook)
 
 ---
@@ -1245,6 +1245,62 @@ spechatch epic next E-0001
 **Exit Codes:** `0` Command succeeded. · `1` Configuration error, validation failure, or runtime error.
 
 **See also:** [`spechatch context`](#spechatch-context), [`spechatch claim`](#spechatch-claim), [`spechatch new`](#spechatch-new)
+
+---
+
+## `spechatch git`
+
+Offline-first Git workflow helpers grounded in local SpecHatch metadata. Currently provides `spechatch git pr` to generate deterministic, template-backed Pull Request titles and ready-to-paste Markdown descriptions from a Git branch range (`--from-branch` -> `--to-branch`) using either `{{placeholder}}` templates or plain Markdown templates such as `.github/PULL_REQUEST_TEMPLATE.md`.
+
+```bash
+spechatch git <pr>
+```
+
+### `spechatch git pr`
+
+Generate a deterministic PR title and template-driven PR description from a Git branch range.
+
+```bash
+spechatch git pr [--title] [--description] [--from-branch FROM_BRANCH] [--to-branch TO_BRANCH] [--template TEMPLATE] [--no-auto-check] [--output OUTPUT] [--json] [--lang LANG] [--config CONFIG]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `--title` | Output only the suggested PR title (when omitted along with --description, outputs both). |
+| `--description` | Output only the rendered PR description Markdown (when omitted along with --title, outputs both). |
+| `--from-branch` `FROM_BRANCH` | Source branch or Git ref (default: git.default_from_branch or current HEAD branch). |
+| `--to-branch` `TO_BRANCH` | Target base branch or Git ref (default: git.default_merge_branch for feature branches, git.default_base_branch from merge branch, or auto-detected). |
+| `--template` `TEMPLATE` | Path to a PR description template file (overrides git.pr_template). |
+| `--no-auto-check` | Keep template checklist items unchecked (- [ ]) instead of auto-checking (- [x]). |
+| `-o`, `--output` `OUTPUT` | Write the generated PR output to a UTF-8 file instead of stdout. |
+| `--json` | Emit structured JSON output instead of Markdown/text. |
+| `--lang` `LANG` | Locale override for the built-in fallback PR template (e.g. en-US, it-IT, es-ES, fr-FR, de-DE). |
+| `--config` `CONFIG` | Path to spechatch.project.yml (default: spechatch.project.yml). |
+
+**Examples:**
+
+```bash
+# Output both the suggested PR title and ready-to-paste description for the current branch into the configured base branch.
+spechatch git pr
+
+# Generate only the Markdown PR description for a release PR from develop into main.
+spechatch git pr --description --from-branch develop --to-branch main
+
+# Output only the single-line PR title (pipe-friendly across macOS, Linux, and Windows).
+spechatch git pr --title
+
+# Render using a custom template and write UTF-8 Markdown to pr.md.
+spechatch git pr --description --template .spechatch/templates/release-pr.md -o pr.md
+```
+
+**Relevant Files:**
+
+- `spechatch.project.yml` — Optional `git:` defaults (default_base_branch, default_merge_branch, pr_template, auto_check_checklist).
+- `.github/PULL_REQUEST_TEMPLATE.md` — Auto-discovered default Markdown PR template when configured or present.
+
+**Exit Codes:** `0` PR title and/or description generated successfully. · `1` Not a Git repository, invalid branch/ref, missing template, or config error.
+
+**See also:** [`spechatch verify`](#spechatch-verify), [`spechatch roadmap`](#spechatch-roadmap), [`spechatch changelog`](#spechatch-changelog), [`spechatch link`](#spechatch-link)
 
 ---
 
