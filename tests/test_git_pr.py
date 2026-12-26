@@ -383,3 +383,14 @@ def test_bundled_pull_request_skill_renders_in_all_locales() -> None:
         assert "name: spechatch-pull-request" in rendered
         assert "spechatch git pr" in rendered
         assert "<!-- managed-by: spechatch -->" in rendered
+
+
+def test_html_comment_line_helper_avoids_regex() -> None:
+    """HF-0030 (AC-1): Standalone HTML comment detection uses linear string checks with zero regex."""
+    from spechatch.git_pr import _is_html_comment_line
+
+    assert _is_html_comment_line("<!-- Briefly describe what this PR changes -->")
+    assert _is_html_comment_line("   <!-- comment -->   ")
+    assert not _is_html_comment_line("<!-->")
+    assert not _is_html_comment_line("text <!-- inline -->")
+    assert not _is_html_comment_line("## Summary")

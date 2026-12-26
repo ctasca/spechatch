@@ -226,6 +226,7 @@
 | `HF-0027` | [Publish spec.regressed and spec.recovered SSE events strictly after DB commit in ingest_tests](hotfixes/HF-0027-publish-spec-regressed-and-spec-recovered-sse-events-strictl.md) | `done` | - | `0.119.1` | 2026-12-23 13:48 |
 | `HF-0028` | [Fix uppercase rationale and text overflow on Live Board decision and lesson cards](hotfixes/HF-0028-fix-uppercase-rationale-and-text-overflow-on-live-board-deci.md) | `done` | - | `0.125.2` | 2026-12-24 10:54 |
 | `HF-0029` | [Normalize CRLF line endings in compute_content_hash for cross-platform Windows CI parity](hotfixes/HF-0029-normalize-crlf-line-endings-in-compute-content-hash-for-cros.md) | `done` | - | `0.134.1` | 2026-12-26 13:21 |
+| `HF-0030` | [Eliminate CodeQL Bad HTML filtering regexp alert in git_pr.py](hotfixes/HF-0030-eliminate-codeql-bad-html-filtering-regexp-alert-in-git-pr-p.md) | `done` | - | `0.134.2` | 2026-12-26 13:45 |
 
 ## Brainstorms
 
@@ -264,3 +265,4 @@
 | --- | --- | --- | --- | --- |
 | `LL-0001` | `medium` | [Keep spechatch.project.yml in sync when adding ProjectConfig schema fields](lessons/LL-0001-keep-spechatch-project-yml-in-sync-when-adding-p.md) | `000136` | `src/spechatch/config.py`, `spechatch.project.yml` |
 | `LL-0002` | `medium` | [Whitelist newly added bundled core skills in .gitignore](lessons/LL-0002-whitelist-newly-added-bundled-core-skills-in-git.md) | `000144` | `src/spechatch/agents.py`, `spechatch.project.yml`, `.gitignore` |
+| `LL-0003` | `high` | [Always walk full SDD lifecycle (clarified, human approved, in_progress) for hotfixes and bugfixes](lessons/LL-0003-always-walk-full-sdd-lifecycle-clarified-human-a.md) | `HF-0030` | `specs/hotfixes/**`, `specs/bugfixes/**` |

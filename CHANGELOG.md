@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.134.2] - 2026-12-26
+
+### Bug Fixes
+
+- **HF-0030**: Eliminate CodeQL Bad HTML filtering regexp alert in git_pr.py ([HF-0030](specs/hotfixes/HF-0030-eliminate-codeql-bad-html-filtering-regexp-alert-in-git-pr-p.md))
+
 ## [0.134.1] - 2026-12-26
 
 ### Bug Fixes
