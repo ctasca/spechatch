@@ -179,3 +179,48 @@ def test_retro_json_markdown_text_file_and_defect_memory_gap(
     # Mutually exclusive --since and --from exits 1
     assert run_cli(["retro", "--since", "7d", "--from", "2026-12-01"], cwd=tmp_path) == 1
     assert "--since and --from cannot be used together" in capsys.readouterr().err
+
+
+def test_retro_velocity_and_fibonacci_calibration(tmp_path: Path) -> None:
+    """Spec 000146 (AC-1): Retro reports delivered Fibonacci points and per-tier friction calibration."""
+    from spechatch.config import default_project_config, render_project_config_yaml
+    from spechatch.retro import build_retro_report, render_retro_markdown, render_retro_text
+
+    cfg = default_project_config("demo")
+    (tmp_path / "spechatch.project.yml").write_text(
+        render_project_config_yaml(cfg),
+        encoding="utf-8",
+    )
+    spec1_dir = tmp_path / "specs" / "000001-small"
+    spec1_dir.mkdir(parents=True)
+    (spec1_dir / "specification.md").write_text(
+        "---\nid: '000001'\nkind: spec\ntitle: Small Feature\nstatus: done\nestimate: 3\nupdated: '2026-12-20'\n---\n# 000001\n",
+        encoding="utf-8",
+    )
+    spec2_dir = tmp_path / "specs" / "000002-large"
+    spec2_dir.mkdir(parents=True)
+    (spec2_dir / "specification.md").write_text(
+        "---\nid: '000002'\nkind: spec\ntitle: Larger Feature\nstatus: done\nestimate: 8\nupdated: '2026-12-21'\n---\n# 000002\n\n## Change Delta\n- Revised post-merge.\n",
+        encoding="utf-8",
+    )
+    spec3_dir = tmp_path / "specs" / "000003-unestimated"
+    spec3_dir.mkdir(parents=True)
+    (spec3_dir / "specification.md").write_text(
+        "---\nid: '000003'\nkind: spec\ntitle: No Estimate\nstatus: done\nupdated: '2026-12-22'\n---\n# 000003\n",
+        encoding="utf-8",
+    )
+
+    report = build_retro_report(cfg, tmp_path)
+    assert report.velocity.total_points_delivered == 11
+    assert report.velocity.estimated_shipped_count == 2
+    assert report.velocity.unestimated_shipped_count == 1
+    tiers = {t.points: t for t in report.velocity.tiers}
+    assert set(tiers.keys()) == {3, 8}
+    assert tiers[3].revision_rate_pct == 0.0
+    assert tiers[8].revision_rate_pct == 100.0
+
+    md = render_retro_markdown(report)
+    assert "### Velocity & Fibonacci Calibration" in md
+    assert "11 pts" in md
+    txt = render_retro_text(report)
+    assert "Velocity: 11 pts" in txt

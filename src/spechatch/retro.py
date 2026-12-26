@@ -28,9 +28,29 @@ class RetroSpecItem(BaseModel):
     status: str
     version: str | None = None
     epic_id: str | None = None
+    estimate: int | None = None
     updated: str | None = None
     tasks_done: int = 0
     tasks_total: int = 0
+
+
+class PointTierCalibration(BaseModel):
+    """Friction calibration metrics aggregated for a single Fibonacci point tier."""
+
+    points: int
+    shipped_count: int = 0
+    avg_repair_attempts: float = 0.0
+    stall_rate_pct: float = 0.0
+    revision_rate_pct: float = 0.0
+
+
+class VelocitySummary(BaseModel):
+    """Fibonacci velocity and calibration summary for a retrospective window."""
+
+    total_points_delivered: int = 0
+    estimated_shipped_count: int = 0
+    unestimated_shipped_count: int = 0
+    tiers: list[PointTierCalibration] = Field(default_factory=list)
 
 
 class RetroFrictionItem(BaseModel):
@@ -81,6 +101,7 @@ class RetroReport(BaseModel):
     date_to: str | None = None
     epic_filter: str | None = None
     delivery: RetroDeliveryMetrics = Field(default_factory=RetroDeliveryMetrics)
+    velocity: VelocitySummary = Field(default_factory=VelocitySummary)
     friction_hotspots: list[RetroFrictionItem] = Field(default_factory=list)
     memory: RetroMemorySummary = Field(default_factory=RetroMemorySummary)
     action_items: list[str] = Field(default_factory=list)
@@ -160,10 +181,27 @@ def build_retro_report(
     shipped_defect_ids: list[str] = []
 
     friction: list[RetroFrictionItem] = []
+    # Per-tier calibration accumulators: points -> [shipped, attempts_sum, stalled_count, revised_count]
+    tier_stats: dict[int, list[int]] = {}
+    total_points_delivered = 0
+    estimated_shipped_count = 0
+    unestimated_shipped_count = 0
 
     for spec in sorted(window_specs, key=lambda s: (s.updated or s.created or "", s.id)):
         defn = config.statuses.definitions.get(spec.status)
         cat = defn.category if defn is not None else "open"
+
+        has_delta = _has_change_delta(spec)
+        ledger = load_run_ledger(cwd, spec.id)
+        attempts = 0
+        stalled = False
+        if ledger is not None:
+            summary = ledger.compact_summary()
+            raw_attempt = summary.get("attempt")
+            attempts = raw_attempt if isinstance(raw_attempt, int) else 0
+            verdict = str(summary.get("verdict") or "")
+            needs_human = bool(summary.get("needs_human"))
+            stalled = needs_human or verdict in ("blocked", "exhausted")
 
         if cat == "complete":
             shipped_items.append(
@@ -174,11 +212,24 @@ def build_retro_report(
                     status=spec.status,
                     version=spec.version,
                     epic_id=spec.epic_id,
+                    estimate=spec.estimate,
                     updated=spec.updated or spec.created,
                     tasks_done=spec.tasks_done,
                     tasks_total=spec.tasks_total,
                 )
             )
+            if spec.estimate is not None:
+                total_points_delivered += spec.estimate
+                estimated_shipped_count += 1
+                bucket = tier_stats.setdefault(spec.estimate, [0, 0, 0, 0])
+                bucket[0] += 1
+                bucket[1] += max(attempts, 1) if attempts > 0 else 0
+                if stalled:
+                    bucket[2] += 1
+                if has_delta:
+                    bucket[3] += 1
+            else:
+                unestimated_shipped_count += 1
             if spec.kind == "spec":
                 specs_shipped += 1
             elif spec.kind == "epic":
@@ -236,7 +287,7 @@ def build_retro_report(
                 )
             )
 
-        if _has_change_delta(spec):
+        if has_delta:
             friction.append(
                 RetroFrictionItem(
                     spec_id=spec.id,
@@ -247,11 +298,8 @@ def build_retro_report(
                 )
             )
 
-        ledger = load_run_ledger(cwd, spec.id)
         if ledger is not None:
             summary = ledger.compact_summary()
-            raw_attempt = summary.get("attempt")
-            attempts = raw_attempt if isinstance(raw_attempt, int) else 0
             verdict = str(summary.get("verdict") or "")
             needs_human = bool(summary.get("needs_human"))
             if needs_human or verdict in ("blocked", "exhausted") or attempts > 1:
@@ -326,6 +374,19 @@ def build_retro_report(
             "Smooth delivery window with zero unaddressed defects or friction hotspots."
         )
 
+    tiers: list[PointTierCalibration] = []
+    for pts in sorted(tier_stats.keys()):
+        count, att_sum, stall_cnt, rev_cnt = tier_stats[pts]
+        tiers.append(
+            PointTierCalibration(
+                points=pts,
+                shipped_count=count,
+                avg_repair_attempts=round(att_sum / count, 2) if count else 0.0,
+                stall_rate_pct=round((stall_cnt / count) * 100.0, 1) if count else 0.0,
+                revision_rate_pct=round((rev_cnt / count) * 100.0, 1) if count else 0.0,
+            )
+        )
+
     return RetroReport(
         project=config.project,
         date_from=date_from.isoformat() if date_from else None,
@@ -343,6 +404,12 @@ def build_retro_report(
             hotfixes_shipped=hotfixes_shipped,
             defect_ratio_pct=defect_ratio,
             shipped_items=shipped_items,
+        ),
+        velocity=VelocitySummary(
+            total_points_delivered=total_points_delivered,
+            estimated_shipped_count=estimated_shipped_count,
+            unestimated_shipped_count=unestimated_shipped_count,
+            tiers=tiers,
         ),
         friction_hotspots=friction,
         memory=RetroMemorySummary(
@@ -383,8 +450,28 @@ def render_retro_markdown(report: RetroReport) -> str:
         lines.append("### Shipped")
         for item in d.shipped_items:
             ver = f" (`v{item.version}`)" if item.version else ""
-            lines.append(f"- **{item.id}** ({item.kind}){ver}: {item.title}")
+            pts = f" [{item.estimate} pts]" if item.estimate is not None else ""
+            lines.append(f"- **{item.id}** ({item.kind}){ver}{pts}: {item.title}")
     lines.append("")
+
+    v = report.velocity
+    if v.estimated_shipped_count > 0:
+        lines.extend(
+            [
+                "### Velocity & Fibonacci Calibration",
+                "",
+                f"- **Points delivered:** {v.total_points_delivered} pts across {v.estimated_shipped_count} estimated spec(s) ({v.unestimated_shipped_count} unestimated)",
+                "",
+                "| Points | Shipped | Avg Repair Attempts | Stall Rate | Revision Rate |",
+                "| :--- | :--- | :--- | :--- | :--- |",
+            ]
+        )
+        for tier in v.tiers:
+            lines.append(
+                f"| `{tier.points}` | {tier.shipped_count} | {tier.avg_repair_attempts:.2f} "
+                f"| {tier.stall_rate_pct:.1f}% | {tier.revision_rate_pct:.1f}% |"
+            )
+        lines.append("")
 
     lines.append(f"## 2. Friction Hotspots ({len(report.friction_hotspots)})")
     lines.append("")
@@ -433,6 +520,15 @@ def render_retro_text(report: RetroReport) -> str:
             f"Delivery: {d.shipped_count} shipped "
             f"({d.specs_shipped} specs, {d.bugfixes_shipped} bugfixes, {d.hotfixes_shipped} hotfixes) "
             f"| defect ratio {d.defect_ratio_pct:.1f}%"
+        ),
+        *(
+            [
+                f"Velocity: {report.velocity.total_points_delivered} pts "
+                f"({report.velocity.estimated_shipped_count} estimated, "
+                f"{report.velocity.unestimated_shipped_count} unestimated)"
+            ]
+            if report.velocity.estimated_shipped_count > 0
+            else []
         ),
         f"Friction hotspots: {len(report.friction_hotspots)}",
     ]

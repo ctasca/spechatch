@@ -227,3 +227,22 @@ def test_planning_poker_methodology_skill_renders_all_locales(locale: str) -> No
     assert "name: spechatch-planning-poker" in rendered
     assert "spechatch estimate" in rendered
     assert "<!-- managed-by: spechatch -->" in rendered
+
+
+def test_local_board_payload_includes_spec_estimates_and_epic_rollup(tmp_path: Path) -> None:
+    """Spec 000146 (AC-2): Local Spec Board payload exposes spec estimate & summed epic_points_total."""
+    from spechatch.board_local import build_local_board_data
+
+    root = _init_project(tmp_path)
+    cfg = default_project_config("demo")
+    _write_epic_dir(root, "E-0001", "Board Points Epic")
+    _write_spec_dir(root, "000001", "First Child", epic_id="E-0001", estimate=3)
+    _write_spec_dir(root, "000002", "Second Child", epic_id="E-0001", estimate=8)
+    _write_spec_dir(root, "000003", "Unestimated Spec")
+
+    data = build_local_board_data(cfg, root)
+    by_id = {node["id"]: node for node in data["nodes"]}
+    assert by_id["000001"]["estimate"] == 3
+    assert by_id["000002"]["estimate"] == 8
+    assert by_id["000003"]["estimate"] is None
+    assert by_id["E-0001"]["epic_points_total"] == 11

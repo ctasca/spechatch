@@ -339,18 +339,24 @@ def render_roadmap(
                         f"| {version_col} | {updated_col} |"
                     )
         else:
-            lines.extend(
-                _table_header(
-                    ("id", "title", "status", "updated"),
-                    active_locale,
-                )
+            other_cols: tuple[str, ...] = (
+                ("id", "title", "status", "points", "updated")
+                if has_estimates
+                else ("id", "title", "status", "updated")
             )
+            lines.extend(_table_header(other_cols, active_locale))
             for item in kind_specs:
                 link = _relative_link(roadmap_path, item.primary_file)
                 updated_col = item.updated or "-"
-                lines.append(
-                    f"| `{item.id}` | [{_escape_md_link_cell(item.title)}]({link}){_format_external_links_inline(item)} | `{item.status}` | {updated_col} |"
-                )
+                if has_estimates:
+                    pts_col = f"`{item.estimate}`" if item.estimate is not None else "-"
+                    lines.append(
+                        f"| `{item.id}` | [{_escape_md_link_cell(item.title)}]({link}){_format_external_links_inline(item)} | `{item.status}` | {pts_col} | {updated_col} |"
+                    )
+                else:
+                    lines.append(
+                        f"| `{item.id}` | [{_escape_md_link_cell(item.title)}]({link}){_format_external_links_inline(item)} | `{item.status}` | {updated_col} |"
+                    )
 
         lines.append("")
 

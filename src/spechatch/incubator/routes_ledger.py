@@ -95,6 +95,7 @@ def to_roadmap_view(row: SpecLedgerRow, *, now: datetime | None = None) -> Roadm
         title=row.title,
         status=row.status,
         epic_id=row.epic_id,
+        estimate=row.estimate,
         depends_on=parse_json_list(row.depends_on_json),
         version=row.version,
         owner=row.owner,
@@ -222,6 +223,7 @@ def _upsert_roadmap_row(
             title=payload.title,
             status=payload.status,
             epic_id=payload.epic_id,
+            estimate=payload.estimate,
             depends_on_json=deps_json,
             version=payload.version,
             owner=payload.owner or default_owner,
@@ -238,6 +240,7 @@ def _upsert_roadmap_row(
         row.title = payload.title
         row.status = payload.status
         row.epic_id = payload.epic_id
+        row.estimate = payload.estimate
         row.depends_on_json = deps_json
         row.version = payload.version
         row.closed_reason = payload.closed_reason
@@ -555,6 +558,7 @@ def bulk_upsert_roadmap(
                 title=item.title,
                 status=item.status,
                 epic_id=item.epic_id,
+                estimate=item.estimate,
                 depends_on_json=deps_json,
                 version=item.version,
                 owner=item.owner or principal.username,
@@ -590,6 +594,7 @@ def bulk_upsert_roadmap(
                 or row.title != item.title
                 or row.status != item.status
                 or row.epic_id != item.epic_id
+                or row.estimate != item.estimate
                 or row.depends_on_json != deps_json
                 or row.version != item.version
                 or row.owner != next_owner
@@ -604,10 +609,12 @@ def bulk_upsert_roadmap(
             else:
                 prev_status = row.status
                 prev_version = row.version
+                prev_estimate = row.estimate
                 row.kind = item.kind
                 row.title = item.title
                 row.status = item.status
                 row.epic_id = item.epic_id
+                row.estimate = item.estimate
                 row.depends_on_json = deps_json
                 row.version = item.version
                 row.owner = next_owner
@@ -619,7 +626,11 @@ def bulk_upsert_roadmap(
                 row.updated_at = now
                 session.add(row)
                 updated += 1
-                if prev_status != row.status or prev_version != row.version:
+                if (
+                    prev_status != row.status
+                    or prev_version != row.version
+                    or prev_estimate != row.estimate
+                ):
                     events_to_emit.append((row, False, prev_status, prev_version))
 
         # Reconcile spec links atomically when explicitly provided on the row

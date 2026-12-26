@@ -3,15 +3,22 @@ id: '000146'
 kind: spec
 title: Retro Velocity Calibration, Live Spec Board Point Badges, and Incubator Estimate
   Sync
-status: draft
+status: done
 epic_id: E-0011
 depends_on:
 - '000145'
 version: 0.134.0
 created: 2026-12-26 11:47
-updated: 2026-12-26 11:47
+updated: '2026-12-26 13:02'
 tests:
   required: true
+  paths:
+    - tests/test_retro.py
+    - tests/test_estimate.py
+    - tests/test_incubator_migrations.py
+    - tests/test_concurrent_mcp_incubator_simulation.py
+upstream_hashes:
+  '000145': 189a387ebb69827f
 ---
 # 000146 — Retro Velocity Calibration, Live Spec Board Point Badges, and Incubator Estimate Sync
 
@@ -38,10 +45,10 @@ Once Fibonacci complexity estimates exist on specs and epics (`000145`), teams n
 
 ## 3. Acceptance Criteria
 
-- [ ] **AC-1:** **GIVEN** shipped specs with Fibonacci `estimate` values and local repair-loop/revision history, **WHEN** `spechatch retro --format json` (or `markdown` / `text`) runs, **THEN** the report includes total delivered points and per-tier friction calibration (and omits/gracefully summarizes when zero specs are estimated).
-- [ ] **AC-2:** **GIVEN** estimated specs and an Epic with estimated child specs, **WHEN** the Live Spec Board (`spechatch board --local` and Incubator UI) renders, **THEN** estimated cards display a compact Fibonacci point badge (`5 pts`) and Epic cards display the summed child points roll-up.
-- [ ] **AC-3:** **GIVEN** an Incubator database migrated with Alembic, **WHEN** specs with `estimate` values are upserted via `spechatch roadmap sync` or `spechatch estimate`, **THEN** `estimate` persists in the database, appears in `/board` and `spechatch_context` responses, and survives round-trip sync.
-- [ ] **AC-4:** **GIVEN** 5 concurrent developers/agents syncing estimated specs against Incubator (`DEC-0001`), **WHEN** `tests/test_concurrent_mcp_incubator_simulation.py` executes across SQLite, PostgreSQL, MySQL, and MariaDB, **THEN** all estimate upserts and board reads converge cleanly with zero race conditions or stale reads.
+- [x] **AC-1:** **GIVEN** shipped specs with Fibonacci `estimate` values and local repair-loop/revision history, **WHEN** `spechatch retro --format json` (or `markdown` / `text`) runs, **THEN** the report includes total delivered points and per-tier friction calibration (and omits/gracefully summarizes when zero specs are estimated).
+- [x] **AC-2:** **GIVEN** estimated specs and an Epic with estimated child specs, **WHEN** the Live Spec Board (`spechatch board --local` and Incubator UI) renders, **THEN** estimated cards display a compact Fibonacci point badge (`5 pts`) and Epic cards display the summed child points roll-up.
+- [x] **AC-3:** **GIVEN** an Incubator database migrated with Alembic, **WHEN** specs with `estimate` values are upserted via `spechatch roadmap sync` or `spechatch estimate`, **THEN** `estimate` persists in the database, appears in `/board` and `spechatch_context` responses, and survives round-trip sync.
+- [x] **AC-4:** **GIVEN** 5 concurrent developers/agents syncing estimated specs against Incubator (`DEC-0001`), **WHEN** `tests/test_concurrent_mcp_incubator_simulation.py` executes across SQLite, PostgreSQL, MySQL, and MariaDB, **THEN** all estimate upserts and board reads converge cleanly with zero race conditions or stale reads.
 
 ## 4. Edge Cases, Empty States & Error Handling
 
