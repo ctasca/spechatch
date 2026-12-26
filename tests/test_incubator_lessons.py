@@ -181,10 +181,11 @@ def test_incubator_lessons_rbac_sync_upsert_board_context_and_sse(
     redeem_url = r_ticket.json()["launch_url"]
     r_board = incubator_client.get(redeem_url, follow_redirects=False)
     assert r_board.status_code in (302, 303, 307), r_board.text
-    r_data = incubator_client.get(
-        "/api/spechatch/v1/projects/demo/board/data",
-        cookies=r_board.cookies,
-    )
+    incubator_client.cookies.update(r_board.cookies)
+    try:
+        r_data = incubator_client.get("/api/spechatch/v1/projects/demo/board/data")
+    finally:
+        incubator_client.cookies.clear()
     assert r_data.status_code == 200
     board_lessons = r_data.json()["lessons"]
     assert {item["id"] for item in board_lessons} == {"LL-0001", "LL-0002"}

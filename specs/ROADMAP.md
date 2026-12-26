@@ -227,6 +227,7 @@
 | `HF-0028` | [Fix uppercase rationale and text overflow on Live Board decision and lesson cards](hotfixes/HF-0028-fix-uppercase-rationale-and-text-overflow-on-live-board-deci.md) | `done` | - | `0.125.2` | 2026-12-24 10:54 |
 | `HF-0029` | [Normalize CRLF line endings in compute_content_hash for cross-platform Windows CI parity](hotfixes/HF-0029-normalize-crlf-line-endings-in-compute-content-hash-for-cros.md) | `done` | - | `0.134.1` | 2026-12-26 13:21 |
 | `HF-0030` | [Eliminate CodeQL Bad HTML filtering regexp alert in git_pr.py](hotfixes/HF-0030-eliminate-codeql-bad-html-filtering-regexp-alert-in-git-pr-p.md) | `done` | - | `0.134.2` | 2026-12-26 13:45 |
+| `HF-0031` | [Eliminate Starlette TestClient per-request cookies DeprecationWarning in test_incubator_lessons.py](hotfixes/HF-0031-eliminate-starlette-testclient-per-request-cookies-deprecati.md) | `done` | - | `0.134.3` | 2026-12-26 13:58 |
 
 ## Brainstorms
 
