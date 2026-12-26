@@ -226,6 +226,13 @@
     const meta = el("div", "sh-card-meta");
     if (node.epic_id) meta.appendChild(el("span", "sh-chip sh-pill-mono", node.epic_id));
     if (node.version) meta.appendChild(el("span", "sh-chip sh-pill-mono", "v" + node.version));
+    const displayPts =
+      node.kind === "epic" && node.epic_points_total != null
+        ? node.epic_points_total
+        : node.estimate;
+    if (displayPts != null) {
+      meta.appendChild(el("span", "sh-chip sh-chip-points sh-pill-mono", displayPts + " pts"));
+    }
     if (node.tasks_total > 0) {
       meta.appendChild(el("span", "sh-chip", node.tasks_done + "/" + node.tasks_total + " tasks"));
     }
@@ -776,6 +783,13 @@
       kv.appendChild(box);
     };
     addKv("Tasks", node.tasks_total ? node.tasks_done + " / " + node.tasks_total : "n/a");
+    const drawerPts =
+      node.kind === "epic" && node.epic_points_total != null
+        ? node.epic_points_total
+        : node.estimate;
+    if (drawerPts != null) {
+      addKv("Estimate", drawerPts + " pts");
+    }
     addKv("Test Health", node.health + " (" + node.test_status + ")");
     addKv("Owner", node.owner || "unassigned");
     addKv("Active Lease", node.lease ? node.lease.claimed_by : "none");

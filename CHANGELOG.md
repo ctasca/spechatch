@@ -4,6 +4,18 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.134.0] - 2026-12-26
+
+### Features
+
+- **000146** ([E-0011](specs/epics/E-0011-human-ai-agile-planning-poker-skill-and-fibonacci-estimation/EPIC.md)): Retro Velocity Calibration, Live Spec Board Point Badges, and Incubator Estimate Sync ([000146](specs/000146-retro-velocity-calibration-live-spec-board-point-badges-and/specification.md))
+
+## [0.133.0] - 2026-12-26
+
+### Features
+
+- **000145** ([E-0011](specs/epics/E-0011-human-ai-agile-planning-poker-skill-and-fibonacci-estimation/EPIC.md)): Fibonacci Spec and Task Estimation CLI, ROADMAP Points, and Planning Poker Skill ([000145](specs/000145-fibonacci-spec-and-task-estimation-cli-roadmap-points-and-pl/specification.md))
+
 ## [0.132.0] - 2026-12-26
 
 ### Features

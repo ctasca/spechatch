@@ -2,11 +2,16 @@
 id: E-0011
 kind: epic
 title: Human-AI Agile Planning Poker Skill and Fibonacci Estimation
-status: draft
+status: done
 created: 2026-12-26 11:46
-updated: 2026-12-26 11:46
+updated: '2026-12-26 13:02'
 tests:
   required: true
+  paths:
+    - tests/test_estimate.py
+    - tests/test_retro.py
+    - tests/test_incubator_migrations.py
+    - tests/test_concurrent_mcp_incubator_simulation.py
 promoted_from: BS-0010
 ---
 # E-0011 — Human-AI Agile Planning Poker Skill and Fibonacci Estimation
@@ -41,8 +46,8 @@ Introduce interactive, evidence-grounded Human + AI Agile Planning Poker (`1, 2,
 
 ## 4. Integration Acceptance Criteria
 
-- [ ] **AC-1:** **GIVEN** child specs `000145` and `000146` are completed, **WHEN** a user runs a Planning Poker session with `spechatch-planning-poker` and records Fibonacci estimates via `spechatch estimate`, **THEN** `specs/ROADMAP.md`, `spechatch retro`, and the Live Spec Board (`--local` and Incubator) all display consistent spec estimates and epic point roll-ups.
-- [ ] **AC-2:** **GIVEN** multiple developers/agents concurrently sync estimated specs to Incubator across SQLite, PostgreSQL, MySQL, and MariaDB, **WHEN** `tests/test_concurrent_mcp_incubator_simulation.py` executes (`DEC-0001`), **THEN** estimates persist and broadcast over SSE with zero race conditions or stale reads.
+- [x] **AC-1:** **GIVEN** child specs `000145` and `000146` are completed, **WHEN** a user runs a Planning Poker session with `spechatch-planning-poker` and records Fibonacci estimates via `spechatch estimate`, **THEN** `specs/ROADMAP.md`, `spechatch retro`, and the Live Spec Board (`--local` and Incubator) all display consistent spec estimates and epic point roll-ups.
+- [x] **AC-2:** **GIVEN** multiple developers/agents concurrently sync estimated specs to Incubator across SQLite, PostgreSQL, MySQL, and MariaDB, **WHEN** `tests/test_concurrent_mcp_incubator_simulation.py` executes (`DEC-0001`), **THEN** estimates persist and broadcast over SSE with zero race conditions or stale reads.
 
 ## Child Specs
 

@@ -195,6 +195,7 @@ class SpecLedgerRow(SQLModel, table=True):
     title: str = Field(max_length=512, nullable=False)
     status: str = Field(index=True, max_length=64, nullable=False)
     epic_id: str | None = Field(default=None, index=True, max_length=64, nullable=True)
+    estimate: int | None = Field(default=None, nullable=True)
     version: str | None = Field(default=None, max_length=64, nullable=True)
     owner: str | None = Field(default=None, max_length=128, nullable=True)
     content_hash: str | None = Field(default=None, max_length=64, nullable=True)
@@ -717,6 +718,7 @@ class UpsertRoadmapRequest(BaseModel):
     title: str = PydanticField(min_length=1, max_length=512)
     status: str = PydanticField(default="draft", min_length=1, max_length=64)
     epic_id: str | None = None
+    estimate: int | None = None
     depends_on: list[str] = PydanticField(default_factory=list)
     version: str | None = None
     owner: str | None = None
@@ -735,6 +737,7 @@ class RoadmapRowView(BaseModel):
     title: str
     status: str
     epic_id: str | None = None
+    estimate: int | None = None
     depends_on: list[str] = PydanticField(default_factory=list)
     version: str | None = None
     owner: str | None = None

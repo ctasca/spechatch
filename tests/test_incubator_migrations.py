@@ -195,6 +195,8 @@ def test_alembic_migrations_are_bundled_inside_package(
     assert {"spechatch_users", "spechatch_spec_ledger", "spechatch_webhook_deliveries"}.issubset(
         tables
     )
+    ledger_cols = {c["name"] for c in inspect(engine).get_columns("spechatch_spec_ledger")}
+    assert "estimate" in ledger_cols
 
     clear_engine_cache()
     get_settings.cache_clear()

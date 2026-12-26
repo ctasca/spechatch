@@ -18,6 +18,7 @@ __pycache__/
 !.agents/skills/spechatch-lessons/
 !.agents/skills/spechatch-retro/
 !.agents/skills/spechatch-pull-request/
+!.agents/skills/spechatch-planning-poker/
 !.agents/skills/spechatch-ask/
 !.agents/skills/spechatch-search/
 !.agents/skills/spechatch-link-spec/

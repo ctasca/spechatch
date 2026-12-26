@@ -80,6 +80,10 @@ def build_local_board_data(config: ProjectConfig, cwd: Path) -> dict[str, Any]:
     now_iso = datetime.now(UTC).isoformat()
 
     known_ids = {s.id for s in specs}
+    epic_points_by_id: dict[str, int] = {}
+    for s in specs:
+        if s.epic_id and s.estimate is not None:
+            epic_points_by_id[s.epic_id] = epic_points_by_id.get(s.epic_id, 0) + s.estimate
     nodes: list[dict[str, Any]] = []
     edges: list[dict[str, Any]] = []
     observed_statuses: list[str] = []
@@ -116,6 +120,10 @@ def build_local_board_data(config: ProjectConfig, cwd: Path) -> dict[str, Any]:
                 "title": spec.title,
                 "status": spec.status,
                 "epic_id": spec.epic_id,
+                "estimate": spec.estimate,
+                "epic_points_total": epic_points_by_id.get(spec.id)
+                if spec.kind == "epic"
+                else None,
                 "version": spec.version,
                 "owner": spec.authors[0] if spec.authors else None,
                 "depends_on": list(spec.depends_on),
