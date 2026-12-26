@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.134.3] - 2026-12-26
+
+### Bug Fixes
+
+- **HF-0031**: Eliminate Starlette TestClient per-request cookies DeprecationWarning in test_incubator_lessons.py ([HF-0031](specs/hotfixes/HF-0031-eliminate-starlette-testclient-per-request-cookies-deprecati.md))
+
 ## [0.134.2] - 2026-12-26
 
 ### Bug Fixes
