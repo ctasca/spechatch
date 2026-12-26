@@ -30,7 +30,6 @@ _UNCHECKED_BOX_RE = re.compile(r"^(\s*-\s*)\[ \]", re.MULTILINE)
 _SHORTSTAT_FILES_RE = re.compile(r"(\d+)\s+files?\s+changed")
 _SHORTSTAT_INS_RE = re.compile(r"(\d+)\s+insertions?\(\+\)")
 _SHORTSTAT_DEL_RE = re.compile(r"(\d+)\s+deletions?\(-\)")
-_HTML_COMMENT_LINE_RE = re.compile(r"^\s*<!--.*?-->\s*$")
 _RELATED_SPEC_LINE_RE = re.compile(
     r"^(\s*-\s*\*\*Related\s+Spec[^*]*:\*\*).*$",
     re.IGNORECASE,
@@ -591,6 +590,12 @@ def _apply_auto_check(markdown: str, *, auto_check: bool) -> str:
     return _UNCHECKED_BOX_RE.sub(r"\1[x]", markdown)
 
 
+def _is_html_comment_line(line: str) -> bool:
+    """Return True if `line` is a standalone HTML comment placeholder (no regex)."""
+    stripped = line.strip()
+    return stripped.startswith("<!--") and stripped.endswith("-->") and len(stripped) >= 7
+
+
 def _render_smart_markdown_template(
     template_text: str,
     *,
@@ -619,7 +624,7 @@ def _render_smart_markdown_template(
             continue
 
         if current_section == "summary":
-            if _HTML_COMMENT_LINE_RE.match(line) and not summary_inserted:
+            if _is_html_comment_line(line) and not summary_inserted:
                 out.append(summary_text)
                 summary_inserted = True
                 continue
