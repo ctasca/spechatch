@@ -21,7 +21,7 @@ spechatch [--version] [--config PATH] [--lang LOCALE] <command> [options]
 
 ## Commands Index
 
-- **Local SDD Commands:** [`agents`](#spechatch-agents) · [`ask`](#spechatch-ask) · [`attest`](#spechatch-attest) · [`board`](#spechatch-board) · [`changelog`](#spechatch-changelog) · [`ci`](#spechatch-ci) · [`clarify`](#spechatch-clarify) · [`completion`](#spechatch-completion) · [`config`](#spechatch-config) · [`constitute`](#spechatch-constitute) · [`create`](#spechatch-create) · [`decisions`](#spechatch-decisions) · [`doctor`](#spechatch-doctor) · [`git`](#spechatch-git) · [`hatch`](#spechatch-hatch) · [`init`](#spechatch-init) · [`inspect`](#spechatch-inspect) · [`install-hooks`](#spechatch-install-hooks) · [`lessons`](#spechatch-lessons) · [`link`](#spechatch-link) · [`man`](#spechatch-man) · [`mcp`](#spechatch-mcp) · [`new`](#spechatch-new) · [`promote`](#spechatch-promote) · [`resolve`](#spechatch-resolve) · [`retro`](#spechatch-retro) · [`revalidate`](#spechatch-revalidate) · [`roadmap`](#spechatch-roadmap) · [`rules`](#spechatch-rules) · [`sandbox`](#spechatch-sandbox) · [`search`](#spechatch-search) · [`secret`](#spechatch-secret) · [`security`](#spechatch-security) · [`setup`](#spechatch-setup) · [`skills`](#spechatch-skills) · [`status`](#spechatch-status) · [`step`](#spechatch-step) · [`test`](#spechatch-test) · [`transition`](#spechatch-transition) · [`understand`](#spechatch-understand) · [`verify`](#spechatch-verify) · [`version`](#spechatch-version)
+- **Local SDD Commands:** [`agents`](#spechatch-agents) · [`ask`](#spechatch-ask) · [`attest`](#spechatch-attest) · [`board`](#spechatch-board) · [`changelog`](#spechatch-changelog) · [`ci`](#spechatch-ci) · [`clarify`](#spechatch-clarify) · [`completion`](#spechatch-completion) · [`config`](#spechatch-config) · [`constitute`](#spechatch-constitute) · [`create`](#spechatch-create) · [`decisions`](#spechatch-decisions) · [`doctor`](#spechatch-doctor) · [`estimate`](#spechatch-estimate) · [`git`](#spechatch-git) · [`hatch`](#spechatch-hatch) · [`init`](#spechatch-init) · [`inspect`](#spechatch-inspect) · [`install-hooks`](#spechatch-install-hooks) · [`lessons`](#spechatch-lessons) · [`link`](#spechatch-link) · [`man`](#spechatch-man) · [`mcp`](#spechatch-mcp) · [`new`](#spechatch-new) · [`promote`](#spechatch-promote) · [`resolve`](#spechatch-resolve) · [`retro`](#spechatch-retro) · [`revalidate`](#spechatch-revalidate) · [`roadmap`](#spechatch-roadmap) · [`rules`](#spechatch-rules) · [`sandbox`](#spechatch-sandbox) · [`search`](#spechatch-search) · [`secret`](#spechatch-secret) · [`security`](#spechatch-security) · [`setup`](#spechatch-setup) · [`skills`](#spechatch-skills) · [`status`](#spechatch-status) · [`step`](#spechatch-step) · [`test`](#spechatch-test) · [`transition`](#spechatch-transition) · [`understand`](#spechatch-understand) · [`verify`](#spechatch-verify) · [`version`](#spechatch-version)
 - **Incubator & Team Commands (optional):** [`admin`](#spechatch-admin) · [`approve`](#spechatch-approve) · [`bootstrap`](#spechatch-bootstrap) · [`claim`](#spechatch-claim) · [`context`](#spechatch-context) · [`epic`](#spechatch-epic) · [`healthcheck`](#spechatch-healthcheck) · [`incubator`](#spechatch-incubator) · [`ping`](#spechatch-ping) · [`revise`](#spechatch-revise) · [`serve`](#spechatch-serve) · [`sync`](#spechatch-sync) · [`webhook`](#spechatch-webhook)
 
 ---
@@ -1245,6 +1245,50 @@ spechatch epic next E-0001
 **Exit Codes:** `0` Command succeeded. · `1` Configuration error, validation failure, or runtime error.
 
 **See also:** [`spechatch context`](#spechatch-context), [`spechatch claim`](#spechatch-claim), [`spechatch new`](#spechatch-new)
+
+---
+
+## `spechatch estimate`
+
+Offline-first Fibonacci complexity estimation helper for specs, epics, bugfixes, and hotfixes. Supports setting strict Fibonacci cards (1, 2, 3, 5, 8, 13, 21) with split warnings at >= 13, rolling up `[N]` task tags from `tasks.md` via `--from-tasks`, clearing estimates, and listing shipped calibration anchors for Human-AI Planning Poker (`spechatch-planning-poker`).
+
+```bash
+spechatch estimate <target> [points] [--from-tasks] [--clear] [--no-sync] [--json] [--config CONFIG]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `target` | Spec/epic ID (e.g. '000145'), 'calibrate', or 'clear'. |
+| `points` | Fibonacci complexity card (1, 2, 3, 5, 8, 13, 21), or spec ID when target is 'clear'. |
+| `--from-tasks` | Sum optional [N] Fibonacci task tags from tasks.md and round up to the nearest Fibonacci card. |
+| `--clear` | Remove the estimate field from the target spec's frontmatter. |
+| `--no-sync` | Skip automatic specs/ROADMAP.md regeneration after updating the estimate. |
+| `--json` | Emit structured JSON output. |
+| `--config` `CONFIG` | Path to spechatch.project.yml (default: spechatch.project.yml). |
+
+**Examples:**
+
+```bash
+# Assign a 5-point Fibonacci complexity estimate to spec 000145 and sync ROADMAP.md.
+spechatch estimate 000145 5
+
+# Sum `[N]` task point tags in tasks.md and persist the nearest Fibonacci card.
+spechatch estimate 000145 --from-tasks
+
+# List completed estimated specs grouped by Fibonacci card as Planning Poker anchors.
+spechatch estimate calibrate --json
+
+# Remove the `estimate:` field from spec 000145 frontmatter.
+spechatch estimate clear 000145
+```
+
+**Relevant Files:**
+
+- `specs/ROADMAP.md` — Conditionally displays a localized Points column when estimates exist.
+
+**Exit Codes:** `0` Estimate updated, cleared, or calibration anchors printed successfully. · `1` Invalid Fibonacci card, missing spec, no task point tags, or config error.
+
+**See also:** [`spechatch roadmap`](#spechatch-roadmap), [`spechatch retro`](#spechatch-retro), [`spechatch skills`](#spechatch-skills)
 
 ---
 

@@ -254,34 +254,50 @@ def render_roadmap(
         if extra_kind not in ordered_kinds:
             ordered_kinds.append(extra_kind)
 
+    has_estimates = any(s.estimate is not None for s in specs)
+
     for kind in ordered_kinds:
         kind_specs = grouped[kind]
         lines.append(f"## {_section_heading(kind, active_locale)}")
         lines.append("")
 
         if kind == "epic":
-            lines.extend(
-                _table_header(
-                    ("id", "title", "progress", "status", "version", "updated"),
-                    active_locale,
-                )
+            epic_cols: tuple[str, ...] = (
+                ("id", "title", "progress", "points", "status", "version", "updated")
+                if has_estimates
+                else ("id", "title", "progress", "status", "version", "updated")
             )
+            lines.extend(_table_header(epic_cols, active_locale))
             for epic in kind_specs:
                 link = _relative_link(roadmap_path, epic.primary_file)
                 progress = _epic_progress(epic, specs, config, active_locale)
                 version_col = f"`{epic.version}`" if epic.version else "-"
                 updated_col = epic.updated or "-"
-                lines.append(
-                    f"| `{epic.id}` | [{_escape_md_link_cell(epic.title)}]({link}){_format_external_links_inline(epic)} | {progress} | `{epic.status}` "
-                    f"| {version_col} | {updated_col} |"
-                )
+                if has_estimates:
+                    children = [s for s in specs if s.epic_id == epic.id]
+                    child_pts = [c.estimate for c in children if c.estimate is not None]
+                    if child_pts:
+                        pts_col = f"`{sum(child_pts)}`"
+                    elif epic.estimate is not None:
+                        pts_col = f"`{epic.estimate}`"
+                    else:
+                        pts_col = "-"
+                    lines.append(
+                        f"| `{epic.id}` | [{_escape_md_link_cell(epic.title)}]({link}){_format_external_links_inline(epic)} | {progress} | {pts_col} | `{epic.status}` "
+                        f"| {version_col} | {updated_col} |"
+                    )
+                else:
+                    lines.append(
+                        f"| `{epic.id}` | [{_escape_md_link_cell(epic.title)}]({link}){_format_external_links_inline(epic)} | {progress} | `{epic.status}` "
+                        f"| {version_col} | {updated_col} |"
+                    )
         elif kind == "spec":
-            lines.extend(
-                _table_header(
-                    ("id", "title", "status", "epic", "version", "tasks", "updated"),
-                    active_locale,
-                )
+            spec_cols: tuple[str, ...] = (
+                ("id", "title", "status", "epic", "points", "version", "tasks", "updated")
+                if has_estimates
+                else ("id", "title", "status", "epic", "version", "tasks", "updated")
             )
+            lines.extend(_table_header(spec_cols, active_locale))
             for spec in kind_specs:
                 link = _relative_link(roadmap_path, spec.primary_file)
                 epic_col = f"`{spec.epic_id}`" if spec.epic_id else "-"
@@ -289,25 +305,39 @@ def render_roadmap(
                 tasks_col = f"{spec.tasks_done}/{spec.tasks_total}" if spec.tasks_total > 0 else "-"
                 updated_col = spec.updated or "-"
                 stale_badge = " · ⚠ stale" if spec.id in stale_map else ""
-                lines.append(
-                    f"| `{spec.id}` | [{_escape_md_link_cell(spec.title)}]({link}){_format_external_links_inline(spec)}{stale_badge} | `{spec.status}` "
-                    f"| {epic_col} | {version_col} | {tasks_col} | {updated_col} |"
-                )
+                if has_estimates:
+                    pts_col = f"`{spec.estimate}`" if spec.estimate is not None else "-"
+                    lines.append(
+                        f"| `{spec.id}` | [{_escape_md_link_cell(spec.title)}]({link}){_format_external_links_inline(spec)}{stale_badge} | `{spec.status}` "
+                        f"| {epic_col} | {pts_col} | {version_col} | {tasks_col} | {updated_col} |"
+                    )
+                else:
+                    lines.append(
+                        f"| `{spec.id}` | [{_escape_md_link_cell(spec.title)}]({link}){_format_external_links_inline(spec)}{stale_badge} | `{spec.status}` "
+                        f"| {epic_col} | {version_col} | {tasks_col} | {updated_col} |"
+                    )
         elif kind in ("bugfix", "hotfix"):
-            lines.extend(
-                _table_header(
-                    ("id", "title", "status", "version", "updated"),
-                    active_locale,
-                )
+            fix_cols: tuple[str, ...] = (
+                ("id", "title", "status", "points", "version", "updated")
+                if has_estimates
+                else ("id", "title", "status", "version", "updated")
             )
+            lines.extend(_table_header(fix_cols, active_locale))
             for item in kind_specs:
                 link = _relative_link(roadmap_path, item.primary_file)
                 version_col = f"`{item.version}`" if item.version else "-"
                 updated_col = item.updated or "-"
-                lines.append(
-                    f"| `{item.id}` | [{_escape_md_link_cell(item.title)}]({link}){_format_external_links_inline(item)} | `{item.status}` "
-                    f"| {version_col} | {updated_col} |"
-                )
+                if has_estimates:
+                    pts_col = f"`{item.estimate}`" if item.estimate is not None else "-"
+                    lines.append(
+                        f"| `{item.id}` | [{_escape_md_link_cell(item.title)}]({link}){_format_external_links_inline(item)} | `{item.status}` "
+                        f"| {pts_col} | {version_col} | {updated_col} |"
+                    )
+                else:
+                    lines.append(
+                        f"| `{item.id}` | [{_escape_md_link_cell(item.title)}]({link}){_format_external_links_inline(item)} | `{item.status}` "
+                        f"| {version_col} | {updated_col} |"
+                    )
         else:
             lines.extend(
                 _table_header(

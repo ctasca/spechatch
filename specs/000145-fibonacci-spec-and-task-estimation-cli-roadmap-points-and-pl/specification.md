@@ -3,13 +3,16 @@ id: '000145'
 kind: spec
 title: Fibonacci Spec and Task Estimation CLI, ROADMAP Points, and Planning Poker
   Skill
-status: draft
+status: done
 epic_id: E-0011
 version: 0.133.0
 created: 2026-12-26 11:47
-updated: 2026-12-26 11:47
+updated: '2026-12-26 12:41'
 tests:
   required: true
+  paths:
+    - tests/test_estimate.py
+    - tests/test_agent_catalog.py
 ---
 # 000145 — Fibonacci Spec and Task Estimation CLI, ROADMAP Points, and Planning Poker Skill
 
@@ -39,12 +42,12 @@ Teams practicing Spec-Driven Development with AI agents need a fast, structured 
 
 ## 3. Acceptance Criteria
 
-- [ ] **AC-1:** **GIVEN** a spec or epic YAML frontmatter with `estimate: 5` (valid Fibonacci) or `estimate: 4` (non-Fibonacci), **WHEN** specs are discovered/validated, **THEN** valid Fibonacci values `(1, 2, 3, 5, 8, 13, 21)` parse cleanly onto `SpecRecord.estimate` and non-Fibonacci values produce a clear validation error.
-- [ ] **AC-2:** **GIVEN** a spec directory with `tasks.md` containing per-task Fibonacci tags (e.g. `[2]`, `[3]`), **WHEN** `spechatch estimate <id> --from-tasks` runs, **THEN** the task points are summed and persisted cleanly to the spec's frontmatter `estimate:` field.
-- [ ] **AC-3:** **GIVEN** a user runs `spechatch estimate <id> 13` (or `21`), **WHEN** the command persists the estimate, **THEN** it succeeds and prints a clear split recommendation warning because the complexity is `>= 13`.
-- [ ] **AC-4:** **GIVEN** a repository with zero estimated specs vs. at least one estimated spec (including children under an epic), **WHEN** `spechatch roadmap sync` runs, **THEN** `specs/ROADMAP.md` omits the `Points` column when no estimates exist and renders a localized `Points` column (with Epic child point roll-ups) once estimates are present.
-- [ ] **AC-5:** **GIVEN** completed specs with Fibonacci estimates, **WHEN** `spechatch estimate calibrate --json` runs, **THEN** it outputs deterministic calibration anchor examples grouped by Fibonacci point value offline with zero network calls.
-- [ ] **AC-6:** **GIVEN** `SKILL_CATALOG` and `spechatch agents sync`, **WHEN** `spechatch-planning-poker` is rendered across all 5 locales, **THEN** it is registered under tier `methodology`, follows `BUG-0019` branch/path generalization rules, passes YAML frontmatter validation, and is tracked in Git via `.gitignore` (`LL-0002`).
+- [x] **AC-1:** **GIVEN** a spec or epic YAML frontmatter with `estimate: 5` (valid Fibonacci) or `estimate: 4` (non-Fibonacci), **WHEN** specs are discovered/validated, **THEN** valid Fibonacci values `(1, 2, 3, 5, 8, 13, 21)` parse cleanly onto `SpecRecord.estimate` and non-Fibonacci values produce a clear validation error.
+- [x] **AC-2:** **GIVEN** a spec directory with `tasks.md` containing per-task Fibonacci tags (e.g. `[2]`, `[3]`), **WHEN** `spechatch estimate <id> --from-tasks` runs, **THEN** the task points are summed and persisted cleanly to the spec's frontmatter `estimate:` field.
+- [x] **AC-3:** **GIVEN** a user runs `spechatch estimate <id> 13` (or `21`), **WHEN** the command persists the estimate, **THEN** it succeeds and prints a clear split recommendation warning because the complexity is `>= 13`.
+- [x] **AC-4:** **GIVEN** a repository with zero estimated specs vs. at least one estimated spec (including children under an epic), **WHEN** `spechatch roadmap sync` runs, **THEN** `specs/ROADMAP.md` omits the `Points` column when no estimates exist and renders a localized `Points` column (with Epic child point roll-ups) once estimates are present.
+- [x] **AC-5:** **GIVEN** completed specs with Fibonacci estimates, **WHEN** `spechatch estimate calibrate --json` runs, **THEN** it outputs deterministic calibration anchor examples grouped by Fibonacci point value offline with zero network calls.
+- [x] **AC-6:** **GIVEN** `SKILL_CATALOG` and `spechatch agents sync`, **WHEN** `spechatch-planning-poker` is rendered across all 5 locales, **THEN** it is registered under tier `methodology`, follows `BUG-0019` branch/path generalization rules, passes YAML frontmatter validation, and is tracked in Git via `.gitignore` (`LL-0002`).
 
 ## 4. Edge Cases, Empty States & Error Handling
 

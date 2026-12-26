@@ -199,6 +199,12 @@ SKILL_CATALOG: tuple[CatalogEntry, ...] = (
         summary="Framework-agnostic BDD/Gherkin workflow: translate spec ACs into reusable .feature files and composable step definitions.",
     ),
     CatalogEntry(
+        name="spechatch-planning-poker",
+        kind="skill",
+        tier="methodology",
+        summary="Interactive Human-AI Agile Planning Poker using strict Fibonacci cards (1, 2, 3, 5, 8, 13, 21, ?) with blind reveal, divergence debate, and persistence via spechatch estimate.",
+    ),
+    CatalogEntry(
         name="spechatch-domain-driven-design",
         kind="skill",
         tier="methodology",

@@ -2,9 +2,9 @@
 id: E-0011
 kind: epic
 title: Human-AI Agile Planning Poker Skill and Fibonacci Estimation
-status: draft
+status: in_progress
 created: 2026-12-26 11:46
-updated: 2026-12-26 11:46
+updated: '2026-12-26 12:32'
 tests:
   required: true
 promoted_from: BS-0010

@@ -16,7 +16,7 @@
 | `E-0008` | [External Spec Linking (Jira, GitHub, Linear, Trackers & Incubator Sync)](epics/E-0008-external-spec-linking-jira-github-linear-trackers-incubator/EPIC.md) | 3/3 done | `done` | `0.106.0` | 2026-12-21 13:40 |
 | `E-0009` | [Live Interactive Spec Board (spechatch board — Board and Graph Views, Project-Scoped Auth and Real-Time SSE)](epics/E-0009-live-interactive-specs-graph-cli-launched-project-scoped-aut/EPIC.md) | 2/2 done | `done` | `0.111.0` | 2026-12-22 12:48 |
 | `E-0010` | [Lessons Learned Memory (LL-*) for Git-First Retrospective Learning](epics/E-0010-lessons-learned-memory-ll-for-git-first-retrospective-learni/EPIC.md) | 3/3 done | `done` | - | 2026-12-24 09:47 |
-| `E-0011` | [Human-AI Agile Planning Poker Skill and Fibonacci Estimation](epics/E-0011-human-ai-agile-planning-poker-skill-and-fibonacci-estimation/EPIC.md) | 0/2 done | `draft` | - | 2026-12-26 11:46 |
+| `E-0011` | [Human-AI Agile Planning Poker Skill and Fibonacci Estimation](epics/E-0011-human-ai-agile-planning-poker-skill-and-fibonacci-estimation/EPIC.md) | 1/2 done | `in_progress` | - | 2026-12-26 12:32 |
 
 ## Specs
 
@@ -166,7 +166,7 @@
 | `000142` | [Live Board Per-User Test Run and Regression Spinners](000142-live-board-per-user-test-run-and-regression-spinners/specification.md) | `done` | - | `0.130.0` | 4/4 | 2026-12-25 10:49 |
 | `000143` | [Evidence-Based Sprint and Release Retrospectives (spechatch retro)](000143-evidence-based-sprint-and-release-retrospectives-spechatch-r/specification.md) | `done` | - | `0.131.0` | 4/4 | 2026-12-25 11:15 |
 | `000144` | [Spechatch Git Command and Configurable PR Description Generator](000144-spechatch-git-command-and-configurable-pr-description-genera/specification.md) | `done` | - | `0.132.0` | 6/6 | 2026-12-26 10:47 |
-| `000145` | [Fibonacci Spec and Task Estimation CLI, ROADMAP Points, and Planning Poker Skill](000145-fibonacci-spec-and-task-estimation-cli-roadmap-points-and-pl/specification.md) | `draft` | `E-0011` | `0.133.0` | 0/5 | 2026-12-26 11:47 |
+| `000145` | [Fibonacci Spec and Task Estimation CLI, ROADMAP Points, and Planning Poker Skill](000145-fibonacci-spec-and-task-estimation-cli-roadmap-points-and-pl/specification.md) | `done` | `E-0011` | `0.133.0` | 5/5 | 2026-12-26 12:41 |
 | `000146` | [Retro Velocity Calibration, Live Spec Board Point Badges, and Incubator Estimate Sync](000146-retro-velocity-calibration-live-spec-board-point-badges-and/specification.md) | `draft` | `E-0011` | `0.134.0` | 0/4 | 2026-12-26 11:47 |
 
 ## Bugfixes
