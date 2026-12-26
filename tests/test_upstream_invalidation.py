@@ -247,3 +247,43 @@ def test_incubator_revise_emits_post_commit_needs_revalidation_sse(
         bus.publish = orig_publish  # type: ignore[method-assign]
         get_settings.cache_clear()
         clear_engine_cache()
+
+
+def test_content_and_constitution_hashes_are_crlf_invariant(tmp_path: Path) -> None:
+    """HF-0029 (AC-1, AC-2): CRLF checkouts on Windows yield identical content/constitution hashes as LF."""
+    from spechatch.specs import compute_constitution_hash, compute_content_hash
+
+    lf_dir = tmp_path / "lf"
+    crlf_dir = tmp_path / "crlf"
+    (lf_dir / "specs" / "000001-demo").mkdir(parents=True)
+    (crlf_dir / "specs" / "000001-demo").mkdir(parents=True)
+
+    spec_md = "---\nid: '000001'\nkind: spec\ntitle: Demo\nstatus: done\n---\n# 000001\nLine 2\n"
+    tasks_md = "# Tasks\n- [x] T1\n"
+    const_md = "# Constitution\nRule 1\nRule 2\n"
+
+    (lf_dir / "specs" / "000001-demo" / "specification.md").write_bytes(spec_md.encode("utf-8"))
+    (lf_dir / "specs" / "000001-demo" / "tasks.md").write_bytes(tasks_md.encode("utf-8"))
+    (lf_dir / "specs" / "constitution.md").write_bytes(const_md.encode("utf-8"))
+
+    (crlf_dir / "specs" / "000001-demo" / "specification.md").write_bytes(
+        spec_md.replace("\n", "\r\n").encode("utf-8")
+    )
+    (crlf_dir / "specs" / "000001-demo" / "tasks.md").write_bytes(
+        tasks_md.replace("\n", "\r\n").encode("utf-8")
+    )
+    (crlf_dir / "specs" / "constitution.md").write_bytes(
+        const_md.replace("\n", "\r\n").encode("utf-8")
+    )
+
+    # Multi-file spec directory hash matches across LF and CRLF
+    assert compute_content_hash(lf_dir / "specs" / "000001-demo") == compute_content_hash(
+        crlf_dir / "specs" / "000001-demo"
+    )
+    # Single-file spec hash matches across LF and CRLF
+    assert compute_content_hash(
+        lf_dir / "specs" / "000001-demo" / "specification.md"
+    ) == compute_content_hash(crlf_dir / "specs" / "000001-demo" / "specification.md")
+    # Constitution hash matches across LF and CRLF
+    cfg = default_project_config("demo")
+    assert compute_constitution_hash(cfg, lf_dir) == compute_constitution_hash(cfg, crlf_dir)

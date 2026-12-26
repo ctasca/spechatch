@@ -269,18 +269,22 @@ def parse_frontmatter(text: str) -> tuple[dict[str, Any] | None, str]:
 
 
 def compute_content_hash(spec_path: Path) -> str:
-    """Compute a deterministic 16-char SHA-256 hash across all Markdown files in a spec."""
+    """Compute a deterministic 16-char SHA-256 hash across all Markdown files in a spec.
+
+    Normalizes CRLF (`\\r\\n`) to LF (`\\n`) so Windows Git checkouts produce the exact
+    same content hash as macOS and Linux.
+    """
     hasher = hashlib.sha256()
     if spec_path.is_file():
         hasher.update(spec_path.name.encode("utf-8"))
         hasher.update(b"\x00")
-        hasher.update(spec_path.read_bytes())
+        hasher.update(spec_path.read_bytes().replace(b"\r\n", b"\n"))
     elif spec_path.is_dir():
         for file_path in sorted(p for p in spec_path.rglob("*.md") if p.is_file()):
             rel = file_path.relative_to(spec_path).as_posix()
             hasher.update(rel.encode("utf-8"))
             hasher.update(b"\x00")
-            hasher.update(file_path.read_bytes())
+            hasher.update(file_path.read_bytes().replace(b"\r\n", b"\n"))
             hasher.update(b"\x00")
     return hasher.hexdigest()[:16]
 
@@ -626,7 +630,7 @@ def compute_constitution_hash(config: ProjectConfig, cwd: Path) -> str | None:
     const_path = cwd / config.paths.constitution_file
     if not const_path.is_file():
         return None
-    return hashlib.sha256(const_path.read_bytes()).hexdigest()
+    return hashlib.sha256(const_path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
 def rewrite_spec_id_on_disk(
