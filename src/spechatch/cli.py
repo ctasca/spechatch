@@ -4117,6 +4117,7 @@ LOCAL_COMMANDS: frozenset[str] = frozenset(
         "retro",
         "revalidate",
         "doctor",
+        "git",
         "hatch",
         "init",
         "inspect",
@@ -5914,6 +5915,61 @@ def _cmd_retro(args: argparse.Namespace, cwd: Path) -> int:
     return 0
 
 
+def _cmd_git(args: argparse.Namespace, cwd: Path) -> int:
+    from spechatch.git_pr import GitPrError, generate_pr_content
+
+    if args.git_action != "pr":
+        print("Error: specify a git subcommand (e.g. 'spechatch git pr').", file=sys.stderr)
+        return 1
+
+    config_path = _resolve_config_path(args.config, cwd)
+    config: ProjectConfig | None = None
+    if args.config is not None or config_path.is_file():
+        try:
+            config = load_project_config(config_path)
+        except ConfigError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+    auto_check_override: bool | None = False if args.no_auto_check else None
+    try:
+        result = generate_pr_content(
+            cwd,
+            config=config,
+            from_branch=args.from_branch,
+            to_branch=args.to_branch,
+            template_path=args.template,
+            auto_check_override=auto_check_override,
+            locale=getattr(args, "lang", None),
+        )
+    except (GitPrError, LocaleError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if args.as_json:
+        rendered = result.model_dump_json(indent=2) + "\n"
+    else:
+        show_title = bool(args.title) or (not args.title and not args.description)
+        show_description = bool(args.description) or (not args.title and not args.description)
+        if show_title and show_description:
+            rendered = f"# {result.title}\n\n{result.description}"
+        elif show_title:
+            rendered = f"{result.title}\n"
+        else:
+            rendered = result.description
+
+    if args.output:
+        out_path = Path(args.output)
+        if not out_path.is_absolute():
+            out_path = cwd / out_path
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(rendered, encoding="utf-8", newline="\n")
+        return 0
+
+    sys.stdout.write(rendered)
+    return 0
+
+
 def _cmd_resolve(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
     config_path = _resolve_config_path(args.config, cwd)
     try:
@@ -7174,6 +7230,69 @@ def build_parser() -> argparse.ArgumentParser:
         help="Write the retrospective report to a file instead of stdout.",
     )
     retro_parser.add_argument(
+        "--config",
+        default=None,
+        help="Path to spechatch.project.yml (default: spechatch.project.yml).",
+    )
+
+    git_parser = subparsers.add_parser(
+        "git",
+        help="Offline-first Git workflow helpers grounded in SpecHatch metadata.",
+    )
+    git_sub = git_parser.add_subparsers(dest="git_action")
+
+    git_pr_p = git_sub.add_parser(
+        "pr",
+        help="Generate a deterministic PR title and template-driven PR description from a Git branch range.",
+    )
+    git_pr_p.add_argument(
+        "--title",
+        action="store_true",
+        help="Output only the suggested PR title (when omitted along with --description, outputs both).",
+    )
+    git_pr_p.add_argument(
+        "--description",
+        action="store_true",
+        help="Output only the rendered PR description Markdown (when omitted along with --title, outputs both).",
+    )
+    git_pr_p.add_argument(
+        "--from-branch",
+        default=None,
+        help="Source branch or Git ref (default: git.default_from_branch or current HEAD branch).",
+    )
+    git_pr_p.add_argument(
+        "--to-branch",
+        default=None,
+        help="Target base branch or Git ref (default: git.default_base_branch or auto-detected base).",
+    )
+    git_pr_p.add_argument(
+        "--template",
+        default=None,
+        help="Path to a PR description template file (overrides git.pr_template).",
+    )
+    git_pr_p.add_argument(
+        "--no-auto-check",
+        action="store_true",
+        help="Keep template checklist items unchecked (- [ ]) instead of auto-checking (- [x]).",
+    )
+    git_pr_p.add_argument(
+        "-o",
+        "--output",
+        default=None,
+        help="Write the generated PR output to a UTF-8 file instead of stdout.",
+    )
+    git_pr_p.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit structured JSON output instead of Markdown/text.",
+    )
+    git_pr_p.add_argument(
+        "--lang",
+        default=None,
+        help="Locale override for the built-in fallback PR template (e.g. en-US, it-IT, es-ES, fr-FR, de-DE).",
+    )
+    git_pr_p.add_argument(
         "--config",
         default=None,
         help="Path to spechatch.project.yml (default: spechatch.project.yml).",
@@ -9375,6 +9494,8 @@ def _dispatch_cli(
         return _cmd_changelog(args, work_dir)
     if args.command == "retro":
         return _cmd_retro(args, work_dir)
+    if args.command == "git":
+        return _cmd_git(args, work_dir)
     if args.command == "ci":
         return _cmd_ci(args, work_dir, global_env=global_env)
     if args.command == "clarify":

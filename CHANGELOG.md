@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.132.0] - 2026-12-26
+
+### Features
+
+- **000144**: Spechatch Git Command and Configurable PR Description Generator ([000144](specs/000144-spechatch-git-command-and-configurable-pr-description-genera/specification.md))
+
 ## [0.131.1] - 2026-12-25
 
 ### Bug Fixes

@@ -164,6 +164,7 @@
 | `000141` | [Install-Aware Version Update Checks in Doctor, Status, and MCP Context](000141-install-aware-version-update-checks-in-doctor-status-and-mcp/specification.md) | `done` | - | `0.129.0` | 3/3 | 2026-12-25 10:32 |
 | `000142` | [Live Board Per-User Test Run and Regression Spinners](000142-live-board-per-user-test-run-and-regression-spinners/specification.md) | `done` | - | `0.130.0` | 4/4 | 2026-12-25 10:49 |
 | `000143` | [Evidence-Based Sprint and Release Retrospectives (spechatch retro)](000143-evidence-based-sprint-and-release-retrospectives-spechatch-r/specification.md) | `done` | - | `0.131.0` | 4/4 | 2026-12-25 11:15 |
+| `000144` | [Spechatch Git Command and Configurable PR Description Generator](000144-spechatch-git-command-and-configurable-pr-description-genera/specification.md) | `done` | - | `0.132.0` | 6/6 | 2026-12-26 10:47 |
 
 ## Bugfixes
 
@@ -234,6 +235,7 @@
 | `BS-0006` | [Lessons Learned Memory (LL-*) for Git-First Retrospective Learning](brainstorms/BS-0006-lessons-learned-memory-ll-for-git-first-retrospective-learni.md) | `done` | 2026-12-24 08:43 |
 | `BS-0007` | [Selective Upstream Invalidation (needs_revalidation) on depends_on Edges](brainstorms/BS-0007-selective-upstream-invalidation-needs-revalidation-on-depend.md) | `done` | 2026-12-24 09:54 |
 | `BS-0008` | [Bounded Repair Loop, Stall Detection, and Human Review Package](brainstorms/BS-0008-bounded-repair-loop-stall-detection-and-human-review-package.md) | `done` | 2026-12-24 10:13 |
+| `BS-0009` | [Spechatch Git Command and Configurable PR Description Generator](brainstorms/BS-0009-spechatch-git-command-and-configurable-pr-description-genera.md) | `done` | 2026-12-26 10:26 |
 
 ## Nice-to-Have
 
@@ -256,3 +258,4 @@
 | ID | Severity | Lesson | Source | Scope |
 | --- | --- | --- | --- | --- |
 | `LL-0001` | `medium` | [Keep spechatch.project.yml in sync when adding ProjectConfig schema fields](lessons/LL-0001-keep-spechatch-project-yml-in-sync-when-adding-p.md) | `000136` | `src/spechatch/config.py`, `spechatch.project.yml` |
+| `LL-0002` | `medium` | [Whitelist newly added bundled core skills in .gitignore](lessons/LL-0002-whitelist-newly-added-bundled-core-skills-in-git.md) | `000144` | `src/spechatch/agents.py`, `spechatch.project.yml`, `.gitignore` |
