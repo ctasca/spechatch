@@ -4117,6 +4117,8 @@ LOCAL_COMMANDS: frozenset[str] = frozenset(
         "retro",
         "revalidate",
         "doctor",
+        "estimate",
+        "git",
         "hatch",
         "init",
         "inspect",
@@ -5914,6 +5916,152 @@ def _cmd_retro(args: argparse.Namespace, cwd: Path) -> int:
     return 0
 
 
+def _cmd_git(args: argparse.Namespace, cwd: Path) -> int:
+    from spechatch.git_pr import GitPrError, generate_pr_content
+
+    if args.git_action != "pr":
+        print("Error: specify a git subcommand (e.g. 'spechatch git pr').", file=sys.stderr)
+        return 1
+
+    config_path = _resolve_config_path(args.config, cwd)
+    config: ProjectConfig | None = None
+    if args.config is not None or config_path.is_file():
+        try:
+            config = load_project_config(config_path)
+        except ConfigError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+    auto_check_override: bool | None = False if args.no_auto_check else None
+    try:
+        result = generate_pr_content(
+            cwd,
+            config=config,
+            from_branch=args.from_branch,
+            to_branch=args.to_branch,
+            template_path=args.template,
+            auto_check_override=auto_check_override,
+            locale=getattr(args, "lang", None),
+        )
+    except (GitPrError, LocaleError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if args.as_json:
+        rendered = result.model_dump_json(indent=2) + "\n"
+    else:
+        show_title = bool(args.title) or (not args.title and not args.description)
+        show_description = bool(args.description) or (not args.title and not args.description)
+        if show_title and show_description:
+            rendered = f"# {result.title}\n\n{result.description}"
+        elif show_title:
+            rendered = f"{result.title}\n"
+        else:
+            rendered = result.description
+
+    if args.output:
+        out_path = Path(args.output)
+        if not out_path.is_absolute():
+            out_path = cwd / out_path
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(rendered, encoding="utf-8", newline="\n")
+        return 0
+
+    sys.stdout.write(rendered)
+    return 0
+
+
+def _cmd_estimate(args: argparse.Namespace, cwd: Path) -> int:
+    from spechatch.estimate import (
+        EstimateError,
+        build_calibration_anchors,
+        clear_spec_estimate,
+        estimate_spec_from_tasks,
+        set_spec_estimate,
+    )
+
+    config_path = _resolve_config_path(args.config, cwd)
+    try:
+        config = load_project_config(config_path)
+    except ConfigError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    target = args.target.strip()
+    if target.lower() == "calibrate":
+        report = build_calibration_anchors(config, cwd)
+        if args.as_json:
+            print(report.model_dump_json(indent=2))
+            return 0
+        if report.total_estimated_done == 0:
+            print(
+                "No completed specs have Fibonacci estimates yet. "
+                "Record your first anchor with: spechatch estimate <SPEC_ID> <1|2|3|5|8|13|21>"
+            )
+            return 0
+        print(f"Calibration anchors ({report.total_estimated_done} completed spec(s)):")
+        for card, anchors in report.anchors_by_card.items():
+            print(f"\n  [{card} pts]")
+            for a in anchors:
+                ver = f" (v{a.version.lstrip('v')})" if a.version else ""
+                print(f"    - {a.id} ({a.kind}){ver}: {a.title}")
+        return 0
+
+    try:
+        if target.lower() == "clear":
+            if not args.points:
+                print(
+                    "Error: specify a spec ID to clear (e.g. 'spechatch estimate clear 000145').",
+                    file=sys.stderr,
+                )
+                return 1
+            result = clear_spec_estimate(config, cwd, args.points)
+        elif args.clear:
+            result = clear_spec_estimate(config, cwd, target)
+        elif args.from_tasks:
+            result = estimate_spec_from_tasks(config, cwd, target)
+        else:
+            if not args.points:
+                print(
+                    "Error: provide a Fibonacci estimate (1, 2, 3, 5, 8, 13, 21), "
+                    "--from-tasks, or --clear.",
+                    file=sys.stderr,
+                )
+                return 1
+            try:
+                pts = int(args.points)
+            except ValueError:
+                print(
+                    f"Error: invalid Fibonacci estimate '{args.points}'. "
+                    "Allowed deck: [1, 2, 3, 5, 8, 13, 21].",
+                    file=sys.stderr,
+                )
+                return 1
+            result = set_spec_estimate(config, cwd, target, pts)
+    except EstimateError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if not args.no_sync:
+        sync_roadmap(config, cwd)
+
+    if args.as_json:
+        print(result.model_dump_json(indent=2))
+        return 0
+
+    if result.estimate is None:
+        print(f"Cleared estimate on {result.spec_id} ({result.path}).")
+    else:
+        extra = f" (rolled up from {result.raw_task_sum} task pts)" if result.raw_task_sum else ""
+        print(f"Set estimate on {result.spec_id} to {result.estimate} pts{extra} ({result.path}).")
+        if result.split_recommended:
+            print(
+                f"Warning: {result.spec_id} is estimated at {result.estimate} pts (>= 13). "
+                "Consider splitting it into smaller atomic specs before implementation."
+            )
+    return 0
+
+
 def _cmd_resolve(args: argparse.Namespace, cwd: Path, *, global_env: Path | None = None) -> int:
     config_path = _resolve_config_path(args.config, cwd)
     try:
@@ -7174,6 +7322,110 @@ def build_parser() -> argparse.ArgumentParser:
         help="Write the retrospective report to a file instead of stdout.",
     )
     retro_parser.add_argument(
+        "--config",
+        default=None,
+        help="Path to spechatch.project.yml (default: spechatch.project.yml).",
+    )
+
+    git_parser = subparsers.add_parser(
+        "git",
+        help="Offline-first Git workflow helpers grounded in SpecHatch metadata.",
+    )
+    git_sub = git_parser.add_subparsers(dest="git_action")
+
+    git_pr_p = git_sub.add_parser(
+        "pr",
+        help="Generate a deterministic PR title and template-driven PR description from a Git branch range.",
+    )
+    git_pr_p.add_argument(
+        "--title",
+        action="store_true",
+        help="Output only the suggested PR title (when omitted along with --description, outputs both).",
+    )
+    git_pr_p.add_argument(
+        "--description",
+        action="store_true",
+        help="Output only the rendered PR description Markdown (when omitted along with --title, outputs both).",
+    )
+    git_pr_p.add_argument(
+        "--from-branch",
+        default=None,
+        help="Source branch or Git ref (default: git.default_from_branch or current HEAD branch).",
+    )
+    git_pr_p.add_argument(
+        "--to-branch",
+        default=None,
+        help="Target base branch or Git ref (default: git.default_merge_branch for feature branches, git.default_base_branch from merge branch, or auto-detected).",
+    )
+    git_pr_p.add_argument(
+        "--template",
+        default=None,
+        help="Path to a PR description template file (overrides git.pr_template).",
+    )
+    git_pr_p.add_argument(
+        "--no-auto-check",
+        action="store_true",
+        help="Keep template checklist items unchecked (- [ ]) instead of auto-checking (- [x]).",
+    )
+    git_pr_p.add_argument(
+        "-o",
+        "--output",
+        default=None,
+        help="Write the generated PR output to a UTF-8 file instead of stdout.",
+    )
+    git_pr_p.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit structured JSON output instead of Markdown/text.",
+    )
+    git_pr_p.add_argument(
+        "--lang",
+        default=None,
+        help="Locale override for the built-in fallback PR template (e.g. en-US, it-IT, es-ES, fr-FR, de-DE).",
+    )
+    git_pr_p.add_argument(
+        "--config",
+        default=None,
+        help="Path to spechatch.project.yml (default: spechatch.project.yml).",
+    )
+
+    estimate_parser = subparsers.add_parser(
+        "estimate",
+        help="Set, roll up, clear, or calibrate Fibonacci complexity estimates (1, 2, 3, 5, 8, 13, 21).",
+    )
+    estimate_parser.add_argument(
+        "target",
+        help="Spec/epic ID (e.g. '000145'), 'calibrate', or 'clear'.",
+    )
+    estimate_parser.add_argument(
+        "points",
+        nargs="?",
+        default=None,
+        help="Fibonacci complexity card (1, 2, 3, 5, 8, 13, 21), or spec ID when target is 'clear'.",
+    )
+    estimate_parser.add_argument(
+        "--from-tasks",
+        action="store_true",
+        help="Sum optional [N] Fibonacci task tags from tasks.md and round up to the nearest Fibonacci card.",
+    )
+    estimate_parser.add_argument(
+        "--clear",
+        action="store_true",
+        help="Remove the estimate field from the target spec's frontmatter.",
+    )
+    estimate_parser.add_argument(
+        "--no-sync",
+        action="store_true",
+        help="Skip automatic specs/ROADMAP.md regeneration after updating the estimate.",
+    )
+    estimate_parser.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit structured JSON output.",
+    )
+    estimate_parser.add_argument(
         "--config",
         default=None,
         help="Path to spechatch.project.yml (default: spechatch.project.yml).",
@@ -9375,6 +9627,10 @@ def _dispatch_cli(
         return _cmd_changelog(args, work_dir)
     if args.command == "retro":
         return _cmd_retro(args, work_dir)
+    if args.command == "git":
+        return _cmd_git(args, work_dir)
+    if args.command == "estimate":
+        return _cmd_estimate(args, work_dir)
     if args.command == "ci":
         return _cmd_ci(args, work_dir, global_env=global_env)
     if args.command == "clarify":

@@ -522,6 +522,12 @@ body {
   color: var(--st-in_progress);
 }
 
+.sh-chip-points {
+  border-color: rgba(99, 102, 241, 0.5);
+  background: rgba(99, 102, 241, 0.12);
+  color: #a5b4fc;
+}
+
 .sh-chip-regressed {
   border-color: rgba(244, 63, 94, 0.5);
   color: var(--st-blocked);

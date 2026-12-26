@@ -598,6 +598,15 @@ verify:
   max_attempts: 5          # max bounded repair loop attempts before verdict='exhausted' (default: 5)
   stall_threshold: 2       # consecutive stalled attempts before verdict='blocked' / needs_human (default: 2)
 
+git:                       # optional defaults for `spechatch git pr`
+  default_base_branch: main                     # primary / release base branch (fallback for --to-branch)
+  default_merge_branch: develop                 # Gitflow integration branch (feature -> develop, develop -> main; null for trunk-based)
+  default_from_branch: null                     # null = current HEAD branch
+  pr_template: .github/PULL_REQUEST_TEMPLATE.md # any repo-relative PR template path
+  include_diff_stat: true                       # include Git diffstat summary in Changes
+  include_spec_ac: true                         # include spec AC-* progress counts
+  auto_check_checklist: true                    # auto-check `- [x]` checklist items (override via --no-auto-check)
+
 trackers:                  # optional external tracker shorthand templates for `spechatch link`
   jira:
     base_url: "https://acme.atlassian.net/browse/{ref}"

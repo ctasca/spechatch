@@ -134,6 +134,8 @@ class BoardNodeView(BaseModel):
     title: str
     status: str
     epic_id: str | None = None
+    estimate: int | None = None
+    epic_points_total: int | None = None
     version: str | None = None
     owner: str | None = None
     depends_on: list[str] = PydanticField(default_factory=list)
@@ -499,6 +501,10 @@ def get_board_data(
         )
 
     known_ids = {r.spec_id for r in spec_rows}
+    epic_points_by_id: dict[str, int] = {}
+    for r in spec_rows:
+        if r.epic_id and r.estimate is not None:
+            epic_points_by_id[r.epic_id] = epic_points_by_id.get(r.epic_id, 0) + r.estimate
     nodes: list[BoardNodeView] = []
     edges: list[BoardEdgeView] = []
     observed_statuses: list[str] = []
@@ -538,6 +544,10 @@ def get_board_data(
                 title=row.title,
                 status=row.status,
                 epic_id=row.epic_id,
+                estimate=row.estimate,
+                epic_points_total=epic_points_by_id.get(row.spec_id)
+                if row.kind == "epic"
+                else None,
                 version=row.version,
                 owner=row.owner,
                 depends_on=deps,

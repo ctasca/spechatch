@@ -4,11 +4,11 @@ kind: nice-to-have
 title: Opt-In Automatic CHANGELOG.md Sync on Roadmap Sync and Version Bump
 status: draft
 created: 2026-12-19 11:32
-updated: 2026-12-19 11:32
+updated: 2026-12-26 12:55
 tests:
   required: false
+estimate: 5
 ---
-
 # NTH-0005 — Opt-In Automatic `CHANGELOG.md` Sync on Roadmap Sync and Version Bump
 
 ## 1. Desire

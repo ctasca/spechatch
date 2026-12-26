@@ -4,6 +4,42 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.134.3] - 2026-12-26
+
+### Bug Fixes
+
+- **HF-0031**: Eliminate Starlette TestClient per-request cookies DeprecationWarning in test_incubator_lessons.py ([HF-0031](specs/hotfixes/HF-0031-eliminate-starlette-testclient-per-request-cookies-deprecati.md))
+
+## [0.134.2] - 2026-12-26
+
+### Bug Fixes
+
+- **HF-0030**: Eliminate CodeQL Bad HTML filtering regexp alert in git_pr.py ([HF-0030](specs/hotfixes/HF-0030-eliminate-codeql-bad-html-filtering-regexp-alert-in-git-pr-p.md))
+
+## [0.134.1] - 2026-12-26
+
+### Bug Fixes
+
+- **HF-0029**: Normalize CRLF line endings in compute_content_hash for cross-platform Windows CI parity ([HF-0029](specs/hotfixes/HF-0029-normalize-crlf-line-endings-in-compute-content-hash-for-cros.md))
+
+## [0.134.0] - 2026-12-26
+
+### Features
+
+- **000146** ([E-0011](specs/epics/E-0011-human-ai-agile-planning-poker-skill-and-fibonacci-estimation/EPIC.md)): Retro Velocity Calibration, Live Spec Board Point Badges, and Incubator Estimate Sync ([000146](specs/000146-retro-velocity-calibration-live-spec-board-point-badges-and/specification.md))
+
+## [0.133.0] - 2026-12-26
+
+### Features
+
+- **000145** ([E-0011](specs/epics/E-0011-human-ai-agile-planning-poker-skill-and-fibonacci-estimation/EPIC.md)): Fibonacci Spec and Task Estimation CLI, ROADMAP Points, and Planning Poker Skill ([000145](specs/000145-fibonacci-spec-and-task-estimation-cli-roadmap-points-and-pl/specification.md))
+
+## [0.132.0] - 2026-12-26
+
+### Features
+
+- **000144**: Spechatch Git Command and Configurable PR Description Generator ([000144](specs/000144-spechatch-git-command-and-configurable-pr-description-genera/specification.md))
+
 ## [0.131.1] - 2026-12-25
 
 ### Bug Fixes

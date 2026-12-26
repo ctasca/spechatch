@@ -181,6 +181,86 @@ COMMAND_DOCS: dict[str, CommandDoc] = {
         ),
         see_also=("roadmap", "lessons", "decisions", "changelog"),
     ),
+    "git": CommandDoc(
+        description=(
+            "Offline-first Git workflow helpers grounded in local SpecHatch metadata. "
+            "Currently provides `spechatch git pr` to generate deterministic, template-backed "
+            "Pull Request titles and ready-to-paste Markdown descriptions from a Git branch "
+            "range (`--from-branch` -> `--to-branch`) using either `{{placeholder}}` templates "
+            "or plain Markdown templates such as `.github/PULL_REQUEST_TEMPLATE.md`."
+        ),
+        examples=(
+            (
+                "spechatch git pr",
+                "Output both the suggested PR title and ready-to-paste description for the current branch into the configured base branch.",
+            ),
+            (
+                "spechatch git pr --description --from-branch develop --to-branch main",
+                "Generate only the Markdown PR description for a release PR from develop into main.",
+            ),
+            (
+                "spechatch git pr --title",
+                "Output only the single-line PR title (pipe-friendly across macOS, Linux, and Windows).",
+            ),
+            (
+                "spechatch git pr --description --template .spechatch/templates/release-pr.md -o pr.md",
+                "Render using a custom template and write UTF-8 Markdown to pr.md.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "PR title and/or description generated successfully."),
+            ("1", "Not a Git repository, invalid branch/ref, missing template, or config error."),
+        ),
+        files=(
+            (
+                "spechatch.project.yml",
+                "Optional `git:` defaults (default_base_branch, default_merge_branch, pr_template, auto_check_checklist).",
+            ),
+            (
+                ".github/PULL_REQUEST_TEMPLATE.md",
+                "Auto-discovered default Markdown PR template when configured or present.",
+            ),
+        ),
+        see_also=("verify", "roadmap", "changelog", "link"),
+    ),
+    "estimate": CommandDoc(
+        description=(
+            "Offline-first Fibonacci complexity estimation helper for specs, epics, bugfixes, "
+            "and hotfixes. Supports setting strict Fibonacci cards (1, 2, 3, 5, 8, 13, 21) "
+            "with split warnings at >= 13, rolling up `[N]` task tags from `tasks.md` via "
+            "`--from-tasks`, clearing estimates, and listing shipped calibration anchors for "
+            "Human-AI Planning Poker (`spechatch-planning-poker`)."
+        ),
+        examples=(
+            (
+                "spechatch estimate 000145 5",
+                "Assign a 5-point Fibonacci complexity estimate to spec 000145 and sync ROADMAP.md.",
+            ),
+            (
+                "spechatch estimate 000145 --from-tasks",
+                "Sum `[N]` task point tags in tasks.md and persist the nearest Fibonacci card.",
+            ),
+            (
+                "spechatch estimate calibrate --json",
+                "List completed estimated specs grouped by Fibonacci card as Planning Poker anchors.",
+            ),
+            (
+                "spechatch estimate clear 000145",
+                "Remove the `estimate:` field from spec 000145 frontmatter.",
+            ),
+        ),
+        exit_codes=(
+            ("0", "Estimate updated, cleared, or calibration anchors printed successfully."),
+            ("1", "Invalid Fibonacci card, missing spec, no task point tags, or config error."),
+        ),
+        files=(
+            (
+                "specs/ROADMAP.md",
+                "Conditionally displays a localized Points column when estimates exist.",
+            ),
+        ),
+        see_also=("roadmap", "retro", "skills"),
+    ),
     "changelog": CommandDoc(
         description=(
             "Generate a deterministic Keep a Changelog Markdown document (or structured JSON) "

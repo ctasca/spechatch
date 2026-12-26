@@ -97,6 +97,12 @@ SKILL_CATALOG: tuple[CatalogEntry, ...] = (
         summary="Run evidence-based sprint, release, or epic retrospectives grounded in spechatch retro and turn friction/defect findings into LL-* lessons or DEC-* decisions.",
     ),
     CatalogEntry(
+        name="spechatch-pull-request",
+        kind="skill",
+        tier="core",
+        summary="Prepare deterministic, template-backed Pull Request titles and ready-to-paste descriptions grounded in spechatch git pr.",
+    ),
+    CatalogEntry(
         name="spechatch-ask",
         kind="skill",
         tier="core",
@@ -191,6 +197,12 @@ SKILL_CATALOG: tuple[CatalogEntry, ...] = (
         kind="skill",
         tier="methodology",
         summary="Framework-agnostic BDD/Gherkin workflow: translate spec ACs into reusable .feature files and composable step definitions.",
+    ),
+    CatalogEntry(
+        name="spechatch-planning-poker",
+        kind="skill",
+        tier="methodology",
+        summary="Interactive Human-AI Agile Planning Poker using strict Fibonacci cards (1, 2, 3, 5, 8, 13, 21, ?) with blind reveal, divergence debate, and persistence via spechatch estimate.",
     ),
     CatalogEntry(
         name="spechatch-domain-driven-design",
@@ -673,6 +685,7 @@ def render_skill(
             "spechatch-decisions",
             "spechatch-lessons",
             "spechatch-retro",
+            "spechatch-pull-request",
             "spechatch-ask",
             "spechatch-search",
             "spechatch-link-spec",

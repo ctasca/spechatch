@@ -185,6 +185,8 @@ agents:
   - spechatch-onboard
   - spechatch-lessons
   - spechatch-retro
+  - spechatch-pull-request
+  - spechatch-planning-poker
   rule_packs:
   - spechatch-core
   - acceptance-criteria
@@ -259,4 +261,11 @@ verify:
   block_stale_done: false
   max_attempts: 5
   stall_threshold: 2
+git:
+  default_base_branch: main
+  default_merge_branch: develop
+  pr_template: .github/PULL_REQUEST_TEMPLATE.md
+  include_diff_stat: true
+  include_spec_ac: true
+  auto_check_checklist: true
 trackers: {}

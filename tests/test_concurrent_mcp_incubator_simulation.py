@@ -911,6 +911,7 @@ def test_five_concurrent_developers_mcp_and_live_board(
                         "title": "Shared Contested Spec",
                         "status": "approved",
                         "epic_id": shared_epic_id,
+                        "estimate": 5,
                     },
                 ]
             },
@@ -998,6 +999,8 @@ def test_five_concurrent_developers_mcp_and_live_board(
             assert nodes_by_id[sid]["health"] == "healthy"
 
         assert shared_spec_id in nodes_by_id
+        assert nodes_by_id[shared_spec_id].get("estimate") == 5
+        assert nodes_by_id[shared_epic_id].get("epic_points_total") == 5
         assert nodes_by_id[shared_spec_id].get("lease") is not None
         assert nodes_by_id[shared_spec_id]["lease"]["claimed_by"] == claim_winners[0]["dev"]
         assert board_data["summary"]["total"] == NUM_DEVS + 2
@@ -1028,6 +1031,7 @@ def test_five_concurrent_developers_mcp_and_live_board(
         assert st == 200 and isinstance(roadmap_rows, list)
         rm_by_id = {row["spec_id"]: row for row in roadmap_rows}
         assert len(rm_by_id) == NUM_DEVS + 2
+        assert rm_by_id[shared_spec_id].get("estimate") == 5
         for sid in allocated_ids:
             assert rm_by_id[sid]["status"] == "in_progress"
             assert rm_by_id[sid]["health"] == "healthy"

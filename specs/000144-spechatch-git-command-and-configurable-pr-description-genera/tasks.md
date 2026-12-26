@@ -1,0 +1,8 @@
+# 000144 — Atomic Tasks
+
+- [x] **T1 — Add `GitConfig` schema and project config defaults:** Add `GitConfig` to `src/spechatch/config.py`, attach `git` to `ProjectConfig`, and sync `spechatch.project.yml` (`default_base_branch: develop`, `pr_template: .github/PULL_REQUEST_TEMPLATE.md`).
+- [x] **T2 — Implement offline-first `src/spechatch/git_pr.py` engine:** Implement branch resolution, UTF-8 Git range & diffstat inspection, SDD spec/AC/decision enrichment, PR title synthesis, and dual-mode (`{{placeholder}}` + smart Markdown/GitHub) template rendering with `auto_check_checklist` support.
+- [x] **T3 — Add 5-locale `git_pr` strings:** Add localized built-in fallback PR template strings across `en-US`, `it-IT`, `es-ES`, `fr-FR`, and `de-DE` in `src/spechatch/locales/`.
+- [x] **T4 — Wire `spechatch git pr` CLI command & completions:** Add `git` -> `pr` subcommand in `src/spechatch/cli.py` (`--title`, `--description`, `--from-branch`, `--to-branch`, `--template`, `--no-auto-check`, `-o/--output`, `--json`) with clean UTF-8 stdout piping and stderr-only errors, plus shell completions.
+- [x] **T5 — Add bundled `spechatch-pull-request` skill (5 locales):** Register `spechatch-pull-request` in `src/spechatch/agents.py` (`SKILL_CATALOG` + 5-locale renderer), add to `spechatch.project.yml`, and sync `.agents/skills/spechatch-pull-request/SKILL.md`.
+- [x] **T6 — Add comprehensive tests & update docs:** Create `tests/test_git_pr.py` covering AC-1 through AC-9, update `docs/cli-reference.md` and `docs/project-config-reference.md`, and run `make lint`, `make typecheck`, `spechatch verify`, and `spechatch_test_run`.

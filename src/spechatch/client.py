@@ -230,6 +230,7 @@ class IncubatorClient:
             "constitution_hash": constitution_hash,
             "tasks_done": spec.tasks_done,
             "tasks_total": spec.tasks_total,
+            "estimate": spec.estimate,
             "closed_reason": spec.closed_reason,
             "links": [lnk.to_frontmatter_dict() for lnk in spec.links],
         }

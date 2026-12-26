@@ -20,6 +20,9 @@ from spechatch.templates import TemplateContext, render_spec_artifacts
 
 _FRONTMATTER_RE = re.compile(r"\A---\s*\n(.*?)\n---\s*(?:\n|\Z)", re.DOTALL)
 _TASK_CHECKBOX_RE = re.compile(r"^\s*-\s*\[([ xX])\]\s+", re.MULTILINE)
+_TASK_POINTS_RE = re.compile(r"^\s*-\s*\[[ xX]\]\s+.*?\[(\d+)\]\s*$", re.MULTILINE)
+
+FIBONACCI_DECK: tuple[int, ...] = (1, 2, 3, 5, 8, 13, 21)
 
 
 class SpecError(Exception):
@@ -63,6 +66,7 @@ class SpecFrontmatter(BaseModel):
     title: str
     status: str
     epic_id: str | None = None
+    estimate: int | None = None
     depends_on: list[str] = Field(default_factory=list)
     upstream_hashes: dict[str, str] = Field(default_factory=dict)
     limits: SpecLimits | None = None
@@ -92,6 +96,27 @@ class SpecFrontmatter(BaseModel):
         if not cleaned:
             raise ValueError("must be a non-empty string")
         return cleaned
+
+    @field_validator("estimate", mode="before")
+    @classmethod
+    def _validate_estimate(cls, v: Any) -> int | None:
+        if v is None or v == "":
+            return None
+        if isinstance(v, bool):
+            raise ValueError(
+                f"estimate must be a Fibonacci integer from {list(FIBONACCI_DECK)}, not bool"
+            )
+        try:
+            parsed = int(v)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                f"estimate must be a Fibonacci integer from {list(FIBONACCI_DECK)}"
+            ) from exc
+        if parsed not in FIBONACCI_DECK:
+            raise ValueError(
+                f"estimate '{parsed}' is not in the Fibonacci deck {list(FIBONACCI_DECK)}"
+            )
+        return parsed
 
     @field_validator(
         "epic_id",
@@ -200,6 +225,8 @@ class SpecRecord(BaseModel):
     path: Path
     primary_file: Path
     epic_id: str | None = None
+    estimate: int | None = None
+    task_points_total: int | None = None
     depends_on: list[str] = Field(default_factory=list)
     upstream_hashes: dict[str, str] = Field(default_factory=dict)
     limits: SpecLimits | None = None
@@ -242,18 +269,22 @@ def parse_frontmatter(text: str) -> tuple[dict[str, Any] | None, str]:
 
 
 def compute_content_hash(spec_path: Path) -> str:
-    """Compute a deterministic 16-char SHA-256 hash across all Markdown files in a spec."""
+    """Compute a deterministic 16-char SHA-256 hash across all Markdown files in a spec.
+
+    Normalizes CRLF (`\\r\\n`) to LF (`\\n`) so Windows Git checkouts produce the exact
+    same content hash as macOS and Linux.
+    """
     hasher = hashlib.sha256()
     if spec_path.is_file():
         hasher.update(spec_path.name.encode("utf-8"))
         hasher.update(b"\x00")
-        hasher.update(spec_path.read_bytes())
+        hasher.update(spec_path.read_bytes().replace(b"\r\n", b"\n"))
     elif spec_path.is_dir():
         for file_path in sorted(p for p in spec_path.rglob("*.md") if p.is_file()):
             rel = file_path.relative_to(spec_path).as_posix()
             hasher.update(rel.encode("utf-8"))
             hasher.update(b"\x00")
-            hasher.update(file_path.read_bytes())
+            hasher.update(file_path.read_bytes().replace(b"\r\n", b"\n"))
             hasher.update(b"\x00")
     return hasher.hexdigest()[:16]
 
@@ -268,6 +299,18 @@ def count_tasks(spec_path: Path) -> tuple[int, int]:
     total = len(matches)
     done = sum(1 for m in matches if m.lower() == "x")
     return done, total
+
+
+def sum_task_points(spec_path: Path) -> int | None:
+    """Sum optional Fibonacci `[N]` point tags on checklist lines in `tasks.md`."""
+    tasks_file = spec_path / "tasks.md" if spec_path.is_dir() else None
+    if tasks_file is None or not tasks_file.is_file():
+        return None
+    text = tasks_file.read_text(encoding="utf-8")
+    matches = _TASK_POINTS_RE.findall(text)
+    if not matches:
+        return None
+    return sum(int(m) for m in matches)
 
 
 def _resolve_effective_counter(config: ProjectConfig, kind: str) -> tuple[str, CounterConfig]:
@@ -380,6 +423,7 @@ def _parse_spec_file(
 
     tests_required, linked_tests = _extract_linked_tests(validated.tests)
     tasks_done, tasks_total = count_tasks(spec_path)
+    task_points_total = sum_task_points(spec_path)
     decisions, decision_errors = parse_decisions_from_frontmatter(validated.decisions)
     if decision_errors:
         return None, f"{primary_file}: {'; '.join(decision_errors)}"
@@ -392,6 +436,8 @@ def _parse_spec_file(
         path=spec_path,
         primary_file=primary_file,
         epic_id=validated.epic_id,
+        estimate=validated.estimate,
+        task_points_total=task_points_total,
         depends_on=validated.depends_on,
         upstream_hashes=dict(validated.upstream_hashes),
         limits=validated.limits,
@@ -584,7 +630,7 @@ def compute_constitution_hash(config: ProjectConfig, cwd: Path) -> str | None:
     const_path = cwd / config.paths.constitution_file
     if not const_path.is_file():
         return None
-    return hashlib.sha256(const_path.read_bytes()).hexdigest()
+    return hashlib.sha256(const_path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
 def rewrite_spec_id_on_disk(
