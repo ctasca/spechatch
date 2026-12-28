@@ -72,7 +72,9 @@ def test_default_sandbox_config_backward_compatibility(tmp_path: Path) -> None:
     assert cfg.sandbox.targets == []
     assert cfg.sandbox.writable_paths == ["."]
     assert cfg.sandbox.network.mode == "none"
-    assert "~/.config/spechatch/secrets.env" in cfg.sandbox.deny_read
+    assert "~/.config/spechatch/.env" in cfg.sandbox.deny_read
+    assert ".spechatch/.env" in cfg.sandbox.deny_read
+    assert "~/.config/spechatch/secrets.env" not in cfg.sandbox.deny_read
     assert ".env" in cfg.sandbox.deny_read
     assert "~/.ssh" in cfg.sandbox.deny_read
     assert "~/.aws" in cfg.sandbox.deny_read
@@ -99,7 +101,9 @@ def test_compile_all_five_targets_and_warnings(tmp_path: Path) -> None:
     assert claude["sandbox"]["network"]["allowedDomains"] == ["pypi.org", "github.com"]
     assert claude["sandbox"]["network"]["strictAllowlist"] is True
     assert claude["sandbox"]["credentials"]["envVars"]["DENY"] == ["AWS_SECRET_ACCESS_KEY"]
-    assert "~/.config/spechatch/secrets.env" in claude["sandbox"]["filesystem"]["denyRead"]
+    assert "~/.config/spechatch/.env" in claude["sandbox"]["filesystem"]["denyRead"]
+    assert ".spechatch/.env" in claude["sandbox"]["filesystem"]["denyRead"]
+    assert "~/.config/spechatch/secrets.env" not in claude["sandbox"]["filesystem"]["denyRead"]
 
     # 2. Cursor
     cursor = json.loads((repo / ".cursor" / "sandbox.json").read_text(encoding="utf-8"))
@@ -116,6 +120,7 @@ def test_compile_all_five_targets_and_warnings(tmp_path: Path) -> None:
     # 4. JetBrains .aiignore
     aiignore = (repo / ".aiignore").read_text(encoding="utf-8")
     assert "# spechatch:sandbox:start" in aiignore
+    assert ".spechatch/.env" in aiignore
     assert ".env" in aiignore
     assert ".env.*" in aiignore
     assert "~/.ssh" not in aiignore  # home paths skipped for workspace-relative .aiignore
