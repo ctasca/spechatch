@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.134.5] - 2026-12-28
+
+### Features
+
+- **000147**: Add High-Intent Guide Deep Links to README.md and PyPI Project URLs ([000147](specs/000147-add-high-intent-guide-deep-links-to-readme-md-and-pypi-proje/specification.md))
+
 ## [0.134.4] - 2026-12-28
 
 ### Bug Fixes
