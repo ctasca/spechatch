@@ -1,6 +1,6 @@
 [project]
 name = "spechatch"
-version = "0.134.3"
+version = "0.134.5"
 description = "Spec-Driven Development (SDD) CLI, Native MCP Server & Multi-Project Incubator Server for human + AI agent teams."
 readme = "README.md"
 license = "MIT"
@@ -52,7 +52,12 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://spechatch.dev"
-Documentation = "https://github.com/ctasca/spechatch#readme"
+Documentation = "https://spechatch.dev/guides/getting-started/"
+"SDD Tools Compared" = "https://spechatch.dev/guides/spec-driven-development-tools-compared/"
+"Sync IDE Rules" = "https://spechatch.dev/guides/sync-cursor-claude-copilot-rules/"
+"Prevent Agent Drift" = "https://spechatch.dev/guides/prevent-ai-coding-agent-drift/"
+"Planning Poker & Retro" = "https://spechatch.dev/guides/retrospectives-and-planning-poker/"
+Changelog = "https://github.com/ctasca/spechatch/blob/main/CHANGELOG.md"
 Repository = "https://github.com/ctasca/spechatch"
 Issues = "https://github.com/ctasca/spechatch/issues"
 

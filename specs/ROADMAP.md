@@ -168,6 +168,7 @@
 | `000144` | [Spechatch Git Command and Configurable PR Description Generator](000144-spechatch-git-command-and-configurable-pr-description-genera/specification.md) | `done` | - | - | `0.132.0` | 6/6 | 2026-12-26 10:47 |
 | `000145` | [Fibonacci Spec and Task Estimation CLI, ROADMAP Points, and Planning Poker Skill](000145-fibonacci-spec-and-task-estimation-cli-roadmap-points-and-pl/specification.md) | `done` | `E-0011` | - | `0.133.0` | 5/5 | 2026-12-26 12:41 |
 | `000146` | [Retro Velocity Calibration, Live Spec Board Point Badges, and Incubator Estimate Sync](000146-retro-velocity-calibration-live-spec-board-point-badges-and/specification.md) | `done` | `E-0011` | - | `0.134.0` | 4/4 | 2026-12-26 13:02 |
+| `000147` | [Add High-Intent Guide Deep Links to README.md and PyPI Project URLs](000147-add-high-intent-guide-deep-links-to-readme-md-and-pypi-proje/specification.md) | `done` | - | - | `0.134.5` | 3/3 | 2026-12-28 14:25 |
 
 ## Bugfixes
 
@@ -192,6 +193,7 @@
 | `BUG-0017` | [Graceful CTRL+C shutdown for Incubator server with active SSE connections](bugfixes/BUG-0017-graceful-ctrl-c-shutdown-for-incubator-server-with-active-ss.md) | `done` | - | `0.111.2` | 2026-12-22 13:17 |
 | `BUG-0018` | [Release DB Session Before Streaming SSE Events in Incubator](bugfixes/BUG-0018-release-db-session-before-streaming-sse-events-in-incubator.md) | `done` | - | `0.114.1` | 2026-12-22 14:57 |
 | `BUG-0019` | [Generalize Git Branch Guidance and Custom Path Interpolation in Bundled Skills](bugfixes/BUG-0019-generalize-git-branch-guidance-and-custom-path-interpolation.md) | `done` | - | `0.131.1` | 2026-12-25 11:28 |
+| `BUG-0020` | [Align Local and Live Spec Board Columns and Make Non-Workflow Columns Collapsible](bugfixes/BUG-0020-align-local-and-live-spec-board-columns-and-make-non-workflo.md) | `done` | - | `0.134.4` | 2026-12-28 12:38 |
 
 ## Hotfixes
 
