@@ -18,7 +18,16 @@
     "abandoned",
     "superseded",
   ]);
-  const COLLAPSIBLE_STATUSES = new Set(["done", "deferred", "wont_fix"]);
+  const ALWAYS_EXPANDED_STATUSES = new Set([
+    "draft",
+    "clarified",
+    "approved",
+    "in_progress",
+    "in_review",
+  ]);
+  function isCollapsibleStatus(st) {
+    return !ALWAYS_EXPANDED_STATUSES.has(st);
+  }
   const KIND_CLASSES = new Set([
     "epic",
     "spec",
@@ -297,7 +306,7 @@
   }
 
   function isColumnCollapsed(st, items) {
-    if (!COLLAPSIBLE_STATUSES.has(st)) return false;
+    if (!isCollapsibleStatus(st)) return false;
     if (!Object.prototype.hasOwnProperty.call(state.collapsedCols, st)) {
       const initial = st === "done" ? items.length > 10 : true;
       state.collapsedCols[st] = initial;
@@ -332,7 +341,7 @@
 
     for (const [st, items] of byStatus.entries()) {
       const isDone = st === "done";
-      const isCollapsible = COLLAPSIBLE_STATUSES.has(st);
+      const isCollapsible = isCollapsibleStatus(st);
       const collapsed = isColumnCollapsed(st, items);
       const col = el("section", "sh-col" + (collapsed ? " collapsed" : ""));
       const label = st.replace(/_/g, " ");

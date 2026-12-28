@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.134.4] - 2026-12-28
+
+### Bug Fixes
+
+- **BUG-0020**: Align Local and Live Spec Board Columns and Make Non-Workflow Columns Collapsible ([BUG-0020](specs/bugfixes/BUG-0020-align-local-and-live-spec-board-columns-and-make-non-workflo.md))
+
 ## [0.134.3] - 2026-12-26
 
 ### Bug Fixes

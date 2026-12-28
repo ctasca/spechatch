@@ -427,7 +427,9 @@ def test_board_collapsible_wont_fix_and_deferred_columns(tmp_path: Path) -> None
     css_text = (STATIC_DIR / "board.css").read_text(encoding="utf-8")
 
     for token in (
-        'COLLAPSIBLE_STATUSES = new Set(["done", "deferred", "wont_fix"])',
+        "ALWAYS_EXPANDED_STATUSES = new Set([",
+        "function isCollapsibleStatus(st)",
+        "return !ALWAYS_EXPANDED_STATUSES.has(st);",
         "collapsedCols: {}",
         "function isColumnCollapsed(st, items)",
         "function setColumnCollapsed(st, collapsed)",
@@ -456,7 +458,7 @@ def test_board_collapsible_wont_fix_and_deferred_columns(tmp_path: Path) -> None
         with urllib.request.urlopen(f"{base}/ui/static/board.js", timeout=5) as resp:
             assert resp.status == 200
             served_js = resp.read().decode("utf-8")
-            assert "COLLAPSIBLE_STATUSES" in served_js
+            assert "isCollapsibleStatus" in served_js
             assert "sh-col-collapse-btn" in served_js
         with urllib.request.urlopen(f"{base}/ui/static/board.css", timeout=5) as resp:
             assert resp.status == 200
@@ -476,6 +478,58 @@ def test_board_static_asset_handlers_use_constant_path_map() -> None:
         assert "_STATIC_DIR / asset" not in src, (
             f"CodeQL path-injection taint pattern '_STATIC_DIR / asset' found in {rel_path}"
         )
+
+
+def test_bug_0020_local_board_column_parity_and_collapsible_non_workflow_statuses(
+    tmp_path: Path,
+) -> None:
+    """BUG-0020 (AC-1..AC-3): Local board hides empty secondary columns and board.js collapses all non-workflow columns."""
+    cfg = default_project_config("parity-demo")
+    (tmp_path / "spechatch.project.yml").write_text(
+        render_project_config_yaml(cfg), encoding="utf-8"
+    )
+    specs_dir = tmp_path / "specs"
+    specs_dir.mkdir(parents=True, exist_ok=True)
+
+    # AC-1: Only deferred and wont_fix have specs; blocked and abandoned are empty
+    for sid, status_val in (("000001", "draft"), ("000002", "deferred"), ("000003", "wont_fix")):
+        spec_dir = specs_dir / f"{sid}-item"
+        spec_dir.mkdir(parents=True, exist_ok=True)
+        (spec_dir / "specification.md").write_text(
+            f"---\nid: '{sid}'\nkind: spec\ntitle: Item {sid}\nstatus: {status_val}\n"
+            "created: 2026-12-28 12:00\nupdated: 2026-12-28 12:00\n---\n\n# Spec\n",
+            encoding="utf-8",
+        )
+
+    data = build_local_board_data(cfg, tmp_path)
+    statuses = data["statuses"]
+    for core in ("draft", "clarified", "approved", "in_progress", "in_review", "done"):
+        assert core in statuses
+    assert "deferred" in statuses
+    assert "wont_fix" in statuses
+    assert "blocked" not in statuses
+    assert "abandoned" not in statuses
+
+    # AC-3: Populated blocked/abandoned statuses ARE included
+    for sid, status_val in (("000004", "blocked"), ("000005", "abandoned")):
+        spec_dir = specs_dir / f"{sid}-item"
+        spec_dir.mkdir(parents=True, exist_ok=True)
+        (spec_dir / "specification.md").write_text(
+            f"---\nid: '{sid}'\nkind: spec\ntitle: Item {sid}\nstatus: {status_val}\n"
+            "created: 2026-12-28 12:00\nupdated: 2026-12-28 12:00\n---\n\n# Spec\n",
+            encoding="utf-8",
+        )
+
+    data_populated = build_local_board_data(cfg, tmp_path)
+    assert "blocked" in data_populated["statuses"]
+    assert "abandoned" in data_populated["statuses"]
+
+    # AC-2: Every status outside the 5 active workflow columns is collapsible in board.js
+    js_text = (STATIC_DIR / "board.js").read_text(encoding="utf-8")
+    assert "ALWAYS_EXPANDED_STATUSES = new Set([" in js_text
+    for active in ('"draft"', '"clarified"', '"approved"', '"in_progress"', '"in_review"'):
+        assert active in js_text
+    assert "return !ALWAYS_EXPANDED_STATUSES.has(st);" in js_text
 
 
 def test_board_decision_and_lesson_card_wrapping_and_casing() -> None:
