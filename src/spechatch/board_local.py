@@ -19,6 +19,14 @@ from spechatch.specs import compute_upstream_invalidation, discover_specs
 from spechatch.versioning import VersionError, detect_project_version
 
 _STATIC_DIR = Path(__file__).resolve().parent / "incubator" / "static"
+_CORE_BOARD_STATUSES: tuple[str, ...] = (
+    "draft",
+    "clarified",
+    "approved",
+    "in_progress",
+    "in_review",
+    "done",
+)
 _STATIC_ASSETS: dict[str, tuple[Path, str]] = {
     "board.js": (_STATIC_DIR / "board.js", "application/javascript; charset=utf-8"),
     "board.css": (_STATIC_DIR / "board.css", "text/css; charset=utf-8"),
@@ -157,7 +165,11 @@ def build_local_board_data(config: ProjectConfig, cwd: Path) -> dict[str, Any]:
                     }
                 )
 
-    ordered_statuses = list(config.statuses.definitions.keys())
+    ordered_statuses = [
+        st
+        for st in config.statuses.definitions
+        if st in observed_statuses or st in _CORE_BOARD_STATUSES
+    ]
     for st in observed_statuses:
         if st not in ordered_statuses:
             ordered_statuses.append(st)

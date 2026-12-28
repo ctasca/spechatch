@@ -192,6 +192,7 @@
 | `BUG-0017` | [Graceful CTRL+C shutdown for Incubator server with active SSE connections](bugfixes/BUG-0017-graceful-ctrl-c-shutdown-for-incubator-server-with-active-ss.md) | `done` | - | `0.111.2` | 2026-12-22 13:17 |
 | `BUG-0018` | [Release DB Session Before Streaming SSE Events in Incubator](bugfixes/BUG-0018-release-db-session-before-streaming-sse-events-in-incubator.md) | `done` | - | `0.114.1` | 2026-12-22 14:57 |
 | `BUG-0019` | [Generalize Git Branch Guidance and Custom Path Interpolation in Bundled Skills](bugfixes/BUG-0019-generalize-git-branch-guidance-and-custom-path-interpolation.md) | `done` | - | `0.131.1` | 2026-12-25 11:28 |
+| `BUG-0020` | [Align Local and Live Spec Board Columns and Make Non-Workflow Columns Collapsible](bugfixes/BUG-0020-align-local-and-live-spec-board-columns-and-make-non-workflo.md) | `done` | - | `0.134.4` | 2026-12-28 12:38 |
 
 ## Hotfixes
 
