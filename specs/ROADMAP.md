@@ -168,6 +168,7 @@
 | `000144` | [Spechatch Git Command and Configurable PR Description Generator](000144-spechatch-git-command-and-configurable-pr-description-genera/specification.md) | `done` | - | - | `0.132.0` | 6/6 | 2026-12-26 10:47 |
 | `000145` | [Fibonacci Spec and Task Estimation CLI, ROADMAP Points, and Planning Poker Skill](000145-fibonacci-spec-and-task-estimation-cli-roadmap-points-and-pl/specification.md) | `done` | `E-0011` | - | `0.133.0` | 5/5 | 2026-12-26 12:41 |
 | `000146` | [Retro Velocity Calibration, Live Spec Board Point Badges, and Incubator Estimate Sync](000146-retro-velocity-calibration-live-spec-board-point-badges-and/specification.md) | `done` | `E-0011` | - | `0.134.0` | 4/4 | 2026-12-26 13:02 |
+| `000147` | [Add High-Intent Guide Deep Links to README.md and PyPI Project URLs](000147-add-high-intent-guide-deep-links-to-readme-md-and-pypi-proje/specification.md) | `done` | - | - | `0.134.5` | 3/3 | 2026-12-28 14:25 |
 
 ## Bugfixes
 
