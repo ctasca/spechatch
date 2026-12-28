@@ -458,3 +458,68 @@ def test_security_audit_allows_committable_spechatch_packs_and_templates_but_fla
         for f in leaked_report.findings
         if f.code == "sensitive_file_tracked"
     )
+
+
+def test_bug_0021_sandbox_audit_requires_actual_spechatch_secret_env_paths(
+    tmp_path: Path,
+) -> None:
+    """BUG-0021 (AC-2, AC-3): Sandbox audit checks ~/.config/spechatch/.env and .spechatch/.env."""
+    import spechatch.security_audit as sec_mod
+    from spechatch.config import default_project_config
+
+    cfg = default_project_config("sb-secret-paths")
+    claude_dir = tmp_path / ".claude"
+    claude_dir.mkdir(parents=True, exist_ok=True)
+
+    # Missing both ~/.config/spechatch/.env and .spechatch/.env -> triggers finding
+    (claude_dir / "settings.json").write_text(
+        json.dumps(
+            {
+                "sandbox": {
+                    "enabled": True,
+                    "failIfUnavailable": True,
+                    "filesystem": {
+                        "denyRead": [".env", "~/.config/spechatch/secrets.env", "~/.ssh", "~/.aws"]
+                    },
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    missing_report = sec_mod.run_security_audit(
+        cfg, tmp_path, categories={"workspace"}, global_env=tmp_path / "empty.env"
+    )
+    missing_msgs = [
+        f.message for f in missing_report.findings if f.code == "sandbox_missing_secret_deny_claude"
+    ]
+    assert missing_msgs, (
+        "Expected sandbox_missing_secret_deny_claude when actual secret .env paths missing"
+    )
+    assert ".spechatch/.env" in missing_msgs[0]
+    assert "~/.config/spechatch/.env" in missing_msgs[0]
+
+    # Including both actual secret env paths clears sandbox_missing_secret_deny_claude
+    (claude_dir / "settings.json").write_text(
+        json.dumps(
+            {
+                "sandbox": {
+                    "enabled": True,
+                    "failIfUnavailable": True,
+                    "filesystem": {
+                        "denyRead": [
+                            ".env",
+                            ".spechatch/.env",
+                            "~/.config/spechatch/.env",
+                            "~/.ssh",
+                            "~/.aws",
+                        ]
+                    },
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    clean_report = sec_mod.run_security_audit(
+        cfg, tmp_path, categories={"workspace"}, global_env=tmp_path / "empty.env"
+    )
+    assert not [f for f in clean_report.findings if f.code == "sandbox_missing_secret_deny_claude"]

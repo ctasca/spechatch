@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.134.6] - 2026-12-28
+
+### Bug Fixes
+
+- **BUG-0021**: Protect Actual SpecHatch Secret Env Paths in Default Sandbox deny_read and Security Audit ([BUG-0021](specs/bugfixes/BUG-0021-protect-actual-spechatch-secret-env-paths-in-default-sandbox.md))
+
 ## [0.134.5] - 2026-12-28
 
 ### Features

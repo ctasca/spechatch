@@ -241,7 +241,8 @@ sandbox:
   writable_paths:
   - .
   deny_read:
-  - ~/.config/spechatch/secrets.env
+  - ~/.config/spechatch/.env
+  - .spechatch/.env
   - .env
   - .env.*
   - ~/.ssh

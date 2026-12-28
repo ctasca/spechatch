@@ -467,7 +467,7 @@ Defines an opt-in, zero-token sandbox policy compiled by `spechatch sandbox comp
 | `sandbox.enabled` | `bool` | `false` | Opt-in toggle for `spechatch sandbox compile`. |
 | `sandbox.fail_if_unavailable` | `bool` | `true` | Require strict failure if OS sandbox primitives are unavailable (used by Claude Code). |
 | `sandbox.writable_paths` | `list[str]` | `["."]` | Paths writable inside the sandbox. |
-| `sandbox.deny_read` | `list[str]` | `["~/.config/spechatch/secrets.env", ".env", ".env.*", "~/.ssh", "~/.aws"]` | Paths/globs denied from agent reads (compiled to `.claude/settings.json` and workspace-relative `.aiignore`). |
+| `sandbox.deny_read` | `list[str]` | `["~/.config/spechatch/.env", ".spechatch/.env", ".env", ".env.*", "~/.ssh", "~/.aws"]` | Paths/globs denied from agent reads (compiled to `.claude/settings.json` and workspace-relative `.aiignore`). |
 | `sandbox.deny_write` | `list[str]` | `[]` | Paths/globs explicitly denied from writes. |
 | `sandbox.network.mode` | `"none" \| "allowlist" \| "full"` | `"none"` | Outbound network policy for sandboxed shell commands. |
 | `sandbox.network.allowed_domains` | `list[str]` | `[]` | Allowed hostnames when `sandbox.network.mode` is `"allowlist"`. |
@@ -481,7 +481,8 @@ sandbox:
   fail_if_unavailable: true
   writable_paths: ["."]
   deny_read:
-    - "~/.config/spechatch/secrets.env"
+    - "~/.config/spechatch/.env"
+    - ".spechatch/.env"
     - ".env"
     - ".env.*"
     - "~/.ssh"

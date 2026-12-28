@@ -263,7 +263,8 @@ SandboxNetworkMode = Literal["none", "allowlist", "full"]
 
 def _default_sandbox_deny_read() -> list[str]:
     return [
-        "~/.config/spechatch/secrets.env",
+        "~/.config/spechatch/.env",
+        ".spechatch/.env",
         ".env",
         ".env.*",
         "~/.ssh",
