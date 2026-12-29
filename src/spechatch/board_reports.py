@@ -55,6 +55,13 @@ from spechatch.roadmap_summary import (
     render_summary_markdown,
 )
 from spechatch.specs import ExternalLink
+from spechatch.understand import (
+    ChildSpecSummary,
+    UnderstandError,
+    UnderstandingReport,
+    render_understanding_report,
+    understand_spec,
+)
 
 if TYPE_CHECKING:
     from spechatch.incubator.models import (
@@ -70,8 +77,10 @@ BoardReportType = Literal[
     "retro",
     "changelog",
     "estimate_calibrate",
+    "understand",
 ]
 BoardReportWindow = Literal["7d", "14d", "30d", "90d", "all"]
+BriefAudience = Literal["technical", "non-technical"]
 
 _WINDOW_DAYS: dict[str, int] = {
     "7d": 7,
@@ -104,9 +113,13 @@ class BoardReportRequest(BaseModel):
     version: str | None = None
     include_unreleased: bool = False
     limit_per_card: int = Field(default=3, ge=1, le=20)
+    spec_id: str | None = None
+    brief_audience: BriefAudience = "non-technical"
 
     @model_validator(mode="after")
     def _validate_dates(self) -> BoardReportRequest:
+        if self.report_type == "understand" and not (self.spec_id and self.spec_id.strip()):
+            raise ValueError("spec_id is required when report_type is 'understand'.")
         parsed_from: date | None = None
         parsed_to: date | None = None
         if self.date_from:
@@ -229,6 +242,9 @@ def _report_title(req: BoardReportRequest, project: str) -> str:
     if req.report_type == "changelog":
         suffix = f" ({req.version})" if req.version else ""
         return f"Changelog{suffix} — {project}"
+    if req.report_type == "understand":
+        sid = (req.spec_id or "").strip()
+        return f"Spec Brief {sid} ({req.brief_audience}) — {project}"
     return f"Estimation Calibration — {project}"
 
 
@@ -284,11 +300,21 @@ def generate_local_board_report(
             markdown = render_changelog_markdown(cl)
             payload = cl.to_dict()
 
+        elif req.report_type == "understand":
+            target_id = (req.spec_id or "").strip()
+            understanding = understand_spec(config, cwd, target_id, include_git=True)
+            markdown = render_understanding_report(
+                understanding,
+                audience=req.brief_audience,
+                fmt="markdown",
+            )
+            payload = understanding.model_dump()
+
         else:  # estimate_calibrate
             cal = build_calibration_anchors(config, cwd, limit_per_card=req.limit_per_card)
             markdown = render_calibration_markdown(cal, project=config.project)
             payload = cal.model_dump()
-    except (RoadmapSummaryError, ChangelogError) as exc:
+    except (RoadmapSummaryError, ChangelogError, UnderstandError) as exc:
         raise BoardReportError(str(exc)) from exc
 
     return BoardReportResponse(
@@ -705,6 +731,261 @@ def _build_incubator_calibration(
     return CalibrationReport(total_estimated_done=total, anchors_by_card=ordered)
 
 
+def _build_incubator_understanding(
+    spec_rows: list[SpecLedgerRow],
+    decision_rows: list[DecisionLedgerRow],
+    links_by_spec: dict[str, list[SpecLink]],
+    *,
+    spec_id: str,
+) -> UnderstandingReport:
+    target_upper = spec_id.strip().upper()
+    row = next((r for r in spec_rows if r.spec_id.upper() == target_upper), None)
+    if row is None:
+        raise BoardReportError(f"Spec '{spec_id}' not found in Incubator spec ledger.")
+
+    deps = _parse_json_str_list(row.depends_on_json)
+    ext_links: list[ExternalLink] = []
+    for lk in links_by_spec.get(row.spec_id, []):
+        try:
+            ext_links.append(
+                ExternalLink.model_validate(
+                    {
+                        "provider": lk.provider,
+                        "kind": lk.kind,
+                        "ref": lk.ref,
+                        "url": lk.url,
+                        "title": lk.title,
+                        "relation": lk.relation,
+                    }
+                )
+            )
+        except ValidationError:
+            ext_links.append(
+                ExternalLink(
+                    provider="custom",
+                    kind="custom",
+                    ref=lk.ref,
+                    url=lk.url,
+                    title=lk.title,
+                    relation="references",
+                )
+            )
+
+    children: list[ChildSpecSummary] = []
+    if row.kind == "epic":
+        for child in sorted(spec_rows, key=lambda r: r.spec_id):
+            if child.epic_id and child.epic_id.upper() == row.spec_id.upper():
+                children.append(
+                    ChildSpecSummary(
+                        id=child.spec_id,
+                        kind=child.kind,
+                        title=child.title,
+                        status=child.status,
+                        closed_reason=child.closed_reason,
+                        version=child.version,
+                        ac_done=child.tasks_done,
+                        ac_total=child.tasks_total,
+                    )
+                )
+
+    related_decisions = [
+        d.decision_id for d in decision_rows if row.spec_id in _parse_json_str_list(d.specs_json)
+    ]
+
+    status_phrase = f"{row.kind} `{row.spec_id}` is currently **{row.status}**"
+    if row.version:
+        status_phrase += f" (target/shipped version `v{row.version}`)"
+    if row.tasks_total:
+        status_phrase += f" with {row.tasks_done}/{row.tasks_total} tasks completed"
+    status_phrase += "."
+    plain_phrase = (
+        f"{row.title} ({row.kind} {row.spec_id}) is currently {row.status}"
+        + (f" in version v{row.version}" if row.version else "")
+        + "."
+    )
+
+    return UnderstandingReport(
+        id=row.spec_id,
+        kind=row.kind,
+        title=row.title,
+        status=row.status,
+        closed_reason=row.closed_reason,
+        version=row.version,
+        epic_id=row.epic_id,
+        links=ext_links,
+        depends_on=deps,
+        authors=[row.owner] if row.owner else [],
+        summary=status_phrase,
+        plain_summary=plain_phrase,
+        tasks_done=row.tasks_done,
+        tasks_total=row.tasks_total,
+        children=children,
+        decisions=related_decisions,
+    )
+
+
+def _render_incubator_understanding_markdown(
+    report: UnderstandingReport,
+    row: SpecLedgerRow,
+    *,
+    audience: BriefAudience,
+) -> str:
+    """Render a clean ledger-backed brief for Incubator mode without empty local-only sections."""
+    lines: list[str] = [f"# {report.id} — {report.title}", ""]
+    meta_parts = [f"**Kind:** `{report.kind}`", f"**Status:** `{report.status}`"]
+    if report.version:
+        meta_parts.append(f"**Version:** `v{report.version}`")
+    if report.epic_id:
+        meta_parts.append(f"**Epic:** `{report.epic_id}`")
+    if row.estimate is not None:
+        meta_parts.append(f"**Estimate:** `{row.estimate} pts`")
+    if report.authors:
+        meta_parts.append(f"**Owner:** {', '.join(report.authors)}")
+    lines.append(" · ".join(meta_parts))
+    lines.append("")
+
+    if audience == "non-technical":
+        lines.extend(["## Overview", "", report.plain_summary, ""])
+    else:
+        lines.extend(["## Summary", "", report.summary, ""])
+
+    lines.append("## Delivery & Test Health")
+    lines.append("")
+    tasks_str = f"{report.tasks_done}/{report.tasks_total}" if report.tasks_total else "n/a"
+    lines.append(f"- **Tasks Completed:** {tasks_str}")
+    lines.append(f"- **Spec Health:** `{row.health}` (tests: `{row.test_status}`)")
+    if row.closed_reason:
+        lines.append(f"- **Closed Reason:** {row.closed_reason}")
+    if row.claimed_by:
+        lines.append(f"- **Claimed By:** `{row.claimed_by}`")
+    lines.append("")
+
+    if report.children:
+        lines.extend([f"## Child Specifications ({len(report.children)})", ""])
+        for child in report.children:
+            ver = f" (`v{child.version}`)" if child.version else ""
+            tasks = f" — tasks {child.ac_done}/{child.ac_total}" if child.ac_total else ""
+            lines.append(
+                f"- **{child.id}** (`{child.kind}`, `{child.status}`){ver}: {child.title}{tasks}"
+            )
+        lines.append("")
+
+    if report.depends_on:
+        lines.extend(
+            [
+                "## Dependencies",
+                "",
+                ", ".join(f"`{dep}`" for dep in report.depends_on),
+                "",
+            ]
+        )
+
+    if report.decisions:
+        lines.extend(
+            [
+                "## Architectural Decisions",
+                "",
+                ", ".join(f"`{dec}`" for dec in report.decisions),
+                "",
+            ]
+        )
+
+    if report.links:
+        lines.extend(["## External Links", ""])
+        for lk in report.links:
+            lines.append(f"- [{lk.provider} {lk.ref}]({lk.url}) ({lk.relation})")
+        lines.append("")
+
+    if audience == "technical":
+        lines.append(
+            f"_Synthesized from Live Incubator ledger metadata. Run `spechatch understand {report.id}` "
+            "or `spechatch board --local` for full local Markdown ACs, code footprint, and Git diffs._"
+        )
+        lines.append("")
+
+    return "\n".join(lines)
+
+
+def _render_incubator_understanding_markdown(
+    report: UnderstandingReport,
+    row: SpecLedgerRow,
+    *,
+    audience: BriefAudience,
+) -> str:
+    """Render a clean ledger-backed brief for Incubator mode without empty local-only sections."""
+    lines: list[str] = [f"# {report.id} — {report.title}", ""]
+    meta_parts = [f"**Kind:** `{report.kind}`", f"**Status:** `{report.status}`"]
+    if report.version:
+        meta_parts.append(f"**Version:** `v{report.version}`")
+    if report.epic_id:
+        meta_parts.append(f"**Epic:** `{report.epic_id}`")
+    if row.estimate is not None:
+        meta_parts.append(f"**Estimate:** `{row.estimate} pts`")
+    if report.authors:
+        meta_parts.append(f"**Owner:** {', '.join(report.authors)}")
+    lines.append(" · ".join(meta_parts))
+    lines.append("")
+
+    if audience == "non-technical":
+        lines.extend(["## Overview", "", report.plain_summary, ""])
+    else:
+        lines.extend(["## Summary", "", report.summary, ""])
+
+    lines.append("## Delivery & Test Health")
+    lines.append("")
+    tasks_str = f"{report.tasks_done}/{report.tasks_total}" if report.tasks_total else "n/a"
+    lines.append(f"- **Tasks Completed:** {tasks_str}")
+    lines.append(f"- **Spec Health:** `{row.health}` (tests: `{row.test_status}`)")
+    if row.closed_reason:
+        lines.append(f"- **Closed Reason:** {row.closed_reason}")
+    if row.claimed_by:
+        lines.append(f"- **Claimed By:** `{row.claimed_by}`")
+    lines.append("")
+
+    if report.children:
+        lines.extend([f"## Child Specifications ({len(report.children)})", ""])
+        for child in report.children:
+            ver = f" (`v{child.version}`)" if child.version else ""
+            tasks = f" — tasks {child.ac_done}/{child.ac_total}" if child.ac_total else ""
+            lines.append(f"- **{child.id}** (`{child.kind}`, `{child.status}`){ver}: {child.title}{tasks}")
+        lines.append("")
+
+    if report.depends_on:
+        lines.extend(
+            [
+                "## Dependencies",
+                "",
+                ", ".join(f"`{dep}`" for dep in report.depends_on),
+                "",
+            ]
+        )
+
+    if report.decisions:
+        lines.extend(
+            [
+                "## Architectural Decisions",
+                "",
+                ", ".join(f"`{dec}`" for dec in report.decisions),
+                "",
+            ]
+        )
+
+    if report.links:
+        lines.extend(["## External Links", ""])
+        for lk in report.links:
+            lines.append(f"- [{lk.provider} {lk.ref}]({lk.url}) ({lk.relation})")
+        lines.append("")
+
+    if audience == "technical":
+        lines.append(
+            f"_Synthesized from Live Incubator ledger metadata. Run `spechatch understand {report.id}` "
+            "or `spechatch board --local` for full local Markdown ACs, code footprint, and Git diffs._"
+        )
+        lines.append("")
+
+    return "\n".join(lines)
+
+
 def generate_incubator_board_report(
     project: Project,
     spec_rows: list[SpecLedgerRow],
@@ -762,6 +1043,23 @@ def generate_incubator_board_report(
         )
         markdown = render_changelog_markdown(cl)
         payload = cl.to_dict()
+
+    elif req.report_type == "understand":
+        target_id = (req.spec_id or "").strip()
+        understanding = _build_incubator_understanding(
+            spec_rows,
+            decision_rows,
+            links_by_spec,
+            spec_id=target_id,
+        )
+        target_upper = target_id.upper()
+        matched_row = next(r for r in spec_rows if r.spec_id.upper() == target_upper)
+        markdown = _render_incubator_understanding_markdown(
+            understanding,
+            matched_row,
+            audience=req.brief_audience,
+        )
+        payload = understanding.model_dump()
 
     else:  # estimate_calibrate
         cal = _build_incubator_calibration(spec_rows, limit_per_card=req.limit_per_card)
