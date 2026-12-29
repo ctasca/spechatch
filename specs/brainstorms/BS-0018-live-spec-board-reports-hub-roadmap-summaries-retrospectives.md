@@ -3,13 +3,14 @@ id: BS-0018
 kind: brainstorm
 title: Live Spec Board Reports Hub (Roadmap Summaries, Retrospectives, Changelogs,
   and Spec Briefs)
-status: draft
+status: done
 created: 2026-12-29 10:52
-updated: 2026-12-29 10:52
+updated: 2026-12-29 13:45
 tests:
   required: false
+estimate: 13
+promoted_to: E-0014
 ---
-
 # BS-0018 — Live Spec Board Reports Hub (Roadmap Summaries, Retrospectives, Changelogs, and Spec Briefs)
 
 ## 1. Problem
@@ -54,3 +55,5 @@ Pursue **Option A** (possibly as a 2-phase Epic):
 - For Incubator mode `understand` briefs, should we render from existing `SpecLedgerRow` metadata (`title`, `status`, `version`, `estimate`, `tasks_done/total`, `health`, `links`) first, or optionally sync `intent_summary` / `ac_summary` during `roadmap sync` (Alembic migration)?
 - Should report exports also support Slack/Teams-ready plain text or stick to Markdown + JSON + Print/PDF?
 - Should the `Reports` tab also be accessible from `BS-0016`'s `/ui/portfolio` dashboard for org-wide roll-up summaries later?
+
+> Promoted to `E-0014` ([specs/epics/E-0014-live-spec-board-reports-hub-roadmap-summaries-retrospectives/EPIC.md](specs/epics/E-0014-live-spec-board-reports-hub-roadmap-summaries-retrospectives/EPIC.md)) on 2026-12-29 13:45.
