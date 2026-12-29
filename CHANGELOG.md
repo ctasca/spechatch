@@ -4,6 +4,13 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.135.6] - 2026-12-29
+
+### Bug Fixes
+
+- **HF-0032** ([E-0014](specs/epics/E-0014-live-spec-board-reports-hub-roadmap-summaries-retrospectives/EPIC.md)): Include All Spec Kinds in Live Spec Board Type Filter Dropdown ([HF-0032](specs/hotfixes/HF-0032-include-all-spec-kinds-in-live-spec-board-type-filter-dropdo.md))
+- **HF-0033** ([E-0014](specs/epics/E-0014-live-spec-board-reports-hub-roadmap-summaries-retrospectives/EPIC.md)): Center Empty State Messages in Live Spec Board Decisions and Lessons Views ([HF-0033](specs/hotfixes/HF-0033-center-empty-state-messages-in-live-spec-board-decisions-and.md))
+
 ## [0.135.4] - 2026-12-29
 
 ### Features

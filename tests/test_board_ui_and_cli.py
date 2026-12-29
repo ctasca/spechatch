@@ -558,3 +558,36 @@ def test_board_decision_and_lesson_card_wrapping_and_casing() -> None:
     dec_chip_match = re.search(r"\.sh-dec-card\s+\.sh-chip\s*\{([^}]+)\}", css_text)
     assert dec_chip_match is not None, "Missing .sh-dec-card .sh-chip CSS rule"
     assert "overflow-wrap: anywhere" in dec_chip_match.group(1)
+
+
+def test_board_kind_filter_includes_all_spec_kinds_and_dynamic_kinds() -> None:
+    """HF-0032 (AC-1, AC-2): Board kind filter dropdown includes code-review and dynamic node kinds."""
+    js_text = (STATIC_DIR / "board.js").read_text(encoding="utf-8")
+
+    kinds_match = re.search(r"BOARD_FILTER_KINDS\s*=\s*\[([^\]]+)\]", js_text)
+    assert kinds_match is not None, "Missing BOARD_FILTER_KINDS constant in board.js"
+    kinds_body = kinds_match.group(1)
+    for kd in (
+        '"epic"',
+        '"spec"',
+        '"bugfix"',
+        '"hotfix"',
+        '"brainstorm"',
+        '"nice-to-have"',
+        '"code-review"',
+    ):
+        assert kd in kinds_body, f"Missing {kd} in BOARD_FILTER_KINDS"
+
+    assert "[...BOARD_FILTER_KINDS, ...extraKinds]" in js_text
+
+
+def test_board_empty_state_centered_across_grid_views() -> None:
+    """HF-0033 (AC-1, AC-2): .sh-empty spans full grid width and centers in Decisions and Lessons."""
+    css_text = (STATIC_DIR / "board.css").read_text(encoding="utf-8")
+
+    empty_match = re.search(r"\.sh-empty\s*\{([^}]+)\}", css_text)
+    assert empty_match is not None, "Missing .sh-empty CSS rule in board.css"
+    empty_body = empty_match.group(1)
+    assert "grid-column: 1 / -1" in empty_body
+    assert "justify-self: center" in empty_body
+    assert "text-align: center" in empty_body
