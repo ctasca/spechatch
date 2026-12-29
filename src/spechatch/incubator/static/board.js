@@ -38,6 +38,15 @@
     "code-review",
     "decision",
   ]);
+  const BOARD_FILTER_KINDS = [
+    "epic",
+    "spec",
+    "bugfix",
+    "hotfix",
+    "brainstorm",
+    "nice-to-have",
+    "code-review",
+  ];
   const STATUS_HEX = {
     draft: "#94a3b8",
     clarified: "#6366f1",
@@ -999,7 +1008,14 @@
     // Kind filter
     const kindSel = el("select", "sh-select");
     kindSel.appendChild(el("option", "", "All Kinds")).value = "";
-    for (const kd of ["epic", "spec", "bugfix", "hotfix", "brainstorm", "nice-to-have"]) {
+    const extraKinds = Array.from(
+      new Set(
+        ((state.data && state.data.nodes) || [])
+          .map((n) => n && n.kind)
+          .filter((kd) => kd && !BOARD_FILTER_KINDS.includes(kd))
+      )
+    ).sort();
+    for (const kd of [...BOARD_FILTER_KINDS, ...extraKinds]) {
       const opt = el("option", "", kd);
       opt.value = kd;
       if (state.kindFilter === kd) opt.selected = true;

@@ -2,10 +2,11 @@
 id: HF-0032
 kind: hotfix
 title: Include All Spec Kinds in Live Spec Board Type Filter Dropdown
-status: draft
+status: done
 epic_id: E-0014
+version: 0.135.6
 created: 2026-12-29 13:52
-updated: 2026-12-29 13:52
+updated: '2026-12-29 14:03'
 scope:
 - src/spechatch/incubator/static/board.js
 - tests/test_board_ui_and_cli.py
@@ -28,5 +29,5 @@ In the Live Spec Board (both Local and Team Incubator), the **All Kinds** `<sele
 
 ## 3. Verification & Regression Test
 
-- [ ] **AC-1:** **GIVEN** the Live Spec Board toolbar in `src/spechatch/incubator/static/board.js`, **WHEN** rendering the **All Kinds** filter dropdown, **THEN** every built-in spec kind (`epic`, `spec`, `bugfix`, `hotfix`, `brainstorm`, `nice-to-have`, `code-review`) plus any extra `node.kind` present in `state.data.nodes` is included as a selectable `<option>`.
-- [ ] **AC-2:** **GIVEN** a regression test in `tests/test_board_ui_and_cli.py`, **WHEN** `make lint` and `spechatch test run` execute, **THEN** the test verifies `code-review` and dynamic node kinds are wired into the board kind filter dropdown with zero regressions.
+- [x] **AC-1:** **GIVEN** the Live Spec Board toolbar in `src/spechatch/incubator/static/board.js`, **WHEN** rendering the **All Kinds** filter dropdown, **THEN** every built-in spec kind (`epic`, `spec`, `bugfix`, `hotfix`, `brainstorm`, `nice-to-have`, `code-review`) plus any extra `node.kind` present in `state.data.nodes` is included as a selectable `<option>`.
+- [x] **AC-2:** **GIVEN** a regression test in `tests/test_board_ui_and_cli.py`, **WHEN** `make lint` and `spechatch test run` execute, **THEN** the test verifies `code-review` and dynamic node kinds are wired into the board kind filter dropdown with zero regressions.

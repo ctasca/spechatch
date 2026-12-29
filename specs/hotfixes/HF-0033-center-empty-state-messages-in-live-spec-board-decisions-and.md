@@ -2,10 +2,11 @@
 id: HF-0033
 kind: hotfix
 title: Center Empty State Messages in Live Spec Board Decisions and Lessons Views
-status: draft
+status: done
 epic_id: E-0014
+version: 0.135.6
 created: 2026-12-29 13:55
-updated: 2026-12-29 13:55
+updated: '2026-12-29 14:03'
 scope:
 - src/spechatch/incubator/static/board.css
 - tests/test_board_ui_and_cli.py
@@ -28,5 +29,5 @@ In the Live Spec Board (both Local and Team Incubator), when a project has zero 
 
 ## 3. Verification & Regression Test
 
-- [ ] **AC-1:** **GIVEN** the Decisions or Lessons view in `src/spechatch/incubator/static/board.css` with zero records (or zero search matches), **WHEN** `.sh-empty` is rendered inside `.sh-decisions`, **THEN** it spans the full grid (`grid-column: 1 / -1`) and centers horizontally across the container.
-- [ ] **AC-2:** **GIVEN** a regression test in `tests/test_board_ui_and_cli.py`, **WHEN** `make lint` and `spechatch test run` execute, **THEN** the test verifies the `.sh-empty` full-grid centering rule is present in `board.css` with zero regressions.
+- [x] **AC-1:** **GIVEN** the Decisions or Lessons view in `src/spechatch/incubator/static/board.css` with zero records (or zero search matches), **WHEN** `.sh-empty` is rendered inside `.sh-decisions`, **THEN** it spans the full grid (`grid-column: 1 / -1`) and centers horizontally across the container.
+- [x] **AC-2:** **GIVEN** a regression test in `tests/test_board_ui_and_cli.py`, **WHEN** `make lint` and `spechatch test run` execute, **THEN** the test verifies the `.sh-empty` full-grid centering rule is present in `board.css` with zero regressions.
