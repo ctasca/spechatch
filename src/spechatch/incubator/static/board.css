@@ -91,8 +91,8 @@ body {
 }
 
 .sh-logo-mark {
-  width: 26px;
-  height: 26px;
+  width: 40px;
+  height: 40px;
   border-radius: 6px;
   display: inline-flex;
   align-items: center;
@@ -101,8 +101,8 @@ body {
 }
 
 .sh-logo-img {
-  width: 24px;
-  height: 24px;
+  width: 40px;
+  height: 40px;
   display: block;
 }
 
@@ -903,6 +903,8 @@ body {
 }
 
 .sh-empty {
+  grid-column: 1 / -1;
+  justify-self: center;
   margin: auto;
   text-align: center;
   color: var(--text-muted);
@@ -914,4 +916,285 @@ body {
   margin: 0 0 6px;
   font-size: 15px;
   color: var(--text);
+}
+
+/* Reports Hub View (E-0014 / 000153) */
+.sh-reports {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 1200px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.sh-report-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.sh-date-input {
+  width: 145px;
+}
+
+.sh-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 0 4px;
+  cursor: pointer;
+}
+
+.sh-report-error {
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(244, 63, 94, 0.45);
+  background: rgba(244, 63, 94, 0.12);
+  color: var(--text);
+  font-size: 12.5px;
+}
+
+.sh-report-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.sh-report-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.sh-report-sub {
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.sh-report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sh-report-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.sh-report-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.sh-report-kpi {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  break-inside: avoid;
+}
+
+.sh-report-kpi-val {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.sh-report-kpi-val.success {
+  color: #10b981;
+}
+
+.sh-report-kpi-val.danger {
+  color: #f43f5e;
+}
+
+.sh-report-kpi-lbl {
+  margin-top: 2px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.sh-report-section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  break-inside: avoid;
+}
+
+.sh-report-section h3 {
+  margin: 0 0 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.sh-report-table-wrap {
+  max-height: 420px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.sh-report-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.sh-report-table th,
+.sh-report-table td {
+  text-align: left;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  vertical-align: top;
+}
+
+.sh-report-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.sh-report-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.sh-report-md {
+  margin: 0;
+  padding: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 460px;
+  overflow-y: auto;
+}
+
+.sh-brief-summary {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+.sh-drawer-brief {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.sh-drawer-brief-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sh-brief-status {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.sh-drawer-brief-md {
+  margin: 0;
+  padding: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+@media print {
+  body,
+  .sh-app,
+  .sh-main,
+  .sh-reports {
+    background: #ffffff !important;
+    color: #111827 !important;
+    height: auto !important;
+    overflow: visible !important;
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  .sh-header,
+  .sh-subbar,
+  .sh-run-strip,
+  .sh-report-controls,
+  .sh-report-actions,
+  .sh-drawer {
+    display: none !important;
+  }
+
+  .sh-report-kpi,
+  .sh-report-section,
+  .sh-report-table-wrap,
+  .sh-report-list,
+  .sh-report-md {
+    background: #ffffff !important;
+    color: #111827 !important;
+    border-color: #d1d5db !important;
+    max-height: none !important;
+    overflow: visible !important;
+    break-inside: avoid;
+  }
+
+  .sh-report-title,
+  .sh-report-section h3,
+  .sh-report-kpi-val,
+  .sh-report-table th,
+  .sh-report-table td,
+  .sh-report-list {
+    color: #111827 !important;
+  }
 }

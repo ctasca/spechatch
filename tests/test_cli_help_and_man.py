@@ -238,3 +238,52 @@ def test_command_manpage_strips_python314_ansi_usage_codes(
     assert "\x1b[" not in roff
     assert "usage:" not in roff.lower()
     assert r".B spechatch serve [\-h] [\-\-auth]" in roff
+
+
+def test_000149_cli_package_structure_and_facade_compatibility() -> None:
+    """000149 (AC-1, AC-2): spechatch.cli is a backward-compatible package with focused <1500L submodules."""
+    import spechatch.cli as cli_pkg
+    from spechatch.cli import (
+        INCUBATOR_COMMANDS,
+        LOCAL_COMMANDS,
+        build_parser,
+        configure_windows_stdio,
+        main,
+        run_cli,
+    )
+
+    assert callable(main)
+    assert callable(run_cli)
+    assert callable(build_parser)
+    assert callable(configure_windows_stdio)
+    assert isinstance(LOCAL_COMMANDS, frozenset)
+    assert isinstance(INCUBATOR_COMMANDS, frozenset)
+    assert hasattr(cli_pkg, "run_mcp_server")
+    assert hasattr(cli_pkg, "_build_incubator_server")
+    assert hasattr(cli_pkg, "cli_spinner")
+    assert hasattr(cli_pkg, "getpass")
+
+    cli_dir = Path(cli_pkg.__file__).resolve().parent
+    assert cli_dir.name == "cli"
+    expected_mods = {
+        "__init__.py",
+        "_common.py",
+        "_parsers_core.py",
+        "_parsers_workflow.py",
+        "_parsers_ops.py",
+        "agents.py",
+        "incubator.py",
+        "memory.py",
+        "quality.py",
+        "roadmap.py",
+        "specs.py",
+    }
+    actual_mods = {p.name for p in cli_dir.glob("*.py")}
+    assert expected_mods.issubset(actual_mods), (
+        f"Missing CLI modules: {expected_mods - actual_mods}"
+    )
+    for mod_path in sorted(cli_dir.glob("*.py")):
+        line_count = len(mod_path.read_text(encoding="utf-8").splitlines())
+        assert line_count < 1500, f"{mod_path.name} exceeded 1500 lines ({line_count})"
+    init_lines = len((cli_dir / "__init__.py").read_text(encoding="utf-8").splitlines())
+    assert init_lines < 400, f"cli/__init__.py exceeded 400 lines ({init_lines})"

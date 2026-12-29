@@ -608,7 +608,8 @@ def _scan_workspace(
 
 _CORE_SANDBOX_DENY_READ: tuple[str, ...] = (
     ".env",
-    "~/.config/spechatch/secrets.env",
+    ".spechatch/.env",
+    "~/.config/spechatch/.env",
     "~/.ssh",
     "~/.aws",
 )

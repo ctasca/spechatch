@@ -17,6 +17,8 @@
 | `E-0009` | [Live Interactive Spec Board (spechatch board — Board and Graph Views, Project-Scoped Auth and Real-Time SSE)](epics/E-0009-live-interactive-specs-graph-cli-launched-project-scoped-aut/EPIC.md) | 2/2 done | - | `done` | `0.111.0` | 2026-12-22 12:48 |
 | `E-0010` | [Lessons Learned Memory (LL-*) for Git-First Retrospective Learning](epics/E-0010-lessons-learned-memory-ll-for-git-first-retrospective-learni/EPIC.md) | 3/3 done | - | `done` | - | 2026-12-24 09:47 |
 | `E-0011` | [Human-AI Agile Planning Poker Skill and Fibonacci Estimation](epics/E-0011-human-ai-agile-planning-poker-skill-and-fibonacci-estimation/EPIC.md) | 2/2 done | - | `done` | - | 2026-12-26 13:02 |
+| `E-0013` | [Modularize Monolithic cli.py into Focused Subcommand Modules](epics/E-0013-modularize-monolithic-cli-py-into-focused-subcommand-modules/EPIC.md) | 3/3 done | `13` | `done` | - | 2026-12-29 13:38 |
+| `E-0014` | [Live Spec Board Reports Hub (Roadmap Summaries, Retrospectives, Changelogs, and Spec Briefs)](epics/E-0014-live-spec-board-reports-hub-roadmap-summaries-retrospectives/EPIC.md) | 6/6 done | `13` | `done` | - | 2026-12-29 15:47 |
 
 ## Specs
 
@@ -169,6 +171,13 @@
 | `000145` | [Fibonacci Spec and Task Estimation CLI, ROADMAP Points, and Planning Poker Skill](000145-fibonacci-spec-and-task-estimation-cli-roadmap-points-and-pl/specification.md) | `done` | `E-0011` | - | `0.133.0` | 5/5 | 2026-12-26 12:41 |
 | `000146` | [Retro Velocity Calibration, Live Spec Board Point Badges, and Incubator Estimate Sync](000146-retro-velocity-calibration-live-spec-board-point-badges-and/specification.md) | `done` | `E-0011` | - | `0.134.0` | 4/4 | 2026-12-26 13:02 |
 | `000147` | [Add High-Intent Guide Deep Links to README.md and PyPI Project URLs](000147-add-high-intent-guide-deep-links-to-readme-md-and-pypi-proje/specification.md) | `done` | - | - | `0.134.5` | 3/3 | 2026-12-28 14:25 |
+| `000148` | [Opt-In Automatic CHANGELOG.md Sync on Roadmap Sync and Version Bump](000148-opt-in-automatic-changelog-md-sync-on-roadmap-sync-and-versi/specification.md) | `done` | - | `5` | `0.135.0` | 4/4 | 2026-12-29 12:54 |
+| `000149` | [CLI Package Facade, Shared Helpers, and Incubator & Agents Subcommand Modules](000149-cli-package-facade-shared-helpers-and-incubator-agents-subco/specification.md) | `done` | `E-0013` | `5` | `0.135.2` | 4/4 | 2026-12-29 13:19 |
+| `000150` | [Extract Core SDD Specs and Institutional Memory CLI Subcommand Modules](000150-extract-core-sdd-specs-and-institutional-memory-cli-subcomma/specification.md) | `done` | `E-0013` | `5` | `0.135.3` | 3/3 | 2026-12-29 13:28 |
+| `000151` | [Extract Roadmap and Quality CLI Subcommand Modules and Finalize Thin Facade](000151-extract-roadmap-and-quality-cli-subcommand-modules-and-final/specification.md) | `done` | `E-0013` | `3` | `0.135.4` | 3/3 | 2026-12-29 13:37 |
+| `000152` | [Shared Board Reports Engine and Typed POST Board Reports API (Local and Incubator)](000152-shared-board-reports-engine-and-typed-post-board-reports-api/specification.md) | `done` | `E-0014` | `5` | `0.136.0` | 3/3 | 2026-12-29 14:21 |
+| `000153` | [Zero-XSS Live Spec Board Reports Tab UI, Exports, and Print Styling](000153-zero-xss-live-spec-board-reports-tab-ui-exports-and-print-st/specification.md) | `done` | `E-0014` | `5` | `0.137.0` | 3/3 | 2026-12-29 14:51 |
+| `000154` | [Spec Understand Briefs in Inspector Drawer and Multi-DB Board Reports Concurrency](000154-spec-understand-briefs-in-inspector-drawer-and-multi-db-boar/specification.md) | `done` | `E-0014` | `3` | `0.138.0` | 3/3 | 2026-12-29 15:46 |
 
 ## Bugfixes
 
@@ -194,6 +203,7 @@
 | `BUG-0018` | [Release DB Session Before Streaming SSE Events in Incubator](bugfixes/BUG-0018-release-db-session-before-streaming-sse-events-in-incubator.md) | `done` | - | `0.114.1` | 2026-12-22 14:57 |
 | `BUG-0019` | [Generalize Git Branch Guidance and Custom Path Interpolation in Bundled Skills](bugfixes/BUG-0019-generalize-git-branch-guidance-and-custom-path-interpolation.md) | `done` | - | `0.131.1` | 2026-12-25 11:28 |
 | `BUG-0020` | [Align Local and Live Spec Board Columns and Make Non-Workflow Columns Collapsible](bugfixes/BUG-0020-align-local-and-live-spec-board-columns-and-make-non-workflo.md) | `done` | - | `0.134.4` | 2026-12-28 12:38 |
+| `BUG-0021` | [Protect Actual SpecHatch Secret Env Paths in Default Sandbox deny_read and Security Audit](bugfixes/BUG-0021-protect-actual-spechatch-secret-env-paths-in-default-sandbox.md) | `done` | - | `0.134.6` | 2026-12-28 15:22 |
 
 ## Hotfixes
 
@@ -230,6 +240,9 @@
 | `HF-0029` | [Normalize CRLF line endings in compute_content_hash for cross-platform Windows CI parity](hotfixes/HF-0029-normalize-crlf-line-endings-in-compute-content-hash-for-cros.md) | `done` | - | `0.134.1` | 2026-12-26 13:21 |
 | `HF-0030` | [Eliminate CodeQL Bad HTML filtering regexp alert in git_pr.py](hotfixes/HF-0030-eliminate-codeql-bad-html-filtering-regexp-alert-in-git-pr-p.md) | `done` | - | `0.134.2` | 2026-12-26 13:45 |
 | `HF-0031` | [Eliminate Starlette TestClient per-request cookies DeprecationWarning in test_incubator_lessons.py](hotfixes/HF-0031-eliminate-starlette-testclient-per-request-cookies-deprecati.md) | `done` | - | `0.134.3` | 2026-12-26 13:58 |
+| `HF-0032` | [Include All Spec Kinds in Live Spec Board Type Filter Dropdown](hotfixes/HF-0032-include-all-spec-kinds-in-live-spec-board-type-filter-dropdo.md) | `done` | - | `0.135.6` | 2026-12-29 14:03 |
+| `HF-0033` | [Center Empty State Messages in Live Spec Board Decisions and Lessons Views](hotfixes/HF-0033-center-empty-state-messages-in-live-spec-board-decisions-and.md) | `done` | - | `0.135.6` | 2026-12-29 14:03 |
+| `HF-0034` | [Preserve Frontmatter Spec Dates on Incubator Sync and Auto-Refresh Board Report Date Filters](hotfixes/HF-0034-preserve-frontmatter-spec-dates-on-incubator-sync-and-auto-r.md) | `done` | - | `0.137.1` | 2026-12-29 15:24 |
 
 ## Brainstorms
 
@@ -245,6 +258,14 @@
 | `BS-0008` | [Bounded Repair Loop, Stall Detection, and Human Review Package](brainstorms/BS-0008-bounded-repair-loop-stall-detection-and-human-review-package.md) | `done` | - | 2026-12-24 10:13 |
 | `BS-0009` | [Spechatch Git Command and Configurable PR Description Generator](brainstorms/BS-0009-spechatch-git-command-and-configurable-pr-description-genera.md) | `done` | - | 2026-12-26 10:26 |
 | `BS-0010` | [Human-AI Agile Planning Poker Skill and Fibonacci Estimation](brainstorms/BS-0010-human-ai-agile-planning-poker-skill-and-fibonacci-estimation.md) | `done` | - | 2026-12-26 11:46 |
+| `BS-0011` | [Structured Expected vs Current Drift Output with Commit SHA and Historical Version vs Live Invariants](brainstorms/BS-0011-structured-expected-vs-current-drift-output-with-commit-sha.md) | `draft` | - | 2026-12-29 09:50 |
+| `BS-0012` | [Sliding Live Spec Board Sessions and Re-Auth Expired Session Banner](brainstorms/BS-0012-sliding-live-spec-board-sessions-and-re-auth-expired-session.md) | `draft` | - | 2026-12-29 09:51 |
+| `BS-0013` | [Branch-Aware Checkboxes and Release Template Support in spechatch git pr](brainstorms/BS-0013-branch-aware-checkboxes-and-release-template-support-in-spec.md) | `draft` | - | 2026-12-29 09:52 |
+| `BS-0014` | [Deterministic PR Summary Comment and GitHub Action (spechatch ci pr-comment)](brainstorms/BS-0014-deterministic-pr-summary-comment-and-github-action-spechatch.md) | `draft` | - | 2026-12-29 10:37 |
+| `BS-0015` | [Spec Context and Token-Budget Estimator (spechatch context --budget)](brainstorms/BS-0015-spec-context-and-token-budget-estimator-spechatch-context-bu.md) | `draft` | - | 2026-12-29 10:39 |
+| `BS-0016` | [Incubator Multi-Project Portfolio Dashboard (/ui/portfolio)](brainstorms/BS-0016-incubator-multi-project-portfolio-dashboard-ui-portfolio.md) | `draft` | - | 2026-12-29 10:40 |
+| `BS-0017` | [Orphan and Unspecced Code Coverage Detector (spechatch verify --coverage)](brainstorms/BS-0017-orphan-and-unspecced-code-coverage-detector-spechatch-verify.md) | `draft` | - | 2026-12-29 10:42 |
+| `BS-0018` | [Live Spec Board Reports Hub (Roadmap Summaries, Retrospectives, Changelogs, and Spec Briefs)](brainstorms/BS-0018-live-spec-board-reports-hub-roadmap-summaries-retrospectives.md) | `done` | `13` | 2026-12-29 13:45 |
 
 ## Nice-to-Have
 
@@ -254,13 +275,21 @@
 | `NTH-0002` | [Defense-in-depth secret redaction and masked previews in security audit and scan outputs](nice-to-have/NTH-0002-defense-in-depth-secret-redaction-and-masked-previews-in-sec.md) | `done` | - | 2026-12-14 14:28 |
 | `NTH-0003` | [AC-Level Test Traceability and Acceptance Criteria Coverage Matrix](nice-to-have/NTH-0003-ac-level-test-traceability-and-acceptance-criteria-coverage.md) | `wont_fix` | - | 2026-12-19 10:50 |
 | `NTH-0004` | [Spec-to-Code Scope Guard and Living-Spec Drift Detection](nice-to-have/NTH-0004-spec-to-code-scope-guard-and-living-spec-drift-detection.md) | `done` | - | 2026-12-20 12:02 |
-| `NTH-0005` | [Opt-In Automatic CHANGELOG.md Sync on Roadmap Sync and Version Bump](nice-to-have/NTH-0005-opt-in-automatic-changelog-md-sync-on-roadmap-sync-and-versi.md) | `draft` | `5` | 2026-12-26 12:55 |
+| `NTH-0005` | [Opt-In Automatic CHANGELOG.md Sync on Roadmap Sync and Version Bump](nice-to-have/NTH-0005-opt-in-automatic-changelog-md-sync-on-roadmap-sync-and-versi.md) | `done` | `5` | 2026-12-29 12:37 |
+
+## Code Reviews
+
+| ID | Title | Status | Points | Updated |
+| :--- | :--- | :--- | :--- | :--- |
+| `CR-0001` | [Modularize Monolithic cli.py into Focused Subcommand Modules](reviews/CR-0001-modularize-monolithic-cli-py-into-focused-subcommand-modules.md) | `done` | `13` | 2026-12-29 13:38 |
+| `CR-0002` | [Strengthen Automated Docs-Drift and Config-Parity Gates in CI](reviews/CR-0002-strengthen-automated-docs-drift-and-config-parity-gates-in-c.md) | `draft` | - | 2026-12-29 11:59 |
 
 ## Architectural Decisions
 
 | ID | Version | Date | Status | Choice | Rejected | Affected Specs | Scope |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | [`DEC-0001`](decisions/DEC-0001-require-multi-developer-concurrency-simulation-c.md) | `v0.125.0` | 2026-12-24 | `active` | Require multi-developer concurrency simulation coverage for all Incubator, MCP, and Live Board features | Rely on single-client unit tests alone, Test multi-developer concurrency only on SQLite | `000127`, `000134`, `000135`, `000136`, `000137` | `src/spechatch/incubator/**`, `src/spechatch/mcp_server.py`, … (+1) |
+| [`DEC-0002`](decisions/DEC-0002-always-update-the-total-of-specs-in-readme-md-ba.md) | `v0.138.0` | 2026-12-29 | `active` | Always keep the README.md SpecHatch Specs badge synchronized with the verified spec count | Leave the README.md specs badge static or update it only occasionally by hand, Hardcode an approximate spec count instead of matching spechatch verify output | - | `README.md`, `specs/**` |
 
 ## Lessons Learned (`LL-*`)
 

@@ -13,6 +13,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field, ValidationError
 
+from spechatch.changelog import sync_changelog
 from spechatch.client import IncubatorClient, IncubatorClientError, make_idempotency_key
 from spechatch.config import ConfigError, ProjectConfig, load_project_config
 from spechatch.decisions import collect_decisions
@@ -689,6 +690,7 @@ class SpechatchMCPToolset:
         remote: bool | None = None,
         prune: bool = False,
         locale: str | None = None,
+        changelog: bool | None = None,
     ) -> dict[str, Any]:
         """Deterministically sync `specs/ROADMAP.md`, optionally upsert specs, and prune orphaned remote rows."""
         try:
@@ -721,6 +723,19 @@ class SpechatchMCPToolset:
         }
         if dry_run and diff_text:
             result["diff"] = diff_text
+
+        should_sync_changelog = (
+            bool(changelog) if changelog is not None else config.changelog.auto_sync
+        )
+        if should_sync_changelog:
+            cl_res = sync_changelog(config, self.cwd, dry_run=dry_run)
+            try:
+                cl_rel = cl_res.path.relative_to(self.cwd).as_posix()
+            except ValueError:
+                cl_rel = cl_res.path.as_posix()
+            result["changelog_synced"] = not cl_res.dry_run
+            result["changelog_changed"] = cl_res.changed
+            result["changelog_path"] = cl_rel
 
         if use_remote:
             specs, _ = discover_specs(config, self.cwd)
@@ -1197,6 +1212,7 @@ class SpechatchMCPToolset:
         dry_run: bool = False,
         no_lock: bool = False,
         remote: bool | None = None,
+        changelog: bool | None = None,
     ) -> dict[str, Any]:
         """Inspect or bump the project's version locally or atomically via the Incubator."""
         use_remote, is_auto = self._resolve_remote(remote)
@@ -1277,6 +1293,26 @@ class SpechatchMCPToolset:
                 payload["auto_synced"] = allocated_remote is not None
             if warning:
                 payload["warning"] = warning
+
+            try:
+                proj_cfg = self._load_config()
+            except ConfigError as exc:
+                if changelog is True:
+                    return {"error": str(exc)}
+                proj_cfg = None
+            if proj_cfg is not None:
+                should_sync_cl = (
+                    bool(changelog) if changelog is not None else proj_cfg.changelog.auto_sync
+                )
+                if should_sync_cl:
+                    cl_res = sync_changelog(proj_cfg, self.cwd, dry_run=dry_run)
+                    try:
+                        cl_rel = cl_res.path.relative_to(self.cwd).as_posix()
+                    except ValueError:
+                        cl_rel = cl_res.path.as_posix()
+                    payload["changelog_synced"] = not cl_res.dry_run
+                    payload["changelog_changed"] = cl_res.changed
+                    payload["changelog_path"] = cl_rel
             return payload
 
         return {"error": f"Unknown action '{action}'. Expected 'show' or 'bump'."}
@@ -1747,9 +1783,15 @@ def create_mcp_server(
             str | None,
             Field(description="BCP 47 locale override for roadmap headings."),
         ] = None,
+        changelog: Annotated[
+            bool | None,
+            Field(description="Sync CHANGELOG.md (null=changelog.auto_sync)."),
+        ] = None,
     ) -> dict[str, Any]:
         """Repository-wide ROADMAP.md regenerator and bulk Incubator sync/prune after spec changes. Use spechatch_spec_lifecycle for single-spec state transitions. Parameters: dry_run previews diffs without writing; remote (null=auto-sync, false=local, true=upsert) requires an API key; prune deletes orphaned remote rows; locale overrides headings."""
-        return toolset.roadmap_sync(dry_run=dry_run, remote=remote, prune=prune, locale=locale)
+        return toolset.roadmap_sync(
+            dry_run=dry_run, remote=remote, prune=prune, locale=locale, changelog=changelog
+        )
 
     @_tool(
         annotations=_tool_annotations(
@@ -2052,6 +2094,10 @@ def create_mcp_server(
             bool | None,
             Field(description="Sync/bump on Incubator (null=auto_sync)."),
         ] = None,
+        changelog: Annotated[
+            bool | None,
+            Field(description="Sync CHANGELOG.md (null=changelog.auto_sync)."),
+        ] = None,
     ) -> dict[str, Any]:
         """Inspect (action='show', default) or bump (action='bump') versions across pyproject.toml, uv.lock, README.md, and manifests. Parameters: target (patch|minor|major|'X.Y.Z', default 'patch'), scheme ('semver'|'calver', default 'semver'), pre (e.g. 'rc.1'), files (omit=auto-detect), dry_run, and no_lock apply when action='bump'; remote (null=auto-sync, false=local). show/dry_run are read-only; bump edits manifests and runs uv sync unless no_lock=true; errors return JSON."""
         return toolset.version(
@@ -2063,6 +2109,7 @@ def create_mcp_server(
             dry_run=dry_run,
             no_lock=no_lock,
             remote=remote,
+            changelog=changelog,
         )
 
     return mcp

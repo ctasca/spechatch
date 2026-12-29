@@ -4,6 +4,67 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.138.0] - 2026-12-29
+
+### Features
+
+- **000154** ([E-0014](specs/epics/E-0014-live-spec-board-reports-hub-roadmap-summaries-retrospectives/EPIC.md)): Spec Understand Briefs in Inspector Drawer and Multi-DB Board Reports Concurrency ([000154](specs/000154-spec-understand-briefs-in-inspector-drawer-and-multi-db-boar/specification.md))
+
+## [0.137.1] - 2026-12-29
+
+### Bug Fixes
+
+- **HF-0034** ([E-0014](specs/epics/E-0014-live-spec-board-reports-hub-roadmap-summaries-retrospectives/EPIC.md)): Preserve Frontmatter Spec Dates on Incubator Sync and Auto-Refresh Board Report Date Filters ([HF-0034](specs/hotfixes/HF-0034-preserve-frontmatter-spec-dates-on-incubator-sync-and-auto-r.md))
+
+## [0.137.0] - 2026-12-29
+
+### Features
+
+- **000153** ([E-0014](specs/epics/E-0014-live-spec-board-reports-hub-roadmap-summaries-retrospectives/EPIC.md)): Zero-XSS Live Spec Board Reports Tab UI, Exports, and Print Styling ([000153](specs/000153-zero-xss-live-spec-board-reports-tab-ui-exports-and-print-st/specification.md))
+
+## [0.136.0] - 2026-12-29
+
+### Features
+
+- **000152** ([E-0014](specs/epics/E-0014-live-spec-board-reports-hub-roadmap-summaries-retrospectives/EPIC.md)): Shared Board Reports Engine and Typed POST Board Reports API (Local and Incubator) ([000152](specs/000152-shared-board-reports-engine-and-typed-post-board-reports-api/specification.md))
+
+## [0.135.6] - 2026-12-29
+
+### Bug Fixes
+
+- **HF-0032** ([E-0014](specs/epics/E-0014-live-spec-board-reports-hub-roadmap-summaries-retrospectives/EPIC.md)): Include All Spec Kinds in Live Spec Board Type Filter Dropdown ([HF-0032](specs/hotfixes/HF-0032-include-all-spec-kinds-in-live-spec-board-type-filter-dropdo.md))
+- **HF-0033** ([E-0014](specs/epics/E-0014-live-spec-board-reports-hub-roadmap-summaries-retrospectives/EPIC.md)): Center Empty State Messages in Live Spec Board Decisions and Lessons Views ([HF-0033](specs/hotfixes/HF-0033-center-empty-state-messages-in-live-spec-board-decisions-and.md))
+
+## [0.135.4] - 2026-12-29
+
+### Features
+
+- **000151** ([E-0013](specs/epics/E-0013-modularize-monolithic-cli-py-into-focused-subcommand-modules/EPIC.md)): Extract Roadmap and Quality CLI Subcommand Modules and Finalize Thin Facade ([000151](specs/000151-extract-roadmap-and-quality-cli-subcommand-modules-and-final/specification.md))
+
+## [0.135.3] - 2026-12-29
+
+### Features
+
+- **000150** ([E-0013](specs/epics/E-0013-modularize-monolithic-cli-py-into-focused-subcommand-modules/EPIC.md)): Extract Core SDD Specs and Institutional Memory CLI Subcommand Modules ([000150](specs/000150-extract-core-sdd-specs-and-institutional-memory-cli-subcomma/specification.md))
+
+## [0.135.2] - 2026-12-29
+
+### Features
+
+- **000149** ([E-0013](specs/epics/E-0013-modularize-monolithic-cli-py-into-focused-subcommand-modules/EPIC.md)): CLI Package Facade, Shared Helpers, and Incubator & Agents Subcommand Modules ([000149](specs/000149-cli-package-facade-shared-helpers-and-incubator-agents-subco/specification.md))
+
+## [0.135.0] - 2026-12-29
+
+### Features
+
+- **000148**: Opt-In Automatic CHANGELOG.md Sync on Roadmap Sync and Version Bump ([000148](specs/000148-opt-in-automatic-changelog-md-sync-on-roadmap-sync-and-versi/specification.md))
+
+## [0.134.6] - 2026-12-28
+
+### Bug Fixes
+
+- **BUG-0021**: Protect Actual SpecHatch Secret Env Paths in Default Sandbox deny_read and Security Audit ([BUG-0021](specs/bugfixes/BUG-0021-protect-actual-spechatch-secret-env-paths-in-default-sandbox.md))
+
 ## [0.134.5] - 2026-12-28
 
 ### Features

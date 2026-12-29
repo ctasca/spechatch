@@ -96,6 +96,7 @@ class PathsConfig(BaseModel):
     lessons_dir: str | None = None
     constitution_file: str = "specs/constitution.md"
     roadmap_file: str = "specs/ROADMAP.md"
+    changelog_file: str = "CHANGELOG.md"
     templates_dir: str = ".spechatch/templates"
     kinds: dict[str, str] = Field(default_factory=_default_kinds)
 
@@ -263,7 +264,8 @@ SandboxNetworkMode = Literal["none", "allowlist", "full"]
 
 def _default_sandbox_deny_read() -> list[str]:
     return [
-        "~/.config/spechatch/secrets.env",
+        "~/.config/spechatch/.env",
+        ".spechatch/.env",
         ".env",
         ".env.*",
         "~/.ssh",
@@ -365,6 +367,14 @@ class GitConfig(BaseModel):
         return cleaned or None
 
 
+class ChangelogConfig(BaseModel):
+    """Opt-in automatic CHANGELOG.md synchronization settings (000148)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    auto_sync: bool = False
+
+
 class ProjectConfig(BaseModel):
     """Top-level spechatch.project.yml configuration model."""
 
@@ -387,6 +397,7 @@ class ProjectConfig(BaseModel):
     sandbox: SandboxPolicyConfig = Field(default_factory=SandboxPolicyConfig)
     verify: VerifyConfig = Field(default_factory=VerifyConfig)
     git: GitConfig = Field(default_factory=GitConfig)
+    changelog: ChangelogConfig = Field(default_factory=ChangelogConfig)
     trackers: dict[str, TrackerConfig] = Field(default_factory=dict)
 
     @model_validator(mode="after")

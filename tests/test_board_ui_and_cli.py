@@ -558,3 +558,74 @@ def test_board_decision_and_lesson_card_wrapping_and_casing() -> None:
     dec_chip_match = re.search(r"\.sh-dec-card\s+\.sh-chip\s*\{([^}]+)\}", css_text)
     assert dec_chip_match is not None, "Missing .sh-dec-card .sh-chip CSS rule"
     assert "overflow-wrap: anywhere" in dec_chip_match.group(1)
+
+
+def test_board_kind_filter_includes_all_spec_kinds_and_dynamic_kinds() -> None:
+    """HF-0032 (AC-1, AC-2): Board kind filter dropdown includes code-review and dynamic node kinds."""
+    js_text = (STATIC_DIR / "board.js").read_text(encoding="utf-8")
+
+    kinds_match = re.search(r"BOARD_FILTER_KINDS\s*=\s*\[([^\]]+)\]", js_text)
+    assert kinds_match is not None, "Missing BOARD_FILTER_KINDS constant in board.js"
+    kinds_body = kinds_match.group(1)
+    for kd in (
+        '"epic"',
+        '"spec"',
+        '"bugfix"',
+        '"hotfix"',
+        '"brainstorm"',
+        '"nice-to-have"',
+        '"code-review"',
+    ):
+        assert kd in kinds_body, f"Missing {kd} in BOARD_FILTER_KINDS"
+
+    assert "[...BOARD_FILTER_KINDS, ...extraKinds]" in js_text
+
+
+def test_board_empty_state_centered_across_grid_views() -> None:
+    """HF-0033 (AC-1, AC-2): .sh-empty spans full grid width and centers in Decisions and Lessons."""
+    css_text = (STATIC_DIR / "board.css").read_text(encoding="utf-8")
+
+    empty_match = re.search(r"\.sh-empty\s*\{([^}]+)\}", css_text)
+    assert empty_match is not None, "Missing .sh-empty CSS rule in board.css"
+    empty_body = empty_match.group(1)
+    assert "grid-column: 1 / -1" in empty_body
+    assert "justify-self: center" in empty_body
+    assert "text-align: center" in empty_body
+
+
+def test_board_reports_tab_zero_xss_exports_and_print_css() -> None:
+    """000153 (AC-1, AC-2, AC-3): Reports tab uses POST + CSRF, zero innerHTML, exports & @media print."""
+    js_text = (STATIC_DIR / "board.js").read_text(encoding="utf-8")
+    css_text = (STATIC_DIR / "board.css").read_text(encoding="utf-8")
+
+    # AC-1: Reports tab wired in switcher, POST /board/reports with CSRF header, all 4 report types
+    assert '["reports", "Reports", ICONS.reports]' in js_text
+    assert 'else if (state.view === "reports")' in js_text
+    assert '"/board/reports"' in js_text
+    assert '"X-SpecHatch-Board": "1"' in js_text
+    for rtype in ("roadmap_summary", "retro", "changelog", "estimate_calibrate"):
+        assert f'"{rtype}"' in js_text
+
+    # AC-2: Strictly zero innerHTML anywhere in board.js + all 4 export actions
+    assert "innerHTML" not in js_text
+    assert "Copy Markdown" in js_text
+    assert "Download .md" in js_text
+    assert "Download .json" in js_text
+    assert "Print / Save PDF" in js_text
+    assert "window.print()" in js_text
+    assert "compareSemverDesc" in js_text
+    assert '["custom", "Window: Custom"]' in js_text
+    assert '["understand", "Spec Brief (understand)"]' in js_text
+    assert "function fetchDrawerBrief(specId, audience)" in js_text
+    assert "sh-drawer-brief" in js_text
+    assert "sh-drawer-brief" in css_text
+
+    # AC-3: Clean @media print styling and scrollable report sections in board.css
+    assert "@media print" in css_text
+    assert ".sh-report-controls" in css_text
+    assert ".sh-report-actions" in css_text
+    assert "overflow: visible !important" in css_text
+    table_wrap_match = re.search(r"\.sh-report-table-wrap\s*\{([^}]+)\}", css_text)
+    assert table_wrap_match is not None
+    assert "max-height:" in table_wrap_match.group(1)
+    assert "overflow: auto" in table_wrap_match.group(1)

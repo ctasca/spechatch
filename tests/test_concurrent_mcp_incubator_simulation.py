@@ -277,6 +277,14 @@ def _run_board_sse_watcher(
 
     def _poller() -> None:
         base_url = f"http://{host}:{port}"
+        report_cycle: tuple[dict[str, object], ...] = (
+            {"report_type": "roadmap_summary", "audience": "stakeholders"},
+            {"report_type": "retro", "window": "30d"},
+            {"report_type": "changelog", "include_unreleased": True},
+            {"report_type": "estimate_calibrate"},
+            {"report_type": "understand", "spec_id": "000001", "brief_audience": "non-technical"},
+        )
+        tick = 0
         while not stop_polling.is_set():
             try:
                 st, payload = _http_json(
@@ -290,6 +298,21 @@ def _run_board_sse_watcher(
                     result.mid_burst_snapshots += 1
                 else:
                     result.errors.append(f"board/data unexpected status={st}")
+
+                rep_req = report_cycle[tick % len(report_cycle)]
+                tick += 1
+                rst, rpayload = _http_json(
+                    base_url,
+                    "POST",
+                    f"/api/spechatch/v1/projects/{project_slug}/board/reports",
+                    payload=rep_req,
+                    headers={"Cookie": cookie_header, "X-SpecHatch-Board": "1"},
+                    timeout=10.0,
+                )
+                if not (rst == 200 and isinstance(rpayload, dict) and "markdown" in rpayload):
+                    result.errors.append(
+                        f"board/reports ({rep_req['report_type']}) unexpected status={rst}"
+                    )
             except Exception as exc:
                 result.errors.append(f"board/data error: {exc}")
             stop_polling.wait(0.15)
