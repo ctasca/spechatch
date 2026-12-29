@@ -11,6 +11,13 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+from pydantic import ValidationError
+
+from spechatch.board_reports import (
+    BoardReportError,
+    BoardReportRequest,
+    generate_local_board_report,
+)
 from spechatch.config import ProjectConfig
 from spechatch.decisions import collect_decisions
 from spechatch.lessons import collect_lessons
@@ -309,5 +316,59 @@ def create_local_board_server(
                         return
 
             self._write_bytes(HTTPStatus.NOT_FOUND, b"Not found", "text/plain; charset=utf-8")
+
+        def do_POST(self) -> None:
+            path = urlparse(self.path).path
+            if path != f"/api/spechatch/v1/projects/{slug}/board/reports":
+                self._write_bytes(HTTPStatus.NOT_FOUND, b"Not found", "text/plain; charset=utf-8")
+                return
+
+            try:
+                content_length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                err = json.dumps({"detail": "Invalid Content-Length header."}).encode("utf-8")
+                self._write_bytes(HTTPStatus.BAD_REQUEST, err, "application/json; charset=utf-8")
+                return
+
+            if content_length > 65536:
+                err = json.dumps({"detail": "Request body exceeds 64 KiB limit."}).encode("utf-8")
+                self._write_bytes(
+                    HTTPStatus.REQUEST_ENTITY_TOO_LARGE, err, "application/json; charset=utf-8"
+                )
+                return
+
+            raw_body = self.rfile.read(max(content_length, 0))
+            try:
+                data = json.loads(raw_body.decode("utf-8")) if raw_body else {}
+            except (UnicodeDecodeError, ValueError):
+                err = json.dumps({"detail": "Invalid JSON request body."}).encode("utf-8")
+                self._write_bytes(HTTPStatus.BAD_REQUEST, err, "application/json; charset=utf-8")
+                return
+
+            if not isinstance(data, dict):
+                err = json.dumps({"detail": "Request body must be a JSON object."}).encode("utf-8")
+                self._write_bytes(
+                    HTTPStatus.UNPROCESSABLE_ENTITY, err, "application/json; charset=utf-8"
+                )
+                return
+
+            try:
+                req = BoardReportRequest.model_validate(data)
+                report_resp = generate_local_board_report(config, cwd, req)
+            except ValidationError as exc:
+                err = json.dumps({"detail": exc.errors()}).encode("utf-8")
+                self._write_bytes(
+                    HTTPStatus.UNPROCESSABLE_ENTITY, err, "application/json; charset=utf-8"
+                )
+                return
+            except BoardReportError as exc:
+                err = json.dumps({"detail": str(exc)}).encode("utf-8")
+                self._write_bytes(
+                    HTTPStatus.UNPROCESSABLE_ENTITY, err, "application/json; charset=utf-8"
+                )
+                return
+
+            payload = report_resp.model_dump_json().encode("utf-8")
+            self._write_bytes(HTTPStatus.OK, payload, "application/json; charset=utf-8")
 
     return ThreadingHTTPServer(("127.0.0.1", port), _LocalBoardHandler)
