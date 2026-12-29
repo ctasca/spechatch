@@ -41,6 +41,7 @@ from spechatch.changelog import (
     ChangelogError,
     build_changelog,
     render_changelog_markdown,
+    sync_changelog,
     write_changelog,
 )
 from spechatch.client import (
@@ -3708,6 +3709,22 @@ def _cmd_roadmap(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
         else:
             print(f"{prefix}Unchanged {rel}")
 
+        changelog_opt = getattr(args, "changelog", None)
+        should_sync_changelog = (
+            bool(changelog_opt) if changelog_opt is not None else config.changelog.auto_sync
+        )
+        if should_sync_changelog:
+            cl_res = sync_changelog(config, cwd, dry_run=args.dry_run)
+            try:
+                cl_rel = cl_res.path.relative_to(cwd).as_posix()
+            except ValueError:
+                cl_rel = cl_res.path.as_posix()
+            if cl_res.changed:
+                verb = "Would update" if args.dry_run else "Updated"
+                print(f"{prefix}{verb} {cl_rel} ({cl_res.release_count} release(s))")
+            else:
+                print(f"{prefix}Unchanged {cl_rel}")
+
         settings = load_settings(cwd=cwd, global_env=global_env)
         use_remote, is_auto = _resolve_cli_remote(args, settings)
         do_prune = bool(getattr(args, "prune", False))
@@ -4584,6 +4601,34 @@ def _cmd_version(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
             print(f"Error: {exc}", file=sys.stderr)
             return 1
 
+        changelog_opt = getattr(args, "changelog", None)
+        cl_res = None
+        cl_rel: str | None = None
+        try:
+            proj_cfg = _load_optional_project()
+        except ConfigError as exc:
+            if changelog_opt is True:
+                print(f"Error: {exc}", file=sys.stderr)
+                return 1
+            proj_cfg = None
+        if proj_cfg is None:
+            if changelog_opt is True:
+                print(
+                    "Error: --changelog requires spechatch.project.yml to discover specs.",
+                    file=sys.stderr,
+                )
+                return 1
+        else:
+            should_sync_changelog = (
+                bool(changelog_opt) if changelog_opt is not None else proj_cfg.changelog.auto_sync
+            )
+            if should_sync_changelog:
+                cl_res = sync_changelog(proj_cfg, cwd, dry_run=dry_run)
+                try:
+                    cl_rel = cl_res.path.relative_to(cwd).as_posix()
+                except ValueError:
+                    cl_rel = cl_res.path.as_posix()
+
         if args.as_json:
             out_dict = res.to_dict()
             out_dict["remote_allocated"] = allocated_remote is not None
@@ -4591,6 +4636,10 @@ def _cmd_version(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
                 out_dict["reused"] = remote_reused
             if remote_warning:
                 out_dict["warning"] = remote_warning
+            if cl_res is not None and cl_rel is not None:
+                out_dict["changelog_synced"] = not cl_res.dry_run
+                out_dict["changelog_changed"] = cl_res.changed
+                out_dict["changelog_path"] = cl_rel
             print(json.dumps(out_dict, indent=2))
             return 0
 
@@ -4602,6 +4651,12 @@ def _cmd_version(args: argparse.Namespace, cwd: Path, *, global_env: Path | None
         for path in res.updated_files:
             verb = "Would update" if res.dry_run else "Updated"
             print(f"  - {verb} {path}")
+        if cl_res is not None and cl_rel is not None:
+            if cl_res.changed:
+                cl_verb = "Would update" if res.dry_run else "Updated"
+                print(f"  - {cl_verb} {cl_rel} ({cl_res.release_count} release(s))")
+            else:
+                print(f"  - Unchanged {cl_rel}")
         if remote_warning:
             print(f"Warning: {remote_warning}", file=sys.stderr)
         for warn in res.warnings:
@@ -7742,6 +7797,20 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Skip refreshing uv.lock after updating pyproject.toml.",
     )
+    ver_bump_cl = ver_bump.add_mutually_exclusive_group()
+    ver_bump_cl.add_argument(
+        "--changelog",
+        dest="changelog",
+        action="store_true",
+        default=None,
+        help="Also regenerate paths.changelog_file from completed specs (overrides changelog.auto_sync).",
+    )
+    ver_bump_cl.add_argument(
+        "--no-changelog",
+        dest="changelog",
+        action="store_false",
+        help="Skip automatic CHANGELOG.md regeneration even when changelog.auto_sync is true.",
+    )
     ver_bump.add_argument(
         "--json",
         dest="as_json",
@@ -8792,6 +8861,20 @@ def build_parser() -> argparse.ArgumentParser:
         "--prune",
         action="store_true",
         help="Prune orphaned Incubator spec rows and reconcile SpecCounters to match Git (requires --remote or auto-sync).",
+    )
+    rm_sync_cl = rm_sync.add_mutually_exclusive_group()
+    rm_sync_cl.add_argument(
+        "--changelog",
+        dest="changelog",
+        action="store_true",
+        default=None,
+        help="Also regenerate paths.changelog_file from completed specs (overrides changelog.auto_sync).",
+    )
+    rm_sync_cl.add_argument(
+        "--no-changelog",
+        dest="changelog",
+        action="store_false",
+        help="Skip automatic CHANGELOG.md regeneration even when changelog.auto_sync is true.",
     )
     roadmap_sub.add_parser("diff", help="Check for drift between disk specs and roadmap file.")
     rm_sum = roadmap_sub.add_parser(

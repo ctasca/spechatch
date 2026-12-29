@@ -169,6 +169,7 @@
 | `000145` | [Fibonacci Spec and Task Estimation CLI, ROADMAP Points, and Planning Poker Skill](000145-fibonacci-spec-and-task-estimation-cli-roadmap-points-and-pl/specification.md) | `done` | `E-0011` | - | `0.133.0` | 5/5 | 2026-12-26 12:41 |
 | `000146` | [Retro Velocity Calibration, Live Spec Board Point Badges, and Incubator Estimate Sync](000146-retro-velocity-calibration-live-spec-board-point-badges-and/specification.md) | `done` | `E-0011` | - | `0.134.0` | 4/4 | 2026-12-26 13:02 |
 | `000147` | [Add High-Intent Guide Deep Links to README.md and PyPI Project URLs](000147-add-high-intent-guide-deep-links-to-readme-md-and-pypi-proje/specification.md) | `done` | - | - | `0.134.5` | 3/3 | 2026-12-28 14:25 |
+| `000148` | [Opt-In Automatic CHANGELOG.md Sync on Roadmap Sync and Version Bump](000148-opt-in-automatic-changelog-md-sync-on-roadmap-sync-and-versi/specification.md) | `done` | - | `5` | `0.135.0` | 4/4 | 2026-12-29 12:54 |
 
 ## Bugfixes
 
@@ -263,7 +264,7 @@
 | `NTH-0002` | [Defense-in-depth secret redaction and masked previews in security audit and scan outputs](nice-to-have/NTH-0002-defense-in-depth-secret-redaction-and-masked-previews-in-sec.md) | `done` | - | 2026-12-14 14:28 |
 | `NTH-0003` | [AC-Level Test Traceability and Acceptance Criteria Coverage Matrix](nice-to-have/NTH-0003-ac-level-test-traceability-and-acceptance-criteria-coverage.md) | `wont_fix` | - | 2026-12-19 10:50 |
 | `NTH-0004` | [Spec-to-Code Scope Guard and Living-Spec Drift Detection](nice-to-have/NTH-0004-spec-to-code-scope-guard-and-living-spec-drift-detection.md) | `done` | - | 2026-12-20 12:02 |
-| `NTH-0005` | [Opt-In Automatic CHANGELOG.md Sync on Roadmap Sync and Version Bump](nice-to-have/NTH-0005-opt-in-automatic-changelog-md-sync-on-roadmap-sync-and-versi.md) | `draft` | `5` | 2026-12-26 12:55 |
+| `NTH-0005` | [Opt-In Automatic CHANGELOG.md Sync on Roadmap Sync and Version Bump](nice-to-have/NTH-0005-opt-in-automatic-changelog-md-sync-on-roadmap-sync-and-versi.md) | `done` | `5` | 2026-12-29 12:37 |
 
 ## Code Reviews
 

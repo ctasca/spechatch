@@ -297,3 +297,48 @@ def write_changelog(output_path: Path, content: str) -> None:
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with output_path.open("w", encoding="utf-8", newline="\n") as fh:
         fh.write(content)
+
+
+@dataclass(frozen=True)
+class ChangelogSyncResult:
+    """Outcome of synchronizing the project's configured changelog file."""
+
+    path: Path
+    changed: bool
+    release_count: int
+    dry_run: bool
+
+
+def sync_changelog(
+    config: ProjectConfig,
+    cwd: Path,
+    *,
+    dry_run: bool = False,
+) -> ChangelogSyncResult:
+    """Deterministically regenerate `paths.changelog_file` from completed specs (000148).
+
+    Normalizes CRLF line endings during comparison so Windows Git checkouts never
+    trigger false diffs. Writes only when content changed and `dry_run` is False.
+    """
+    target_path = cwd / config.paths.changelog_file
+    report = build_changelog(config, cwd, base_dir=target_path.parent)
+    expected = render_changelog_markdown(report)
+    expected_norm = expected.replace("\r\n", "\n")
+
+    existing_norm: str | None = None
+    if target_path.is_file():
+        try:
+            existing_norm = target_path.read_text(encoding="utf-8").replace("\r\n", "\n")
+        except OSError:
+            existing_norm = None
+
+    changed = existing_norm != expected_norm
+    if changed and not dry_run:
+        write_changelog(target_path, expected)
+
+    return ChangelogSyncResult(
+        path=target_path,
+        changed=changed,
+        release_count=len(report.versions),
+        dry_run=dry_run,
+    )
