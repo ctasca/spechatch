@@ -238,3 +238,35 @@ def test_command_manpage_strips_python314_ansi_usage_codes(
     assert "\x1b[" not in roff
     assert "usage:" not in roff.lower()
     assert r".B spechatch serve [\-h] [\-\-auth]" in roff
+
+
+def test_000149_cli_package_structure_and_facade_compatibility() -> None:
+    """000149 (AC-1, AC-2): spechatch.cli is a backward-compatible package with focused <1500L submodules."""
+    import spechatch.cli as cli_pkg
+    from spechatch.cli import (
+        INCUBATOR_COMMANDS,
+        LOCAL_COMMANDS,
+        build_parser,
+        configure_windows_stdio,
+        main,
+        run_cli,
+    )
+
+    assert callable(main)
+    assert callable(run_cli)
+    assert callable(build_parser)
+    assert callable(configure_windows_stdio)
+    assert isinstance(LOCAL_COMMANDS, frozenset)
+    assert isinstance(INCUBATOR_COMMANDS, frozenset)
+    assert hasattr(cli_pkg, "run_mcp_server")
+    assert hasattr(cli_pkg, "_build_incubator_server")
+    assert hasattr(cli_pkg, "cli_spinner")
+    assert hasattr(cli_pkg, "getpass")
+
+    cli_dir = Path(cli_pkg.__file__).resolve().parent
+    assert cli_dir.name == "cli"
+    for mod_name in ("_common.py", "incubator.py", "agents.py"):
+        mod_path = cli_dir / mod_name
+        assert mod_path.is_file(), f"Missing extracted CLI module: {mod_name}"
+        line_count = len(mod_path.read_text(encoding="utf-8").splitlines())
+        assert line_count < 1500, f"{mod_name} exceeded 1500 lines ({line_count})"

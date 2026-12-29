@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.135.2] - 2026-12-29
+
+### Features
+
+- **000149** ([E-0013](specs/epics/E-0013-modularize-monolithic-cli-py-into-focused-subcommand-modules/EPIC.md)): CLI Package Facade, Shared Helpers, and Incubator & Agents Subcommand Modules ([000149](specs/000149-cli-package-facade-shared-helpers-and-incubator-agents-subco/specification.md))
+
 ## [0.135.0] - 2026-12-29
 
 ### Features
