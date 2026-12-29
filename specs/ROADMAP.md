@@ -18,6 +18,7 @@
 | `E-0010` | [Lessons Learned Memory (LL-*) for Git-First Retrospective Learning](epics/E-0010-lessons-learned-memory-ll-for-git-first-retrospective-learni/EPIC.md) | 3/3 done | - | `done` | - | 2026-12-24 09:47 |
 | `E-0011` | [Human-AI Agile Planning Poker Skill and Fibonacci Estimation](epics/E-0011-human-ai-agile-planning-poker-skill-and-fibonacci-estimation/EPIC.md) | 2/2 done | - | `done` | - | 2026-12-26 13:02 |
 | `E-0013` | [Modularize Monolithic cli.py into Focused Subcommand Modules](epics/E-0013-modularize-monolithic-cli-py-into-focused-subcommand-modules/EPIC.md) | 3/3 done | `13` | `done` | - | 2026-12-29 13:38 |
+| `E-0014` | [Live Spec Board Reports Hub (Roadmap Summaries, Retrospectives, Changelogs, and Spec Briefs)](epics/E-0014-live-spec-board-reports-hub-roadmap-summaries-retrospectives/EPIC.md) | 0/5 done | `13` | `draft` | - | 2026-12-29 13:45 |
 
 ## Specs
 
@@ -174,6 +175,9 @@
 | `000149` | [CLI Package Facade, Shared Helpers, and Incubator & Agents Subcommand Modules](000149-cli-package-facade-shared-helpers-and-incubator-agents-subco/specification.md) | `done` | `E-0013` | `5` | `0.135.2` | 4/4 | 2026-12-29 13:19 |
 | `000150` | [Extract Core SDD Specs and Institutional Memory CLI Subcommand Modules](000150-extract-core-sdd-specs-and-institutional-memory-cli-subcomma/specification.md) | `done` | `E-0013` | `5` | `0.135.3` | 3/3 | 2026-12-29 13:28 |
 | `000151` | [Extract Roadmap and Quality CLI Subcommand Modules and Finalize Thin Facade](000151-extract-roadmap-and-quality-cli-subcommand-modules-and-final/specification.md) | `done` | `E-0013` | `3` | `0.135.4` | 3/3 | 2026-12-29 13:37 |
+| `000152` | [Shared Board Reports Engine and Typed POST Board Reports API (Local and Incubator)](000152-shared-board-reports-engine-and-typed-post-board-reports-api/specification.md) | `draft` | `E-0014` | `5` | - | 0/2 | 2026-12-29 13:46 |
+| `000153` | [Zero-XSS Live Spec Board Reports Tab UI, Exports, and Print Styling](000153-zero-xss-live-spec-board-reports-tab-ui-exports-and-print-st/specification.md) | `draft` | `E-0014` | `5` | - | 0/2 | 2026-12-29 13:46 |
+| `000154` | [Spec Understand Briefs in Inspector Drawer and Multi-DB Board Reports Concurrency](000154-spec-understand-briefs-in-inspector-drawer-and-multi-db-boar/specification.md) | `draft` | `E-0014` | `3` | - | 0/2 | 2026-12-29 13:46 |
 
 ## Bugfixes
 
@@ -236,6 +240,8 @@
 | `HF-0029` | [Normalize CRLF line endings in compute_content_hash for cross-platform Windows CI parity](hotfixes/HF-0029-normalize-crlf-line-endings-in-compute-content-hash-for-cros.md) | `done` | - | `0.134.1` | 2026-12-26 13:21 |
 | `HF-0030` | [Eliminate CodeQL Bad HTML filtering regexp alert in git_pr.py](hotfixes/HF-0030-eliminate-codeql-bad-html-filtering-regexp-alert-in-git-pr-p.md) | `done` | - | `0.134.2` | 2026-12-26 13:45 |
 | `HF-0031` | [Eliminate Starlette TestClient per-request cookies DeprecationWarning in test_incubator_lessons.py](hotfixes/HF-0031-eliminate-starlette-testclient-per-request-cookies-deprecati.md) | `done` | - | `0.134.3` | 2026-12-26 13:58 |
+| `HF-0032` | [Include All Spec Kinds in Live Spec Board Type Filter Dropdown](hotfixes/HF-0032-include-all-spec-kinds-in-live-spec-board-type-filter-dropdo.md) | `draft` | - | - | 2026-12-29 13:52 |
+| `HF-0033` | [Center Empty State Messages in Live Spec Board Decisions and Lessons Views](hotfixes/HF-0033-center-empty-state-messages-in-live-spec-board-decisions-and.md) | `draft` | - | - | 2026-12-29 13:55 |
 
 ## Brainstorms
 
@@ -258,7 +264,7 @@
 | `BS-0015` | [Spec Context and Token-Budget Estimator (spechatch context --budget)](brainstorms/BS-0015-spec-context-and-token-budget-estimator-spechatch-context-bu.md) | `draft` | - | 2026-12-29 10:39 |
 | `BS-0016` | [Incubator Multi-Project Portfolio Dashboard (/ui/portfolio)](brainstorms/BS-0016-incubator-multi-project-portfolio-dashboard-ui-portfolio.md) | `draft` | - | 2026-12-29 10:40 |
 | `BS-0017` | [Orphan and Unspecced Code Coverage Detector (spechatch verify --coverage)](brainstorms/BS-0017-orphan-and-unspecced-code-coverage-detector-spechatch-verify.md) | `draft` | - | 2026-12-29 10:42 |
-| `BS-0018` | [Live Spec Board Reports Hub (Roadmap Summaries, Retrospectives, Changelogs, and Spec Briefs)](brainstorms/BS-0018-live-spec-board-reports-hub-roadmap-summaries-retrospectives.md) | `draft` | - | 2026-12-29 10:52 |
+| `BS-0018` | [Live Spec Board Reports Hub (Roadmap Summaries, Retrospectives, Changelogs, and Spec Briefs)](brainstorms/BS-0018-live-spec-board-reports-hub-roadmap-summaries-retrospectives.md) | `done` | `13` | 2026-12-29 13:45 |
 
 ## Nice-to-Have
 
