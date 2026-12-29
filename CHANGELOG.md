@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.136.0] - 2026-12-29
+
+### Features
+
+- **000152** ([E-0014](specs/epics/E-0014-live-spec-board-reports-hub-roadmap-summaries-retrospectives/EPIC.md)): Shared Board Reports Engine and Typed POST Board Reports API (Local and Incubator) ([000152](specs/000152-shared-board-reports-engine-and-typed-post-board-reports-api/specification.md))
+
 ## [0.135.6] - 2026-12-29
 
 ### Bug Fixes

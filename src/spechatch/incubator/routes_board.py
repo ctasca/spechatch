@@ -22,6 +22,12 @@ from pydantic import BaseModel
 from pydantic import Field as PydanticField
 from sqlmodel import Session, select
 
+from spechatch.board_reports import (
+    BoardReportError,
+    BoardReportRequest,
+    BoardReportResponse,
+    generate_incubator_board_report,
+)
 from spechatch.incubator.active_runs import get_active_test_run_registry
 from spechatch.incubator.crypto import hash_secret, new_id
 from spechatch.incubator.dependencies import (
@@ -676,3 +682,66 @@ def logout_board_session(
     )
     _apply_board_security_headers(response)
     return BoardLogoutResponse(revoked=True)
+
+
+@router.post(
+    "/api/spechatch/v1/projects/{slug}/board/reports",
+    response_model=BoardReportResponse,
+)
+def generate_board_report(
+    slug: str,
+    body: BoardReportRequest,
+    request: Request,
+    response: Response,
+    session: SessionDep,
+) -> BoardReportResponse:
+    """Generate a deterministic, read-only Board report from synced Incubator SQL rows."""
+    project = resolve_board_read_project(request, session, slug)
+    auth_header = request.headers.get("authorization", "")
+    has_bearer = auth_header.lower().startswith("bearer ")
+    if not has_bearer and request.headers.get(BOARD_CSRF_HEADER) != "1":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Missing required CSRF guard header (X-SpecHatch-Board: 1).",
+        )
+
+    spec_rows = list(
+        session.exec(
+            select(SpecLedgerRow)
+            .where(SpecLedgerRow.project_id == project.id)
+            .order_by(SpecLedgerRow.spec_id)
+        ).all()
+    )
+    link_rows = list(session.exec(select(SpecLink).where(SpecLink.project_id == project.id)).all())
+    decision_rows = list(
+        session.exec(
+            select(DecisionLedgerRow)
+            .where(DecisionLedgerRow.project_id == project.id)
+            .order_by(DecisionLedgerRow.decision_id)
+        ).all()
+    )
+    lesson_rows = list(
+        session.exec(
+            select(LessonLedgerRow)
+            .where(LessonLedgerRow.project_id == project.id)
+            .order_by(LessonLedgerRow.lesson_id)
+        ).all()
+    )
+
+    try:
+        report = generate_incubator_board_report(
+            project,
+            spec_rows,
+            decision_rows,
+            lesson_rows,
+            link_rows,
+            body,
+        )
+    except BoardReportError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from exc
+
+    _apply_board_security_headers(response)
+    return report
