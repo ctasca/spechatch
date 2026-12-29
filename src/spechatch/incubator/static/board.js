@@ -1655,8 +1655,8 @@
     const logoImg = el("img", "sh-logo-img");
     logoImg.src = "/ui/static/spechatch-icon.svg";
     logoImg.alt = "SpecHatch";
-    logoImg.width = 24;
-    logoImg.height = 24;
+    logoImg.width = 40;
+    logoImg.height = 40;
     mark.appendChild(logoImg);
     brand.appendChild(mark);
     const projName = state.data ? state.data.project.name : state.slug || "SpecHatch";
