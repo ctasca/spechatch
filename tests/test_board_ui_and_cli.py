@@ -614,6 +614,7 @@ def test_board_reports_tab_zero_xss_exports_and_print_css() -> None:
     assert "Print / Save PDF" in js_text
     assert "window.print()" in js_text
     assert "compareSemverDesc" in js_text
+    assert '["custom", "Window: Custom"]' in js_text
 
     # AC-3: Clean @media print styling and scrollable report sections in board.css
     assert "@media print" in css_text

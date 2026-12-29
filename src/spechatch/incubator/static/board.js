@@ -1115,20 +1115,28 @@
     }
 
     if (r.reportType === "roadmap_summary" || r.reportType === "retro") {
+      const hasCustomDates = Boolean(r.dateFrom || r.dateTo);
       const winSel = el("select", "sh-select");
-      for (const [val, lbl] of [
+      const winOptions = [
         ["all", "Window: All Time"],
         ["7d", "Window: Last 7d"],
         ["14d", "Window: Last 14d"],
         ["30d", "Window: Last 30d"],
         ["90d", "Window: Last 90d"],
-      ]) {
+      ];
+      if (hasCustomDates) {
+        winOptions.unshift(["custom", "Window: Custom"]);
+      }
+      for (const [val, lbl] of winOptions) {
         const opt = el("option", "", lbl);
         opt.value = val;
-        if (r.window === val) opt.selected = true;
+        if ((hasCustomDates && val === "custom") || (!hasCustomDates && r.window === val)) {
+          opt.selected = true;
+        }
         winSel.appendChild(opt);
       }
       winSel.addEventListener("change", (ev) => {
+        if (ev.target.value === "custom") return;
         r.window = ev.target.value;
         r.dateFrom = "";
         r.dateTo = "";
@@ -1142,6 +1150,7 @@
       fromInp.value = r.dateFrom;
       fromInp.addEventListener("change", (ev) => {
         r.dateFrom = ev.target.value;
+        fetchBoardReport();
       });
       controls.appendChild(fromInp);
 
@@ -1151,6 +1160,7 @@
       toInp.value = r.dateTo;
       toInp.addEventListener("change", (ev) => {
         r.dateTo = ev.target.value;
+        fetchBoardReport();
       });
       controls.appendChild(toInp);
 

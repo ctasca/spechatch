@@ -440,3 +440,77 @@ def test_incubator_board_reports_auth_csrf_and_all_four_types_ac3(
         client.__exit__(None, None, None)
         clear_engine_cache()
         get_settings.cache_clear()
+
+
+def test_incubator_bulk_upsert_preserves_spec_dates_for_report_windows_hf0034(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """HF-0034 (AC-1): Bulk roadmap sync preserves frontmatter dates so 7d and From/To filter accurately."""
+    client, admin_key, _, _ = _setup_incubator_env(tmp_path, monkeypatch)
+    try:
+        admin_hdr = {"Authorization": f"Bearer {admin_key}"}
+        bulk_url = "/api/spechatch/v1/projects/beta/roadmap/bulk"
+        beta_reports_url = "/api/spechatch/v1/projects/beta/board/reports"
+
+        # Seed two specs with distinct historical vs. recent frontmatter dates
+        r = client.post(
+            bulk_url,
+            json={
+                "specs": [
+                    {
+                        "spec_id": "000010",
+                        "kind": "spec",
+                        "title": "Old Shipped Spec",
+                        "status": "done",
+                        "version": "0.1.0",
+                        "created_at": "2026-10-01T10:00:00+00:00",
+                        "updated_at": "2026-10-15T10:00:00+00:00",
+                    },
+                    {
+                        "spec_id": "000011",
+                        "kind": "spec",
+                        "title": "Recent Shipped Spec",
+                        "status": "done",
+                        "version": "0.2.0",
+                        "created_at": "2026-12-20T10:00:00+00:00",
+                        "updated_at": "2026-12-28T10:00:00+00:00",
+                    },
+                ]
+            },
+            headers=admin_hdr,
+        )
+        assert r.status_code == 200, r.text
+        assert r.json()["created"] == 2
+
+        # Explicit From/To for October returns ONLY 000010
+        oct_resp = client.post(
+            beta_reports_url,
+            json={
+                "report_type": "roadmap_summary",
+                "date_from": "2026-10-01",
+                "date_to": "2026-10-31",
+            },
+            headers=admin_hdr,
+        )
+        assert oct_resp.status_code == 200
+        oct_ids = [it["id"] for it in oct_resp.json()["payload"]["shipped"]]
+        assert oct_ids == ["000010"]
+
+        # Explicit From/To for late December returns ONLY 000011
+        dec_resp = client.post(
+            beta_reports_url,
+            json={
+                "report_type": "roadmap_summary",
+                "date_from": "2026-12-25",
+                "date_to": "2026-12-31",
+            },
+            headers=admin_hdr,
+        )
+        assert dec_resp.status_code == 200
+        dec_ids = [it["id"] for it in dec_resp.json()["payload"]["shipped"]]
+        assert dec_ids == ["000011"]
+    finally:
+        client.__exit__(None, None, None)
+        clear_engine_cache()
+        get_settings.cache_clear()
