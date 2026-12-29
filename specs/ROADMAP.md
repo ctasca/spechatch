@@ -289,6 +289,7 @@
 | ID | Version | Date | Status | Choice | Rejected | Affected Specs | Scope |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | [`DEC-0001`](decisions/DEC-0001-require-multi-developer-concurrency-simulation-c.md) | `v0.125.0` | 2026-12-24 | `active` | Require multi-developer concurrency simulation coverage for all Incubator, MCP, and Live Board features | Rely on single-client unit tests alone, Test multi-developer concurrency only on SQLite | `000127`, `000134`, `000135`, `000136`, `000137` | `src/spechatch/incubator/**`, `src/spechatch/mcp_server.py`, … (+1) |
+| [`DEC-0002`](decisions/DEC-0002-always-update-the-total-of-specs-in-readme-md-ba.md) | `v0.138.0` | 2026-12-29 | `active` | Always keep the README.md SpecHatch Specs badge synchronized with the verified spec count | Leave the README.md specs badge static or update it only occasionally by hand, Hardcode an approximate spec count instead of matching spechatch verify output | - | `README.md`, `specs/**` |
 
 ## Lessons Learned (`LL-*`)
 
