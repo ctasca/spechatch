@@ -265,7 +265,7 @@ def test_000149_cli_package_structure_and_facade_compatibility() -> None:
 
     cli_dir = Path(cli_pkg.__file__).resolve().parent
     assert cli_dir.name == "cli"
-    for mod_name in ("_common.py", "incubator.py", "agents.py"):
+    for mod_name in ("_common.py", "incubator.py", "agents.py", "specs.py", "memory.py"):
         mod_path = cli_dir / mod_name
         assert mod_path.is_file(), f"Missing extracted CLI module: {mod_name}"
         line_count = len(mod_path.read_text(encoding="utf-8").splitlines())
