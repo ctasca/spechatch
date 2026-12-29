@@ -514,3 +514,99 @@ def test_incubator_bulk_upsert_preserves_spec_dates_for_report_windows_hf0034(
         client.__exit__(None, None, None)
         clear_engine_cache()
         get_settings.cache_clear()
+
+
+def test_board_reports_understand_briefs_local_and_incubator_000154(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """000154 (AC-1): report_type='understand' works in Local & Incubator modes and returns 422 on invalid spec_id."""
+    # Missing spec_id fails strict Pydantic validation
+    with pytest.raises(ValidationError):
+        BoardReportRequest.model_validate({"report_type": "understand"})
+
+    # 1. Local mode via HTTP server
+    local_dir = tmp_path / "local_ws"
+    local_dir.mkdir(parents=True, exist_ok=True)
+    workspace = _seed_local_workspace(local_dir)
+    cfg = load_project_config(workspace / "spechatch.project.yml")
+    server = create_local_board_server(cfg, workspace, port=0)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    local_url = f"http://127.0.0.1:{port}/api/spechatch/v1/projects/{cfg.project}/board/reports"
+    try:
+        for aud in ("non-technical", "technical"):
+            code, data = _post_json(
+                local_url,
+                json.dumps(
+                    {
+                        "report_type": "understand",
+                        "spec_id": "000001",
+                        "brief_audience": aud,
+                    }
+                ).encode("utf-8"),
+            )
+            assert code == 200
+            assert data["source_mode"] == "local"
+            assert data["report_type"] == "understand"
+            assert "Shipped Feature" in str(data["markdown"])
+            assert data["payload"]["id"] == "000001"  # type: ignore[index]
+
+        # Unknown spec_id -> 422
+        code, _ = _post_json(
+            local_url,
+            json.dumps({"report_type": "understand", "spec_id": "999999"}).encode("utf-8"),
+        )
+        assert code == 422
+    finally:
+        server.shutdown()
+        server.server_close()
+
+    # 2. Incubator mode via TestClient
+    inc_dir = tmp_path / "inc_db"
+    inc_dir.mkdir(parents=True, exist_ok=True)
+    client, _, alice_key, _ = _setup_incubator_env(inc_dir, monkeypatch)
+    try:
+        alpha_url = "/api/spechatch/v1/projects/alpha/board/reports"
+        alice_hdr = {"Authorization": f"Bearer {alice_key}"}
+
+        for aud in ("non-technical", "technical"):
+            resp = client.post(
+                alpha_url,
+                json={
+                    "report_type": "understand",
+                    "spec_id": "E-0001",
+                    "brief_audience": aud,
+                },
+                headers=alice_hdr,
+            )
+            assert resp.status_code == 200, resp.text
+            body = resp.json()
+            assert body["source_mode"] == "incubator"
+            assert body["report_type"] == "understand"
+            assert "Reports Hub" in body["markdown"]
+            assert "No implementation source files recorded" not in body["markdown"]
+            assert "Verification & Acceptance Criteria (0/0)" not in body["markdown"]
+            assert "## Delivery & Test Health" in body["markdown"]
+            assert body["payload"]["id"] == "E-0001"
+            assert len(body["payload"]["children"]) == 1
+
+        # Missing spec_id -> 422, unknown spec_id -> 422
+        r_missing = client.post(
+            alpha_url,
+            json={"report_type": "understand"},
+            headers=alice_hdr,
+        )
+        assert r_missing.status_code == 422
+
+        r_unknown = client.post(
+            alpha_url,
+            json={"report_type": "understand", "spec_id": "999999"},
+            headers=alice_hdr,
+        )
+        assert r_unknown.status_code == 422
+    finally:
+        client.__exit__(None, None, None)
+        clear_engine_cache()
+        get_settings.cache_clear()

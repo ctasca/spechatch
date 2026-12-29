@@ -92,9 +92,20 @@
       version: "",
       includeUnreleased: false,
       limitPerCard: 3,
+      specId: "",
+      briefAudience: "non-technical",
       loading: false,
       error: null,
       result: null,
+      copied: false,
+    },
+    drawerBrief: {
+      specId: null,
+      audience: "non-technical",
+      open: false,
+      loading: false,
+      error: null,
+      cache: {},
       copied: false,
     },
   };
@@ -779,8 +790,61 @@
     } else if (r.reportType === "estimate_calibrate") {
       const lim = parseInt(String(r.limitPerCard || 3), 10);
       body.limit_per_card = Number.isFinite(lim) ? Math.min(20, Math.max(1, lim)) : 3;
+    } else if (r.reportType === "understand") {
+      const fallbackId =
+        ((state.data && state.data.nodes && state.data.nodes[0]) || {}).id || "";
+      body.spec_id = r.specId || fallbackId;
+      body.brief_audience = r.briefAudience || "non-technical";
     }
     return body;
+  }
+
+  async function fetchDrawerBrief(specId, audience) {
+    if (!state.slug || !specId) return;
+    const key = specId + ":" + audience;
+    state.drawerBrief.specId = specId;
+    state.drawerBrief.audience = audience;
+    state.drawerBrief.open = true;
+    state.drawerBrief.error = null;
+    state.drawerBrief.copied = false;
+    if (state.drawerBrief.cache[key]) {
+      render();
+      return;
+    }
+    state.drawerBrief.loading = true;
+    render();
+    try {
+      const resp = await fetch(
+        "/api/spechatch/v1/projects/" + encodeURIComponent(state.slug) + "/board/reports",
+        {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "Content-Type": "application/json",
+            "X-SpecHatch-Board": "1",
+          },
+          body: JSON.stringify({
+            report_type: "understand",
+            spec_id: specId,
+            brief_audience: audience,
+          }),
+        }
+      );
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        state.drawerBrief.error =
+          typeof data.detail === "string"
+            ? data.detail
+            : "Failed to load spec brief (HTTP " + resp.status + ").";
+      } else {
+        state.drawerBrief.cache[key] = data;
+      }
+    } catch (err) {
+      state.drawerBrief.error = "Network error while loading brief: " + String(err);
+    } finally {
+      state.drawerBrief.loading = false;
+      render();
+    }
   }
 
   async function fetchBoardReport() {
@@ -1064,6 +1128,41 @@
         );
         parent.appendChild(sec);
       }
+    } else if (res.report_type === "understand") {
+      parent.appendChild(
+        makeReportKpiGrid([
+          [payload.id || "—", "Spec ID"],
+          [payload.status || "—", "Status"],
+          [payload.version ? "v" + payload.version : "—", "Version"],
+          [(payload.tasks_done || 0) + "/" + (payload.tasks_total || 0), "Tasks"],
+        ])
+      );
+      const summaryText = payload.plain_summary || payload.summary || "";
+      if (summaryText) {
+        const sec = el("section", "sh-report-section");
+        sec.appendChild(el("h3", "", "Summary"));
+        sec.appendChild(el("p", "sh-brief-summary", summaryText));
+        parent.appendChild(sec);
+      }
+      const children = payload.children || [];
+      if (children.length) {
+        const sec = el("section", "sh-report-section");
+        sec.appendChild(el("h3", "", "Child Specifications (" + children.length + ")"));
+        sec.appendChild(
+          makeReportTable(
+            ["ID", "Kind", "Title", "Status", "Version", "Tasks"],
+            children.map((c) => [
+              c.id || "",
+              c.kind || "",
+              c.title || "",
+              c.status || "",
+              c.version ? "v" + c.version : "—",
+              (c.tasks_done || 0) + "/" + (c.tasks_total || 0),
+            ])
+          )
+        );
+        parent.appendChild(sec);
+      }
     }
   }
 
@@ -1084,6 +1183,7 @@
       ["retro", "Retrospective"],
       ["changelog", "Changelog"],
       ["estimate_calibrate", "Estimation Calibration"],
+      ["understand", "Spec Brief (understand)"],
     ]) {
       const opt = el("option", "", lbl);
       opt.value = val;
@@ -1238,6 +1338,41 @@
         fetchBoardReport();
       });
       controls.appendChild(limSel);
+    }
+
+    if (r.reportType === "understand") {
+      const nodes = (state.data && state.data.nodes) || [];
+      if (!r.specId && nodes.length) {
+        r.specId = nodes[0].id;
+      }
+      const specSel = el("select", "sh-select");
+      for (const n of nodes) {
+        const opt = el("option", "", n.id + " — " + (n.title || "").slice(0, 32));
+        opt.value = n.id;
+        if (r.specId === n.id) opt.selected = true;
+        specSel.appendChild(opt);
+      }
+      specSel.addEventListener("change", (ev) => {
+        r.specId = ev.target.value;
+        fetchBoardReport();
+      });
+      controls.appendChild(specSel);
+
+      const briefAudSel = el("select", "sh-select");
+      for (const [val, lbl] of [
+        ["non-technical", "Brief: Non-Technical"],
+        ["technical", "Brief: Technical"],
+      ]) {
+        const opt = el("option", "", lbl);
+        opt.value = val;
+        if (r.briefAudience === val) opt.selected = true;
+        briefAudSel.appendChild(opt);
+      }
+      briefAudSel.addEventListener("change", (ev) => {
+        r.briefAudience = ev.target.value;
+        fetchBoardReport();
+      });
+      controls.appendChild(briefAudSel);
     }
 
     const genBtn = el("button", "sh-btn active", r.loading ? "Generating..." : "Generate Report");
@@ -1450,6 +1585,58 @@
       sec.appendChild(list);
       body.appendChild(sec);
     }
+
+    // Spec Brief (understand) toggle panel (E-0014 / 000154)
+    const briefSec = el("div", "sh-drawer-brief");
+    briefSec.appendChild(el("div", "sh-section-lbl", "Spec Brief (understand)"));
+    const briefBtns = el("div", "sh-drawer-brief-actions");
+    const db = state.drawerBrief;
+    const isSameNode = db.specId === node.id && db.open;
+    for (const [aud, lbl] of [
+      ["non-technical", "Non-Technical"],
+      ["technical", "Technical"],
+    ]) {
+      const btn = el(
+        "button",
+        "sh-btn" + (isSameNode && db.audience === aud ? " active" : ""),
+        lbl
+      );
+      btn.type = "button";
+      btn.addEventListener("click", () => fetchDrawerBrief(node.id, aud));
+      briefBtns.appendChild(btn);
+    }
+    briefSec.appendChild(briefBtns);
+
+    if (isSameNode) {
+      const cacheKey = node.id + ":" + db.audience;
+      const cached = db.cache[cacheKey];
+      if (db.loading && !cached) {
+        briefSec.appendChild(el("div", "sh-brief-status", "Loading brief..."));
+      } else if (db.error) {
+        briefSec.appendChild(el("div", "sh-report-error", db.error));
+      } else if (cached) {
+        const copyBriefBtn = el("button", "sh-btn", db.copied ? "Copied!" : "Copy Brief");
+        copyBriefBtn.type = "button";
+        copyBriefBtn.addEventListener("click", () => {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard
+              .writeText(cached.markdown || "")
+              .then(() => {
+                db.copied = true;
+                render();
+                window.setTimeout(() => {
+                  db.copied = false;
+                  render();
+                }, 1500);
+              })
+              .catch(() => {});
+          }
+        });
+        briefBtns.appendChild(copyBriefBtn);
+        briefSec.appendChild(el("pre", "sh-drawer-brief-md", cached.markdown || ""));
+      }
+    }
+    body.appendChild(briefSec);
 
     drawer.appendChild(body);
     container.appendChild(drawer);

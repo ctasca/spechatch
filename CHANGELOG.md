@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.138.0] - 2026-12-29
+
+### Features
+
+- **000154** ([E-0014](specs/epics/E-0014-live-spec-board-reports-hub-roadmap-summaries-retrospectives/EPIC.md)): Spec Understand Briefs in Inspector Drawer and Multi-DB Board Reports Concurrency ([000154](specs/000154-spec-understand-briefs-in-inspector-drawer-and-multi-db-boar/specification.md))
+
 ## [0.137.1] - 2026-12-29
 
 ### Bug Fixes

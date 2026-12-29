@@ -18,7 +18,7 @@
 | `E-0010` | [Lessons Learned Memory (LL-*) for Git-First Retrospective Learning](epics/E-0010-lessons-learned-memory-ll-for-git-first-retrospective-learni/EPIC.md) | 3/3 done | - | `done` | - | 2026-12-24 09:47 |
 | `E-0011` | [Human-AI Agile Planning Poker Skill and Fibonacci Estimation](epics/E-0011-human-ai-agile-planning-poker-skill-and-fibonacci-estimation/EPIC.md) | 2/2 done | - | `done` | - | 2026-12-26 13:02 |
 | `E-0013` | [Modularize Monolithic cli.py into Focused Subcommand Modules](epics/E-0013-modularize-monolithic-cli-py-into-focused-subcommand-modules/EPIC.md) | 3/3 done | `13` | `done` | - | 2026-12-29 13:38 |
-| `E-0014` | [Live Spec Board Reports Hub (Roadmap Summaries, Retrospectives, Changelogs, and Spec Briefs)](epics/E-0014-live-spec-board-reports-hub-roadmap-summaries-retrospectives/EPIC.md) | 5/6 done | `13` | `draft` | - | 2026-12-29 13:45 |
+| `E-0014` | [Live Spec Board Reports Hub (Roadmap Summaries, Retrospectives, Changelogs, and Spec Briefs)](epics/E-0014-live-spec-board-reports-hub-roadmap-summaries-retrospectives/EPIC.md) | 6/6 done | `13` | `done` | - | 2026-12-29 15:47 |
 
 ## Specs
 
@@ -177,7 +177,7 @@
 | `000151` | [Extract Roadmap and Quality CLI Subcommand Modules and Finalize Thin Facade](000151-extract-roadmap-and-quality-cli-subcommand-modules-and-final/specification.md) | `done` | `E-0013` | `3` | `0.135.4` | 3/3 | 2026-12-29 13:37 |
 | `000152` | [Shared Board Reports Engine and Typed POST Board Reports API (Local and Incubator)](000152-shared-board-reports-engine-and-typed-post-board-reports-api/specification.md) | `done` | `E-0014` | `5` | `0.136.0` | 3/3 | 2026-12-29 14:21 |
 | `000153` | [Zero-XSS Live Spec Board Reports Tab UI, Exports, and Print Styling](000153-zero-xss-live-spec-board-reports-tab-ui-exports-and-print-st/specification.md) | `done` | `E-0014` | `5` | `0.137.0` | 3/3 | 2026-12-29 14:51 |
-| `000154` | [Spec Understand Briefs in Inspector Drawer and Multi-DB Board Reports Concurrency](000154-spec-understand-briefs-in-inspector-drawer-and-multi-db-boar/specification.md) | `draft` | `E-0014` | `3` | - | 0/2 | 2026-12-29 13:46 |
+| `000154` | [Spec Understand Briefs in Inspector Drawer and Multi-DB Board Reports Concurrency](000154-spec-understand-briefs-in-inspector-drawer-and-multi-db-boar/specification.md) | `done` | `E-0014` | `3` | `0.138.0` | 3/3 | 2026-12-29 15:46 |
 
 ## Bugfixes
 
