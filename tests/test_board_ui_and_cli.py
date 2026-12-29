@@ -591,3 +591,36 @@ def test_board_empty_state_centered_across_grid_views() -> None:
     assert "grid-column: 1 / -1" in empty_body
     assert "justify-self: center" in empty_body
     assert "text-align: center" in empty_body
+
+
+def test_board_reports_tab_zero_xss_exports_and_print_css() -> None:
+    """000153 (AC-1, AC-2, AC-3): Reports tab uses POST + CSRF, zero innerHTML, exports & @media print."""
+    js_text = (STATIC_DIR / "board.js").read_text(encoding="utf-8")
+    css_text = (STATIC_DIR / "board.css").read_text(encoding="utf-8")
+
+    # AC-1: Reports tab wired in switcher, POST /board/reports with CSRF header, all 4 report types
+    assert '["reports", "Reports", ICONS.reports]' in js_text
+    assert 'else if (state.view === "reports")' in js_text
+    assert '"/board/reports"' in js_text
+    assert '"X-SpecHatch-Board": "1"' in js_text
+    for rtype in ("roadmap_summary", "retro", "changelog", "estimate_calibrate"):
+        assert f'"{rtype}"' in js_text
+
+    # AC-2: Strictly zero innerHTML anywhere in board.js + all 4 export actions
+    assert "innerHTML" not in js_text
+    assert "Copy Markdown" in js_text
+    assert "Download .md" in js_text
+    assert "Download .json" in js_text
+    assert "Print / Save PDF" in js_text
+    assert "window.print()" in js_text
+    assert "compareSemverDesc" in js_text
+
+    # AC-3: Clean @media print styling and scrollable report sections in board.css
+    assert "@media print" in css_text
+    assert ".sh-report-controls" in css_text
+    assert ".sh-report-actions" in css_text
+    assert "overflow: visible !important" in css_text
+    table_wrap_match = re.search(r"\.sh-report-table-wrap\s*\{([^}]+)\}", css_text)
+    assert table_wrap_match is not None
+    assert "max-height:" in table_wrap_match.group(1)
+    assert "overflow: auto" in table_wrap_match.group(1)

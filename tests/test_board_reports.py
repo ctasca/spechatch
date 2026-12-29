@@ -404,6 +404,11 @@ def test_incubator_board_reports_auth_csrf_and_all_four_types_ac3(
             assert body["report_type"] == req_body["report_type"]
             assert body["markdown"].strip()
             assert isinstance(body["payload"], dict)
+            if req_body["report_type"] == "changelog":
+                assert "### Features" in body["markdown"]
+                assert "Shipped Feature" in body["markdown"]
+                assert "### Bug Fixes" in body["markdown"]
+                assert "Fix Crash" in body["markdown"]
 
         # Bearer API key auth works without CSRF header
         r = client.post(alpha_url, json={"report_type": "estimate_calibrate"}, headers=alice_hdr)

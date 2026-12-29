@@ -20,6 +20,7 @@ from spechatch.changelog import (
     ChangelogError,
     ChangelogRelease,
     ChangelogReport,
+    _section_for_kind,
     build_changelog,
     parse_semver_key,
     render_changelog_markdown,
@@ -178,14 +179,6 @@ def _status_category(status_val: str) -> str:
     if status_val in _CLOSED_STATUSES:
         return "closed"
     return "open"
-
-
-def _section_for_kind(kind: str) -> str:
-    if kind in ("bugfix", "hotfix"):
-        return "Fixed"
-    if kind == "epic":
-        return "Epics"
-    return "Added"
 
 
 def _normalize_version(raw: str) -> str:

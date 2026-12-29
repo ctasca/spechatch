@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.137.0] - 2026-12-29
+
+### Features
+
+- **000153** ([E-0014](specs/epics/E-0014-live-spec-board-reports-hub-roadmap-summaries-retrospectives/EPIC.md)): Zero-XSS Live Spec Board Reports Tab UI, Exports, and Print Styling ([000153](specs/000153-zero-xss-live-spec-board-reports-tab-ui-exports-and-print-st/specification.md))
+
 ## [0.136.0] - 2026-12-29
 
 ### Features
