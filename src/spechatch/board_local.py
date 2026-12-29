@@ -331,6 +331,14 @@ def create_local_board_server(
                 return
 
             if content_length > 65536:
+                # Drain bounded unread request bytes before sending 413 so Windows Winsock
+                # does not emit a TCP RST (WinError 10053) when closing the connection.
+                remaining = min(content_length, 262144)
+                while remaining > 0:
+                    chunk = self.rfile.read(min(remaining, 16384))
+                    if not chunk:
+                        break
+                    remaining -= len(chunk)
                 err = json.dumps({"detail": "Request body exceeds 64 KiB limit."}).encode("utf-8")
                 self._write_bytes(
                     HTTPStatus.REQUEST_ENTITY_TOO_LARGE, err, "application/json; charset=utf-8"
