@@ -11,6 +11,7 @@ import urllib.request
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -211,13 +212,34 @@ class IncubatorClient:
         return result
 
     @staticmethod
+    def _parse_spec_timestamp(raw: str | None) -> str | None:
+        """Normalize frontmatter created/updated timestamp into a UTC ISO-8601 string."""
+        if not raw or not isinstance(raw, str):
+            return None
+        text = raw.strip()
+        if not text:
+            return None
+        for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
+            try:
+                dt = datetime.strptime(text, fmt).replace(tzinfo=UTC)
+                return dt.isoformat()
+            except ValueError:
+                continue
+        try:
+            dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
+            dt = dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt.astimezone(UTC)
+            return dt.isoformat()
+        except ValueError:
+            return None
+
+    @staticmethod
     def _spec_to_roadmap_payload(
         spec: SpecRecord,
         *,
         owner: str | None = None,
         constitution_hash: str | None = None,
     ) -> dict[str, Any]:
-        return {
+        payload: dict[str, Any] = {
             "spec_id": spec.id,
             "kind": spec.kind,
             "title": spec.title,
@@ -234,6 +256,13 @@ class IncubatorClient:
             "closed_reason": spec.closed_reason,
             "links": [lnk.to_frontmatter_dict() for lnk in spec.links],
         }
+        created_iso = IncubatorClient._parse_spec_timestamp(spec.created)
+        updated_iso = IncubatorClient._parse_spec_timestamp(spec.updated)
+        if created_iso is not None:
+            payload["created_at"] = created_iso
+        if updated_iso is not None:
+            payload["updated_at"] = updated_iso
+        return payload
 
     def upsert_roadmap(
         self,

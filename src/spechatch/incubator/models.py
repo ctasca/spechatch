@@ -728,6 +728,8 @@ class UpsertRoadmapRequest(BaseModel):
     tasks_total: int = PydanticField(default=0, ge=0)
     closed_reason: str | None = None
     links: list[dict[str, Any]] | None = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
 
 
 class RoadmapRowView(BaseModel):

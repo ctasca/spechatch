@@ -18,7 +18,7 @@
 | `E-0010` | [Lessons Learned Memory (LL-*) for Git-First Retrospective Learning](epics/E-0010-lessons-learned-memory-ll-for-git-first-retrospective-learni/EPIC.md) | 3/3 done | - | `done` | - | 2026-12-24 09:47 |
 | `E-0011` | [Human-AI Agile Planning Poker Skill and Fibonacci Estimation](epics/E-0011-human-ai-agile-planning-poker-skill-and-fibonacci-estimation/EPIC.md) | 2/2 done | - | `done` | - | 2026-12-26 13:02 |
 | `E-0013` | [Modularize Monolithic cli.py into Focused Subcommand Modules](epics/E-0013-modularize-monolithic-cli-py-into-focused-subcommand-modules/EPIC.md) | 3/3 done | `13` | `done` | - | 2026-12-29 13:38 |
-| `E-0014` | [Live Spec Board Reports Hub (Roadmap Summaries, Retrospectives, Changelogs, and Spec Briefs)](epics/E-0014-live-spec-board-reports-hub-roadmap-summaries-retrospectives/EPIC.md) | 4/5 done | `13` | `draft` | - | 2026-12-29 13:45 |
+| `E-0014` | [Live Spec Board Reports Hub (Roadmap Summaries, Retrospectives, Changelogs, and Spec Briefs)](epics/E-0014-live-spec-board-reports-hub-roadmap-summaries-retrospectives/EPIC.md) | 5/6 done | `13` | `draft` | - | 2026-12-29 13:45 |
 
 ## Specs
 
@@ -242,6 +242,7 @@
 | `HF-0031` | [Eliminate Starlette TestClient per-request cookies DeprecationWarning in test_incubator_lessons.py](hotfixes/HF-0031-eliminate-starlette-testclient-per-request-cookies-deprecati.md) | `done` | - | `0.134.3` | 2026-12-26 13:58 |
 | `HF-0032` | [Include All Spec Kinds in Live Spec Board Type Filter Dropdown](hotfixes/HF-0032-include-all-spec-kinds-in-live-spec-board-type-filter-dropdo.md) | `done` | - | `0.135.6` | 2026-12-29 14:03 |
 | `HF-0033` | [Center Empty State Messages in Live Spec Board Decisions and Lessons Views](hotfixes/HF-0033-center-empty-state-messages-in-live-spec-board-decisions-and.md) | `done` | - | `0.135.6` | 2026-12-29 14:03 |
+| `HF-0034` | [Preserve Frontmatter Spec Dates on Incubator Sync and Auto-Refresh Board Report Date Filters](hotfixes/HF-0034-preserve-frontmatter-spec-dates-on-incubator-sync-and-auto-r.md) | `done` | - | `0.137.1` | 2026-12-29 15:24 |
 
 ## Brainstorms
 

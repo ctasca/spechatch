@@ -206,6 +206,10 @@ def _upsert_roadmap_row(
 ) -> SpecLedgerRow:
     _assert_acyclic_dependencies(session, project_id, payload.spec_id, payload.depends_on)
     now = datetime.now(UTC)
+
+    def _to_utc(dt: datetime) -> datetime:
+        return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt.astimezone(UTC)
+
     row = session.exec(
         select(SpecLedgerRow).where(
             SpecLedgerRow.project_id == project_id,
@@ -232,8 +236,8 @@ def _upsert_roadmap_row(
             tasks_done=payload.tasks_done,
             tasks_total=payload.tasks_total,
             closed_reason=payload.closed_reason,
-            created_at=now,
-            updated_at=now,
+            created_at=_to_utc(payload.created_at) if payload.created_at is not None else now,
+            updated_at=_to_utc(payload.updated_at) if payload.updated_at is not None else now,
         )
     else:
         row.kind = payload.kind
@@ -254,7 +258,9 @@ def _upsert_roadmap_row(
             row.constitution_hash = payload.constitution_hash
         row.tasks_done = payload.tasks_done
         row.tasks_total = payload.tasks_total
-        row.updated_at = now
+        if payload.created_at is not None:
+            row.created_at = _to_utc(payload.created_at)
+        row.updated_at = _to_utc(payload.updated_at) if payload.updated_at is not None else now
 
     session.add(row)
     _advance_matching_counters(session, project_id, row.spec_id, now)
@@ -539,6 +545,10 @@ def bulk_upsert_roadmap(
     _assert_bulk_acyclic_dependencies(merged_graph)
 
     now = datetime.now(UTC)
+
+    def _to_utc(dt: datetime) -> datetime:
+        return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt.astimezone(UTC)
+
     created = 0
     updated = 0
     unchanged = 0
@@ -567,8 +577,8 @@ def bulk_upsert_roadmap(
                 tasks_done=item.tasks_done,
                 tasks_total=item.tasks_total,
                 closed_reason=item.closed_reason,
-                created_at=now,
-                updated_at=now,
+                created_at=_to_utc(item.created_at) if item.created_at is not None else now,
+                updated_at=_to_utc(item.updated_at) if item.updated_at is not None else now,
             )
             session.add(row)
             existing_rows[item.spec_id] = row
@@ -588,6 +598,14 @@ def bulk_upsert_roadmap(
                 if item.constitution_hash is not None
                 else row.constitution_hash
             )
+            cur_created_at = _to_utc(row.created_at)
+            cur_updated_at = _to_utc(row.updated_at)
+            next_created_at = (
+                _to_utc(item.created_at) if item.created_at is not None else cur_created_at
+            )
+            next_updated_at = (
+                _to_utc(item.updated_at) if item.updated_at is not None else cur_updated_at
+            )
 
             is_changed = (
                 row.kind != item.kind
@@ -603,6 +621,8 @@ def bulk_upsert_roadmap(
                 or row.tasks_done != item.tasks_done
                 or row.tasks_total != item.tasks_total
                 or row.closed_reason != item.closed_reason
+                or cur_created_at != next_created_at
+                or cur_updated_at != next_updated_at
             )
             if not is_changed:
                 unchanged += 1
@@ -623,7 +643,8 @@ def bulk_upsert_roadmap(
                 row.tasks_done = item.tasks_done
                 row.tasks_total = item.tasks_total
                 row.closed_reason = item.closed_reason
-                row.updated_at = now
+                row.created_at = next_created_at
+                row.updated_at = _to_utc(item.updated_at) if item.updated_at is not None else now
                 session.add(row)
                 updated += 1
                 if (

@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.137.1] - 2026-12-29
+
+### Bug Fixes
+
+- **HF-0034** ([E-0014](specs/epics/E-0014-live-spec-board-reports-hub-roadmap-summaries-retrospectives/EPIC.md)): Preserve Frontmatter Spec Dates on Incubator Sync and Auto-Refresh Board Report Date Filters ([HF-0034](specs/hotfixes/HF-0034-preserve-frontmatter-spec-dates-on-incubator-sync-and-auto-r.md))
+
 ## [0.137.0] - 2026-12-29
 
 ### Features
