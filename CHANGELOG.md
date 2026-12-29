@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.135.4] - 2026-12-29
+
+### Features
+
+- **000151** ([E-0013](specs/epics/E-0013-modularize-monolithic-cli-py-into-focused-subcommand-modules/EPIC.md)): Extract Roadmap and Quality CLI Subcommand Modules and Finalize Thin Facade ([000151](specs/000151-extract-roadmap-and-quality-cli-subcommand-modules-and-final/specification.md))
+
 ## [0.135.3] - 2026-12-29
 
 ### Features

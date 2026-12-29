@@ -265,8 +265,25 @@ def test_000149_cli_package_structure_and_facade_compatibility() -> None:
 
     cli_dir = Path(cli_pkg.__file__).resolve().parent
     assert cli_dir.name == "cli"
-    for mod_name in ("_common.py", "incubator.py", "agents.py", "specs.py", "memory.py"):
-        mod_path = cli_dir / mod_name
-        assert mod_path.is_file(), f"Missing extracted CLI module: {mod_name}"
+    expected_mods = {
+        "__init__.py",
+        "_common.py",
+        "_parsers_core.py",
+        "_parsers_workflow.py",
+        "_parsers_ops.py",
+        "agents.py",
+        "incubator.py",
+        "memory.py",
+        "quality.py",
+        "roadmap.py",
+        "specs.py",
+    }
+    actual_mods = {p.name for p in cli_dir.glob("*.py")}
+    assert expected_mods.issubset(actual_mods), (
+        f"Missing CLI modules: {expected_mods - actual_mods}"
+    )
+    for mod_path in sorted(cli_dir.glob("*.py")):
         line_count = len(mod_path.read_text(encoding="utf-8").splitlines())
-        assert line_count < 1500, f"{mod_name} exceeded 1500 lines ({line_count})"
+        assert line_count < 1500, f"{mod_path.name} exceeded 1500 lines ({line_count})"
+    init_lines = len((cli_dir / "__init__.py").read_text(encoding="utf-8").splitlines())
+    assert init_lines < 400, f"cli/__init__.py exceeded 400 lines ({init_lines})"

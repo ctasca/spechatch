@@ -17,7 +17,7 @@
 | `E-0009` | [Live Interactive Spec Board (spechatch board — Board and Graph Views, Project-Scoped Auth and Real-Time SSE)](epics/E-0009-live-interactive-specs-graph-cli-launched-project-scoped-aut/EPIC.md) | 2/2 done | - | `done` | `0.111.0` | 2026-12-22 12:48 |
 | `E-0010` | [Lessons Learned Memory (LL-*) for Git-First Retrospective Learning](epics/E-0010-lessons-learned-memory-ll-for-git-first-retrospective-learni/EPIC.md) | 3/3 done | - | `done` | - | 2026-12-24 09:47 |
 | `E-0011` | [Human-AI Agile Planning Poker Skill and Fibonacci Estimation](epics/E-0011-human-ai-agile-planning-poker-skill-and-fibonacci-estimation/EPIC.md) | 2/2 done | - | `done` | - | 2026-12-26 13:02 |
-| `E-0013` | [Modularize Monolithic cli.py into Focused Subcommand Modules](epics/E-0013-modularize-monolithic-cli-py-into-focused-subcommand-modules/EPIC.md) | 2/3 done | `13` | `draft` | - | 2026-12-29 13:03 |
+| `E-0013` | [Modularize Monolithic cli.py into Focused Subcommand Modules](epics/E-0013-modularize-monolithic-cli-py-into-focused-subcommand-modules/EPIC.md) | 3/3 done | `13` | `done` | - | 2026-12-29 13:38 |
 
 ## Specs
 
@@ -173,7 +173,7 @@
 | `000148` | [Opt-In Automatic CHANGELOG.md Sync on Roadmap Sync and Version Bump](000148-opt-in-automatic-changelog-md-sync-on-roadmap-sync-and-versi/specification.md) | `done` | - | `5` | `0.135.0` | 4/4 | 2026-12-29 12:54 |
 | `000149` | [CLI Package Facade, Shared Helpers, and Incubator & Agents Subcommand Modules](000149-cli-package-facade-shared-helpers-and-incubator-agents-subco/specification.md) | `done` | `E-0013` | `5` | `0.135.2` | 4/4 | 2026-12-29 13:19 |
 | `000150` | [Extract Core SDD Specs and Institutional Memory CLI Subcommand Modules](000150-extract-core-sdd-specs-and-institutional-memory-cli-subcomma/specification.md) | `done` | `E-0013` | `5` | `0.135.3` | 3/3 | 2026-12-29 13:28 |
-| `000151` | [Extract Roadmap and Quality CLI Subcommand Modules and Finalize Thin Facade](000151-extract-roadmap-and-quality-cli-subcommand-modules-and-final/specification.md) | `draft` | `E-0013` | `3` | - | 0/2 | 2026-12-29 13:05 |
+| `000151` | [Extract Roadmap and Quality CLI Subcommand Modules and Finalize Thin Facade](000151-extract-roadmap-and-quality-cli-subcommand-modules-and-final/specification.md) | `done` | `E-0013` | `3` | `0.135.4` | 3/3 | 2026-12-29 13:37 |
 
 ## Bugfixes
 
@@ -274,7 +274,7 @@
 
 | ID | Title | Status | Points | Updated |
 | :--- | :--- | :--- | :--- | :--- |
-| `CR-0001` | [Modularize Monolithic cli.py into Focused Subcommand Modules](reviews/CR-0001-modularize-monolithic-cli-py-into-focused-subcommand-modules.md) | `draft` | `13` | 2026-12-29 13:03 |
+| `CR-0001` | [Modularize Monolithic cli.py into Focused Subcommand Modules](reviews/CR-0001-modularize-monolithic-cli-py-into-focused-subcommand-modules.md) | `done` | `13` | 2026-12-29 13:38 |
 | `CR-0002` | [Strengthen Automated Docs-Drift and Config-Parity Gates in CI](reviews/CR-0002-strengthen-automated-docs-drift-and-config-parity-gates-in-c.md) | `draft` | - | 2026-12-29 11:59 |
 
 ## Architectural Decisions

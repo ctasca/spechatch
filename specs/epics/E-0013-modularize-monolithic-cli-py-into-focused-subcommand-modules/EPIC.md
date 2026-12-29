@@ -2,9 +2,9 @@
 id: E-0013
 kind: epic
 title: Modularize Monolithic cli.py into Focused Subcommand Modules
-status: draft
+status: done
 created: 2026-12-29 13:03
-updated: 2026-12-29 13:03
+updated: '2026-12-29 13:38'
 tests:
   required: true
   paths:
@@ -27,5 +27,5 @@ Origin: `CR-0001` (`13 pts` — split into 3 incremental atomic slices).
 
 ## 3. Epic Acceptance Criteria
 
-- [ ] **AC-1:** **GIVEN** the modularized `src/spechatch/cli/` package after `000149`–`000151` complete, **WHEN** importing `main`, `run_cli`, `build_parser`, `LOCAL_COMMANDS`, `INCUBATOR_COMMANDS`, or any existing symbol from `spechatch.cli`, **THEN** all public entrypoints, CLI flags, exit codes, and existing test monkeypatch targets behave identically with zero regressions.
-- [ ] **AC-2:** **GIVEN** the decomposed `src/spechatch/cli/*.py` modules, **WHEN** inspecting module sizes and running quality gates (`make lint`, `make typecheck`, `spechatch test run`, `spechatch verify`), **THEN** no single CLI module exceeds ~1,500 lines and all tests and verification checks pass with zero findings.
+- [x] **AC-1:** **GIVEN** the modularized `src/spechatch/cli/` package after `000149`–`000151` complete, **WHEN** importing `main`, `run_cli`, `build_parser`, `LOCAL_COMMANDS`, `INCUBATOR_COMMANDS`, or any existing symbol from `spechatch.cli`, **THEN** all public entrypoints, CLI flags, exit codes, and existing test monkeypatch targets behave identically with zero regressions.
+- [x] **AC-2:** **GIVEN** the decomposed `src/spechatch/cli/*.py` modules, **WHEN** inspecting module sizes and running quality gates (`make lint`, `make typecheck`, `spechatch test run`, `spechatch verify`), **THEN** no single CLI module exceeds ~1,500 lines and all tests and verification checks pass with zero findings.
