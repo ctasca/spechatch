@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.135.3] - 2026-12-29
+
+### Features
+
+- **000150** ([E-0013](specs/epics/E-0013-modularize-monolithic-cli-py-into-focused-subcommand-modules/EPIC.md)): Extract Core SDD Specs and Institutional Memory CLI Subcommand Modules ([000150](specs/000150-extract-core-sdd-specs-and-institutional-memory-cli-subcomma/specification.md))
+
 ## [0.135.2] - 2026-12-29
 
 ### Features
