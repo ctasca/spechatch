@@ -4,16 +4,16 @@ kind: code-review
 title: Modularize Monolithic cli.py into Focused Subcommand Modules
 status: draft
 created: 2026-12-29 11:57
-updated: 2026-12-29 11:57
+updated: 2026-12-29 13:03
 scope:
-  - src/spechatch/cli.py
-  - src/spechatch/cli/**
+- src/spechatch/cli.py
+- src/spechatch/cli/**
 tests:
   required: true
   paths:
-    - tests/test_cli_help_and_man.py
+  - tests/test_cli_help_and_man.py
+estimate: 13
 ---
-
 # CR-0001 — Modularize Monolithic `cli.py` into Focused Subcommand Modules
 
 ## 1. Spec / Branch Under Review
