@@ -82,6 +82,21 @@
     localPollTimer: null,
     graphTransform: { x: 24, y: 24, scale: 1 },
     hoveredId: null,
+    reports: {
+      reportType: "roadmap_summary",
+      audience: "stakeholders",
+      window: "all",
+      dateFrom: "",
+      dateTo: "",
+      epicId: "",
+      version: "",
+      includeUnreleased: false,
+      limitPerCard: 3,
+      loading: false,
+      error: null,
+      result: null,
+      copied: false,
+    },
   };
 
   function el(tag, className, text) {
@@ -124,6 +139,9 @@
     graph: "M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9",
     decisions: "M12 3v18M4 7h16M4 17h16",
     lessons: "M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z",
+    reports: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5",
+    download: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3",
+    print: "M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z",
     refresh: "M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5",
     theme: "M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z",
     logout: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9",
@@ -741,6 +759,570 @@
     container.appendChild(grid);
   }
 
+  function buildBoardReportRequestBody() {
+    const r = state.reports;
+    const body = { report_type: r.reportType };
+    if (r.reportType === "roadmap_summary") {
+      body.audience = r.audience || "stakeholders";
+      if (r.dateFrom) body.date_from = r.dateFrom;
+      if (r.dateTo) body.date_to = r.dateTo;
+      if (!r.dateFrom && !r.dateTo && r.window) body.window = r.window;
+      if (r.epicId) body.epic_id = r.epicId;
+    } else if (r.reportType === "retro") {
+      if (r.dateFrom) body.date_from = r.dateFrom;
+      if (r.dateTo) body.date_to = r.dateTo;
+      if (!r.dateFrom && !r.dateTo && r.window) body.window = r.window;
+      if (r.epicId) body.epic_id = r.epicId;
+    } else if (r.reportType === "changelog") {
+      if (r.version) body.version = r.version;
+      body.include_unreleased = Boolean(r.includeUnreleased);
+    } else if (r.reportType === "estimate_calibrate") {
+      const lim = parseInt(String(r.limitPerCard || 3), 10);
+      body.limit_per_card = Number.isFinite(lim) ? Math.min(20, Math.max(1, lim)) : 3;
+    }
+    return body;
+  }
+
+  async function fetchBoardReport() {
+    if (!state.slug) return;
+    state.reports.loading = true;
+    state.reports.error = null;
+    state.reports.copied = false;
+    render();
+    try {
+      const resp = await fetch(
+        "/api/spechatch/v1/projects/" + encodeURIComponent(state.slug) + "/board/reports",
+        {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "Content-Type": "application/json",
+            "X-SpecHatch-Board": "1",
+          },
+          body: JSON.stringify(buildBoardReportRequestBody()),
+        }
+      );
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        const detail =
+          typeof data.detail === "string"
+            ? data.detail
+            : Array.isArray(data.detail) && data.detail[0] && data.detail[0].msg
+              ? String(data.detail[0].msg)
+              : "Failed to generate report (HTTP " + resp.status + ").";
+        state.reports.error = detail;
+        state.reports.result = null;
+      } else {
+        state.reports.result = data;
+      }
+    } catch (err) {
+      state.reports.error = "Network error while generating report: " + String(err);
+      state.reports.result = null;
+    } finally {
+      state.reports.loading = false;
+      render();
+    }
+  }
+
+  async function copyReportMarkdown(text) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+      state.reports.copied = true;
+      render();
+      window.setTimeout(() => {
+        if (state.reports.copied) {
+          state.reports.copied = false;
+          render();
+        }
+      }, 1800);
+    } catch (_err) {
+      state.reports.error = "Unable to copy report to clipboard.";
+      render();
+    }
+  }
+
+  function downloadReportFile(filename, content, mimeType) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function makeReportKpiGrid(items) {
+    const grid = el("div", "sh-report-kpis");
+    for (const [val, lbl, cls] of items) {
+      const card = el("div", "sh-report-kpi");
+      card.appendChild(el("div", "sh-report-kpi-val" + (cls ? " " + cls : ""), val));
+      card.appendChild(el("div", "sh-report-kpi-lbl", lbl));
+      grid.appendChild(card);
+    }
+    return grid;
+  }
+
+  function makeReportTable(headers, rows) {
+    const wrap = el("div", "sh-report-table-wrap");
+    const table = el("table", "sh-report-table");
+    const thead = el("thead");
+    const trHead = el("tr");
+    for (const h of headers) {
+      trHead.appendChild(el("th", "", h));
+    }
+    thead.appendChild(trHead);
+    table.appendChild(thead);
+    const tbody = el("tbody");
+    for (const row of rows) {
+      const tr = el("tr");
+      for (const cell of row) {
+        tr.appendChild(el("td", "", cell));
+      }
+      tbody.appendChild(tr);
+    }
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    return wrap;
+  }
+
+  function renderStructuredReportBody(parent, res) {
+    const payload = res.payload || {};
+    if (res.report_type === "roadmap_summary") {
+      const m = payload.metrics || {};
+      parent.appendChild(
+        makeReportKpiGrid([
+          [m.total || 0, "Total Specs"],
+          [m.shipped || 0, "Shipped", "success"],
+          [m.in_progress || 0, "In Progress"],
+          [m.open || 0, "Open"],
+          [(m.tasks_done || 0) + "/" + (m.tasks_total || 0), "Tasks Done"],
+        ])
+      );
+      const shipped = payload.shipped || [];
+      if (shipped.length) {
+        const sec = el("section", "sh-report-section");
+        sec.appendChild(el("h3", "", "Shipped Highlights (" + shipped.length + ")"));
+        sec.appendChild(
+          makeReportTable(
+            ["ID", "Kind", "Title", "Version", "Updated"],
+            shipped.map((it) => [
+              it.id || "",
+              it.kind || "",
+              it.title || "",
+              it.version ? "v" + it.version : "—",
+              it.effective_date || it.updated || "—",
+            ])
+          )
+        );
+        parent.appendChild(sec);
+      }
+      const active = payload.active || [];
+      if (active.length) {
+        const sec = el("section", "sh-report-section");
+        sec.appendChild(el("h3", "", "Active Work (" + active.length + ")"));
+        sec.appendChild(
+          makeReportTable(
+            ["ID", "Kind", "Title", "Status", "Tasks"],
+            active.map((it) => [
+              it.id || "",
+              it.kind || "",
+              it.title || "",
+              it.status || "",
+              (it.tasks_done || 0) + "/" + (it.tasks_total || 0),
+            ])
+          )
+        );
+        parent.appendChild(sec);
+      }
+    } else if (res.report_type === "retro") {
+      const d = payload.delivery || {};
+      const v = payload.velocity || {};
+      parent.appendChild(
+        makeReportKpiGrid([
+          [d.shipped_count || 0, "Shipped", "success"],
+          [(d.defect_ratio_pct || 0) + "%", "Defect Ratio", (d.defect_ratio_pct || 0) > 25 ? "danger" : ""],
+          [v.total_points_delivered || 0, "Fibonacci Pts"],
+          [v.estimated_shipped_count || 0, "Estimated"],
+          [v.unestimated_shipped_count || 0, "Unestimated"],
+        ])
+      );
+      const tiers = v.tiers || [];
+      if (tiers.length) {
+        const sec = el("section", "sh-report-section");
+        sec.appendChild(el("h3", "", "Fibonacci Tier Calibration"));
+        sec.appendChild(
+          makeReportTable(
+            ["Card", "Shipped", "Avg Repair Attempts", "Stall Rate %", "Revision Rate %"],
+            tiers.map((t) => [
+              t.points + " pts",
+              String(t.shipped_count || 0),
+              String(t.avg_repair_attempts || 0),
+              String(t.stall_rate_pct || 0) + "%",
+              String(t.revision_rate_pct || 0) + "%",
+            ])
+          )
+        );
+        parent.appendChild(sec);
+      }
+      const hotspots = payload.friction_hotspots || [];
+      if (hotspots.length) {
+        const sec = el("section", "sh-report-section");
+        sec.appendChild(el("h3", "", "Friction Hotspots (" + hotspots.length + ")"));
+        sec.appendChild(
+          makeReportTable(
+            ["Spec ID", "Category", "Title", "Detail"],
+            hotspots.map((h) => [
+              h.spec_id || "",
+              h.category || "",
+              h.title || "",
+              h.detail || "",
+            ])
+          )
+        );
+        parent.appendChild(sec);
+      }
+      const actions = payload.action_items || [];
+      if (actions.length) {
+        const sec = el("section", "sh-report-section");
+        sec.appendChild(el("h3", "", "Action Items"));
+        const ul = el("ul", "sh-report-list");
+        for (const act of actions) {
+          ul.appendChild(el("li", "", act));
+        }
+        sec.appendChild(ul);
+        parent.appendChild(sec);
+      }
+    } else if (res.report_type === "changelog") {
+      const versions = payload.versions || [];
+      const unreleased = payload.unreleased || [];
+      parent.appendChild(
+        makeReportKpiGrid([
+          [versions.length, "Releases"],
+          [unreleased.length, "Unreleased Items"],
+        ])
+      );
+      if (versions.length) {
+        const sec = el("section", "sh-report-section");
+        sec.appendChild(el("h3", "", "Releases"));
+        const rows = [];
+        for (const rel of versions) {
+          for (const entry of rel.entries || []) {
+            rows.push([
+              "v" + (rel.version || ""),
+              rel.date || "—",
+              entry.section || "",
+              entry.spec_id || "",
+              entry.title || "",
+            ]);
+          }
+        }
+        if (rows.length) {
+          sec.appendChild(makeReportTable(["Version", "Date", "Section", "Spec ID", "Title"], rows));
+        }
+        parent.appendChild(sec);
+      }
+    } else if (res.report_type === "estimate_calibrate") {
+      const byCard = payload.anchors_by_card || {};
+      const cardKeys = Object.keys(byCard);
+      parent.appendChild(
+        makeReportKpiGrid([
+          [payload.total_estimated_done || 0, "Estimated Done Specs", "success"],
+          [cardKeys.length, "Calibrated Cards"],
+        ])
+      );
+      const rows = [];
+      for (const card of cardKeys) {
+        for (const a of byCard[card] || []) {
+          rows.push([
+            card + " pts",
+            a.id || "",
+            a.kind || "",
+            a.title || "",
+            a.version ? "v" + a.version : "—",
+            String(a.tasks_total || 0),
+          ]);
+        }
+      }
+      if (rows.length) {
+        const sec = el("section", "sh-report-section");
+        sec.appendChild(el("h3", "", "Calibration Anchors"));
+        sec.appendChild(
+          makeReportTable(["Card", "Spec ID", "Kind", "Title", "Version", "Tasks"], rows)
+        );
+        parent.appendChild(sec);
+      }
+    }
+  }
+
+  function renderReportsView(container) {
+    const r = state.reports;
+    if (!r.result && !r.loading && !r.error && state.slug) {
+      fetchBoardReport();
+    }
+
+    const wrap = el("div", "sh-reports");
+
+    // Controls bar (hidden in @media print)
+    const controls = el("div", "sh-report-controls");
+
+    const typeSel = el("select", "sh-select");
+    for (const [val, lbl] of [
+      ["roadmap_summary", "Roadmap Summary"],
+      ["retro", "Retrospective"],
+      ["changelog", "Changelog"],
+      ["estimate_calibrate", "Estimation Calibration"],
+    ]) {
+      const opt = el("option", "", lbl);
+      opt.value = val;
+      if (r.reportType === val) opt.selected = true;
+      typeSel.appendChild(opt);
+    }
+    typeSel.addEventListener("change", (ev) => {
+      r.reportType = ev.target.value;
+      fetchBoardReport();
+    });
+    controls.appendChild(typeSel);
+
+    if (r.reportType === "roadmap_summary") {
+      const audSel = el("select", "sh-select");
+      for (const [val, lbl] of [
+        ["stakeholders", "Audience: Stakeholders"],
+        ["engineering", "Audience: Engineering"],
+      ]) {
+        const opt = el("option", "", lbl);
+        opt.value = val;
+        if (r.audience === val) opt.selected = true;
+        audSel.appendChild(opt);
+      }
+      audSel.addEventListener("change", (ev) => {
+        r.audience = ev.target.value;
+        fetchBoardReport();
+      });
+      controls.appendChild(audSel);
+    }
+
+    if (r.reportType === "roadmap_summary" || r.reportType === "retro") {
+      const winSel = el("select", "sh-select");
+      for (const [val, lbl] of [
+        ["all", "Window: All Time"],
+        ["7d", "Window: Last 7d"],
+        ["14d", "Window: Last 14d"],
+        ["30d", "Window: Last 30d"],
+        ["90d", "Window: Last 90d"],
+      ]) {
+        const opt = el("option", "", lbl);
+        opt.value = val;
+        if (r.window === val) opt.selected = true;
+        winSel.appendChild(opt);
+      }
+      winSel.addEventListener("change", (ev) => {
+        r.window = ev.target.value;
+        r.dateFrom = "";
+        r.dateTo = "";
+        fetchBoardReport();
+      });
+      controls.appendChild(winSel);
+
+      const fromInp = el("input", "sh-input sh-date-input");
+      fromInp.type = "date";
+      fromInp.title = "From date (YYYY-MM-DD)";
+      fromInp.value = r.dateFrom;
+      fromInp.addEventListener("change", (ev) => {
+        r.dateFrom = ev.target.value;
+      });
+      controls.appendChild(fromInp);
+
+      const toInp = el("input", "sh-input sh-date-input");
+      toInp.type = "date";
+      toInp.title = "To date (YYYY-MM-DD)";
+      toInp.value = r.dateTo;
+      toInp.addEventListener("change", (ev) => {
+        r.dateTo = ev.target.value;
+      });
+      controls.appendChild(toInp);
+
+      const epSel = el("select", "sh-select");
+      epSel.appendChild(el("option", "", "All Epics")).value = "";
+      const epics = ((state.data && state.data.nodes) || []).filter((n) => n.kind === "epic");
+      for (const ep of epics) {
+        const opt = el("option", "", ep.id + " — " + ep.title.slice(0, 26));
+        opt.value = ep.id;
+        if (r.epicId === ep.id) opt.selected = true;
+        epSel.appendChild(opt);
+      }
+      epSel.addEventListener("change", (ev) => {
+        r.epicId = ev.target.value;
+        fetchBoardReport();
+      });
+      controls.appendChild(epSel);
+    }
+
+    if (r.reportType === "changelog") {
+      const verSel = el("select", "sh-select");
+      verSel.appendChild(el("option", "", "All Releases")).value = "";
+      const compareSemverDesc = (a, b) => {
+        const pa = String(a).replace(/^v/i, "").split(".").map((p) => parseInt(p, 10) || 0);
+        const pb = String(b).replace(/^v/i, "").split(".").map((p) => parseInt(p, 10) || 0);
+        const len = Math.max(pa.length, pb.length);
+        for (let i = 0; i < len; i++) {
+          const diff = (pb[i] || 0) - (pa[i] || 0);
+          if (diff !== 0) return diff;
+        }
+        return String(b).localeCompare(String(a));
+      };
+      const versions = Array.from(
+        new Set(
+          ((state.data && state.data.nodes) || [])
+            .filter((n) => n && n.version && n.status === "done")
+            .map((n) => n.version)
+        )
+      ).sort(compareSemverDesc);
+      for (const v of versions) {
+        const opt = el("option", "", "v" + v);
+        opt.value = v;
+        if (r.version === v) opt.selected = true;
+        verSel.appendChild(opt);
+      }
+      verSel.addEventListener("change", (ev) => {
+        r.version = ev.target.value;
+        fetchBoardReport();
+      });
+      controls.appendChild(verSel);
+
+      const unrelLbl = el("label", "sh-check-label");
+      const unrelCb = el("input");
+      unrelCb.type = "checkbox";
+      unrelCb.checked = Boolean(r.includeUnreleased);
+      unrelCb.addEventListener("change", (ev) => {
+        r.includeUnreleased = Boolean(ev.target.checked);
+        fetchBoardReport();
+      });
+      unrelLbl.appendChild(unrelCb);
+      unrelLbl.appendChild(el("span", "", "Include Unreleased"));
+      controls.appendChild(unrelLbl);
+    }
+
+    if (r.reportType === "estimate_calibrate") {
+      const limSel = el("select", "sh-select");
+      for (const n of [1, 3, 5, 10]) {
+        const opt = el("option", "", "Anchors / card: " + n);
+        opt.value = String(n);
+        if (Number(r.limitPerCard) === n) opt.selected = true;
+        limSel.appendChild(opt);
+      }
+      limSel.addEventListener("change", (ev) => {
+        r.limitPerCard = parseInt(ev.target.value, 10) || 3;
+        fetchBoardReport();
+      });
+      controls.appendChild(limSel);
+    }
+
+    const genBtn = el("button", "sh-btn active", r.loading ? "Generating..." : "Generate Report");
+    genBtn.type = "button";
+    genBtn.disabled = r.loading;
+    genBtn.addEventListener("click", () => fetchBoardReport());
+    controls.appendChild(genBtn);
+
+    wrap.appendChild(controls);
+
+    if (r.error) {
+      const errBox = el("div", "sh-report-error", r.error);
+      wrap.appendChild(errBox);
+    }
+
+    if (r.loading && !r.result) {
+      const loading = el("div", "sh-empty");
+      loading.appendChild(el("h2", "", "Generating report..."));
+      wrap.appendChild(loading);
+      container.appendChild(wrap);
+      return;
+    }
+
+    if (r.result) {
+      const res = r.result;
+      const head = el("div", "sh-report-head");
+      const meta = el("div", "sh-report-meta");
+      meta.appendChild(el("h2", "sh-report-title", res.title || "Board Report"));
+      meta.appendChild(
+        el(
+          "div",
+          "sh-report-sub",
+          "Source: " + (res.source_mode || "local") + " · Generated: " + (res.generated_at || "")
+        )
+      );
+      head.appendChild(meta);
+
+      const actBar = el("div", "sh-report-actions");
+      const copyBtn = el("button", "sh-btn");
+      copyBtn.type = "button";
+      copyBtn.appendChild(makeIcon(ICONS.copy, 12));
+      copyBtn.appendChild(el("span", "", r.copied ? "Copied!" : "Copy Markdown"));
+      copyBtn.addEventListener("click", () => copyReportMarkdown(res.markdown || ""));
+      actBar.appendChild(copyBtn);
+
+      const mdBtn = el("button", "sh-btn");
+      mdBtn.type = "button";
+      mdBtn.appendChild(makeIcon(ICONS.download, 12));
+      mdBtn.appendChild(el("span", "", "Download .md"));
+      mdBtn.addEventListener("click", () =>
+        downloadReportFile(
+          (state.slug || "spechatch") + "-" + res.report_type + ".md",
+          res.markdown || "",
+          "text/markdown; charset=utf-8"
+        )
+      );
+      actBar.appendChild(mdBtn);
+
+      const jsonBtn = el("button", "sh-btn");
+      jsonBtn.type = "button";
+      jsonBtn.appendChild(makeIcon(ICONS.download, 12));
+      jsonBtn.appendChild(el("span", "", "Download .json"));
+      jsonBtn.addEventListener("click", () =>
+        downloadReportFile(
+          (state.slug || "spechatch") + "-" + res.report_type + ".json",
+          JSON.stringify(res, null, 2),
+          "application/json; charset=utf-8"
+        )
+      );
+      actBar.appendChild(jsonBtn);
+
+      const printBtn = el("button", "sh-btn");
+      printBtn.type = "button";
+      printBtn.appendChild(makeIcon(ICONS.print, 12));
+      printBtn.appendChild(el("span", "", "Print / Save PDF"));
+      printBtn.addEventListener("click", () => window.print());
+      actBar.appendChild(printBtn);
+
+      head.appendChild(actBar);
+      wrap.appendChild(head);
+
+      const body = el("div", "sh-report-body");
+      renderStructuredReportBody(body, res);
+
+      const mdSec = el("section", "sh-report-section");
+      mdSec.appendChild(el("h3", "", "Markdown Preview"));
+      mdSec.appendChild(el("pre", "sh-report-md", res.markdown || ""));
+      body.appendChild(mdSec);
+
+      wrap.appendChild(body);
+    }
+
+    container.appendChild(wrap);
+  }
+
   function renderDrawer(container) {
     const drawer = el("aside", "sh-drawer" + (state.selectedId ? "" : " hidden"));
     if (!state.selectedId || !state.data) {
@@ -905,6 +1487,7 @@
       ["graph", "Graph", ICONS.graph],
       ["decisions", "Decisions", ICONS.decisions],
       ["lessons", "Lessons", ICONS.lessons],
+      ["reports", "Reports", ICONS.reports],
     ]) {
       const btn = el("button", "sh-seg-btn" + (state.view === id ? " active" : ""));
       btn.type = "button";
@@ -1088,6 +1671,8 @@
       renderGraphView(main, filteredNodes());
     } else if (state.view === "lessons") {
       renderLessonsView(main);
+    } else if (state.view === "reports") {
+      renderReportsView(main);
     } else {
       renderDecisionsView(main);
     }
