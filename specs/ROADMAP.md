@@ -246,6 +246,14 @@
 | `BS-0008` | [Bounded Repair Loop, Stall Detection, and Human Review Package](brainstorms/BS-0008-bounded-repair-loop-stall-detection-and-human-review-package.md) | `done` | - | 2026-12-24 10:13 |
 | `BS-0009` | [Spechatch Git Command and Configurable PR Description Generator](brainstorms/BS-0009-spechatch-git-command-and-configurable-pr-description-genera.md) | `done` | - | 2026-12-26 10:26 |
 | `BS-0010` | [Human-AI Agile Planning Poker Skill and Fibonacci Estimation](brainstorms/BS-0010-human-ai-agile-planning-poker-skill-and-fibonacci-estimation.md) | `done` | - | 2026-12-26 11:46 |
+| `BS-0011` | [Structured Expected vs Current Drift Output with Commit SHA and Historical Version vs Live Invariants](brainstorms/BS-0011-structured-expected-vs-current-drift-output-with-commit-sha.md) | `draft` | - | 2026-12-29 09:50 |
+| `BS-0012` | [Sliding Live Spec Board Sessions and Re-Auth Expired Session Banner](brainstorms/BS-0012-sliding-live-spec-board-sessions-and-re-auth-expired-session.md) | `draft` | - | 2026-12-29 09:51 |
+| `BS-0013` | [Branch-Aware Checkboxes and Release Template Support in spechatch git pr](brainstorms/BS-0013-branch-aware-checkboxes-and-release-template-support-in-spec.md) | `draft` | - | 2026-12-29 09:52 |
+| `BS-0014` | [Deterministic PR Summary Comment and GitHub Action (spechatch ci pr-comment)](brainstorms/BS-0014-deterministic-pr-summary-comment-and-github-action-spechatch.md) | `draft` | - | 2026-12-29 10:37 |
+| `BS-0015` | [Spec Context and Token-Budget Estimator (spechatch context --budget)](brainstorms/BS-0015-spec-context-and-token-budget-estimator-spechatch-context-bu.md) | `draft` | - | 2026-12-29 10:39 |
+| `BS-0016` | [Incubator Multi-Project Portfolio Dashboard (/ui/portfolio)](brainstorms/BS-0016-incubator-multi-project-portfolio-dashboard-ui-portfolio.md) | `draft` | - | 2026-12-29 10:40 |
+| `BS-0017` | [Orphan and Unspecced Code Coverage Detector (spechatch verify --coverage)](brainstorms/BS-0017-orphan-and-unspecced-code-coverage-detector-spechatch-verify.md) | `draft` | - | 2026-12-29 10:42 |
+| `BS-0018` | [Live Spec Board Reports Hub (Roadmap Summaries, Retrospectives, Changelogs, and Spec Briefs)](brainstorms/BS-0018-live-spec-board-reports-hub-roadmap-summaries-retrospectives.md) | `draft` | - | 2026-12-29 10:52 |
 
 ## Nice-to-Have
 
@@ -256,6 +264,13 @@
 | `NTH-0003` | [AC-Level Test Traceability and Acceptance Criteria Coverage Matrix](nice-to-have/NTH-0003-ac-level-test-traceability-and-acceptance-criteria-coverage.md) | `wont_fix` | - | 2026-12-19 10:50 |
 | `NTH-0004` | [Spec-to-Code Scope Guard and Living-Spec Drift Detection](nice-to-have/NTH-0004-spec-to-code-scope-guard-and-living-spec-drift-detection.md) | `done` | - | 2026-12-20 12:02 |
 | `NTH-0005` | [Opt-In Automatic CHANGELOG.md Sync on Roadmap Sync and Version Bump](nice-to-have/NTH-0005-opt-in-automatic-changelog-md-sync-on-roadmap-sync-and-versi.md) | `draft` | `5` | 2026-12-26 12:55 |
+
+## Code Reviews
+
+| ID | Title | Status | Points | Updated |
+| :--- | :--- | :--- | :--- | :--- |
+| `CR-0001` | [Modularize Monolithic cli.py into Focused Subcommand Modules](reviews/CR-0001-modularize-monolithic-cli-py-into-focused-subcommand-modules.md) | `draft` | - | 2026-12-29 11:57 |
+| `CR-0002` | [Strengthen Automated Docs-Drift and Config-Parity Gates in CI](reviews/CR-0002-strengthen-automated-docs-drift-and-config-parity-gates-in-c.md) | `draft` | - | 2026-12-29 11:59 |
 
 ## Architectural Decisions
 
