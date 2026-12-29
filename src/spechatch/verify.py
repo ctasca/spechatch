@@ -10,6 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from spechatch.agent_compiler import check_agent_compiler_drift
+from spechatch.changelog import sync_changelog
 from spechatch.config import ProjectConfig
 from spechatch.decisions import (
     check_stale_decision_scopes,
@@ -403,6 +404,20 @@ def verify_repository(
                     path=config.paths.roadmap_file,
                 )
             )
+        if config.changelog.auto_sync:
+            cl_res = sync_changelog(config, cwd, dry_run=True)
+            if cl_res.changed:
+                findings.append(
+                    VerifyFinding(
+                        code="changelog_drift",
+                        message=(
+                            f"{config.paths.changelog_file} is out of date. "
+                            f"Run 'spechatch changelog -o {config.paths.changelog_file}' to update it."
+                        ),
+                        severity=default_severity,
+                        path=config.paths.changelog_file,
+                    )
+                )
 
     specs, _ = discover_specs(config, cwd)
     for spec in specs:

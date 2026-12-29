@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.135.0] - 2026-12-29
+
+### Features
+
+- **000148**: Opt-In Automatic CHANGELOG.md Sync on Roadmap Sync and Version Bump ([000148](specs/000148-opt-in-automatic-changelog-md-sync-on-roadmap-sync-and-versi/specification.md))
+
 ## [0.134.6] - 2026-12-28
 
 ### Bug Fixes

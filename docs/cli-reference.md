@@ -2473,7 +2473,7 @@ spechatch roadmap summarize [--audience {engineering|stakeholders}] [--format {m
 Write deterministic roadmap file.
 
 ```bash
-spechatch roadmap sync [--dry-run] [--remote] [--local] [--prune]
+spechatch roadmap sync [--dry-run] [--remote] [--local] [--prune] [--changelog] [--no-changelog]
 ```
 
 | Argument / Option | Description |
@@ -2482,6 +2482,8 @@ spechatch roadmap sync [--dry-run] [--remote] [--local] [--prune]
 | `--remote` | Also upsert all local specs to the incubator database ledger. |
 | `--local` | Update local ROADMAP.md only, even when SPECHATCH_INCUBATOR_AUTO_SYNC=true. |
 | `--prune` | Prune orphaned Incubator spec rows and reconcile SpecCounters to match Git (requires --remote or auto-sync). |
+| `--changelog` | Also regenerate paths.changelog_file from completed specs (overrides changelog.auto_sync). |
+| `--no-changelog` | Skip automatic CHANGELOG.md regeneration even when changelog.auto_sync is true. |
 
 **Examples:**
 
@@ -3412,7 +3414,7 @@ spechatch version [--file PATH] [--remote] [--local] [--json] <bump|show>
 Bump and synchronize version across project manifests (pyproject.toml, package.json, Cargo.toml, VERSION, README.md).
 
 ```bash
-spechatch version bump [target] [--semver] [--calver] [--pre LABEL] [--file PATH] [--remote] [--local] [--dry-run] [--no-lock] [--json]
+spechatch version bump [target] [--semver] [--calver] [--pre LABEL] [--file PATH] [--remote] [--local] [--dry-run] [--no-lock] [--changelog] [--no-changelog] [--json]
 ```
 
 | Argument / Option | Description |
@@ -3426,6 +3428,8 @@ spechatch version bump [target] [--semver] [--calver] [--pre LABEL] [--file PATH
 | `--local` | Bump locally only even when SPECHATCH_INCUBATOR_AUTO_SYNC=true. |
 | `--dry-run` | Preview version bump and affected files without modifying disk. |
 | `--no-lock` | Skip refreshing uv.lock after updating pyproject.toml. |
+| `--changelog` | Also regenerate paths.changelog_file from completed specs (overrides changelog.auto_sync). |
+| `--no-changelog` | Skip automatic CHANGELOG.md regeneration even when changelog.auto_sync is true. |
 | `--json` | Emit machine-readable JSON bump report. |
 
 ### `spechatch version show`

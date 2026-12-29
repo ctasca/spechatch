@@ -288,3 +288,127 @@ tests:
     assert run_cli(["changelog", "-o", str(nested_out)], cwd=tmp_path) == 0
     nested_md = nested_out.read_text(encoding="utf-8")
     assert "([E-0001](../specs/epics/E-0001-sandbox-platform/EPIC.md))" in nested_md
+
+
+def test_000148_auto_changelog_sync_cli_mcp_dry_run_and_verify_drift(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """000148 (AC-1..AC-4): Opt-in auto CHANGELOG.md sync on roadmap sync, version bump, MCP, and verify."""
+    from spechatch.config import load_project_config
+    from spechatch.mcp_server import SpechatchMCPToolset
+    from spechatch.verify import verify_repository
+
+    assert run_cli(["init", "--project", "cl-sync"], cwd=tmp_path) == 0
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nname = "cl-sync"\nversion = "0.1.0"\n', encoding="utf-8"
+    )
+    assert run_cli(["new", "spec", "Ship Feature", "--version", "0.1.0"], cwd=tmp_path) == 0
+    spec_file = next((tmp_path / "specs").glob("000001-*/specification.md"))
+    spec_file.write_text(
+        """---
+id: '000001'
+kind: spec
+title: Ship Feature
+status: done
+version: 0.1.0
+created: 2026-12-29 10:00
+updated: 2026-12-29 12:00
+tests:
+  required: false
+---
+
+# 000001 — Ship Feature
+""",
+        encoding="utf-8",
+    )
+    capsys.readouterr()
+
+    # AC-3: Default changelog.auto_sync is false -> CHANGELOG.md untouched by roadmap sync & version bump
+    assert run_cli(["roadmap", "sync"], cwd=tmp_path) == 0
+    assert not (tmp_path / "CHANGELOG.md").exists()
+    assert run_cli(["version", "bump", "patch", "--no-lock"], cwd=tmp_path) == 0
+    assert not (tmp_path / "CHANGELOG.md").exists()
+
+    # verify reports zero changelog_drift when changelog.auto_sync is false
+    cfg_off = load_project_config(tmp_path / "spechatch.project.yml")
+    rep_off = verify_repository(cfg_off, tmp_path)
+    assert not [f for f in rep_off.findings if f.code == "changelog_drift"]
+
+    # AC-2: --dry-run with --changelog previews without creating CHANGELOG.md
+    capsys.readouterr()
+    assert run_cli(["roadmap", "sync", "--changelog", "--dry-run"], cwd=tmp_path) == 0
+    dry_out = capsys.readouterr().out
+    assert "Would update CHANGELOG.md" in dry_out
+    assert not (tmp_path / "CHANGELOG.md").exists()
+
+    # AC-1: --changelog forces regeneration even when changelog.auto_sync is false
+    assert run_cli(["roadmap", "sync", "--changelog"], cwd=tmp_path) == 0
+    assert (tmp_path / "CHANGELOG.md").is_file()
+    assert "Ship Feature" in (tmp_path / "CHANGELOG.md").read_text(encoding="utf-8")
+
+    # Enable changelog.auto_sync: true in spechatch.project.yml
+    cfg_path = tmp_path / "spechatch.project.yml"
+    cfg_path.write_text(
+        cfg_path.read_text(encoding="utf-8").replace(
+            "changelog:\n  auto_sync: false", "changelog:\n  auto_sync: true"
+        ),
+        encoding="utf-8",
+    )
+    cfg_on = load_project_config(cfg_path)
+    assert cfg_on.changelog.auto_sync is True
+
+    # AC-4: CRLF line endings on Windows do NOT trigger false changelog_drift
+    cl_path = tmp_path / "CHANGELOG.md"
+    cl_path.write_bytes(cl_path.read_text(encoding="utf-8").replace("\n", "\r\n").encode("utf-8"))
+    rep_crlf = verify_repository(cfg_on, tmp_path)
+    assert not [f for f in rep_crlf.findings if f.code == "changelog_drift"]
+
+    # AC-4: Stale CHANGELOG.md triggers changelog_drift when changelog.auto_sync: true
+    cl_path.write_text("# Stale changelog\n", encoding="utf-8")
+    rep_stale = verify_repository(cfg_on, tmp_path)
+    drift_findings = [f for f in rep_stale.findings if f.code == "changelog_drift"]
+    assert len(drift_findings) == 1
+    assert "spechatch changelog -o CHANGELOG.md" in drift_findings[0].message
+
+    # AC-1 & AC-2: --no-changelog suppresses sync even when auto_sync is true
+    assert run_cli(["version", "bump", "patch", "--no-lock", "--no-changelog"], cwd=tmp_path) == 0
+    assert cl_path.read_text(encoding="utf-8") == "# Stale changelog\n"
+
+    # AC-2: version bump --dry-run reports changelog_changed without modifying disk
+    capsys.readouterr()
+    assert (
+        run_cli(["version", "bump", "patch", "--no-lock", "--dry-run", "--json"], cwd=tmp_path) == 0
+    )
+    bump_dry = json.loads(capsys.readouterr().out)
+    assert bump_dry["changelog_synced"] is False
+    assert bump_dry["changelog_changed"] is True
+    assert bump_dry["changelog_path"] == "CHANGELOG.md"
+    assert cl_path.read_text(encoding="utf-8") == "# Stale changelog\n"
+
+    # AC-1: version bump auto-syncs CHANGELOG.md when changelog.auto_sync is true
+    capsys.readouterr()
+    assert run_cli(["version", "bump", "patch", "--no-lock", "--json"], cwd=tmp_path) == 0
+    bump_real = json.loads(capsys.readouterr().out)
+    assert bump_real["changelog_synced"] is True
+    assert bump_real["changelog_changed"] is True
+    assert "Ship Feature" in cl_path.read_text(encoding="utf-8")
+    assert not [
+        f for f in verify_repository(cfg_on, tmp_path).findings if f.code == "changelog_drift"
+    ]
+
+    # MCP integration: spechatch_roadmap_sync & spechatch_version honor changelog & dry_run
+    cl_path.write_text("# Stale again\n", encoding="utf-8")
+    toolset = SpechatchMCPToolset(tmp_path)
+    mcp_dry = toolset.roadmap_sync(dry_run=True, remote=False)
+    assert mcp_dry["changelog_synced"] is False
+    assert mcp_dry["changelog_changed"] is True
+    assert cl_path.read_text(encoding="utf-8") == "# Stale again\n"
+
+    mcp_skip = toolset.roadmap_sync(remote=False, changelog=False)
+    assert "changelog_synced" not in mcp_skip
+    assert cl_path.read_text(encoding="utf-8") == "# Stale again\n"
+
+    mcp_sync = toolset.version(action="bump", target="patch", no_lock=True, remote=False)
+    assert mcp_sync["changelog_synced"] is True
+    assert mcp_sync["changelog_changed"] is True
+    assert "Ship Feature" in cl_path.read_text(encoding="utf-8")
