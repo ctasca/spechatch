@@ -3,13 +3,13 @@ id: BS-0011
 kind: brainstorm
 title: Structured Expected vs Current Drift Output with Commit SHA and Historical
   Version vs Live Invariants
-status: draft
+status: done
 created: 2026-12-29 09:50
-updated: 2026-12-29 09:50
+updated: 2026-12-30 10:33
 tests:
   required: false
+promoted_to: '000155'
 ---
-
 # BS-0011 — Structured Expected vs Current Drift Output with Commit SHA and Historical Version vs Live Invariants
 
 ## 1. Problem
@@ -60,3 +60,5 @@ Pursue **Option B** in two clean, backward-compatible slices (or one focused spe
 - For `VerifyFinding`, should `expected` and `current` be printed inline on the same line (`(expected=..., current=..., commit=...)`) or on a compact indented detail line for readability?
 - Should the frontmatter field for live requirements be a boolean (`invariant: true`) or a richer enum (`requirement_type: live_invariant | historical`, default omitted)?
 - Should `spechatch verify` also support an opt-in manifest/badge consistency check (e.g. `pyproject.toml` version vs `README.md` version badge) so synthetic version-bump drift is caught automatically by `spechatch verify`?
+
+> Promoted to `000155` ([specs/000155-structured-expected-vs-current-drift-output-with-commit-sha/specification.md](specs/000155-structured-expected-vs-current-drift-output-with-commit-sha/specification.md)) on 2026-12-30 10:33.

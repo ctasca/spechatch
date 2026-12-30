@@ -213,6 +213,10 @@ def _format_external_links_inline(spec: SpecRecord) -> str:
     return f" · {refs}"
 
 
+def _format_invariant_badge(spec: SpecRecord) -> str:
+    return " · live invariant" if spec.invariant else ""
+
+
 def render_roadmap(
     config: ProjectConfig,
     specs: list[SpecRecord],
@@ -229,6 +233,12 @@ def render_roadmap(
         MANAGED_MARKER,
         "",
     ]
+    if any(s.invariant for s in specs):
+        lines.append(
+            "> _Note: `version` records the historical release when a spec was first shipped; "
+            "specs marked `live invariant` remain continuously enforced across future releases._"
+        )
+        lines.append("")
 
     stale_map = compute_upstream_invalidation(specs, depth=config.verify.invalidation_depth)
     grouped: dict[str, list[SpecRecord]] = {}
@@ -283,12 +293,12 @@ def render_roadmap(
                     else:
                         pts_col = "-"
                     lines.append(
-                        f"| `{epic.id}` | [{_escape_md_link_cell(epic.title)}]({link}){_format_external_links_inline(epic)} | {progress} | {pts_col} | `{epic.status}` "
+                        f"| `{epic.id}` | [{_escape_md_link_cell(epic.title)}]({link}){_format_external_links_inline(epic)}{_format_invariant_badge(epic)} | {progress} | {pts_col} | `{epic.status}` "
                         f"| {version_col} | {updated_col} |"
                     )
                 else:
                     lines.append(
-                        f"| `{epic.id}` | [{_escape_md_link_cell(epic.title)}]({link}){_format_external_links_inline(epic)} | {progress} | `{epic.status}` "
+                        f"| `{epic.id}` | [{_escape_md_link_cell(epic.title)}]({link}){_format_external_links_inline(epic)}{_format_invariant_badge(epic)} | {progress} | `{epic.status}` "
                         f"| {version_col} | {updated_col} |"
                     )
         elif kind == "spec":
@@ -305,15 +315,16 @@ def render_roadmap(
                 tasks_col = f"{spec.tasks_done}/{spec.tasks_total}" if spec.tasks_total > 0 else "-"
                 updated_col = spec.updated or "-"
                 stale_badge = " · ⚠ stale" if spec.id in stale_map else ""
+                inv_badge = _format_invariant_badge(spec)
                 if has_estimates:
                     pts_col = f"`{spec.estimate}`" if spec.estimate is not None else "-"
                     lines.append(
-                        f"| `{spec.id}` | [{_escape_md_link_cell(spec.title)}]({link}){_format_external_links_inline(spec)}{stale_badge} | `{spec.status}` "
+                        f"| `{spec.id}` | [{_escape_md_link_cell(spec.title)}]({link}){_format_external_links_inline(spec)}{inv_badge}{stale_badge} | `{spec.status}` "
                         f"| {epic_col} | {pts_col} | {version_col} | {tasks_col} | {updated_col} |"
                     )
                 else:
                     lines.append(
-                        f"| `{spec.id}` | [{_escape_md_link_cell(spec.title)}]({link}){_format_external_links_inline(spec)}{stale_badge} | `{spec.status}` "
+                        f"| `{spec.id}` | [{_escape_md_link_cell(spec.title)}]({link}){_format_external_links_inline(spec)}{inv_badge}{stale_badge} | `{spec.status}` "
                         f"| {epic_col} | {version_col} | {tasks_col} | {updated_col} |"
                     )
         elif kind in ("bugfix", "hotfix"):
@@ -327,15 +338,16 @@ def render_roadmap(
                 link = _relative_link(roadmap_path, item.primary_file)
                 version_col = f"`{item.version}`" if item.version else "-"
                 updated_col = item.updated or "-"
+                inv_badge = _format_invariant_badge(item)
                 if has_estimates:
                     pts_col = f"`{item.estimate}`" if item.estimate is not None else "-"
                     lines.append(
-                        f"| `{item.id}` | [{_escape_md_link_cell(item.title)}]({link}){_format_external_links_inline(item)} | `{item.status}` "
+                        f"| `{item.id}` | [{_escape_md_link_cell(item.title)}]({link}){_format_external_links_inline(item)}{inv_badge} | `{item.status}` "
                         f"| {pts_col} | {version_col} | {updated_col} |"
                     )
                 else:
                     lines.append(
-                        f"| `{item.id}` | [{_escape_md_link_cell(item.title)}]({link}){_format_external_links_inline(item)} | `{item.status}` "
+                        f"| `{item.id}` | [{_escape_md_link_cell(item.title)}]({link}){_format_external_links_inline(item)}{inv_badge} | `{item.status}` "
                         f"| {version_col} | {updated_col} |"
                     )
         else:
