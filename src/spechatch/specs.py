@@ -71,6 +71,7 @@ class SpecFrontmatter(BaseModel):
     upstream_hashes: dict[str, str] = Field(default_factory=dict)
     limits: SpecLimits | None = None
     version: str | None = None
+    invariant: bool = False
     authors: list[str] = Field(default_factory=list)
     created: str | None = None
     updated: str | None = None
@@ -96,6 +97,15 @@ class SpecFrontmatter(BaseModel):
         if not cleaned:
             raise ValueError("must be a non-empty string")
         return cleaned
+
+    @field_validator("invariant", mode="before")
+    @classmethod
+    def _validate_invariant(cls, v: Any) -> bool:
+        if v is None:
+            return False
+        if not isinstance(v, bool):
+            raise ValueError("invariant must be a boolean (true or false)")
+        return v
 
     @field_validator("estimate", mode="before")
     @classmethod
@@ -231,6 +241,7 @@ class SpecRecord(BaseModel):
     upstream_hashes: dict[str, str] = Field(default_factory=dict)
     limits: SpecLimits | None = None
     version: str | None = None
+    invariant: bool = False
     authors: list[str] = Field(default_factory=list)
     created: str | None = None
     updated: str | None = None
@@ -442,6 +453,7 @@ def _parse_spec_file(
         upstream_hashes=dict(validated.upstream_hashes),
         limits=validated.limits,
         version=validated.version,
+        invariant=validated.invariant,
         authors=validated.authors,
         created=validated.created,
         updated=validated.updated,

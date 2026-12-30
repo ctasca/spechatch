@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import fnmatch
+import hashlib
 import subprocess
 from pathlib import Path
 from typing import Literal
@@ -10,7 +11,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from spechatch.agent_compiler import check_agent_compiler_drift
-from spechatch.changelog import sync_changelog
+from spechatch.changelog import build_changelog, render_changelog_markdown, sync_changelog
 from spechatch.config import ProjectConfig
 from spechatch.decisions import (
     check_stale_decision_scopes,
@@ -24,7 +25,7 @@ from spechatch.lessons import (
     match_lessons_for_files,
 )
 from spechatch.links import find_unsafe_link_issues
-from spechatch.roadmap import diff_roadmap
+from spechatch.roadmap import diff_roadmap, render_roadmap
 from spechatch.runner import validate_specs
 from spechatch.specs import SpecRecord, compute_upstream_invalidation, discover_specs
 from spechatch.test_lint import lint_linked_tests
@@ -42,6 +43,9 @@ class VerifyFinding(BaseModel):
     severity: Literal["error", "warning"] = "error"
     spec_id: str | None = None
     path: str | None = None
+    expected: str | None = None
+    current: str | None = None
+    commit: str | None = None
 
 
 class VerifyReport(BaseModel):
@@ -50,6 +54,7 @@ class VerifyReport(BaseModel):
     passed: bool
     mode: str
     specs_checked: int
+    commit: str | None = None
     staged_files: list[str] = Field(default_factory=list)
     findings: list[VerifyFinding] = Field(default_factory=list)
 
@@ -92,6 +97,91 @@ _SCOPE_CREEP_EXCLUDED_PATTERNS: tuple[str, ...] = (
 
 def _normalize_rel(path_str: str) -> str:
     return path_str.replace("\\", "/").lstrip("./")
+
+
+def _short_sha256(text: str) -> str:
+    """Return a compact, LF-normalized SHA-256 digest (`sha256:<12-hex>`)."""
+    digest = hashlib.sha256(text.replace("\r\n", "\n").encode("utf-8")).hexdigest()[:12]
+    return f"sha256:{digest}"
+
+
+def _count_unified_diff_changes(diff_text: str) -> int:
+    """Count added/removed content lines in a unified diff string."""
+    count = 0
+    for line in diff_text.splitlines():
+        if (line.startswith("+") and not line.startswith("+++")) or (
+            line.startswith("-") and not line.startswith("---")
+        ):
+            count += 1
+    return count
+
+
+def _get_head_short_sha(cwd: Path) -> str | None:
+    """Return short `HEAD` commit SHA, failing open to `None` outside Git repos."""
+    try:
+        proc = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return None
+    if proc.returncode != 0:
+        return None
+    sha = proc.stdout.strip()
+    return sha or None
+
+
+def _get_file_last_commit(
+    cwd: Path,
+    file_path: Path,
+    cache: dict[str, str | None],
+) -> str | None:
+    """Return `'uncommitted'` if dirty, else last short commit touching `file_path`, or `None`."""
+    try:
+        rel = _normalize_rel(file_path.resolve().relative_to(cwd.resolve()).as_posix())
+    except ValueError:
+        rel = _normalize_rel(file_path.as_posix())
+    if rel in cache:
+        return cache[rel]
+
+    try:
+        status_proc = subprocess.run(
+            ["git", "status", "--porcelain", "--", rel],
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        cache[rel] = None
+        return None
+
+    if status_proc.returncode != 0:
+        cache[rel] = None
+        return None
+    if status_proc.stdout.strip():
+        cache[rel] = "uncommitted"
+        return "uncommitted"
+
+    try:
+        log_proc = subprocess.run(
+            ["git", "log", "-n", "1", "--format=%h", "--", rel],
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        cache[rel] = None
+        return None
+
+    sha = log_proc.stdout.strip() if log_proc.returncode == 0 else ""
+    result = sha or None
+    cache[rel] = result
+    return result
 
 
 def get_staged_files(cwd: Path) -> list[str]:
@@ -195,6 +285,8 @@ def detect_spec_drift(
                         severity=severity,
                         spec_id=spec.id,
                         path=staged_file,
+                        expected="spec revision or new spec in diff",
+                        current=f"changed '{staged_file}' without spec update",
                         message=(
                             f"Staged file '{staged_file}' is owned by completed spec '{spec.id}' "
                             "but no spec revision or new spec is staged. Run 'spechatch revise' "
@@ -219,6 +311,8 @@ def detect_spec_drift(
                             severity=severity,
                             spec_id=spec.id,
                             path=staged_file,
+                            expected="spec revision or new spec in diff",
+                            current=f"changed '{staged_file}' without spec update",
                             message=(
                                 f"Changed file '{staged_file}' matches completed spec '{spec.id}' "
                                 "scope but no spec revision or new spec is in the diff. "
@@ -390,9 +484,22 @@ def verify_repository(
                 )
             )
 
+    head_commit = _get_head_short_sha(cwd)
+    file_commit_cache: dict[str, str | None] = {}
+    specs, _ = discover_specs(config, cwd)
+
     if check_roadmap:
-        has_drift, _ = diff_roadmap(config, cwd, locale=locale)
+        has_drift, roadmap_diff = diff_roadmap(config, cwd, locale=locale)
         if has_drift:
+            expected_roadmap = render_roadmap(config, specs, cwd, locale=locale)
+            roadmap_path = cwd / config.paths.roadmap_file
+            if roadmap_path.is_file():
+                current_roadmap = _short_sha256(roadmap_path.read_text(encoding="utf-8"))
+            else:
+                current_roadmap = "missing"
+            diff_lines = _count_unified_diff_changes(roadmap_diff)
+            if diff_lines > 0:
+                current_roadmap = f"{current_roadmap} (diff: {diff_lines} line(s))"
             findings.append(
                 VerifyFinding(
                     code="roadmap_drift",
@@ -402,11 +509,21 @@ def verify_repository(
                     ),
                     severity=default_severity,
                     path=config.paths.roadmap_file,
+                    expected=_short_sha256(expected_roadmap),
+                    current=current_roadmap,
                 )
             )
         if config.changelog.auto_sync:
             cl_res = sync_changelog(config, cwd, dry_run=True)
             if cl_res.changed:
+                expected_cl = render_changelog_markdown(
+                    build_changelog(config, cwd, base_dir=cl_res.path.parent)
+                )
+                current_cl = (
+                    _short_sha256(cl_res.path.read_text(encoding="utf-8"))
+                    if cl_res.path.is_file()
+                    else "missing"
+                )
                 findings.append(
                     VerifyFinding(
                         code="changelog_drift",
@@ -416,10 +533,11 @@ def verify_repository(
                         ),
                         severity=default_severity,
                         path=config.paths.changelog_file,
+                        expected=_short_sha256(expected_cl),
+                        current=current_cl,
                     )
                 )
 
-    specs, _ = discover_specs(config, cwd)
     for spec in specs:
         for lnk in spec.links:
             for issue_msg in find_unsafe_link_issues(lnk.url):
@@ -487,6 +605,20 @@ def verify_repository(
             )
             else "warning"
         )
+        expected_parts: list[str] = []
+        current_parts: list[str] = []
+        source_commit: str | None = None
+        for up_id in stale_upstreams:
+            recorded = (
+                stale_spec.upstream_hashes.get(up_id) if stale_spec is not None else None
+            ) or "unrecorded"
+            up_spec = specs_by_id.get(up_id)
+            live_hash = up_spec.content_hash if up_spec is not None else "missing"
+            expected_parts.append(f"{up_id}={recorded}")
+            current_parts.append(f"{up_id}={live_hash}")
+            if source_commit is None and up_spec is not None and head_commit is not None:
+                source_commit = _get_file_last_commit(cwd, up_spec.primary_file, file_commit_cache)
+
         findings.append(
             VerifyFinding(
                 code="upstream_needs_revalidation",
@@ -498,6 +630,9 @@ def verify_repository(
                 severity=sev,
                 spec_id=stale_id,
                 path=str(stale_spec.primary_file) if stale_spec is not None else None,
+                expected=", ".join(expected_parts) if expected_parts else None,
+                current=", ".join(current_parts) if current_parts else None,
+                commit=source_commit,
             )
         )
 
@@ -576,6 +711,12 @@ def verify_repository(
                 "error" if config.mode == "strict" else "warning"
             )
             for rel_path in drifted_targets:
+                target_file = cwd / rel_path
+                current_target = (
+                    _short_sha256(target_file.read_text(encoding="utf-8"))
+                    if target_file.is_file()
+                    else "missing"
+                )
                 findings.append(
                     VerifyFinding(
                         code="agent_compiler_drift",
@@ -585,6 +726,8 @@ def verify_repository(
                             "Run 'spechatch agents sync' to recompile."
                         ),
                         path=rel_path,
+                        expected="in sync with canonical agent sources",
+                        current=current_target,
                     )
                 )
 
@@ -593,6 +736,7 @@ def verify_repository(
         passed=not has_errors,
         mode=config.mode,
         specs_checked=len(spec_results),
+        commit=head_commit,
         staged_files=staged_list,
         findings=findings,
     )

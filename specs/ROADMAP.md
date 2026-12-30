@@ -178,6 +178,7 @@
 | `000152` | [Shared Board Reports Engine and Typed POST Board Reports API (Local and Incubator)](000152-shared-board-reports-engine-and-typed-post-board-reports-api/specification.md) | `done` | `E-0014` | `5` | `0.136.0` | 3/3 | 2026-12-29 14:21 |
 | `000153` | [Zero-XSS Live Spec Board Reports Tab UI, Exports, and Print Styling](000153-zero-xss-live-spec-board-reports-tab-ui-exports-and-print-st/specification.md) | `done` | `E-0014` | `5` | `0.137.0` | 3/3 | 2026-12-29 14:51 |
 | `000154` | [Spec Understand Briefs in Inspector Drawer and Multi-DB Board Reports Concurrency](000154-spec-understand-briefs-in-inspector-drawer-and-multi-db-boar/specification.md) | `done` | `E-0014` | `3` | `0.138.0` | 3/3 | 2026-12-29 15:46 |
+| `000155` | [Structured Expected vs Current Drift Output with Commit SHA and Historical Version vs Live Invariants](000155-structured-expected-vs-current-drift-output-with-commit-sha/specification.md) | `done` | - | - | `0.139.0` | 4/4 | 2026-12-30 10:46 |
 
 ## Bugfixes
 
@@ -258,7 +259,7 @@
 | `BS-0008` | [Bounded Repair Loop, Stall Detection, and Human Review Package](brainstorms/BS-0008-bounded-repair-loop-stall-detection-and-human-review-package.md) | `done` | - | 2026-12-24 10:13 |
 | `BS-0009` | [Spechatch Git Command and Configurable PR Description Generator](brainstorms/BS-0009-spechatch-git-command-and-configurable-pr-description-genera.md) | `done` | - | 2026-12-26 10:26 |
 | `BS-0010` | [Human-AI Agile Planning Poker Skill and Fibonacci Estimation](brainstorms/BS-0010-human-ai-agile-planning-poker-skill-and-fibonacci-estimation.md) | `done` | - | 2026-12-26 11:46 |
-| `BS-0011` | [Structured Expected vs Current Drift Output with Commit SHA and Historical Version vs Live Invariants](brainstorms/BS-0011-structured-expected-vs-current-drift-output-with-commit-sha.md) | `draft` | - | 2026-12-29 09:50 |
+| `BS-0011` | [Structured Expected vs Current Drift Output with Commit SHA and Historical Version vs Live Invariants](brainstorms/BS-0011-structured-expected-vs-current-drift-output-with-commit-sha.md) | `done` | - | 2026-12-30 10:33 |
 | `BS-0012` | [Sliding Live Spec Board Sessions and Re-Auth Expired Session Banner](brainstorms/BS-0012-sliding-live-spec-board-sessions-and-re-auth-expired-session.md) | `draft` | - | 2026-12-29 09:51 |
 | `BS-0013` | [Branch-Aware Checkboxes and Release Template Support in spechatch git pr](brainstorms/BS-0013-branch-aware-checkboxes-and-release-template-support-in-spec.md) | `draft` | - | 2026-12-29 09:52 |
 | `BS-0014` | [Deterministic PR Summary Comment and GitHub Action (spechatch ci pr-comment)](brainstorms/BS-0014-deterministic-pr-summary-comment-and-github-action-spechatch.md) | `draft` | - | 2026-12-29 10:37 |

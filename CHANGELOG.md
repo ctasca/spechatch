@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.139.0] - 2026-12-30
+
+### Features
+
+- **000155**: Structured Expected vs Current Drift Output with Commit SHA and Historical Version vs Live Invariants ([000155](specs/000155-structured-expected-vs-current-drift-output-with-commit-sha/specification.md))
+
 ## [0.138.0] - 2026-12-29
 
 ### Features

@@ -71,6 +71,7 @@ class ChildSpecSummary(BaseModel):
     status: str
     closed_reason: str | None = None
     version: str | None = None
+    invariant: bool = False
     ac_done: int = 0
     ac_total: int = 0
     summary: str = ""
@@ -103,6 +104,7 @@ class UnderstandingReport(BaseModel):
     status: str
     closed_reason: str | None = None
     version: str | None = None
+    invariant: bool = False
     epic_id: str | None = None
     links: list[ExternalLink] = Field(default_factory=list)
     depends_on: list[str] = Field(default_factory=list)
@@ -424,6 +426,7 @@ def understand_spec(
                     title=child.title,
                     status=child.status,
                     version=child.version,
+                    invariant=child.invariant,
                     ac_done=sum(1 for a in child_acs if a.checked),
                     ac_total=len(child_acs),
                     summary=child_summary,
@@ -477,6 +480,7 @@ def understand_spec(
         status=target.status,
         closed_reason=target.closed_reason,
         version=target.version,
+        invariant=target.invariant,
         epic_id=target.epic_id,
         links=list(target.links),
         depends_on=list(target.depends_on),
@@ -505,7 +509,12 @@ def _render_non_technical(report: UnderstandingReport, *, markdown: bool) -> str
     lines: list[str] = []
 
     lines.append(f"{h1}{report.id} — {report.title}")
-    ver_part = f" (v{report.version})" if report.version else ""
+    status_notes: list[str] = []
+    if report.version:
+        status_notes.append(f"shipped in v{report.version}")
+    if report.invariant:
+        status_notes.append("Live Invariant")
+    ver_part = f" ({' · '.join(status_notes)})" if status_notes else ""
     ac_done = sum(1 for ac in report.acceptance_criteria if ac.checked)
     ac_total = len(report.acceptance_criteria)
     total_tests = sum(t.test_count for t in report.tests)
@@ -542,7 +551,12 @@ def _render_non_technical(report: UnderstandingReport, *, markdown: bool) -> str
     if report.children:
         lines.append(f"{h2}Delivered Capabilities")
         for child in report.children:
-            child_ver = f" (v{child.version})" if child.version else ""
+            child_notes: list[str] = []
+            if child.version:
+                child_notes.append(f"shipped in v{child.version}")
+            if child.invariant:
+                child_notes.append("Live Invariant")
+            child_ver = f" ({' · '.join(child_notes)})" if child_notes else ""
             lines.append(f"- {child.title} [{child.status}{child_ver}]")
             if child.summary:
                 lines.append(f"  {child.summary}")
@@ -569,7 +583,9 @@ def _render_technical(report: UnderstandingReport, *, markdown: bool) -> str:
     lines.append(f"{h1}{report.id} ({report.kind}) — {report.title}")
     meta_parts = [f"status={report.status}"]
     if report.version:
-        meta_parts.append(f"version=v{report.version}")
+        meta_parts.append(f"shipped_in=v{report.version}")
+    if report.invariant:
+        meta_parts.append("scope=live_invariant")
     if report.epic_id:
         meta_parts.append(f"epic={report.epic_id}")
     if report.depends_on:
@@ -597,9 +613,10 @@ def _render_technical(report: UnderstandingReport, *, markdown: bool) -> str:
     if report.children:
         lines.append(f"{h2}Epic Child Specs ({len(report.children)})")
         for child in report.children:
-            c_ver = f" v{child.version}" if child.version else ""
+            c_ver = f" shipped_in=v{child.version}" if child.version else ""
+            c_inv = " · live invariant" if child.invariant else ""
             lines.append(
-                f"- {child.id} [{child.status}{c_ver}] {child.title} "
+                f"- {child.id} [{child.status}{c_ver}{c_inv}] {child.title} "
                 f"(ACs: {child.ac_done}/{child.ac_total})"
             )
         lines.append("")

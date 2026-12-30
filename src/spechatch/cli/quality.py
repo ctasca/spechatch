@@ -92,11 +92,21 @@ def _cmd_verify(args: argparse.Namespace, cwd: Path, *, global_env: Path | None 
         prefix = "WARN" if finding.severity == "warning" else "FAIL"
         loc = f" ({finding.spec_id})" if finding.spec_id else ""
         print(f"[{prefix}] [{finding.code}]{loc} {finding.message}")
+        detail_parts: list[str] = []
+        if finding.expected is not None:
+            detail_parts.append(f"expected={finding.expected}")
+        if finding.current is not None:
+            detail_parts.append(f"current={finding.current}")
+        if finding.commit is not None:
+            detail_parts.append(f"commit={finding.commit}")
+        if detail_parts:
+            print(f"       {' | '.join(detail_parts)}")
 
     status_word = "PASSED" if report.passed else "FAILED"
+    commit_suffix = f", commit={report.commit}" if report.commit else ""
     print(
         f"Verify {status_word}: {report.specs_checked} spec(s) checked, "
-        f"{len(report.findings)} finding(s) (mode={report.mode})."
+        f"{len(report.findings)} finding(s) (mode={report.mode}{commit_suffix})."
     )
     return 0 if report.passed else 1
 
