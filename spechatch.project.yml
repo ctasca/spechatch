@@ -167,12 +167,10 @@ hooks:
 agents:
   targets:
   - antigravity
-  - cursor
   skills:
   - spechatch-driven-development
   - spechatch-context
   - spechatch-checkpoint
-  - spechatch-sync-cursor
   - spechatch-understand
   - spechatch-roadmap-summarize
   - spechatch-decisions
