@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.139.2] - 2026-12-31
+
+### Bug Fixes
+
+- **HF-0035**: Auto-Discover Project Root in spechatch mcp From Subdirectories and Workspace Plugins ([HF-0035](specs/hotfixes/HF-0035-auto-discover-project-root-in-spechatch-mcp-from-subdirector.md))
+
 ## [0.139.0] - 2026-12-30
 
 ### Features

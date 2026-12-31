@@ -397,10 +397,16 @@ async def _simulate_developer(
     barriers: dict[str, asyncio.Barrier],
 ) -> dict[str, Any]:
     """Run one developer's isolated `spechatch mcp` stdio session across synchronized waves."""
+    # HF-0035: Launch dev-4 from an Antigravity workspace plugin subdirectory to verify
+    # bounded parent-directory project root discovery under real multi-dev MCP concurrency.
+    launch_cwd = dev.repo_dir
+    if dev.index == 4:
+        launch_cwd = dev.repo_dir / ".agents" / "plugins" / "spechatch"
+        launch_cwd.mkdir(parents=True, exist_ok=True)
     server_params = StdioServerParameters(
         command=sys.executable,
         args=["-c", "from spechatch.cli import main; raise SystemExit(main())", "mcp"],
-        cwd=str(dev.repo_dir),
+        cwd=str(launch_cwd),
         env=_build_mcp_subprocess_env(base_url=base_url, dev=dev, isolated_home=isolated_home),
     )
 

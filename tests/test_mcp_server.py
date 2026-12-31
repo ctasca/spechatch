@@ -926,3 +926,63 @@ def test_mcp_spechatch_epic_local_fallback_and_remote_modes(
     )
     assert "not found" in missing["error"]
     get_settings.cache_clear()
+
+
+def test_hf0035_mcp_auto_discovers_project_root_from_workspace_plugin_and_config(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """HF-0035 AC-1..AC-3: bounded parent walk-up, explicit --config root, and .git boundary."""
+    empty_env = tmp_path / "empty.env"
+    repo = tmp_path / "my-repo"
+    repo.mkdir()
+    (repo / ".git").mkdir()
+    assert run_cli(["init", "--project", "plugin-demo"], cwd=repo, global_env=empty_env) == 0
+    assert run_cli(["constitute"], cwd=repo, global_env=empty_env) == 0
+    assert run_cli(["roadmap", "sync", "--local"], cwd=repo, global_env=empty_env) == 0
+
+    # AC-1: Launch from .agents/plugins/spechatch/ workspace plugin directory
+    plugin_dir = repo / ".agents" / "plugins" / "spechatch"
+    plugin_dir.mkdir(parents=True)
+    toolset_plugin = SpechatchMCPToolset(cwd=plugin_dir, global_env=empty_env)
+    assert toolset_plugin.cwd == repo.resolve()
+    ctx = toolset_plugin.context(remote=False)
+    assert "error" not in ctx
+    assert ctx["project"] == "plugin-demo"
+    doc = toolset_plugin.doctor(skip_remote=True)
+    assert doc["passed"] is True, doc
+
+    # AC-2: Explicit --config from outside the repository resolves cwd to config's parent
+    outside_dir = tmp_path / "outside"
+    outside_dir.mkdir()
+    toolset_cfg = SpechatchMCPToolset(
+        cwd=outside_dir,
+        config_path=repo / "spechatch.project.yml",
+        global_env=empty_env,
+    )
+    assert toolset_cfg.cwd == repo.resolve()
+    ctx_cfg = toolset_cfg.context(remote=False)
+    assert ctx_cfg["project"] == "plugin-demo"
+
+    # AC-2b: Absolute SPECHATCH_CONFIG env var also resolves cwd to config's parent
+    monkeypatch.setenv("SPECHATCH_CONFIG", str(repo / "spechatch.project.yml"))
+    get_settings.cache_clear()
+    try:
+        toolset_env = SpechatchMCPToolset(cwd=outside_dir, global_env=empty_env)
+        assert toolset_env.cwd == repo.resolve()
+    finally:
+        monkeypatch.delenv("SPECHATCH_CONFIG", raising=False)
+        get_settings.cache_clear()
+
+    # AC-3a: Nested Git repo without spechatch.project.yml MUST NOT escape past its .git root
+    nested_repo = repo / "vendor" / "other-git-repo"
+    (nested_repo / ".git").mkdir(parents=True)
+    nested_sub = nested_repo / "sub" / "pkg"
+    nested_sub.mkdir(parents=True)
+    toolset_nested = SpechatchMCPToolset(cwd=nested_sub, global_env=empty_env)
+    assert toolset_nested.cwd == nested_sub.resolve()
+
+    # AC-3b: Empty container directory (no .git, no config) fails open without raising
+    isolated_empty = tmp_path / "empty-container"
+    isolated_empty.mkdir()
+    toolset_empty = SpechatchMCPToolset(cwd=isolated_empty, global_env=empty_env)
+    assert toolset_empty.cwd == isolated_empty.resolve()
