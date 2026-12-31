@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.139.4] - 2026-12-31
+
+### Bug Fixes
+
+- **HF-0036**: Harden secrets.py _write_env_lines with Atomic 0600 Creation ([HF-0036](specs/hotfixes/HF-0036-harden-secrets-py-write-env-lines-with-atomic-0600-creation.md))
+
 ## [0.139.3] - 2026-12-31
 
 ### Bug Fixes

@@ -186,3 +186,61 @@ def test_put_and_edit_secret_trim_outer_whitespace_and_reject_blank(tmp_path: Pa
     still_valid = get_secret("api_key", global_path=env_file, local_path=local_file)
     assert still_valid is not None
     assert still_valid.value == "shk_edited_token_0000"
+
+
+def test_write_env_lines_atomic_0600_creation_and_no_tmp_leftover(tmp_path: Path) -> None:
+    env_file = tmp_path / "secure" / ".env"
+    local_file = tmp_path / "other" / ".env"
+
+    if os.name == "posix":
+        previous_umask = os.umask(0o000)
+        try:
+            put_secret("api_key", "shk_atomic_secret_1234", path=env_file)
+        finally:
+            os.umask(previous_umask)
+        assert stat.S_IMODE(env_file.stat().st_mode) == 0o600
+    else:
+        put_secret("api_key", "shk_atomic_secret_1234", path=env_file)
+
+    assert not list(env_file.parent.glob("*.tmp"))
+    entry = get_secret("api_key", global_path=env_file, local_path=local_file)
+    assert entry is not None
+    assert entry.value == "shk_atomic_secret_1234"
+
+    # edit_secret and delete_secret preserve 0o600 atomically with no leftover temp files
+    edit_secret("api_key", "shk_atomic_secret_5678", path=env_file)
+    if os.name == "posix":
+        assert stat.S_IMODE(env_file.stat().st_mode) == 0o600
+    assert not list(env_file.parent.glob("*.tmp"))
+    edited = get_secret("api_key", global_path=env_file, local_path=local_file)
+    assert edited is not None
+    assert edited.value == "shk_atomic_secret_5678"
+
+    delete_secret("api_key", path=env_file)
+    if os.name == "posix":
+        assert stat.S_IMODE(env_file.stat().st_mode) == 0o600
+    assert not list(env_file.parent.glob("*.tmp"))
+    assert get_secret("api_key", global_path=env_file, local_path=local_file) is None
+
+
+def test_write_env_lines_cleans_up_temp_file_on_replace_failure(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    env_file = tmp_path / "secure" / ".env"
+    local_file = tmp_path / "other" / ".env"
+    put_secret("api_key", "shk_original_1111", path=env_file)
+
+    def _fail_replace(src: str | os.PathLike[str], dst: str | os.PathLike[str]) -> None:
+        raise OSError("simulated replace failure")
+
+    monkeypatch.setattr("spechatch.secrets.os.replace", _fail_replace)
+
+    with pytest.raises(OSError, match="simulated replace failure"):
+        edit_secret("api_key", "shk_updated_2222", path=env_file)
+
+    # Original file remains intact and temp file was cleaned up
+    assert not list(env_file.parent.glob("*.tmp"))
+    entry = get_secret("api_key", global_path=env_file, local_path=local_file)
+    assert entry is not None
+    assert entry.value == "shk_original_1111"
