@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.139.3] - 2026-12-31
+
+### Bug Fixes
+
+- **BUG-0022**: Reject Duplicate YAML Frontmatter Keys and Support Atomic Version on Transition ([BUG-0022](specs/bugfixes/BUG-0022-reject-duplicate-yaml-frontmatter-keys-and-support-atomic-ve.md))
+
 ## [0.139.2] - 2026-12-31
 
 ### Bug Fixes

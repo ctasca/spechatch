@@ -538,6 +538,7 @@ def _cmd_transition(args: argparse.Namespace, cwd: Path, *, global_env: Path | N
             cwd,
             args.spec_id,
             args.status,
+            version=getattr(args, "version", None),
             force=bool(args.force),
         )
     except SpecError as exc:
