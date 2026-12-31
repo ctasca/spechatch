@@ -92,6 +92,49 @@ def _resolve_mcp_profile(
         ) from exc
 
 
+def _resolve_mcp_project_root(
+    cwd: Path,
+    *,
+    config_path: Path | None = None,
+    global_env: Path | None = None,
+) -> Path:
+    """Resolve the repository root for an MCP server session (HF-0035).
+
+    1. When an explicit ``config_path`` (or absolute ``SPECHATCH_CONFIG``) points to an
+       existing file, use its parent directory so global pinned configs work cleanly.
+    2. Otherwise walk upward from ``cwd`` looking for ``settings.config`` (default
+       ``spechatch.project.yml``) so workspace plugins (e.g. ``.agents/plugins/spechatch/``)
+       and monorepo subdirectories auto-discover the repository root.
+    3. Stop walking at the first ``.git`` boundary if no config is found there (never
+       escaping the repository into ``$HOME`` or ``/``), and fall back to ``cwd.resolve()``
+       when no config exists (preserving empty-container / Glama inspection behavior).
+    """
+    resolved_cwd = cwd.resolve()
+    if config_path is not None:
+        candidate_cfg = (
+            config_path.resolve()
+            if config_path.is_absolute()
+            else (resolved_cwd / config_path).resolve()
+        )
+        if candidate_cfg.is_file():
+            return candidate_cfg.parent
+        return resolved_cwd
+
+    settings = load_settings(cwd=resolved_cwd, global_env=global_env)
+    if settings.config.is_absolute():
+        if settings.config.is_file():
+            return settings.config.parent.resolve()
+        return resolved_cwd
+
+    cfg_rel = settings.config
+    for candidate in (resolved_cwd, *resolved_cwd.parents):
+        if (candidate / cfg_rel).is_file():
+            return candidate
+        if (candidate / ".git").exists():
+            break
+    return resolved_cwd
+
+
 class SpechatchMCPToolset:
     """Local-first + optional Incubator MCP tool and resource handlers."""
 
@@ -102,7 +145,11 @@ class SpechatchMCPToolset:
         config_path: Path | None = None,
         global_env: Path | None = None,
     ) -> None:
-        self.cwd = cwd.resolve()
+        self.cwd = _resolve_mcp_project_root(
+            cwd,
+            config_path=config_path,
+            global_env=global_env,
+        )
         self.config_path = config_path
         self.global_env = global_env
 

@@ -244,6 +244,7 @@
 | `HF-0032` | [Include All Spec Kinds in Live Spec Board Type Filter Dropdown](hotfixes/HF-0032-include-all-spec-kinds-in-live-spec-board-type-filter-dropdo.md) | `done` | - | `0.135.6` | 2026-12-29 14:03 |
 | `HF-0033` | [Center Empty State Messages in Live Spec Board Decisions and Lessons Views](hotfixes/HF-0033-center-empty-state-messages-in-live-spec-board-decisions-and.md) | `done` | - | `0.135.6` | 2026-12-29 14:03 |
 | `HF-0034` | [Preserve Frontmatter Spec Dates on Incubator Sync and Auto-Refresh Board Report Date Filters](hotfixes/HF-0034-preserve-frontmatter-spec-dates-on-incubator-sync-and-auto-r.md) | `done` | - | `0.137.1` | 2026-12-29 15:24 |
+| `HF-0035` | [Auto-Discover Project Root in spechatch mcp From Subdirectories and Workspace Plugins](hotfixes/HF-0035-auto-discover-project-root-in-spechatch-mcp-from-subdirector.md) | `done` | - | `0.139.2` | 2026-12-31 10:33 |
 
 ## Brainstorms
 
