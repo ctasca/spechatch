@@ -178,6 +178,7 @@
 | `000152` | [Shared Board Reports Engine and Typed POST Board Reports API (Local and Incubator)](000152-shared-board-reports-engine-and-typed-post-board-reports-api/specification.md) | `done` | `E-0014` | `5` | `0.136.0` | 3/3 | 2026-12-29 14:21 |
 | `000153` | [Zero-XSS Live Spec Board Reports Tab UI, Exports, and Print Styling](000153-zero-xss-live-spec-board-reports-tab-ui-exports-and-print-st/specification.md) | `done` | `E-0014` | `5` | `0.137.0` | 3/3 | 2026-12-29 14:51 |
 | `000154` | [Spec Understand Briefs in Inspector Drawer and Multi-DB Board Reports Concurrency](000154-spec-understand-briefs-in-inspector-drawer-and-multi-db-boar/specification.md) | `done` | `E-0014` | `3` | `0.138.0` | 3/3 | 2026-12-29 15:46 |
+| `000155` | [Structured Expected vs Current Drift Output with Commit SHA and Historical Version vs Live Invariants](000155-structured-expected-vs-current-drift-output-with-commit-sha/specification.md) | `done` | - | - | `0.139.0` | 4/4 | 2026-12-30 10:46 |
 
 ## Bugfixes
 
@@ -204,6 +205,7 @@
 | `BUG-0019` | [Generalize Git Branch Guidance and Custom Path Interpolation in Bundled Skills](bugfixes/BUG-0019-generalize-git-branch-guidance-and-custom-path-interpolation.md) | `done` | - | `0.131.1` | 2026-12-25 11:28 |
 | `BUG-0020` | [Align Local and Live Spec Board Columns and Make Non-Workflow Columns Collapsible](bugfixes/BUG-0020-align-local-and-live-spec-board-columns-and-make-non-workflo.md) | `done` | - | `0.134.4` | 2026-12-28 12:38 |
 | `BUG-0021` | [Protect Actual SpecHatch Secret Env Paths in Default Sandbox deny_read and Security Audit](bugfixes/BUG-0021-protect-actual-spechatch-secret-env-paths-in-default-sandbox.md) | `done` | - | `0.134.6` | 2026-12-28 15:22 |
+| `BUG-0022` | [Reject Duplicate YAML Frontmatter Keys and Support Atomic Version on Transition](bugfixes/BUG-0022-reject-duplicate-yaml-frontmatter-keys-and-support-atomic-ve.md) | `done` | - | `0.139.3` | 2026-12-31 10:54 |
 
 ## Hotfixes
 
@@ -243,6 +245,7 @@
 | `HF-0032` | [Include All Spec Kinds in Live Spec Board Type Filter Dropdown](hotfixes/HF-0032-include-all-spec-kinds-in-live-spec-board-type-filter-dropdo.md) | `done` | - | `0.135.6` | 2026-12-29 14:03 |
 | `HF-0033` | [Center Empty State Messages in Live Spec Board Decisions and Lessons Views](hotfixes/HF-0033-center-empty-state-messages-in-live-spec-board-decisions-and.md) | `done` | - | `0.135.6` | 2026-12-29 14:03 |
 | `HF-0034` | [Preserve Frontmatter Spec Dates on Incubator Sync and Auto-Refresh Board Report Date Filters](hotfixes/HF-0034-preserve-frontmatter-spec-dates-on-incubator-sync-and-auto-r.md) | `done` | - | `0.137.1` | 2026-12-29 15:24 |
+| `HF-0035` | [Auto-Discover Project Root in spechatch mcp From Subdirectories and Workspace Plugins](hotfixes/HF-0035-auto-discover-project-root-in-spechatch-mcp-from-subdirector.md) | `done` | - | `0.139.2` | 2026-12-31 10:33 |
 
 ## Brainstorms
 
@@ -258,7 +261,7 @@
 | `BS-0008` | [Bounded Repair Loop, Stall Detection, and Human Review Package](brainstorms/BS-0008-bounded-repair-loop-stall-detection-and-human-review-package.md) | `done` | - | 2026-12-24 10:13 |
 | `BS-0009` | [Spechatch Git Command and Configurable PR Description Generator](brainstorms/BS-0009-spechatch-git-command-and-configurable-pr-description-genera.md) | `done` | - | 2026-12-26 10:26 |
 | `BS-0010` | [Human-AI Agile Planning Poker Skill and Fibonacci Estimation](brainstorms/BS-0010-human-ai-agile-planning-poker-skill-and-fibonacci-estimation.md) | `done` | - | 2026-12-26 11:46 |
-| `BS-0011` | [Structured Expected vs Current Drift Output with Commit SHA and Historical Version vs Live Invariants](brainstorms/BS-0011-structured-expected-vs-current-drift-output-with-commit-sha.md) | `draft` | - | 2026-12-29 09:50 |
+| `BS-0011` | [Structured Expected vs Current Drift Output with Commit SHA and Historical Version vs Live Invariants](brainstorms/BS-0011-structured-expected-vs-current-drift-output-with-commit-sha.md) | `done` | - | 2026-12-30 10:33 |
 | `BS-0012` | [Sliding Live Spec Board Sessions and Re-Auth Expired Session Banner](brainstorms/BS-0012-sliding-live-spec-board-sessions-and-re-auth-expired-session.md) | `draft` | - | 2026-12-29 09:51 |
 | `BS-0013` | [Branch-Aware Checkboxes and Release Template Support in spechatch git pr](brainstorms/BS-0013-branch-aware-checkboxes-and-release-template-support-in-spec.md) | `draft` | - | 2026-12-29 09:52 |
 | `BS-0014` | [Deterministic PR Summary Comment and GitHub Action (spechatch ci pr-comment)](brainstorms/BS-0014-deterministic-pr-summary-comment-and-github-action-spechatch.md) | `draft` | - | 2026-12-29 10:37 |

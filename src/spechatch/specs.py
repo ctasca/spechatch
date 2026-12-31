@@ -71,6 +71,7 @@ class SpecFrontmatter(BaseModel):
     upstream_hashes: dict[str, str] = Field(default_factory=dict)
     limits: SpecLimits | None = None
     version: str | None = None
+    invariant: bool = False
     authors: list[str] = Field(default_factory=list)
     created: str | None = None
     updated: str | None = None
@@ -96,6 +97,15 @@ class SpecFrontmatter(BaseModel):
         if not cleaned:
             raise ValueError("must be a non-empty string")
         return cleaned
+
+    @field_validator("invariant", mode="before")
+    @classmethod
+    def _validate_invariant(cls, v: Any) -> bool:
+        if v is None:
+            return False
+        if not isinstance(v, bool):
+            raise ValueError("invariant must be a boolean (true or false)")
+        return v
 
     @field_validator("estimate", mode="before")
     @classmethod
@@ -231,6 +241,7 @@ class SpecRecord(BaseModel):
     upstream_hashes: dict[str, str] = Field(default_factory=dict)
     limits: SpecLimits | None = None
     version: str | None = None
+    invariant: bool = False
     authors: list[str] = Field(default_factory=list)
     created: str | None = None
     updated: str | None = None
@@ -255,6 +266,35 @@ def slugify(title: str) -> str:
     return cleaned[:60].rstrip("-") or "untitled"
 
 
+class _UniqueKeySafeLoader(yaml.SafeLoader):
+    """PyYAML SafeLoader that rejects duplicate mapping keys in frontmatter (BUG-0022)."""
+
+
+def _construct_unique_mapping(
+    loader: _UniqueKeySafeLoader,
+    node: yaml.nodes.MappingNode,
+    deep: bool = False,
+) -> dict[Any, Any]:
+    mapping: dict[Any, Any] = {}
+    for key_node, value_node in node.value:
+        key = loader.construct_object(key_node, deep=deep)
+        if key in mapping:
+            raise yaml.constructor.ConstructorError(
+                "while constructing a mapping",
+                node.start_mark,
+                f"Duplicate frontmatter key '{key}'",
+                key_node.start_mark,
+            )
+        mapping[key] = loader.construct_object(value_node, deep=deep)
+    return mapping
+
+
+_UniqueKeySafeLoader.add_constructor(
+    yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG,
+    _construct_unique_mapping,
+)
+
+
 def parse_frontmatter(text: str) -> tuple[dict[str, Any] | None, str]:
     """Extract YAML frontmatter dict and body text from a Markdown document."""
     match = _FRONTMATTER_RE.match(text)
@@ -262,7 +302,7 @@ def parse_frontmatter(text: str) -> tuple[dict[str, Any] | None, str]:
         return None, text
     raw_yaml = match.group(1)
     body = text[match.end() :]
-    data = yaml.safe_load(raw_yaml)
+    data = yaml.load(raw_yaml, Loader=_UniqueKeySafeLoader)  # noqa: S506
     if not isinstance(data, dict):
         return None, body
     return data, body
@@ -442,6 +482,7 @@ def _parse_spec_file(
         upstream_hashes=dict(validated.upstream_hashes),
         limits=validated.limits,
         version=validated.version,
+        invariant=validated.invariant,
         authors=validated.authors,
         created=validated.created,
         updated=validated.updated,
@@ -864,10 +905,17 @@ def promote_spec(
 
 _FM_STATUS_LINE_RE = re.compile(r"^([ \t]*status[ \t]*:[ \t]*)(.*)$", re.MULTILINE)
 _FM_UPDATED_LINE_RE = re.compile(r"^([ \t]*updated[ \t]*:[ \t]*)(.*)$", re.MULTILINE)
+_FM_VERSION_LINE_RE = re.compile(r"^([ \t]*version[ \t]*:[ \t]*)(.*)$", re.MULTILINE)
 
 
-def set_frontmatter_status(text: str, new_status: str, updated_ts: str) -> str:
-    """Update `status:` and `updated:` in YAML frontmatter without disturbing body text."""
+def set_frontmatter_status(
+    text: str,
+    new_status: str,
+    updated_ts: str,
+    *,
+    version: str | None = None,
+) -> str:
+    """Update `status:`, `updated:`, and optional `version:` in YAML frontmatter atomically."""
     if not text.startswith("---"):
         return text
     end_idx = text.find("\n---", 3)
@@ -880,6 +928,19 @@ def set_frontmatter_status(text: str, new_status: str, updated_ts: str) -> str:
         fm = _FM_STATUS_LINE_RE.sub(rf"\g<1>{new_status}", fm, count=1)
     else:
         fm = fm.rstrip() + f"\nstatus: {new_status}"
+
+    clean_version = version.strip() if version and version.strip() else None
+    if clean_version is not None:
+        if _FM_VERSION_LINE_RE.search(fm):
+            fm = _FM_VERSION_LINE_RE.sub(rf"\g<1>{clean_version}", fm, count=1)
+        elif _FM_STATUS_LINE_RE.search(fm):
+            fm = _FM_STATUS_LINE_RE.sub(
+                rf"\g<1>\g<2>\nversion: {clean_version}",
+                fm,
+                count=1,
+            )
+        else:
+            fm = fm.rstrip() + f"\nversion: {clean_version}"
 
     if _FM_UPDATED_LINE_RE.search(fm):
         fm = _FM_UPDATED_LINE_RE.sub(rf"\g<1>'{updated_ts}'", fm, count=1)
@@ -907,6 +968,7 @@ def transition_spec_status(
     spec_id: str,
     new_status: str,
     *,
+    version: str | None = None,
     force: bool = False,
 ) -> TransitionResult:
     """Validate and transition a spec's status, updating frontmatter and `specs/ROADMAP.md`."""
@@ -962,10 +1024,18 @@ def transition_spec_status(
                 "(or pass --force)."
             )
 
-    if changed:
+    clean_version = version.strip() if version and version.strip() else None
+    version_changed = clean_version is not None and clean_version != spec.version
+
+    if changed or version_changed:
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
         raw = spec.primary_file.read_text(encoding="utf-8")
-        updated_text = set_frontmatter_status(raw, target_status, now_str)
+        updated_text = set_frontmatter_status(
+            raw,
+            target_status,
+            now_str,
+            version=clean_version,
+        )
         if target_status in ("approved", "in_progress") and spec.depends_on:
             by_id = {s.id: s for s in specs}
             merged_hashes = dict(spec.upstream_hashes)

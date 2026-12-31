@@ -4,6 +4,24 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.139.3] - 2026-12-31
+
+### Bug Fixes
+
+- **BUG-0022**: Reject Duplicate YAML Frontmatter Keys and Support Atomic Version on Transition ([BUG-0022](specs/bugfixes/BUG-0022-reject-duplicate-yaml-frontmatter-keys-and-support-atomic-ve.md))
+
+## [0.139.2] - 2026-12-31
+
+### Bug Fixes
+
+- **HF-0035**: Auto-Discover Project Root in spechatch mcp From Subdirectories and Workspace Plugins ([HF-0035](specs/hotfixes/HF-0035-auto-discover-project-root-in-spechatch-mcp-from-subdirector.md))
+
+## [0.139.0] - 2026-12-30
+
+### Features
+
+- **000155**: Structured Expected vs Current Drift Output with Commit SHA and Historical Version vs Live Invariants ([000155](specs/000155-structured-expected-vs-current-drift-output-with-commit-sha/specification.md))
+
 ## [0.138.0] - 2026-12-29
 
 ### Features

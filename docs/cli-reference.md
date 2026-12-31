@@ -3285,13 +3285,14 @@ spechatch test ingest --junit report.xml --commit abc1234 --branch main --remote
 Validate and transition a specification's lifecycle status (e.g., approved, in_progress, in_review, done), update its YAML frontmatter and updated timestamp, regenerate specs/ROADMAP.md, and auto-sync to the Incubator so the Live Spec Board moves the card in real time.
 
 ```bash
-spechatch transition <SPEC_ID> <STATUS> [--force] [--json] [--remote] [--no-remote]
+spechatch transition <SPEC_ID> <STATUS> [--version VERSION] [--force] [--json] [--remote] [--no-remote]
 ```
 
 | Argument / Option | Description |
 | :--- | :--- |
 | `SPEC_ID` | Spec ID to transition (e.g. 000124, E-0009, BUG-0017). |
 | `STATUS` | Target status declared in spechatch.project.yml (e.g. approved, in_progress, in_review, done). |
+| `--version` `VERSION` | Optional release version (e.g. 0.139.2) written atomically alongside status. |
 | `--force` | Override statuses.transitions or requires_no_ambiguity guards. |
 | `--json` | Emit machine-readable JSON output. |
 | `--remote` | Upsert updated status to the Incubator ledger. |
