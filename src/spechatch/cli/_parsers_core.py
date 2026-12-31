@@ -805,6 +805,11 @@ def register_core_parsers(subparsers: Any) -> None:
         help="Target status declared in spechatch.project.yml (e.g. approved, in_progress, in_review, done).",
     )
     transition_parser.add_argument(
+        "--version",
+        default=None,
+        help="Optional release version (e.g. 0.139.2) written atomically alongside status.",
+    )
+    transition_parser.add_argument(
         "--force",
         action="store_true",
         help="Override statuses.transitions or requires_no_ambiguity guards.",

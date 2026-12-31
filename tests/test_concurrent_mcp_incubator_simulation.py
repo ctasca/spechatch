@@ -489,10 +489,12 @@ async def _simulate_developer(
                 "action": "transition",
                 "spec_id": spec_id,
                 "status": "in_progress",
+                "version": f"0.1.{dev.index}",
                 "remote": True,
             },
         )
         assert "error" not in trans_res, f"dev-{dev.index} transition failed: {trans_res}"
+        assert trans_res.get("version") == f"0.1.{dev.index}"
 
         epic_res = await _call_mcp_json(
             session,

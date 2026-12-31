@@ -634,6 +634,7 @@ class SpechatchMCPToolset:
         *,
         spec_id: str,
         status: str,
+        version: str | None = None,
         force: bool = False,
         remote: bool | None = None,
     ) -> dict[str, Any]:
@@ -645,6 +646,7 @@ class SpechatchMCPToolset:
                 self.cwd,
                 spec_id,
                 status,
+                version=version,
                 force=force,
             )
         except (ConfigError, SpecError) as exc:
@@ -678,6 +680,8 @@ class SpechatchMCPToolset:
             "roadmap_updated": outcome.roadmap_updated,
             "synced_remote": synced_remote,
         }
+        if outcome.spec.version:
+            payload["version"] = outcome.spec.version
         if is_auto:
             payload["auto_synced"] = synced_remote
         if warning:
@@ -1922,6 +1926,7 @@ def create_mcp_server(
             return toolset.transition(
                 spec_id=spec_id,
                 status=(status or "").strip(),
+                version=version,
                 force=force,
                 remote=remote,
             )

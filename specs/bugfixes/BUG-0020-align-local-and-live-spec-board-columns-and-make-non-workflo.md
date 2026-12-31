@@ -10,10 +10,6 @@ scope:
   - src/spechatch/board_local.py
   - src/spechatch/incubator/static/board.js
   - tests/test_board_ui_and_cli.py
-scope:
-  - src/spechatch/board_local.py
-  - src/spechatch/incubator/static/board.js
-  - tests/test_board_ui_and_cli.py
 tests:
   required: true
   paths:
