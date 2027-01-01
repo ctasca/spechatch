@@ -146,6 +146,36 @@ body {
   background: var(--st-approved);
 }
 
+.sh-live-dot.expired {
+  background: var(--danger, #ef4444);
+}
+
+.sh-expired-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 18px;
+  background: rgba(239, 68, 68, 0.12);
+  border-bottom: 1px solid rgba(239, 68, 68, 0.35);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.sh-expired-banner-text {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.sh-expired-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .sh-segmented {
   display: inline-flex;
   padding: 2px;
