@@ -22,6 +22,7 @@ from spechatch.agents import (
     AgentSyncError,
     SyncReport,
     add_agent_packs,
+    install_global_skills,
     list_catalog,
     list_rules,
     list_skills,
@@ -357,6 +358,34 @@ def _cmd_agent_group(
                 f"[{kind_label}] [{entry.tier:11s}] [{state_label:9s}] "
                 f"{entry.name} — {entry.summary}"
             )
+        return 0
+
+    if action == "add" and bool(getattr(args, "install_global", False)):
+        if group == "rules":
+            print(
+                "Error: --global is supported for bundled skills only "
+                "(use 'spechatch skills add <name> --global').",
+                file=sys.stderr,
+            )
+            return 1
+        raw_ide = str(getattr(args, "ide", "auto") or "auto")
+        targets = tuple(t.strip() for t in raw_ide.split(",") if t.strip()) or ("auto",)
+        raw_target_dir = getattr(args, "target_dir", None)
+        target_dir = Path(raw_target_dir).expanduser() if raw_target_dir else None
+        try:
+            active_locale = _resolve_active_locale(args, cwd)
+            report = install_global_skills(
+                list(args.names),
+                targets=targets,
+                target_dir=target_dir,
+                locale=active_locale,
+                force=bool(getattr(args, "force", False)),
+                dry_run=bool(getattr(args, "dry_run", False)),
+            )
+        except (AgentSyncError, LocaleError) as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        _print_sync_report(report, cwd, dry_run=bool(getattr(args, "dry_run", False)))
         return 0
 
     try:

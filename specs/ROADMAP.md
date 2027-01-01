@@ -181,6 +181,7 @@
 | `000155` | [Structured Expected vs Current Drift Output with Commit SHA and Historical Version vs Live Invariants](000155-structured-expected-vs-current-drift-output-with-commit-sha/specification.md) | `done` | - | - | `0.139.0` | 4/4 | 2026-12-30 10:46 |
 | `000156` | [Deterministic PR Summary Comment and GitHub Action (spechatch ci pr-comment)](000156-deterministic-pr-summary-comment-and-github-action-spechatch/specification.md) | `done` | - | - | `0.140.0` | 3/3 | 2027-01-01 10:57 |
 | `000157` | [Sliding Live Spec Board Sessions and Re-Auth Expired Session Banner](000157-sliding-live-spec-board-sessions-and-re-auth-expired-session/specification.md) | `done` | - | - | `0.141.0` | 4/4 | 2027-01-01 11:17 |
+| `000158` | [Interactive spechatch-setup-wizard Skill and Global User Skill Installation](000158-interactive-spechatch-setup-wizard-skill-and-global-user-ski/specification.md) | `done` | - | - | `0.142.0` | 3/3 | 2027-01-01 12:40 |
 
 ## Bugfixes
 
