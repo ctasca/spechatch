@@ -54,7 +54,7 @@ router = APIRouter(tags=["board"])
 BOARD_COOKIE_NAME = "spechatch_board_session"
 BOARD_CSRF_HEADER = "x-spechatch-board"
 BOARD_TICKET_TTL_SECONDS = 30
-BOARD_DEFAULT_SESSION_TTL_SECONDS = 7200
+BOARD_DEFAULT_SESSION_TTL_SECONDS = 28800
 
 BOARD_CSP = (
     "default-src 'none'; "
@@ -97,8 +97,8 @@ _DEFAULT_STATUS_ORDER: tuple[str, ...] = (
 class BoardSessionRequest(BaseModel):
     """Optional parameters for minting a one-time Spec Board launch URL."""
 
-    ttl_seconds: int = PydanticField(
-        default=BOARD_DEFAULT_SESSION_TTL_SECONDS,
+    ttl_seconds: int | None = PydanticField(
+        default=None,
         ge=300,
         le=86400,
     )
@@ -282,10 +282,68 @@ def resolve_board_cookie_session(
     return project, board_sess
 
 
+def _maybe_slide_board_session(
+    request: Request,
+    response: Response,
+    session: Session,
+    board_sess: BoardSession,
+) -> bool:
+    """Rotate and extend an active board cookie session when remaining TTL drops below 50% (000157, HF-0037)."""
+    settings = get_settings()
+    if not settings.board_session_sliding or board_sess.session_expires_at is None:
+        return False
+
+    now = datetime.now(UTC)
+    current_expires = _as_utc(board_sess.session_expires_at)
+    remaining_seconds = (current_expires - now).total_seconds()
+    if remaining_seconds >= (board_sess.session_ttl_seconds / 2.0):
+        return False
+
+    max_expires = _as_utc(board_sess.created_at) + timedelta(
+        seconds=settings.board_session_max_lifetime_seconds
+    )
+    target_expires = min(now + timedelta(seconds=board_sess.session_ttl_seconds), max_expires)
+    if target_expires <= current_expires:
+        return False
+
+    new_session_token = secrets.token_urlsafe(32)
+    board_sess.session_expires_at = min(current_expires, now + timedelta(seconds=60))
+    rotated = BoardSession(
+        id=new_id("bs"),
+        project_id=board_sess.project_id,
+        principal_id=board_sess.principal_id,
+        principal_username=board_sess.principal_username,
+        ticket_hash=None,
+        ticket_expires_at=None,
+        session_hash=hash_secret(new_session_token),
+        session_expires_at=target_expires,
+        session_ttl_seconds=board_sess.session_ttl_seconds,
+        revoked_at=None,
+        created_at=board_sess.created_at,
+    )
+    session.add(board_sess)
+    session.add(rotated)
+    session.commit()
+
+    new_max_age = max(1, int((target_expires - now).total_seconds()))
+    response.set_cookie(
+        key=BOARD_COOKIE_NAME,
+        value=new_session_token,
+        max_age=new_max_age,
+        path="/",
+        httponly=True,
+        samesite="strict",
+        secure=is_https_request(request),
+    )
+    return True
+
+
 def resolve_board_read_project(
     request: Request,
     session: Session,
     slug: str,
+    *,
+    response: Response | None = None,
 ) -> Project:
     """Authenticate read-only board/SSE access via Bearer API key OR project-scoped board cookie."""
     auth_header = request.headers.get("authorization", "")
@@ -296,7 +354,9 @@ def resolve_board_read_project(
             return assert_project_access(session, principal, slug, min_role="viewer")
 
     if request.cookies.get(BOARD_COOKIE_NAME):
-        project, _ = resolve_board_cookie_session(request, session, slug)
+        project, board_sess = resolve_board_cookie_session(request, session, slug)
+        if response is not None:
+            _maybe_slide_board_session(request, response, session, board_sess)
         return project
 
     if not get_settings().auth_enabled:
@@ -336,6 +396,11 @@ def create_board_session(
     """Mint a single-use 30s launch ticket for `spechatch board` (Bearer API key required)."""
     project = assert_project_access(session, principal, slug, min_role="viewer")
     opts = payload or BoardSessionRequest()
+    effective_ttl = (
+        opts.ttl_seconds
+        if opts.ttl_seconds is not None
+        else get_settings().board_session_ttl_seconds
+    )
 
     now = datetime.now(UTC)
     raw_ticket = secrets.token_urlsafe(32)
@@ -348,7 +413,7 @@ def create_board_session(
         ticket_expires_at=now + timedelta(seconds=BOARD_TICKET_TTL_SECONDS),
         session_hash=None,
         session_expires_at=None,
-        session_ttl_seconds=opts.ttl_seconds,
+        session_ttl_seconds=effective_ttl,
         revoked_at=None,
         created_at=now,
     )
@@ -365,7 +430,7 @@ def create_board_session(
         project_slug=project.slug,
         launch_url=launch_url,
         expires_in_seconds=BOARD_TICKET_TTL_SECONDS,
-        session_ttl_seconds=opts.ttl_seconds,
+        session_ttl_seconds=effective_ttl,
     )
 
 
@@ -429,7 +494,7 @@ def serve_board_page(
     session: SessionDep,
 ) -> HTMLResponse:
     """Serve the static Spec Board HTML shell only to callers holding a valid project cookie."""
-    resolve_board_cookie_session(request, session, slug)
+    _, board_sess = resolve_board_cookie_session(request, session, slug)
     html_path = _STATIC_DIR / "board.html"
     if not html_path.is_file():
         raise HTTPException(
@@ -437,6 +502,7 @@ def serve_board_page(
             detail="Bundled board.html static asset is missing.",
         )
     resp = HTMLResponse(content=html_path.read_text(encoding="utf-8"))
+    _maybe_slide_board_session(request, resp, session, board_sess)
     _apply_board_security_headers(resp)
     return resp
 
@@ -464,10 +530,11 @@ def serve_board_static_asset(asset: str) -> Response:
 def get_board_data(
     slug: str,
     request: Request,
+    response: Response,
     session: SessionDep,
 ) -> BoardDataResponse:
     """Return the typed Spec Board & Dependency Graph payload for a single project."""
-    project = resolve_board_read_project(request, session, slug)
+    project = resolve_board_read_project(request, session, slug, response=response)
     now = datetime.now(UTC)
 
     spec_rows = list(

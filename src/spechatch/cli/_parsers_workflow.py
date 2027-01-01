@@ -98,6 +98,59 @@ def register_workflow_parsers(subparsers: Any) -> None:
         help="Write rendered summary to PATH in addition to/instead of stdout.",
     )
 
+    ci_pr_comment_p = ci_sub.add_parser(
+        "pr-comment",
+        help="Render a deterministic, sticky Markdown or JSON PR review comment (000156).",
+    )
+    ci_pr_comment_p.add_argument(
+        "--diff",
+        "--base",
+        dest="diff_base",
+        default=None,
+        metavar="REF",
+        help="Git base ref for merge-base diff (e.g. origin/main).",
+    )
+    ci_pr_comment_p.add_argument(
+        "--lint-tests",
+        action="store_true",
+        help="Run test-file linting checks during verification.",
+    )
+    ci_pr_comment_p.add_argument(
+        "--include-security",
+        action="store_true",
+        help="Include offline security audit summary and findings.",
+    )
+    ci_pr_comment_p.add_argument(
+        "--no-roadmap",
+        action="store_true",
+        help="Skip specs/ROADMAP.md drift verification.",
+    )
+    ci_pr_comment_p.add_argument(
+        "--no-footer",
+        action="store_true",
+        help="Suppress the SpecHatch attribution footer in Markdown output.",
+    )
+    ci_pr_fmt_group = ci_pr_comment_p.add_mutually_exclusive_group()
+    ci_pr_fmt_group.add_argument(
+        "--markdown",
+        action="store_true",
+        help="Emit sticky GitHub-Flavored Markdown PR comment (default).",
+    )
+    ci_pr_fmt_group.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        help="Emit structured PRCommentReport JSON instead of Markdown.",
+    )
+    ci_pr_comment_p.add_argument(
+        "-o",
+        "--output",
+        dest="output",
+        default=None,
+        metavar="PATH",
+        help="Write rendered PR comment to PATH instead of stdout.",
+    )
+
     clarify_parser = subparsers.add_parser(
         "clarify",
         help="Audit spec ambiguities, resolve [NEEDS CLARIFICATION] markers, and promote to clarified.",

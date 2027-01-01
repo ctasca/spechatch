@@ -209,6 +209,35 @@ def _add_list_sync_subparsers(
         action="store_true",
         help="Immediately render and sync the newly enabled files.",
     )
+    add_p.add_argument(
+        "--global",
+        dest="install_global",
+        action="store_true",
+        help="Install bundled skill(s) into user-level global IDE skill directories (no spechatch.project.yml required).",
+    )
+    add_p.add_argument(
+        "--ide",
+        default="auto",
+        metavar="CSV",
+        help="Global IDE target(s) for --global: auto, all, or comma-separated antigravity,claude,cursor,codex (default: auto).",
+    )
+    add_p.add_argument(
+        "--target-dir",
+        dest="target_dir",
+        default=None,
+        metavar="PATH",
+        help="Explicit destination directory override for --global skill installation.",
+    )
+    add_p.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite existing unmanaged files when using --global.",
+    )
+    add_p.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Preview planned global skill installations without writing files.",
+    )
     rem_p = sub.add_parser(
         "remove", help=f"Disable one or more bundled {label} in spechatch.project.yml."
     )

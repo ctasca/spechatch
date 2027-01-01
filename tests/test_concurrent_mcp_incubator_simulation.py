@@ -1229,6 +1229,36 @@ def test_five_concurrent_developers_mcp_and_live_board(
         assert st_done == 200 and isinstance(board_done, dict)
         assert board_done.get("active_test_runs") == []
 
+        # 000157 (AC-5 / DEC-0001): Concurrent sliding-window session renewals across 5 readers
+        from datetime import UTC, datetime, timedelta
+
+        from sqlmodel import Session as _SimSession
+        from sqlmodel import select as _sim_select
+
+        from spechatch.incubator.database import get_db_engine as _sim_get_engine
+        from spechatch.incubator.models import BoardSession as _SimBoardSession
+
+        with _SimSession(_sim_get_engine()) as _db:
+            _sess_rows = list(_db.exec(_sim_select(_SimBoardSession)).all())
+            for _sr in _sess_rows:
+                if _sr.session_expires_at is not None and _sr.revoked_at is None:
+                    _sr.session_expires_at = datetime.now(UTC) + timedelta(seconds=600)
+                    _db.add(_sr)
+            _db.commit()
+
+        def _concurrent_board_slide(_idx: int) -> int:
+            st_s, _ = _http_json(
+                base_url,
+                "GET",
+                f"/api/spechatch/v1/projects/{project_slug}/board/data",
+                headers={"Cookie": board_cookie},
+            )
+            return st_s
+
+        with ThreadPoolExecutor(max_workers=5) as _slide_pool:
+            slide_statuses = list(_slide_pool.map(_concurrent_board_slide, range(5)))
+        assert slide_statuses == [200, 200, 200, 200, 200]
+
     finally:
         stop_polling.set()
         # AC-5: Verify Incubator shuts down cleanly even with an active Board SSE client attached

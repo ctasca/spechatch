@@ -113,13 +113,18 @@ spechatch agents <add|catalog|check|import|list|market|pull|push|registry|remove
 Enable one or more bundled skills and rules in spechatch.project.yml.
 
 ```bash
-spechatch agents add <NAME...> [--sync]
+spechatch agents add <NAME...> [--sync] [--global] [--ide CSV] [--target-dir PATH] [--force] [--dry-run]
 ```
 
 | Argument / Option | Description |
 | :--- | :--- |
 | `NAME` | Skill or rule pack name(s) to enable. |
 | `--sync` | Immediately render and sync the newly enabled files. |
+| `--global` | Install bundled skill(s) into user-level global IDE skill directories (no spechatch.project.yml required). |
+| `--ide` `CSV` | Global IDE target(s) for --global: auto, all, or comma-separated antigravity,claude,cursor,codex (default: auto). |
+| `--target-dir` `PATH` | Explicit destination directory override for --global skill installation. |
+| `--force` | Overwrite existing unmanaged files when using --global. |
+| `--dry-run` | Preview planned global skill installations without writing files. |
 
 ### `spechatch agents catalog`
 
@@ -556,7 +561,7 @@ spechatch changelog --include-unreleased --json
 Scaffold a ready-to-run GitHub Actions verification workflow (.github/workflows/spechatch-verify.yml) and generate idempotent Markdown or JSON PR summary reports showing touched specs, Acceptance Criteria (AC) progress, and verification/drift findings.
 
 ```bash
-spechatch ci <init|summary>
+spechatch ci <init|pr-comment|summary>
 ```
 
 ### `spechatch ci init`
@@ -577,6 +582,25 @@ spechatch ci init [--provider {github}] [--path PATH] [--branches CSV] [--python
 | `--no-pr-comment` | Omit the idempotent PR summary comment step and pull-requests: write permission. |
 | `--force` | Overwrite an existing workflow file. |
 | `--dry-run` | Print the rendered workflow to stdout without writing to disk. |
+
+### `spechatch ci pr-comment`
+
+Render a deterministic, sticky Markdown or JSON PR review comment (000156).
+
+```bash
+spechatch ci pr-comment [--base REF] [--lint-tests] [--include-security] [--no-roadmap] [--no-footer] [--markdown] [--json] [--output PATH]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `--diff`, `--base` `REF` | Git base ref for merge-base diff (e.g. origin/main). |
+| `--lint-tests` | Run test-file linting checks during verification. |
+| `--include-security` | Include offline security audit summary and findings. |
+| `--no-roadmap` | Skip specs/ROADMAP.md drift verification. |
+| `--no-footer` | Suppress the SpecHatch attribution footer in Markdown output. |
+| `--markdown` | Emit sticky GitHub-Flavored Markdown PR comment (default). |
+| `--json` | Emit structured PRCommentReport JSON instead of Markdown. |
+| `-o`, `--output` `PATH` | Write rendered PR comment to PATH instead of stdout. |
 
 ### `spechatch ci summary`
 
@@ -2539,13 +2563,18 @@ spechatch rules <add|catalog|list|remove|sync>
 Enable one or more bundled rules in spechatch.project.yml.
 
 ```bash
-spechatch rules add <NAME...> [--sync]
+spechatch rules add <NAME...> [--sync] [--global] [--ide CSV] [--target-dir PATH] [--force] [--dry-run]
 ```
 
 | Argument / Option | Description |
 | :--- | :--- |
 | `NAME` | Skill or rule pack name(s) to enable. |
 | `--sync` | Immediately render and sync the newly enabled files. |
+| `--global` | Install bundled skill(s) into user-level global IDE skill directories (no spechatch.project.yml required). |
+| `--ide` `CSV` | Global IDE target(s) for --global: auto, all, or comma-separated antigravity,claude,cursor,codex (default: auto). |
+| `--target-dir` `PATH` | Explicit destination directory override for --global skill installation. |
+| `--force` | Overwrite existing unmanaged files when using --global. |
+| `--dry-run` | Preview planned global skill installations without writing files. |
 
 ### `spechatch rules catalog`
 
@@ -3059,13 +3088,18 @@ spechatch skills <add|catalog|list|remove|sync>
 Enable one or more bundled skills in spechatch.project.yml.
 
 ```bash
-spechatch skills add <NAME...> [--sync]
+spechatch skills add <NAME...> [--sync] [--global] [--ide CSV] [--target-dir PATH] [--force] [--dry-run]
 ```
 
 | Argument / Option | Description |
 | :--- | :--- |
 | `NAME` | Skill or rule pack name(s) to enable. |
 | `--sync` | Immediately render and sync the newly enabled files. |
+| `--global` | Install bundled skill(s) into user-level global IDE skill directories (no spechatch.project.yml required). |
+| `--ide` `CSV` | Global IDE target(s) for --global: auto, all, or comma-separated antigravity,claude,cursor,codex (default: auto). |
+| `--target-dir` `PATH` | Explicit destination directory override for --global skill installation. |
+| `--force` | Overwrite existing unmanaged files when using --global. |
+| `--dry-run` | Preview planned global skill installations without writing files. |
 
 ### `spechatch skills catalog`
 

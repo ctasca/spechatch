@@ -2,13 +2,13 @@
 id: BS-0014
 kind: brainstorm
 title: Deterministic PR Summary Comment and GitHub Action (spechatch ci pr-comment)
-status: draft
+status: done
 created: 2026-12-29 10:37
-updated: 2026-12-29 10:37
+updated: 2027-01-01 10:39
 tests:
   required: false
+promoted_to: '000156'
 ---
-
 # BS-0014 — Deterministic PR Summary Comment and GitHub Action (`spechatch ci pr-comment`)
 
 ## 1. Problem
@@ -55,3 +55,5 @@ Pursue **Option A** first (and optionally wrap it as a Marketplace Action later)
 - Should `--include-security` run `security audit` by default or be opt-in so PR comments stay fast?
 - Should we also support GitLab Merge Request notes (`glab` / GitLab CI recipe) in `spechatch ci init`?
 - Should the footer include a subtle opt-outable attribution line (e.g. `Verified by SpecHatch vX.Y.Z`, suppressible via `--no-footer`)?
+
+> Promoted to `000156` ([specs/000156-deterministic-pr-summary-comment-and-github-action-spechatch/specification.md](specs/000156-deterministic-pr-summary-comment-and-github-action-spechatch/specification.md)) on 2027-01-01 10:39.

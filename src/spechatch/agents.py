@@ -151,6 +151,12 @@ SKILL_CATALOG: tuple[CatalogEntry, ...] = (
         summary="Give a new teammate or brownfield repo a 5-minute SDD tour via setup summarize, config show, board/status, doctor, decisions list, incubator init, and hatch --dry-run.",
     ),
     CatalogEntry(
+        name="spechatch-setup-wizard",
+        kind="skill",
+        tier="core",
+        summary="Interactive zero-CLI setup wizard for new or brownfield repos: scans stack, generates constitution, syncs IDE skills/rules, optionally hatches starter specs & CI, and runs doctor.",
+    ),
+    CatalogEntry(
         name="spechatch-code-review",
         kind="skill",
         tier="methodology",
@@ -694,6 +700,7 @@ def render_skill(
             "spechatch-security",
             "spechatch-triage",
             "spechatch-onboard",
+            "spechatch-setup-wizard",
         )
         or name in _LOCALIZED_SKILLS
     ):
@@ -1104,6 +1111,104 @@ def sync_skills(
             )
             report.items.append(result)
 
+    return report
+
+
+GLOBAL_SKILL_TARGETS: dict[str, tuple[str, ...]] = {
+    "antigravity": (".gemini", "config", "skills"),
+    "claude": (".claude", "skills"),
+    "cursor": (".cursor", "skills"),
+    "codex": (".codex", "skills"),
+}
+
+
+def resolve_global_skill_roots(
+    targets: tuple[str, ...] = ("auto",),
+    *,
+    home_dir: Path | None = None,
+    target_dir: Path | None = None,
+) -> list[Path]:
+    """Resolve user-level global IDE skill directories for `install_global_skills()` (000158)."""
+    if target_dir is not None:
+        return [target_dir]
+
+    home = home_dir if home_dir is not None else Path.home()
+    normalized = [t.strip().lower() for t in targets if t and t.strip()]
+    if not normalized:
+        normalized = ["auto"]
+
+    valid_names = ("auto", "all", *GLOBAL_SKILL_TARGETS.keys())
+    unknown = [t for t in normalized if t not in valid_names]
+    if unknown:
+        raise AgentSyncError(
+            f"Unknown global IDE target(s): {', '.join(unknown)}. "
+            f"Supported: {', '.join(valid_names)}."
+        )
+
+    if "all" in normalized:
+        return [home.joinpath(*parts) for parts in GLOBAL_SKILL_TARGETS.values()]
+
+    roots: list[Path] = []
+    if "auto" in normalized:
+        for parts in GLOBAL_SKILL_TARGETS.values():
+            ide_root = home.joinpath(*parts[:-1])
+            if ide_root.is_dir():
+                roots.append(home.joinpath(*parts))
+        if not roots:
+            roots.append(home.joinpath(*GLOBAL_SKILL_TARGETS["antigravity"]))
+
+    for name in normalized:
+        if name in GLOBAL_SKILL_TARGETS:
+            candidate = home.joinpath(*GLOBAL_SKILL_TARGETS[name])
+            if candidate not in roots:
+                roots.append(candidate)
+
+    return roots
+
+
+def install_global_skills(
+    names: list[str],
+    *,
+    targets: tuple[str, ...] = ("auto",),
+    home_dir: Path | None = None,
+    target_dir: Path | None = None,
+    locale: str = "en-US",
+    force: bool = False,
+    dry_run: bool = False,
+) -> SyncReport:
+    """Install one or more bundled SpecHatch skills into user-level global IDE directories (000158)."""
+    from spechatch.config import default_project_config
+
+    clean_names = [n.strip() for n in names if n and n.strip()]
+    if not clean_names:
+        raise AgentSyncError("Specify at least one bundled skill name to install globally.")
+
+    unknown = [n for n in clean_names if n not in AVAILABLE_SKILLS]
+    if unknown:
+        raise AgentSyncError(
+            f"Unknown bundled skill(s): {', '.join(unknown)}. "
+            f"Available skills: {', '.join(AVAILABLE_SKILLS)}"
+        )
+
+    config = default_project_config(project="your-project", locale=locale)
+    rendered: dict[str, str] = {
+        skill_name: render_skill(skill_name, config, locale=locale) for skill_name in clean_names
+    }
+    roots = resolve_global_skill_roots(targets, home_dir=home_dir, target_dir=target_dir)
+
+    report = SyncReport()
+    for root in roots:
+        for skill_name, content in rendered.items():
+            target = root / skill_name / "SKILL.md"
+            report.items.append(
+                _write_managed_file(
+                    target,
+                    content,
+                    dry_run=dry_run,
+                    show_diff=False,
+                    force=force,
+                )
+            )
     return report
 
 

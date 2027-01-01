@@ -77,6 +77,8 @@
     selectedId: null,
     pulsedIds: new Set(),
     sseState: "connecting",
+    eventSource: null,
+    sessionExpired: false,
     localMode: false,
     localFingerprint: null,
     localPollTimer: null,
@@ -1667,13 +1669,20 @@
     const livePill = el("span", "sh-pill");
     const dotCls = state.localMode
       ? "sh-live-dot local"
-      : state.sseState === "live"
-        ? "sh-live-dot"
-        : "sh-live-dot reconnecting";
+      : state.sseState === "expired"
+        ? "sh-live-dot expired"
+        : state.sseState === "live"
+          ? "sh-live-dot"
+          : "sh-live-dot reconnecting";
+    const liveLabel = state.localMode
+      ? "Local"
+      : state.sseState === "expired"
+        ? "Session expired"
+        : state.sseState === "live"
+          ? "Live"
+          : "Reconnecting";
     livePill.appendChild(el("span", dotCls));
-    livePill.appendChild(
-      el("span", "", state.localMode ? "Local" : state.sseState === "live" ? "Live" : "Reconnecting")
-    );
+    livePill.appendChild(el("span", "", liveLabel));
     brand.appendChild(livePill);
     header.appendChild(brand);
 
@@ -1727,6 +1736,10 @@
     }
     header.appendChild(actions);
     root.appendChild(header);
+
+    if (state.sessionExpired) {
+      root.appendChild(renderExpiredBanner());
+    }
 
     // Subbar: KPIs + Filters
     const sub = el("div", "sh-subbar");
@@ -1949,19 +1962,21 @@
         { credentials: "same-origin" }
       );
       if (resp.status === 401) {
-        const root = document.getElementById("app");
-        if (root) {
-          while (root.firstChild) root.removeChild(root.firstChild);
-          const box = el("div", "sh-empty");
-          box.appendChild(el("h2", "", "Session expired"));
-          box.appendChild(el("p", "", "Re-launch the board from your terminal via 'spechatch board'."));
-          root.appendChild(box);
-        }
+        closeSse();
+        state.sessionExpired = true;
+        state.sseState = "expired";
+        render();
         return;
       }
       if (!resp.ok) return;
       const payload = await resp.json();
+      const wasExpired = state.sessionExpired;
+      state.sessionExpired = false;
       state.data = payload;
+      if (wasExpired && !state.localMode) {
+        state.sseState = "connecting";
+        connectSse();
+      }
       if (payload.local_mode) state.localMode = true;
       if (payload.fingerprint) state.localFingerprint = payload.fingerprint;
       if (pulseList.length > 0) {
@@ -1988,7 +2003,48 @@
     }
   }
 
+  function renderExpiredBanner() {
+    const banner = el("div", "sh-expired-banner");
+    banner.setAttribute("role", "alert");
+
+    const textWrap = el("div", "sh-expired-banner-text");
+    textWrap.appendChild(document.createTextNode("Board session expired — run "));
+    textWrap.appendChild(el("code", "sh-pill-mono", "spechatch board"));
+    textWrap.appendChild(document.createTextNode(" in your terminal to reconnect."));
+    banner.appendChild(textWrap);
+
+    const btnWrap = el("div", "sh-expired-banner-actions");
+    const copyBtn = el("button", "sh-btn", "Copy spechatch board");
+    copyBtn.type = "button";
+    copyBtn.addEventListener("click", () => {
+      const cmd = "spechatch board";
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        navigator.clipboard.writeText(cmd).then(
+          () => {
+            copyBtn.textContent = "Copied!";
+            window.setTimeout(() => {
+              copyBtn.textContent = "Copy spechatch board";
+            }, 1500);
+          },
+          () => {}
+        );
+      }
+    });
+    btnWrap.appendChild(copyBtn);
+
+    const retryBtn = el("button", "sh-btn", "Retry");
+    retryBtn.type = "button";
+    retryBtn.addEventListener("click", () => {
+      fetchBoardData(null);
+    });
+    btnWrap.appendChild(retryBtn);
+
+    banner.appendChild(btnWrap);
+    return banner;
+  }
+
   async function handleLogout() {
+    closeSse();
     try {
       await fetch(
         "/api/spechatch/v1/projects/" + encodeURIComponent(state.slug) + "/board/logout",
@@ -2030,11 +2086,24 @@
     }, 2000);
   }
 
+  function closeSse() {
+    if (state.eventSource) {
+      try {
+        state.eventSource.close();
+      } catch (_err) {
+        // Ignore EventSource close errors
+      }
+      state.eventSource = null;
+    }
+  }
+
   function connectSse() {
     if (state.localMode || typeof EventSource === "undefined") return;
+    closeSse();
     const url =
       "/api/spechatch/v1/projects/" + encodeURIComponent(state.slug) + "/events?replay=0";
     const es = new EventSource(url, { withCredentials: true });
+    state.eventSource = es;
     es.onopen = () => {
       state.sseState = "live";
       render();
