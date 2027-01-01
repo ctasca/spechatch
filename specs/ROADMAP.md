@@ -250,6 +250,7 @@
 | `HF-0034` | [Preserve Frontmatter Spec Dates on Incubator Sync and Auto-Refresh Board Report Date Filters](hotfixes/HF-0034-preserve-frontmatter-spec-dates-on-incubator-sync-and-auto-r.md) | `done` | - | `0.137.1` | 2026-12-29 15:24 |
 | `HF-0035` | [Auto-Discover Project Root in spechatch mcp From Subdirectories and Workspace Plugins](hotfixes/HF-0035-auto-discover-project-root-in-spechatch-mcp-from-subdirector.md) | `done` | - | `0.139.2` | 2026-12-31 10:33 |
 | `HF-0036` | [Harden secrets.py _write_env_lines with Atomic 0600 Creation](hotfixes/HF-0036-harden-secrets-py-write-env-lines-with-atomic-0600-creation.md) | `done` | - | `0.139.4` | 2026-12-31 12:42 |
+| `HF-0037` | [Rotate Sliding Board Session Cookie to Eliminate CodeQL Taint](hotfixes/HF-0037-rotate-sliding-board-session-cookie-to-eliminate-codeql-tain.md) | `done` | - | `0.142.1` | 2027-01-01 12:57 |
 
 ## Brainstorms
 

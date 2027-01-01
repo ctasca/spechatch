@@ -287,9 +287,8 @@ def _maybe_slide_board_session(
     response: Response,
     session: Session,
     board_sess: BoardSession,
-    raw_cookie: str,
 ) -> bool:
-    """Extend an active board cookie session when remaining TTL drops below 50% (000157)."""
+    """Rotate and extend an active board cookie session when remaining TTL drops below 50% (000157, HF-0037)."""
     settings = get_settings()
     if not settings.board_session_sliding or board_sess.session_expires_at is None:
         return False
@@ -307,14 +306,29 @@ def _maybe_slide_board_session(
     if target_expires <= current_expires:
         return False
 
-    board_sess.session_expires_at = target_expires
+    new_session_token = secrets.token_urlsafe(32)
+    board_sess.session_expires_at = min(current_expires, now + timedelta(seconds=60))
+    rotated = BoardSession(
+        id=new_id("bs"),
+        project_id=board_sess.project_id,
+        principal_id=board_sess.principal_id,
+        principal_username=board_sess.principal_username,
+        ticket_hash=None,
+        ticket_expires_at=None,
+        session_hash=hash_secret(new_session_token),
+        session_expires_at=target_expires,
+        session_ttl_seconds=board_sess.session_ttl_seconds,
+        revoked_at=None,
+        created_at=board_sess.created_at,
+    )
     session.add(board_sess)
+    session.add(rotated)
     session.commit()
 
     new_max_age = max(1, int((target_expires - now).total_seconds()))
     response.set_cookie(
         key=BOARD_COOKIE_NAME,
-        value=raw_cookie,
+        value=new_session_token,
         max_age=new_max_age,
         path="/",
         httponly=True,
@@ -339,11 +353,10 @@ def resolve_board_read_project(
             principal = resolve_principal_from_api_key(raw_key, session)
             return assert_project_access(session, principal, slug, min_role="viewer")
 
-    raw_cookie = request.cookies.get(BOARD_COOKIE_NAME)
-    if raw_cookie:
+    if request.cookies.get(BOARD_COOKIE_NAME):
         project, board_sess = resolve_board_cookie_session(request, session, slug)
         if response is not None:
-            _maybe_slide_board_session(request, response, session, board_sess, raw_cookie.strip())
+            _maybe_slide_board_session(request, response, session, board_sess)
         return project
 
     if not get_settings().auth_enabled:
@@ -489,9 +502,7 @@ def serve_board_page(
             detail="Bundled board.html static asset is missing.",
         )
     resp = HTMLResponse(content=html_path.read_text(encoding="utf-8"))
-    raw_cookie = request.cookies.get(BOARD_COOKIE_NAME)
-    if raw_cookie:
-        _maybe_slide_board_session(request, resp, session, board_sess, raw_cookie.strip())
+    _maybe_slide_board_session(request, resp, session, board_sess)
     _apply_board_security_headers(resp)
     return resp
 
