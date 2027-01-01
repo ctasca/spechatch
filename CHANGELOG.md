@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.142.0] - 2027-01-01
+
+### Features
+
+- **000158**: Interactive spechatch-setup-wizard Skill and Global User Skill Installation ([000158](specs/000158-interactive-spechatch-setup-wizard-skill-and-global-user-ski/specification.md))
+
 ## [0.141.0] - 2027-01-01
 
 ### Features

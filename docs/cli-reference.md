@@ -113,13 +113,18 @@ spechatch agents <add|catalog|check|import|list|market|pull|push|registry|remove
 Enable one or more bundled skills and rules in spechatch.project.yml.
 
 ```bash
-spechatch agents add <NAME...> [--sync]
+spechatch agents add <NAME...> [--sync] [--global] [--ide CSV] [--target-dir PATH] [--force] [--dry-run]
 ```
 
 | Argument / Option | Description |
 | :--- | :--- |
 | `NAME` | Skill or rule pack name(s) to enable. |
 | `--sync` | Immediately render and sync the newly enabled files. |
+| `--global` | Install bundled skill(s) into user-level global IDE skill directories (no spechatch.project.yml required). |
+| `--ide` `CSV` | Global IDE target(s) for --global: auto, all, or comma-separated antigravity,claude,cursor,codex (default: auto). |
+| `--target-dir` `PATH` | Explicit destination directory override for --global skill installation. |
+| `--force` | Overwrite existing unmanaged files when using --global. |
+| `--dry-run` | Preview planned global skill installations without writing files. |
 
 ### `spechatch agents catalog`
 
@@ -2558,13 +2563,18 @@ spechatch rules <add|catalog|list|remove|sync>
 Enable one or more bundled rules in spechatch.project.yml.
 
 ```bash
-spechatch rules add <NAME...> [--sync]
+spechatch rules add <NAME...> [--sync] [--global] [--ide CSV] [--target-dir PATH] [--force] [--dry-run]
 ```
 
 | Argument / Option | Description |
 | :--- | :--- |
 | `NAME` | Skill or rule pack name(s) to enable. |
 | `--sync` | Immediately render and sync the newly enabled files. |
+| `--global` | Install bundled skill(s) into user-level global IDE skill directories (no spechatch.project.yml required). |
+| `--ide` `CSV` | Global IDE target(s) for --global: auto, all, or comma-separated antigravity,claude,cursor,codex (default: auto). |
+| `--target-dir` `PATH` | Explicit destination directory override for --global skill installation. |
+| `--force` | Overwrite existing unmanaged files when using --global. |
+| `--dry-run` | Preview planned global skill installations without writing files. |
 
 ### `spechatch rules catalog`
 
@@ -3078,13 +3088,18 @@ spechatch skills <add|catalog|list|remove|sync>
 Enable one or more bundled skills in spechatch.project.yml.
 
 ```bash
-spechatch skills add <NAME...> [--sync]
+spechatch skills add <NAME...> [--sync] [--global] [--ide CSV] [--target-dir PATH] [--force] [--dry-run]
 ```
 
 | Argument / Option | Description |
 | :--- | :--- |
 | `NAME` | Skill or rule pack name(s) to enable. |
 | `--sync` | Immediately render and sync the newly enabled files. |
+| `--global` | Install bundled skill(s) into user-level global IDE skill directories (no spechatch.project.yml required). |
+| `--ide` `CSV` | Global IDE target(s) for --global: auto, all, or comma-separated antigravity,claude,cursor,codex (default: auto). |
+| `--target-dir` `PATH` | Explicit destination directory override for --global skill installation. |
+| `--force` | Overwrite existing unmanaged files when using --global. |
+| `--dry-run` | Preview planned global skill installations without writing files. |
 
 ### `spechatch skills catalog`
 

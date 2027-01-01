@@ -29,9 +29,10 @@ from spechatch.i18n import SUPPORTED_LOCALES
 
 
 def test_catalog_contains_all_core_methodology_and_tooling_entries() -> None:
-    assert len(SKILL_CATALOG) == 30
+    assert len(SKILL_CATALOG) == 31
     assert len(RULE_PACK_CATALOG) == 19
-    assert len(list_catalog(kind_filter="all")) == 49
+    assert len(list_catalog(kind_filter="all")) == 50
+    assert "spechatch-setup-wizard" in AVAILABLE_SKILLS
     assert "spechatch-checkpoint" in AVAILABLE_SKILLS
     assert "spechatch-retro" in AVAILABLE_SKILLS
     assert "spechatch-pull-request" in AVAILABLE_SKILLS
