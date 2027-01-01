@@ -655,7 +655,66 @@ def _cmd_ci(
 
         return 0 if summary.passed else 1
 
-    print("Error: specify 'init' or 'summary' after 'spechatch ci'.", file=sys.stderr)
+    if action == "pr-comment":
+        from spechatch.ci_pr_comment import (
+            build_pr_comment_report,
+            render_pr_comment_markdown,
+        )
+
+        config_path = _resolve_config_path(args.config, cwd)
+        try:
+            config = load_project_config(config_path)
+        except ConfigError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+        try:
+            effective_locale = _resolve_active_locale(
+                args,
+                cwd,
+                project_locale=config.locale,
+                global_env=global_env,
+            )
+        except LocaleError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+        try:
+            report = build_pr_comment_report(
+                config,
+                cwd,
+                diff_base=args.diff_base,
+                check_roadmap=not bool(args.no_roadmap),
+                lint_tests=True if args.lint_tests else None,
+                include_security=bool(args.include_security),
+                locale=effective_locale,
+                global_env=global_env,
+            )
+        except (SpecError, VerifyError) as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
+        if args.as_json:
+            output_text = json.dumps(report.model_dump(mode="json"), indent=2) + "\n"
+        else:
+            output_text = render_pr_comment_markdown(
+                report,
+                include_footer=not bool(args.no_footer),
+            )
+
+        if args.output:
+            raw_out = Path(args.output)
+            target = raw_out if raw_out.is_absolute() else (cwd / raw_out)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(output_text, encoding="utf-8", newline="\n")
+        else:
+            print(output_text, end="")
+
+        return 0 if report.passed else 1
+
+    print(
+        "Error: specify 'init', 'summary', or 'pr-comment' after 'spechatch ci'.", file=sys.stderr
+    )
     return 1
 
 

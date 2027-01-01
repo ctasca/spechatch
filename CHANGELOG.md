@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.140.0] - 2027-01-01
+
+### Features
+
+- **000156**: Deterministic PR Summary Comment and GitHub Action (spechatch ci pr-comment) ([000156](specs/000156-deterministic-pr-summary-comment-and-github-action-spechatch/specification.md))
+
 ## [0.139.4] - 2026-12-31
 
 ### Bug Fixes

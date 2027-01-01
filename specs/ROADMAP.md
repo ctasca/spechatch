@@ -179,6 +179,7 @@
 | `000153` | [Zero-XSS Live Spec Board Reports Tab UI, Exports, and Print Styling](000153-zero-xss-live-spec-board-reports-tab-ui-exports-and-print-st/specification.md) | `done` | `E-0014` | `5` | `0.137.0` | 3/3 | 2026-12-29 14:51 |
 | `000154` | [Spec Understand Briefs in Inspector Drawer and Multi-DB Board Reports Concurrency](000154-spec-understand-briefs-in-inspector-drawer-and-multi-db-boar/specification.md) | `done` | `E-0014` | `3` | `0.138.0` | 3/3 | 2026-12-29 15:46 |
 | `000155` | [Structured Expected vs Current Drift Output with Commit SHA and Historical Version vs Live Invariants](000155-structured-expected-vs-current-drift-output-with-commit-sha/specification.md) | `done` | - | - | `0.139.0` | 4/4 | 2026-12-30 10:46 |
+| `000156` | [Deterministic PR Summary Comment and GitHub Action (spechatch ci pr-comment)](000156-deterministic-pr-summary-comment-and-github-action-spechatch/specification.md) | `done` | - | - | `0.140.0` | 3/3 | 2027-01-01 10:57 |
 
 ## Bugfixes
 
@@ -265,7 +266,7 @@
 | `BS-0011` | [Structured Expected vs Current Drift Output with Commit SHA and Historical Version vs Live Invariants](brainstorms/BS-0011-structured-expected-vs-current-drift-output-with-commit-sha.md) | `done` | - | 2026-12-30 10:33 |
 | `BS-0012` | [Sliding Live Spec Board Sessions and Re-Auth Expired Session Banner](brainstorms/BS-0012-sliding-live-spec-board-sessions-and-re-auth-expired-session.md) | `draft` | - | 2026-12-29 09:51 |
 | `BS-0013` | [Branch-Aware Checkboxes and Release Template Support in spechatch git pr](brainstorms/BS-0013-branch-aware-checkboxes-and-release-template-support-in-spec.md) | `draft` | - | 2026-12-29 09:52 |
-| `BS-0014` | [Deterministic PR Summary Comment and GitHub Action (spechatch ci pr-comment)](brainstorms/BS-0014-deterministic-pr-summary-comment-and-github-action-spechatch.md) | `draft` | - | 2026-12-29 10:37 |
+| `BS-0014` | [Deterministic PR Summary Comment and GitHub Action (spechatch ci pr-comment)](brainstorms/BS-0014-deterministic-pr-summary-comment-and-github-action-spechatch.md) | `done` | - | 2027-01-01 10:39 |
 | `BS-0015` | [Spec Context and Token-Budget Estimator (spechatch context --budget)](brainstorms/BS-0015-spec-context-and-token-budget-estimator-spechatch-context-bu.md) | `draft` | - | 2026-12-29 10:39 |
 | `BS-0016` | [Incubator Multi-Project Portfolio Dashboard (/ui/portfolio)](brainstorms/BS-0016-incubator-multi-project-portfolio-dashboard-ui-portfolio.md) | `draft` | - | 2026-12-29 10:40 |
 | `BS-0017` | [Orphan and Unspecced Code Coverage Detector (spechatch verify --coverage)](brainstorms/BS-0017-orphan-and-unspecced-code-coverage-detector-spechatch-verify.md) | `draft` | - | 2026-12-29 10:42 |

@@ -34,8 +34,12 @@ def test_ci_init_scaffolds_valid_github_workflow_and_respects_force(
     assert parsed["name"] == "Spechatch Verify"
     assert parsed["permissions"]["contents"] == "read"
     assert parsed["permissions"]["pull-requests"] == "write"
-    assert PR_COMMENT_MARKER in raw
-    assert "uvx spechatch ci summary" in raw
+    assert "<!-- spechatch:pr-comment -->" in raw
+    assert "uvx spechatch ci pr-comment" in raw
+    assert "--lint-tests" in raw
+    assert "--include-security" in raw
+    assert "GITHUB_STEP_SUMMARY" in raw
+    assert "catch (err)" in raw
 
     # Second run without --force refuses to overwrite
     rc_dup = run_cli(["ci", "init"], cwd=tmp_path)

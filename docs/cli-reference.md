@@ -556,7 +556,7 @@ spechatch changelog --include-unreleased --json
 Scaffold a ready-to-run GitHub Actions verification workflow (.github/workflows/spechatch-verify.yml) and generate idempotent Markdown or JSON PR summary reports showing touched specs, Acceptance Criteria (AC) progress, and verification/drift findings.
 
 ```bash
-spechatch ci <init|summary>
+spechatch ci <init|pr-comment|summary>
 ```
 
 ### `spechatch ci init`
@@ -577,6 +577,25 @@ spechatch ci init [--provider {github}] [--path PATH] [--branches CSV] [--python
 | `--no-pr-comment` | Omit the idempotent PR summary comment step and pull-requests: write permission. |
 | `--force` | Overwrite an existing workflow file. |
 | `--dry-run` | Print the rendered workflow to stdout without writing to disk. |
+
+### `spechatch ci pr-comment`
+
+Render a deterministic, sticky Markdown or JSON PR review comment (000156).
+
+```bash
+spechatch ci pr-comment [--base REF] [--lint-tests] [--include-security] [--no-roadmap] [--no-footer] [--markdown] [--json] [--output PATH]
+```
+
+| Argument / Option | Description |
+| :--- | :--- |
+| `--diff`, `--base` `REF` | Git base ref for merge-base diff (e.g. origin/main). |
+| `--lint-tests` | Run test-file linting checks during verification. |
+| `--include-security` | Include offline security audit summary and findings. |
+| `--no-roadmap` | Skip specs/ROADMAP.md drift verification. |
+| `--no-footer` | Suppress the SpecHatch attribution footer in Markdown output. |
+| `--markdown` | Emit sticky GitHub-Flavored Markdown PR comment (default). |
+| `--json` | Emit structured PRCommentReport JSON instead of Markdown. |
+| `-o`, `--output` `PATH` | Write rendered PR comment to PATH instead of stdout. |
 
 ### `spechatch ci summary`
 

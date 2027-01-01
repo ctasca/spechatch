@@ -1,0 +1,5 @@
+# 000156 — Atomic Tasks
+
+- [x] **T1 — Implement `src/spechatch/ci_pr_comment.py`:** Add typed Pydantic models (`PRCommentReport`, `PRCommentSpecRow`, `PRCommentDecisionRow`, `PRCommentLessonRow`, `PRCommentSecuritySummary`), `STICKY_PR_COMMENT_MARKER`, `build_pr_comment_report()`, and `render_pr_comment_markdown()` reusing `verify.py`, `decisions.py`, `lessons.py`, `security_audit.py`, and `ci_init.py`.
+- [x] **T2 — Wire `spechatch ci pr-comment` CLI & update `spechatch ci init`:** Register `ci pr-comment` flags in `src/spechatch/cli/_parsers_workflow.py`, implement the handler in `src/spechatch/cli/quality.py`, and update `render_github_verify_workflow()` in `src/spechatch/ci_init.py` to use `ci pr-comment` with fork-safe `$GITHUB_STEP_SUMMARY` fallback while keeping `ci summary` backward-compatible.
+- [x] **T3 — Tests, docs & quality verification:** Add `tests/test_ci_pr_comment.py`, update `tests/test_ci_init_and_summary.py`, regenerate `docs/cli-reference.md`, run `make lint`, `make typecheck`, `spechatch_test_run`, and `spechatch_verify`.
