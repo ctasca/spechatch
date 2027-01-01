@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.141.0] - 2027-01-01
+
+### Features
+
+- **000157**: Sliding Live Spec Board Sessions and Re-Auth Expired Session Banner ([000157](specs/000157-sliding-live-spec-board-sessions-and-re-auth-expired-session/specification.md))
+
 ## [0.140.0] - 2027-01-01
 
 ### Features

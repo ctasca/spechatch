@@ -480,3 +480,125 @@ def test_board_in_review_column_positioned_after_in_progress(
         and "--st-in_review" in css_resp.text
         and ".st-in_review" in css_resp.text
     )
+
+
+def test_board_session_sliding_renewal_settings_and_absolute_cap(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """000157 (AC-1, AC-2, AC-3): Configurable TTL, throttled sliding renewal, absolute cap & logout."""
+    client, admin_key, _, _ = _setup_board_env(tmp_path, monkeypatch)
+    admin_hdr = {"Authorization": f"Bearer {admin_key}"}
+
+    # AC-1: Default TTL is 28800s (8h) when omitted
+    sess_default = client.post(
+        "/api/spechatch/v1/projects/alpha/board/session",
+        json={},
+        headers=admin_hdr,
+    )
+    assert sess_default.status_code == 200
+    assert sess_default.json()["session_ttl_seconds"] == 28800
+
+    # AC-1: Custom SPECHATCH_BOARD_SESSION_TTL_SECONDS overrides default
+    monkeypatch.setenv("SPECHATCH_BOARD_SESSION_TTL_SECONDS", "3600")
+    monkeypatch.setenv("SPECHATCH_BOARD_SESSION_SLIDING", "true")
+    monkeypatch.setenv("SPECHATCH_BOARD_SESSION_MAX_LIFETIME_SECONDS", "5400")
+    get_settings.cache_clear()
+
+    sess_custom = client.post(
+        "/api/spechatch/v1/projects/alpha/board/session",
+        json={},
+        headers=admin_hdr,
+    )
+    assert sess_custom.status_code == 200
+    assert sess_custom.json()["session_ttl_seconds"] == 3600
+
+    ticket = parse_qs(urlparse(sess_custom.json()["launch_url"]).query)["ticket"][0]
+    redeem = client.get(
+        f"/ui/projects/alpha/board/redeem?ticket={ticket}",
+        follow_redirects=False,
+    )
+    assert redeem.status_code == 303
+    cookie_val = redeem.cookies[BOARD_COOKIE_NAME]
+    cookie_hdr = {"Cookie": f"{BOARD_COOKIE_NAME}={cookie_val}"}
+
+    # AC-2: Remaining TTL >= 50% -> NO sliding write and NO Set-Cookie header
+    res_fresh = client.get("/api/spechatch/v1/projects/alpha/board/data", headers=cookie_hdr)
+    assert res_fresh.status_code == 200
+    assert "set-cookie" not in res_fresh.headers
+
+    # Backdate session_expires_at to 1000s remaining (< 50% of 3600s) -> triggers sliding renewal
+    now = datetime.now(UTC)
+    with Session(get_db_engine()) as db:
+        row = db.exec(
+            select(BoardSession).where(BoardSession.session_hash == hash_secret(cookie_val))
+        ).first()
+        assert row is not None
+        row.session_expires_at = now + timedelta(seconds=1000)
+        db.add(row)
+        db.commit()
+
+    res_slide = client.get("/api/spechatch/v1/projects/alpha/board/data", headers=cookie_hdr)
+    assert res_slide.status_code == 200
+    set_cookie = res_slide.headers.get("set-cookie", "")
+    assert BOARD_COOKIE_NAME in set_cookie
+    assert "httponly" in set_cookie.lower()
+    assert "samesite=strict" in set_cookie.lower()
+
+    with Session(get_db_engine()) as db:
+        row_after = db.exec(
+            select(BoardSession).where(BoardSession.session_hash == hash_secret(cookie_val))
+        ).first()
+        assert row_after is not None and row_after.session_expires_at is not None
+        exp = row_after.session_expires_at
+        if exp.tzinfo is None:
+            exp = exp.replace(tzinfo=UTC)
+        assert (exp - now).total_seconds() > 3000
+
+    # AC-2: Sliding disabled -> no Set-Cookie even when < 50% remaining
+    monkeypatch.setenv("SPECHATCH_BOARD_SESSION_SLIDING", "false")
+    get_settings.cache_clear()
+    with Session(get_db_engine()) as db:
+        row = db.exec(
+            select(BoardSession).where(BoardSession.session_hash == hash_secret(cookie_val))
+        ).first()
+        assert row is not None
+        row.session_expires_at = datetime.now(UTC) + timedelta(seconds=500)
+        db.add(row)
+        db.commit()
+
+    res_no_slide = client.get("/api/spechatch/v1/projects/alpha/board/data", headers=cookie_hdr)
+    assert res_no_slide.status_code == 200
+    assert "set-cookie" not in res_no_slide.headers
+
+    # AC-3: Absolute max lifetime cap prevents extending past created_at + max_lifetime
+    monkeypatch.setenv("SPECHATCH_BOARD_SESSION_SLIDING", "true")
+    get_settings.cache_clear()
+    with Session(get_db_engine()) as db:
+        row = db.exec(
+            select(BoardSession).where(BoardSession.session_hash == hash_secret(cookie_val))
+        ).first()
+        assert row is not None
+        # Created 5000s ago with max_lifetime=5400s -> max_expires is only 400s from now
+        created_past = datetime.now(UTC) - timedelta(seconds=5000)
+        row.created_at = created_past
+        row.session_expires_at = created_past + timedelta(seconds=5400)
+        db.add(row)
+        db.commit()
+
+    res_capped = client.get("/ui/projects/alpha/board", headers=cookie_hdr)
+    assert res_capped.status_code == 200
+    assert "set-cookie" not in res_capped.headers
+
+    # AC-3: Logout immediately revokes session -> 401 with no Set-Cookie
+    logout = client.post(
+        "/api/spechatch/v1/projects/alpha/board/logout",
+        headers={**cookie_hdr, "X-SpecHatch-Board": "1"},
+    )
+    assert logout.status_code == 200
+    res_revoked = client.get("/api/spechatch/v1/projects/alpha/board/data", headers=cookie_hdr)
+    assert res_revoked.status_code == 401
+    assert "set-cookie" not in res_revoked.headers
+
+    client.__exit__(None, None, None)
+    clear_engine_cache()
+    get_settings.cache_clear()

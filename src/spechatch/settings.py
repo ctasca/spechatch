@@ -40,6 +40,9 @@ class SpechatchSettings(BaseSettings):
     admin_password: str | None = None
     bootstrap_api_key: str | None = None
     webhook_batch_threshold: int = Field(default=3, ge=0)
+    board_session_ttl_seconds: int = Field(default=28800, ge=300, le=86400)
+    board_session_sliding: bool = True
+    board_session_max_lifetime_seconds: int = Field(default=604800, ge=300, le=2592000)
 
     @property
     def effective_api_key(self) -> str | None:
@@ -87,6 +90,9 @@ class _OptionalSettingsFields(BaseSettings):
     admin_password: str | None = None
     bootstrap_api_key: str | None = None
     webhook_batch_threshold: int | None = Field(default=None, ge=0)
+    board_session_ttl_seconds: int | None = Field(default=None, ge=300, le=86400)
+    board_session_sliding: bool | None = None
+    board_session_max_lifetime_seconds: int | None = Field(default=None, ge=300, le=2592000)
 
 
 def _load_dotenv_layer(env_prefix: str, env_file: Path) -> dict[str, object]:

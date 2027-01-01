@@ -2,13 +2,13 @@
 id: BS-0012
 kind: brainstorm
 title: Sliding Live Spec Board Sessions and Re-Auth Expired Session Banner
-status: draft
+status: done
 created: 2026-12-29 09:51
-updated: 2026-12-29 09:51
+updated: 2027-01-01 11:05
 tests:
   required: false
+promoted_to: '000157'
 ---
-
 # BS-0012 — Sliding Live Spec Board Sessions and Re-Auth Expired Session Banner
 
 ## 1. Problem
@@ -51,3 +51,5 @@ Pursue **Option B**:
 - Should the throttled sliding renewal threshold be `50%` of TTL remaining (e.g., refresh at most once per hour for a 2h TTL) to minimize DB writes on SQLite/MySQL?
 - Should `BoardSession` need a new DB column (`max_expires_at` via Alembic migration) or compute the absolute cap directly from `created_at + SPECHATCH_BOARD_SESSION_MAX_LIFETIME_SECONDS` (zero migration)?
 - Should SSE `/events` also periodically check `session_expires_at` and emit a clean `session.expired` event before closing the stream?
+
+> Promoted to `000157` ([specs/000157-sliding-live-spec-board-sessions-and-re-auth-expired-session/specification.md](specs/000157-sliding-live-spec-board-sessions-and-re-auth-expired-session/specification.md)) on 2027-01-01 11:05.

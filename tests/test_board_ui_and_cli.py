@@ -629,3 +629,21 @@ def test_board_reports_tab_zero_xss_exports_and_print_css() -> None:
     assert table_wrap_match is not None
     assert "max-height:" in table_wrap_match.group(1)
     assert "overflow: auto" in table_wrap_match.group(1)
+
+
+def test_board_ui_expired_session_banner_and_sse_shutdown() -> None:
+    """000157 (AC-4): board.js closes EventSource on 401/logout and renders zero-XSS expired banner."""
+    js_text = (STATIC_DIR / "board.js").read_text(encoding="utf-8")
+    css_text = (STATIC_DIR / "board.css").read_text(encoding="utf-8")
+
+    assert "innerHTML" not in js_text
+    assert "eventSource: null" in js_text
+    assert "sessionExpired: false" in js_text
+    assert "function closeSse()" in js_text
+    assert "state.eventSource = es;" in js_text
+    assert "function renderExpiredBanner()" in js_text
+    assert '"Session expired"' in js_text
+    assert '"Copy spechatch board"' in js_text
+    assert '"Retry"' in js_text
+    assert ".sh-live-dot.expired" in css_text
+    assert ".sh-expired-banner" in css_text

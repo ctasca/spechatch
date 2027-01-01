@@ -670,3 +670,6 @@ See [.env.example](../.env.example) for a ready-to-copy template.
 | `SPECHATCH_ADMIN_PASSWORD` | *(unset)* | Initial superuser password (hashed with Argon2id on startup). |
 | `SPECHATCH_BOOTSTRAP_API_KEY` | *(unset)* | Optional deterministic initial `shk_...` API key for the bootstrapped superuser. |
 | `SPECHATCH_WEBHOOK_BATCH_THRESHOLD` | `3` | Collapse `> N` `spec.regressed` / `spec.recovered` webhooks from a single JUnit ingest into one digest card (`0` disables batching). |
+| `SPECHATCH_BOARD_SESSION_TTL_SECONDS` | `28800` | Default Live Spec Board cookie session TTL in seconds (`300`–`86400`, default 8h) when `--ttl` is not specified. |
+| `SPECHATCH_BOARD_SESSION_SLIDING` | `true` | Enable throttled sliding session renewal when remaining Live Spec Board TTL drops below 50%. |
+| `SPECHATCH_BOARD_SESSION_MAX_LIFETIME_SECONDS` | `604800` | Absolute maximum lifetime in seconds (`300`–`2592000`, default 7 days) for sliding Live Spec Board sessions. |
