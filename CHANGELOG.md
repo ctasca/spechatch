@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.142.1] - 2027-01-01
+
+### Bug Fixes
+
+- **HF-0037**: Rotate Sliding Board Session Cookie to Eliminate CodeQL Taint ([HF-0037](specs/hotfixes/HF-0037-rotate-sliding-board-session-cookie-to-eliminate-codeql-tain.md))
+
 ## [0.142.0] - 2027-01-01
 
 ### Features

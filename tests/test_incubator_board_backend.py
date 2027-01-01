@@ -544,6 +544,19 @@ def test_board_session_sliding_renewal_settings_and_absolute_cap(
     assert "httponly" in set_cookie.lower()
     assert "samesite=strict" in set_cookie.lower()
 
+    # HF-0037 (AC-1, AC-2): Sliding renewal rotates to a fresh server-generated token
+    rotated_cookie = res_slide.cookies.get(BOARD_COOKIE_NAME)
+    assert rotated_cookie is not None
+    assert rotated_cookie != cookie_val
+
+    # Old cookie remains valid during the 60s concurrent grace window
+    res_grace = client.get("/api/spechatch/v1/projects/alpha/board/data", headers=cookie_hdr)
+    assert res_grace.status_code == 200
+
+    # Switch to the rotated cookie for subsequent checks
+    cookie_val = rotated_cookie
+    cookie_hdr = {"Cookie": f"{BOARD_COOKIE_NAME}={cookie_val}"}
+
     with Session(get_db_engine()) as db:
         row_after = db.exec(
             select(BoardSession).where(BoardSession.session_hash == hash_secret(cookie_val))
