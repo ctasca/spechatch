@@ -588,13 +588,15 @@ spechatch ci init [--provider {github}] [--path PATH] [--branches CSV] [--python
 Render a deterministic, sticky Markdown or JSON PR review comment (000156).
 
 ```bash
-spechatch ci pr-comment [--base REF] [--lint-tests] [--include-security] [--no-roadmap] [--no-footer] [--markdown] [--json] [--output PATH]
+spechatch ci pr-comment [--base REF] [--lint-tests] [--coverage] [--allow-orphan] [--include-security] [--no-roadmap] [--no-footer] [--markdown] [--json] [--output PATH]
 ```
 
 | Argument / Option | Description |
 | :--- | :--- |
 | `--diff`, `--base` `REF` | Git base ref for merge-base diff (e.g. origin/main). |
 | `--lint-tests` | Run test-file linting checks during verification. |
+| `--coverage` | Include orphan/unspecced source file coverage detection in the PR comment (000159). |
+| `--allow-orphan` | Suppress unspecced_code_change findings while still reporting spec coverage. |
 | `--include-security` | Include offline security audit summary and findings. |
 | `--no-roadmap` | Skip specs/ROADMAP.md drift verification. |
 | `--no-footer` | Suppress the SpecHatch attribution footer in Markdown output. |
@@ -3396,7 +3398,7 @@ spechatch understand 000090 --format markdown --no-git
 Run the complete pre-commit / CI verification gate: validates all specs, checks specs/ROADMAP.md for drift (unless --no-roadmap), optionally runs linked tests (--run-linked) or polyglot anti-fake-green static test linting (--lint-tests / verify.lint_tests across Python, JS/TS, Go, Rust, and PHP), and when --staged or --diff <base> is passed detects spec-to-code drift, opt-in living-spec drift / scope-creep (verify.live_spec_drift), and active architectural decision scope matches.
 
 ```bash
-spechatch verify [--staged] [--diff BASE] [--spec SPEC_ID] [--strict-scope] [--lint-tests] [--run-linked] [--no-roadmap] [--json]
+spechatch verify [--staged] [--diff BASE] [--spec SPEC_ID] [--strict-scope] [--lint-tests] [--coverage] [--allow-orphan] [--run-linked] [--no-roadmap] [--json]
 ```
 
 | Argument / Option | Description |
@@ -3406,6 +3408,8 @@ spechatch verify [--staged] [--diff BASE] [--spec SPEC_ID] [--strict-scope] [--l
 | `--spec` `SPEC_ID` | Evaluate scope-creep guard strictly against this spec ID (e.g. 000042). |
 | `--strict-scope` | Elevate spec_scope_creep findings from warning to error. |
 | `--lint-tests` | Run polyglot anti-fake-green static test linting (Python, JS/TS, Go, Rust, PHP) across linked tests.paths. |
+| `--coverage` | Detect orphan/unspecced source file edits across --staged or --diff changes (000159). |
+| `--allow-orphan` | Suppress unspecced_code_change findings for chore/Dependabot PRs while still reporting coverage. |
 | `--run-linked` | Execute linked test commands declared in spec frontmatter. |
 | `--no-roadmap` | Skip roadmap drift verification. |
 | `--json` | Emit machine-readable JSON verification report. |

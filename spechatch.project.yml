@@ -261,6 +261,7 @@ verify:
   block_stale_done: false
   max_attempts: 5
   stall_threshold: 2
+  coverage: "off"
 git:
   default_base_branch: main
   default_merge_branch: develop

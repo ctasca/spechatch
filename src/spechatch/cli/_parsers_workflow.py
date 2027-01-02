@@ -116,6 +116,17 @@ def register_workflow_parsers(subparsers: Any) -> None:
         help="Run test-file linting checks during verification.",
     )
     ci_pr_comment_p.add_argument(
+        "--coverage",
+        action="store_true",
+        help="Include orphan/unspecced source file coverage detection in the PR comment (000159).",
+    )
+    ci_pr_comment_p.add_argument(
+        "--allow-orphan",
+        dest="allow_orphan",
+        action="store_true",
+        help="Suppress unspecced_code_change findings while still reporting spec coverage.",
+    )
+    ci_pr_comment_p.add_argument(
         "--include-security",
         action="store_true",
         help="Include offline security audit summary and findings.",

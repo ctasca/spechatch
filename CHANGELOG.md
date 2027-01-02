@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.143.0] - 2027-01-02
+
+### Features
+
+- **000159**: Orphan and Unspecced Code Coverage Detector (spechatch verify --coverage) ([000159](specs/000159-orphan-and-unspecced-code-coverage-detector-spechatch-verify/specification.md))
+
 ## [0.142.1] - 2027-01-01
 
 ### Bug Fixes
