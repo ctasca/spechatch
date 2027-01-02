@@ -186,9 +186,15 @@ agents:
   - spechatch-retro
   - spechatch-pull-request
   - spechatch-planning-poker
+  - spechatch-workspace
+  - spechatch-spec-ops
   rule_packs:
   - spechatch-core
   - acceptance-criteria
+  - gitflow
+  - python-uv
+  - always-bump-semver
+  - typed-config
   pack_dirs:
   - .spechatch/packs
   marketplaces:
@@ -261,6 +267,24 @@ verify:
   block_stale_done: false
   max_attempts: 5
   stall_threshold: 2
+  coverage: 'off'
+  coverage_ignore:
+  - specs/**
+  - docs/**
+  - '*.md'
+  - uv.lock
+  - package-lock.json
+  - yarn.lock
+  - pnpm-lock.yaml
+  - Cargo.lock
+  - go.sum
+  - composer.lock
+  - .github/**
+  - .agents/**
+  - .cursor/**
+  - .claude/**
+  - .gitignore
+  - LICENSE
 git:
   default_base_branch: main
   default_merge_branch: develop

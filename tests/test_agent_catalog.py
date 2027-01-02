@@ -29,10 +29,13 @@ from spechatch.i18n import SUPPORTED_LOCALES
 
 
 def test_catalog_contains_all_core_methodology_and_tooling_entries() -> None:
-    assert len(SKILL_CATALOG) == 31
-    assert len(RULE_PACK_CATALOG) == 19
-    assert len(list_catalog(kind_filter="all")) == 50
+    assert len(SKILL_CATALOG) == 34
+    assert len(RULE_PACK_CATALOG) == 20
+    assert len(list_catalog(kind_filter="all")) == 54
     assert "spechatch-setup-wizard" in AVAILABLE_SKILLS
+    assert "spechatch-workspace" in AVAILABLE_SKILLS
+    assert "spechatch-spec-ops" in AVAILABLE_SKILLS
+    assert "spechatch-incubator-ops" in AVAILABLE_SKILLS
     assert "spechatch-checkpoint" in AVAILABLE_SKILLS
     assert "spechatch-retro" in AVAILABLE_SKILLS
     assert "spechatch-pull-request" in AVAILABLE_SKILLS
@@ -62,6 +65,7 @@ def test_catalog_contains_all_core_methodology_and_tooling_entries() -> None:
     assert "design-patterns" in AVAILABLE_RULE_PACKS
     assert "accessibility" in AVAILABLE_RULE_PACKS
     assert "domain-driven-design" in AVAILABLE_RULE_PACKS
+    assert "typed-config" in AVAILABLE_RULE_PACKS
     assert len(list_catalog(tier_filter="tooling")) == 4
     assert {e.name for e in list_catalog(tier_filter="tooling")} == {
         "python-uv",
@@ -667,3 +671,168 @@ def test_all_rendered_skills_and_rules_have_valid_yaml_frontmatter(tmp_path: Pat
     )
     assert run_cli(["agents", "sync"], cwd=tmp_path, global_env=empty_env) == 0
     assert run_cli(["agents", "sync", "--dry-run"], cwd=tmp_path, global_env=empty_env) == 0
+
+
+def test_v0143_refreshed_skills_rules_constitution_and_blueprint() -> None:
+    """000160 (AC-2): Refreshed v0.143.0 capabilities render cleanly across all 5 locales."""
+    from spechatch.blueprint import render_builtin_blueprint
+    from spechatch.constitution import render_constitution_markdown
+
+    for loc in SUPPORTED_LOCALES:
+        cfg = default_project_config("refreshapp", locale=loc)
+
+        sdd = render_skill("spechatch-driven-development", cfg, locale=loc)
+        assert "/spechatch-planning-poker" in sdd
+        assert "spechatch ci pr-comment" in sdd
+        assert "--coverage" in sdd
+        assert "changelog=True" in sdd
+
+        review = render_skill("spechatch-review", cfg, locale=loc)
+        assert "--coverage" in review
+        assert "spechatch lessons list" in review
+        assert "spechatch ci pr-comment" in review
+
+        release = render_skill("spechatch-release", cfg, locale=loc)
+        assert "--coverage" in release
+        assert "changelog=True" in release
+
+        onboard = render_skill("spechatch-onboard", cfg, locale=loc)
+        assert "Reports Hub" in onboard
+        assert "/spechatch-planning-poker" in onboard
+        assert "/spechatch-setup-wizard" in onboard
+
+        triage = render_skill("spechatch-triage", cfg, locale=loc)
+        assert "spechatch lessons list" in triage
+        assert "error_signature" in triage
+        assert "spechatch_spec_lifecycle" in triage
+
+        pr_skill = render_skill("spechatch-pull-request", cfg, locale=loc)
+        assert "--coverage" in pr_skill
+        assert "spechatch ci pr-comment" in pr_skill
+
+        wizard = render_skill("spechatch-setup-wizard", cfg, locale=loc)
+        assert "spechatch-hatch" in wizard
+        assert "spechatch-ask" in wizard
+
+        core_rules = render_rule_pack("spechatch-core", cfg, locale=loc)
+        lifecycle_rule = core_rules["spechatch-incubator-lifecycle.md"]
+        assert "changelog=True" in lifecycle_rule
+        assert "lazy-loaded" in lifecycle_rule
+
+        const_md = render_constitution_markdown(cfg)
+        assert "LL-*" in const_md
+        assert "/spechatch-planning-poker" in const_md
+        assert "--coverage" in const_md
+        assert "spechatch ci pr-comment" in const_md
+
+        bp_md = render_builtin_blueprint(locale=loc)
+        assert "lessons/" in bp_md
+        assert "--coverage" in bp_md
+        assert "spechatch ci pr-comment" in bp_md
+
+
+def test_typed_config_and_enhanced_rule_packs_across_locales() -> None:
+    """000161 (AC-1): typed-config and enhanced rule packs render cleanly across all 5 locales."""
+    for loc in SUPPORTED_LOCALES:
+        cfg = default_project_config("cfgapp", locale=loc)
+
+        typed = render_rule_pack("typed-config", cfg, locale=loc)
+        assert "spechatch-typed-config.md" in typed
+        typed_body = typed["spechatch-typed-config.md"]
+        assert "cfgapp" in typed_body
+        assert "os.environ" in typed_body and "process.env" in typed_body
+        assert ".env.example" in typed_body
+        assert "rule.typed-config.body" not in typed_body
+
+        uv_body = render_rule_pack("python-uv", cfg, locale=loc)["spechatch-python-uv.md"]
+        assert "uv add" in uv_body and "pyproject.toml" in uv_body
+
+        semver_body = render_rule_pack("always-bump-semver", cfg, locale=loc)[
+            "spechatch-always-bump-semver-version.md"
+        ]
+        assert "changelog=True" in semver_body
+        assert "spechatch verify" in semver_body
+
+        tdd_body = render_rule_pack("tdd-first", cfg, locale=loc)["spechatch-tdd-first.md"]
+        assert "gitignored" in tdd_body
+
+        rel_body = render_rule_pack("release", cfg, locale=loc)["spechatch-release.md"]
+        assert "changelog=True" in rel_body
+        assert "spechatch verify" in rel_body
+
+        spec_first = render_rule_pack("spechatch-core", cfg, locale=loc)["spechatch-spec-first.md"]
+        assert "spechatch lessons list" in spec_first
+
+
+def test_zero_cli_workspace_and_spec_ops_skills_all_locales() -> None:
+    """000162 (AC-1..AC-3): spechatch-workspace, spechatch-spec-ops & core reflexes render across all 5 locales."""
+    for loc in SUPPORTED_LOCALES:
+        cfg = default_project_config("zerocli", locale=loc)
+
+        ws = render_skill("spechatch-workspace", cfg, locale=loc)
+        assert "name: spechatch-workspace" in ws
+        assert "zerocli" in ws
+        assert "spechatch config" in ws
+        assert "spechatch agents" in ws
+        assert "spechatch board" in ws
+        assert "spechatch install-hooks" in ws
+        assert "spechatch create makefile" in ws
+        assert "spechatch setup self-update" in ws
+        assert "skill.spechatch-workspace.body" not in ws
+
+        ops = render_skill("spechatch-spec-ops", cfg, locale=loc)
+        assert "name: spechatch-spec-ops" in ops
+        assert "zerocli" in ops
+        assert "spechatch promote" in ops
+        assert "spechatch revise" in ops
+        assert "spechatch revalidate" in ops
+        assert "spechatch resolve" in ops
+        assert "spechatch sync" in ops
+        assert "spechatch bootstrap" in ops
+        assert "skill.spechatch-spec-ops.body" not in ops
+
+        lifecycle = render_rule_pack("spechatch-core", cfg, locale=loc)[
+            "spechatch-incubator-lifecycle.md"
+        ]
+        assert "spechatch resolve" in lifecycle
+        assert "spechatch revalidate" in lifecycle
+
+
+def test_incubator_ops_skill_and_security_hygiene_secret_guardrail_all_locales() -> None:
+    """000163 (AC-1..AC-3): Opt-in spechatch-incubator-ops & secret-hygiene guardrail across all 5 locales."""
+    from spechatch.config import AgentsConfig
+
+    assert "spechatch-incubator-ops" not in AgentsConfig().skills
+    for loc in SUPPORTED_LOCALES:
+        cfg = default_project_config("teamapp", locale=loc)
+
+        ops = render_skill("spechatch-incubator-ops", cfg, locale=loc)
+        assert "name: spechatch-incubator-ops" in ops
+        assert "teamapp" in ops
+        assert "spechatch incubator" in ops
+        assert "spechatch admin" in ops
+        assert "spechatch webhook" in ops
+        assert "spechatch healthcheck" in ops
+        assert "spechatch secret list" in ops
+        assert "spechatch secret put" in ops
+        assert "skill.spechatch-incubator-ops.body" not in ops
+
+        sec = render_rule_pack("security-hygiene", cfg, locale=loc)["spechatch-security-hygiene.md"]
+        assert "spechatch secret list" in sec
+        assert "spechatch secret put" in sec
+
+
+def test_zero_cli_default_skills_refresh() -> None:
+    """000164 (AC-1): AgentsConfig().skills includes Zero-CLI core skills and demotes sync-cursor."""
+    from spechatch.config import AgentsConfig
+
+    defaults = AgentsConfig().skills
+    for skill in (
+        "spechatch-workspace",
+        "spechatch-spec-ops",
+        "spechatch-pull-request",
+        "spechatch-lessons",
+    ):
+        assert skill in defaults
+    assert "spechatch-sync-cursor" not in defaults
+    assert "spechatch-sync-cursor" in AVAILABLE_SKILLS

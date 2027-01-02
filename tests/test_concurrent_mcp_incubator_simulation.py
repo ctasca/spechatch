@@ -1259,6 +1259,17 @@ def test_five_concurrent_developers_mcp_and_live_board(
             slide_statuses = list(_slide_pool.map(_concurrent_board_slide, range(5)))
         assert slide_statuses == [200, 200, 200, 200, 200]
 
+        # 000159 (AC-5 / DEC-0001): Concurrent MCP spechatch_verify(coverage=True) calls stay clean
+        from spechatch.mcp_server import SpechatchMCPToolset as _SimMCPToolset
+
+        def _concurrent_mcp_verify_cov(dev: DevAccount) -> bool:
+            res = _SimMCPToolset(dev.repo_dir).verify(coverage=True)
+            return bool(res.get("passed"))
+
+        with ThreadPoolExecutor(max_workers=3) as _cov_pool:
+            cov_results = list(_cov_pool.map(_concurrent_mcp_verify_cov, devs[:3]))
+        assert all(cov_results)
+
     finally:
         stop_polling.set()
         # AC-5: Verify Incubator shuts down cleanly even with an active Board SSE client attached

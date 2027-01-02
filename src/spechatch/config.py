@@ -193,10 +193,13 @@ class AgentsConfig(BaseModel):
             "spechatch-driven-development",
             "spechatch-context",
             "spechatch-checkpoint",
-            "spechatch-sync-cursor",
+            "spechatch-workspace",
+            "spechatch-spec-ops",
             "spechatch-understand",
             "spechatch-roadmap-summarize",
             "spechatch-decisions",
+            "spechatch-lessons",
+            "spechatch-pull-request",
             "spechatch-ask",
             "spechatch-search",
             "spechatch-link-spec",
@@ -327,6 +330,26 @@ class TrackerConfig(BaseModel):
         return cleaned
 
 
+DEFAULT_COVERAGE_IGNORE: tuple[str, ...] = (
+    "specs/**",
+    "docs/**",
+    "*.md",
+    "uv.lock",
+    "package-lock.json",
+    "yarn.lock",
+    "pnpm-lock.yaml",
+    "Cargo.lock",
+    "go.sum",
+    "composer.lock",
+    ".github/**",
+    ".agents/**",
+    ".cursor/**",
+    ".claude/**",
+    ".gitignore",
+    "LICENSE",
+)
+
+
 class VerifyConfig(BaseModel):
     """Optional `verify:` configuration block in `spechatch.project.yml`."""
 
@@ -337,6 +360,16 @@ class VerifyConfig(BaseModel):
     block_stale_done: bool = False
     max_attempts: int = Field(default=5, ge=1)
     stall_threshold: int = Field(default=2, ge=1)
+    coverage: Literal["off", "warn", "strict"] = "off"
+    coverage_ignore: list[str] = Field(default_factory=lambda: list(DEFAULT_COVERAGE_IGNORE))
+
+    @field_validator("coverage", mode="before")
+    @classmethod
+    def _coerce_yaml_off(cls, value: Any) -> Any:
+        # PyYAML (YAML 1.1) parses unquoted `coverage: off` as boolean False.
+        if value is False:
+            return "off"
+        return value
 
 
 class GitConfig(BaseModel):

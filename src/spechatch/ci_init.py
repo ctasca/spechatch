@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from spechatch.config import ProjectConfig
 from spechatch.specs import SpecRecord, discover_specs
-from spechatch.verify import VerifyFinding, verify_repository
+from spechatch.verify import CoverageSummary, VerifyFinding, verify_repository
 
 PR_COMMENT_MARKER = "<!-- spechatch-ci-summary -->"
 DEFAULT_WORKFLOW_REL_PATH = Path(".github/workflows/spechatch-verify.yml")
@@ -48,6 +48,7 @@ class CISummary(BaseModel):
     base_ref: str | None = None
     changed_files: list[str] = Field(default_factory=list)
     touched_specs: list[TouchedSpecSummary] = Field(default_factory=list)
+    coverage: CoverageSummary | None = None
     findings: list[VerifyFinding] = Field(default_factory=list)
 
 
@@ -338,6 +339,7 @@ def build_ci_summary(
         base_ref=base_ref,
         changed_files=changed_files,
         touched_specs=touched_rows,
+        coverage=report.coverage,
         findings=report.findings,
     )
 
@@ -356,6 +358,12 @@ def render_ci_summary_markdown(summary: CISummary) -> str:
     if summary.base_ref:
         lines.append(
             f"- **Base ref:** `{summary.base_ref}` ({len(summary.changed_files)} changed file(s))"
+        )
+    if summary.coverage is not None:
+        cov = summary.coverage
+        lines.append(
+            f"- **Spec Coverage:** `{cov.covered_count}/{cov.total_source_files}` modified source "
+            f"files governed (`{cov.coverage_pct:.1f}%`) · `{cov.orphan_count}` orphan file(s)"
         )
     lines.append("")
 

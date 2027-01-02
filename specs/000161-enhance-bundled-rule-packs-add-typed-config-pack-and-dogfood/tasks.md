@@ -1,0 +1,5 @@
+# 000161 — Atomic Tasks
+
+- [x] **T1 — Enhance `src/spechatch/agents.py` and add `typed-config` pack across all 5 locales:** Register `typed-config` (`RULE_PACK_CATALOG` 19 → 20), update `_render_rule_spec_first` & `_render_rule_release`, and update `rule.typed-config.body`, `rule.python-uv.body`, `rule.always-bump-semver.body`, and `rule.tdd-first.body` across `en-US`, `it-IT`, `es-ES`, `fr-FR`, and `de-DE`.
+- [x] **T2 — Dogfood new rule packs and clean up `.agents/`:** Enable `gitflow`, `python-uv`, `always-bump-semver`, and `typed-config` in `spechatch.project.yml`, run `uv run spechatch agents sync`, delete redundant custom rules + `.agents/skills/git-workflow/`, and slim/convert `always-bump-version-before-commit.md` and `always-use-pydantic-settings.md` to `model_decision`.
+- [x] **T3 — Update tests & run quality gates:** Update catalog count and add 5-locale assertions in `tests/test_agent_catalog.py`, then pass `make lint`, `make typecheck`, `spechatch_test_run`, `spechatch_verify`, and `spechatch doctor --tokens --skip-remote`.

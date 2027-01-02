@@ -616,6 +616,24 @@ verify:
   block_stale_done: false  # block transitioning stale specs to 'done' until `spechatch revalidate` (default: false)
   max_attempts: 5          # max bounded repair loop attempts before verdict='exhausted' (default: 5)
   stall_threshold: 2       # consecutive stalled attempts before verdict='blocked' / needs_human (default: 2)
+  coverage: "off"          # orphan/unspecced code coverage detector: 'off' (default), 'warn', or 'strict'
+  coverage_ignore:         # polyglot globs excluded from orphan code coverage checks
+    - specs/**
+    - docs/**
+    - "*.md"
+    - uv.lock
+    - package-lock.json
+    - yarn.lock
+    - pnpm-lock.yaml
+    - Cargo.lock
+    - go.sum
+    - composer.lock
+    - .github/**
+    - .agents/**
+    - .cursor/**
+    - .claude/**
+    - .gitignore
+    - LICENSE
 
 git:                       # optional defaults for `spechatch git pr`
   default_base_branch: main                     # primary / release base branch (fallback for --to-branch)

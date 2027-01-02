@@ -48,6 +48,20 @@ class VerifyFinding(BaseModel):
     commit: str | None = None
 
 
+class CoverageSummary(BaseModel):
+    """Structured orphan/unspecced code coverage summary for a Git diff (000159)."""
+
+    mode: Literal["warn", "strict"]
+    total_source_files: int = 0
+    covered_count: int = 0
+    orphan_count: int = 0
+    coverage_pct: float = 100.0
+    covered_by_pr_spec: list[str] = Field(default_factory=list)
+    covered_by_historical_spec: list[str] = Field(default_factory=list)
+    orphan_files: list[str] = Field(default_factory=list)
+    ignored_files: list[str] = Field(default_factory=list)
+
+
 class VerifyReport(BaseModel):
     """Aggregated report returned by `verify_repository()`."""
 
@@ -56,6 +70,7 @@ class VerifyReport(BaseModel):
     specs_checked: int
     commit: str | None = None
     staged_files: list[str] = Field(default_factory=list)
+    coverage: CoverageSummary | None = None
     findings: list[VerifyFinding] = Field(default_factory=list)
 
 
@@ -451,6 +466,99 @@ def detect_active_decision_scopes(
     return findings
 
 
+def _spec_covers_path(spec: SpecRecord, rel_path: str) -> bool:
+    """Return True if `rel_path` matches a spec's `scope:` globs or explicit `files:` list."""
+    if spec.scope and scope_matches_path(spec.scope, rel_path, match_empty=False):
+        return True
+    return any(_normalize_rel(f) == rel_path for f in spec.files)
+
+
+def _evaluate_spec_coverage(
+    specs: list[SpecRecord],
+    cwd: Path,
+    changed_files: list[str],
+    ignore_patterns: list[str],
+    *,
+    coverage_mode: Literal["warn", "strict"],
+    allow_orphan: bool,
+    head_commit: str | None,
+    file_commit_cache: dict[str, str | None],
+) -> tuple[CoverageSummary, list[VerifyFinding]]:
+    """Classify changed files into PR-spec-covered, historically-covered, ignored, and orphan (000159)."""
+    normalized = [_normalize_rel(f) for f in changed_files if f.strip()]
+    changed_set = set(normalized)
+
+    pr_specs: list[SpecRecord] = []
+    for spec in specs:
+        try:
+            rel_spec = spec.primary_file.relative_to(cwd).as_posix()
+            rel_dir = spec.primary_file.parent.relative_to(cwd).as_posix()
+        except ValueError:
+            continue
+        is_direct = rel_spec in changed_set or any(
+            cf.startswith(f"{rel_dir}/") for cf in normalized if rel_dir != "."
+        )
+        if is_direct:
+            pr_specs.append(spec)
+
+    ignored_files: list[str] = []
+    covered_by_pr: list[str] = []
+    covered_by_hist: list[str] = []
+    orphan_files: list[str] = []
+
+    for rel_path in normalized:
+        if ignore_patterns and scope_matches_path(ignore_patterns, rel_path, match_empty=False):
+            ignored_files.append(rel_path)
+            continue
+        if any(_spec_covers_path(s, rel_path) for s in pr_specs):
+            covered_by_pr.append(rel_path)
+        elif any(_spec_covers_path(s, rel_path) for s in specs):
+            covered_by_hist.append(rel_path)
+        else:
+            orphan_files.append(rel_path)
+
+    total_source = len(covered_by_pr) + len(covered_by_hist) + len(orphan_files)
+    covered_count = len(covered_by_pr) + len(covered_by_hist)
+    coverage_pct = 100.0 if total_source == 0 else round((covered_count / total_source) * 100.0, 1)
+
+    cov_findings: list[VerifyFinding] = []
+    if not allow_orphan and orphan_files:
+        sev: Literal["error", "warning"] = "error" if coverage_mode == "strict" else "warning"
+        for orphan in orphan_files:
+            file_commit = (
+                _get_file_last_commit(cwd, cwd / orphan, file_commit_cache)
+                if head_commit is not None
+                else None
+            )
+            cov_findings.append(
+                VerifyFinding(
+                    code="unspecced_code_change",
+                    severity=sev,
+                    path=orphan,
+                    message=(
+                        f"Modified source file '{orphan}' is not covered by any spec's `scope:` "
+                        "(orphan / unspecced code change)."
+                    ),
+                    expected="matched by spec scope:",
+                    current="orphan (no matching spec)",
+                    commit=file_commit or head_commit,
+                )
+            )
+
+    summary = CoverageSummary(
+        mode=coverage_mode,
+        total_source_files=total_source,
+        covered_count=covered_count,
+        orphan_count=len(orphan_files),
+        coverage_pct=coverage_pct,
+        covered_by_pr_spec=covered_by_pr,
+        covered_by_historical_spec=covered_by_hist,
+        orphan_files=orphan_files,
+        ignored_files=ignored_files,
+    )
+    return summary, cov_findings
+
+
 def verify_repository(
     config: ProjectConfig,
     cwd: Path,
@@ -464,6 +572,8 @@ def verify_repository(
     check_roadmap: bool = True,
     changed_files: list[str] | None = None,
     locale: str | None = None,
+    coverage: bool | None = None,
+    allow_orphan: bool = False,
 ) -> VerifyReport:
     """Run spec validation, roadmap drift, and optional staged spec-implementation drift checks."""
     findings: list[VerifyFinding] = []
@@ -731,6 +841,28 @@ def verify_repository(
                     )
                 )
 
+    coverage_summary: CoverageSummary | None = None
+    effective_cov_mode: Literal["off", "warn", "strict"]
+    if coverage is False:
+        effective_cov_mode = "off"
+    elif coverage is True:
+        effective_cov_mode = "strict" if config.verify.coverage == "strict" else "warn"
+    else:
+        effective_cov_mode = config.verify.coverage
+
+    if effective_cov_mode != "off" and staged_list:
+        coverage_summary, cov_findings = _evaluate_spec_coverage(
+            specs,
+            cwd,
+            staged_list,
+            list(config.verify.coverage_ignore),
+            coverage_mode=effective_cov_mode,
+            allow_orphan=allow_orphan,
+            head_commit=head_commit,
+            file_commit_cache=file_commit_cache,
+        )
+        findings.extend(cov_findings)
+
     has_errors = any(f.severity == "error" for f in findings)
     return VerifyReport(
         passed=not has_errors,
@@ -738,5 +870,6 @@ def verify_repository(
         specs_checked=len(spec_results),
         commit=head_commit,
         staged_files=staged_list,
+        coverage=coverage_summary,
         findings=findings,
     )

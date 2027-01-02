@@ -19,6 +19,7 @@
 | `E-0011` | [Human-AI Agile Planning Poker Skill and Fibonacci Estimation](epics/E-0011-human-ai-agile-planning-poker-skill-and-fibonacci-estimation/EPIC.md) | 2/2 done | - | `done` | - | 2026-12-26 13:02 |
 | `E-0013` | [Modularize Monolithic cli.py into Focused Subcommand Modules](epics/E-0013-modularize-monolithic-cli-py-into-focused-subcommand-modules/EPIC.md) | 3/3 done | `13` | `done` | - | 2026-12-29 13:38 |
 | `E-0014` | [Live Spec Board Reports Hub (Roadmap Summaries, Retrospectives, Changelogs, and Spec Briefs)](epics/E-0014-live-spec-board-reports-hub-roadmap-summaries-retrospectives/EPIC.md) | 6/6 done | `13` | `done` | - | 2026-12-29 15:47 |
+| `E-0015` | [Zero-CLI IDE Experience: Counterpart Skills and Rule Reflexes](epics/E-0015-zero-cli-ide-experience-counterpart-skills-and-rule-reflexes/EPIC.md) | 3/3 done | `11` | `done` | `0.147.0` | 2027-01-02 11:55 |
 
 ## Specs
 
@@ -182,6 +183,12 @@
 | `000156` | [Deterministic PR Summary Comment and GitHub Action (spechatch ci pr-comment)](000156-deterministic-pr-summary-comment-and-github-action-spechatch/specification.md) | `done` | - | - | `0.140.0` | 3/3 | 2027-01-01 10:57 |
 | `000157` | [Sliding Live Spec Board Sessions and Re-Auth Expired Session Banner](000157-sliding-live-spec-board-sessions-and-re-auth-expired-session/specification.md) | `done` | - | - | `0.141.0` | 4/4 | 2027-01-01 11:17 |
 | `000158` | [Interactive spechatch-setup-wizard Skill and Global User Skill Installation](000158-interactive-spechatch-setup-wizard-skill-and-global-user-ski/specification.md) | `done` | - | - | `0.142.0` | 3/3 | 2027-01-01 12:40 |
+| `000159` | [Orphan and Unspecced Code Coverage Detector (spechatch verify --coverage)](000159-orphan-and-unspecced-code-coverage-detector-spechatch-verify/specification.md) | `done` | - | `8` | `0.143.0` | 4/4 | 2027-01-02 09:31 |
+| `000160` | [Refresh Bundled Skills, Constitution, and Repo Templates for v0.143.0](000160-refresh-bundled-skills-constitution-and-repo-templates-for-v/specification.md) | `done` | - | `5` | `0.143.1` | 3/3 | 2027-01-02 10:19 |
+| `000161` | [Enhance Bundled Rule Packs, Add typed-config Pack, and Dogfood Clean .agents/ Rules](000161-enhance-bundled-rule-packs-add-typed-config-pack-and-dogfood/specification.md) | `done` | - | - | `0.144.0` | 3/3 | 2027-01-02 11:00 |
+| `000162` | [Zero-CLI Workspace and Spec-Ops Skills with Core Rule Reflexes](000162-zero-cli-workspace-and-spec-ops-skills-with-core-rule-reflex/specification.md) | `done` | `E-0015` | `5` | `0.145.0` | 3/3 | 2027-01-02 11:41 |
+| `000163` | [Opt-In Incubator Ops Skill and Safe Secret-Hygiene Guardrail](000163-opt-in-incubator-ops-skill-and-safe-secret-hygiene-guardrail/specification.md) | `done` | `E-0015` | `3` | `0.146.0` | 3/3 | 2027-01-02 11:46 |
+| `000164` | [Zero-CLI Default Skill Set Refresh and Dogfooding](000164-zero-cli-default-skill-set-refresh-and-dogfooding/specification.md) | `done` | `E-0015` | `3` | `0.147.0` | 3/3 | 2027-01-02 11:55 |
 
 ## Bugfixes
 
@@ -209,6 +216,7 @@
 | `BUG-0020` | [Align Local and Live Spec Board Columns and Make Non-Workflow Columns Collapsible](bugfixes/BUG-0020-align-local-and-live-spec-board-columns-and-make-non-workflo.md) | `done` | - | `0.134.4` | 2026-12-28 12:38 |
 | `BUG-0021` | [Protect Actual SpecHatch Secret Env Paths in Default Sandbox deny_read and Security Audit](bugfixes/BUG-0021-protect-actual-spechatch-secret-env-paths-in-default-sandbox.md) | `done` | - | `0.134.6` | 2026-12-28 15:22 |
 | `BUG-0022` | [Reject Duplicate YAML Frontmatter Keys and Support Atomic Version on Transition](bugfixes/BUG-0022-reject-duplicate-yaml-frontmatter-keys-and-support-atomic-ve.md) | `done` | - | `0.139.3` | 2026-12-31 10:54 |
+| `BUG-0023` | [Fix Live Spec Board PDF Print Whitespace and Pagination](bugfixes/BUG-0023-fix-live-spec-board-pdf-print-whitespace-and-pagination.md) | `done` | - | `0.143.2` | 2027-01-02 10:33 |
 
 ## Hotfixes
 
@@ -272,7 +280,7 @@
 | `BS-0014` | [Deterministic PR Summary Comment and GitHub Action (spechatch ci pr-comment)](brainstorms/BS-0014-deterministic-pr-summary-comment-and-github-action-spechatch.md) | `done` | - | 2027-01-01 10:39 |
 | `BS-0015` | [Spec Context and Token-Budget Estimator (spechatch context --budget)](brainstorms/BS-0015-spec-context-and-token-budget-estimator-spechatch-context-bu.md) | `draft` | - | 2026-12-29 10:39 |
 | `BS-0016` | [Incubator Multi-Project Portfolio Dashboard (/ui/portfolio)](brainstorms/BS-0016-incubator-multi-project-portfolio-dashboard-ui-portfolio.md) | `draft` | - | 2026-12-29 10:40 |
-| `BS-0017` | [Orphan and Unspecced Code Coverage Detector (spechatch verify --coverage)](brainstorms/BS-0017-orphan-and-unspecced-code-coverage-detector-spechatch-verify.md) | `draft` | - | 2026-12-29 10:42 |
+| `BS-0017` | [Orphan and Unspecced Code Coverage Detector (spechatch verify --coverage)](brainstorms/BS-0017-orphan-and-unspecced-code-coverage-detector-spechatch-verify.md) | `done` | `8` | 2027-01-02 09:16 |
 | `BS-0018` | [Live Spec Board Reports Hub (Roadmap Summaries, Retrospectives, Changelogs, and Spec Briefs)](brainstorms/BS-0018-live-spec-board-reports-hub-roadmap-summaries-retrospectives.md) | `done` | `13` | 2026-12-29 13:45 |
 
 ## Nice-to-Have
@@ -284,6 +292,7 @@
 | `NTH-0003` | [AC-Level Test Traceability and Acceptance Criteria Coverage Matrix](nice-to-have/NTH-0003-ac-level-test-traceability-and-acceptance-criteria-coverage.md) | `wont_fix` | - | 2026-12-19 10:50 |
 | `NTH-0004` | [Spec-to-Code Scope Guard and Living-Spec Drift Detection](nice-to-have/NTH-0004-spec-to-code-scope-guard-and-living-spec-drift-detection.md) | `done` | - | 2026-12-20 12:02 |
 | `NTH-0005` | [Opt-In Automatic CHANGELOG.md Sync on Roadmap Sync and Version Bump](nice-to-have/NTH-0005-opt-in-automatic-changelog-md-sync-on-roadmap-sync-and-versi.md) | `done` | `5` | 2026-12-29 12:37 |
+| `NTH-0006` | [Expand Opt-In Methodology and Tooling Catalog Packs (API Design, Migrations, Docker, Observability, Enterprise Stacks)](nice-to-have/NTH-0006-expand-opt-in-methodology-and-tooling-catalog-packs-api-desi.md) | `draft` | - | 2027-01-02 12:41 |
 
 ## Code Reviews
 

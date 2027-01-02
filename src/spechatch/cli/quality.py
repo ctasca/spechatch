@@ -79,6 +79,8 @@ def _cmd_verify(args: argparse.Namespace, cwd: Path, *, global_env: Path | None 
                 run_linked=args.run_linked,
                 check_roadmap=not args.no_roadmap,
                 locale=active_locale,
+                coverage=True if getattr(args, "coverage", False) else None,
+                allow_orphan=bool(getattr(args, "allow_orphan", False)),
             )
     except (SpecError, VerifyError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
@@ -104,6 +106,12 @@ def _cmd_verify(args: argparse.Namespace, cwd: Path, *, global_env: Path | None 
 
     status_word = "PASSED" if report.passed else "FAILED"
     commit_suffix = f", commit={report.commit}" if report.commit else ""
+    if report.coverage is not None:
+        cov = report.coverage
+        print(
+            f"Coverage: {cov.covered_count}/{cov.total_source_files} modified source files "
+            f"governed ({cov.coverage_pct:.1f}%), {cov.orphan_count} orphan file(s)."
+        )
     print(
         f"Verify {status_word}: {report.specs_checked} spec(s) checked, "
         f"{len(report.findings)} finding(s) (mode={report.mode}{commit_suffix})."
@@ -689,6 +697,8 @@ def _cmd_ci(
                 include_security=bool(args.include_security),
                 locale=effective_locale,
                 global_env=global_env,
+                coverage=True if getattr(args, "coverage", False) else None,
+                allow_orphan=bool(getattr(args, "allow_orphan", False)),
             )
         except (SpecError, VerifyError) as exc:
             print(f"Error: {exc}", file=sys.stderr)
