@@ -15,18 +15,16 @@ from typing import Protocol, TextIO
 from pydantic import BaseModel, Field
 
 from spechatch.agent_compiler import (
-    ADAPTER_REGISTRY,
     compile_and_sync_agents,
     import_agent_sources,
 )
 from spechatch.agents import (
-    RULE_PACK_CATALOG,
-    SKILL_CATALOG,
     AgentSyncError,
     sync_rules,
     sync_skills,
 )
 from spechatch.blueprint import create_blueprint
+from spechatch.ci_init import DEFAULT_WORKFLOW_REL_PATH, CIInitError, write_ci_workflow
 from spechatch.config import (
     ProjectConfig,
     load_project_config,
@@ -35,7 +33,7 @@ from spechatch.config import (
 from spechatch.constitution import render_constitution_markdown
 from spechatch.doctor import run_doctor
 from spechatch.hooks import install_git_hooks
-from spechatch.i18n import SUPPORTED_LOCALES, normalize_locale
+from spechatch.i18n import normalize_locale
 from spechatch.justfile_gen import JustfileGenError, create_justfile
 from spechatch.makefile_gen import MakefileGenError, create_makefile
 from spechatch.roadmap import sync_roadmap
@@ -43,15 +41,20 @@ from spechatch.sandbox import SANDBOX_ADAPTERS, compile_sandbox_policies
 from spechatch.scanner import build_config_from_scan, scan_repository
 from spechatch.secrets import local_secrets_path, put_secret
 from spechatch.specs import slugify
-
-_LOCALE_OPTIONS: tuple[tuple[str, str], ...] = tuple((loc, loc) for loc in SUPPORTED_LOCALES)
-
-_MODE_OPTIONS: tuple[tuple[str, str], ...] = (
-    ("strict", "strict (recommended — enforces spec & roadmap gates)"),
-    ("advisory", "advisory (non-blocking warnings while adopting SDD)"),
+from spechatch.wizard_steps import (
+    WIZARD_IDE_TARGETS,
+    WIZARD_LOCALES,
+    WIZARD_MODES,
+    wizard_optional_pack_options,
+    wizard_optional_rule_pack_names,
+    wizard_optional_skill_names,
 )
 
-_IDE_OPTIONS: tuple[tuple[str, str], ...] = tuple((target, target) for target in ADAPTER_REGISTRY)
+_LOCALE_OPTIONS: tuple[tuple[str, str], ...] = WIZARD_LOCALES
+
+_MODE_OPTIONS: tuple[tuple[str, str], ...] = WIZARD_MODES
+
+_IDE_OPTIONS: tuple[tuple[str, str], ...] = WIZARD_IDE_TARGETS
 
 _SANDBOX_TARGET_OPTIONS: tuple[tuple[str, str], ...] = tuple(
     (target, target) for target in SANDBOX_ADAPTERS
@@ -74,18 +77,10 @@ _EXISTING_SHORTCUT_ACTION_OPTIONS: tuple[tuple[str, str], ...] = (
     ("skip", "skip (leave existing file untouched)"),
 )
 
-_OPTIONAL_PACK_OPTIONS: tuple[tuple[str, str], ...] = tuple(
-    (entry.name, f"{entry.name} ({entry.kind}) — {entry.summary}")
-    for entry in (*RULE_PACK_CATALOG, *SKILL_CATALOG)
-    if entry.tier != "core"
-)
+_OPTIONAL_PACK_OPTIONS: tuple[tuple[str, str], ...] = wizard_optional_pack_options()
 
-_OPTIONAL_SKILL_NAMES: frozenset[str] = frozenset(
-    entry.name for entry in SKILL_CATALOG if entry.tier != "core"
-)
-_OPTIONAL_RULE_PACK_NAMES: frozenset[str] = frozenset(
-    entry.name for entry in RULE_PACK_CATALOG if entry.tier != "core"
-)
+_OPTIONAL_SKILL_NAMES: frozenset[str] = wizard_optional_skill_names()
+_OPTIONAL_RULE_PACK_NAMES: frozenset[str] = wizard_optional_rule_pack_names()
 
 _DEFAULT_LOCAL_INCUBATOR_URL = "http://127.0.0.1:8787"
 
@@ -811,6 +806,26 @@ def run_setup_wizard(
             )
         )
 
+    current_coverage_enabled = config.verify.coverage != "off"
+    enable_verify_coverage = prompter.confirm(
+        "Enable opt-in orphan & unspecced code coverage guard (verify.coverage=warn)?",
+        default=current_coverage_enabled,
+    )
+    if enable_verify_coverage != current_coverage_enabled:
+        config.verify.coverage = "warn" if enable_verify_coverage else "off"
+        if not dry_run:
+            config_path.write_text(
+                render_project_config_yaml(config), encoding="utf-8", newline="\n"
+            )
+        actions.append(
+            WizardAction(
+                step=5,
+                action="configure_verify_coverage",
+                detail=f"verify.coverage={config.verify.coverage}",
+                applied=not dry_run,
+            )
+        )
+
     mcp_profile = prompter.select("MCP server tool profile:", _MCP_PROFILE_OPTIONS, default="full")
     mcp_snippet = render_mcp_snippet(profile=mcp_profile)
     _emit("\n  Copy-paste MCP server config for your AI IDE:")
@@ -1088,6 +1103,62 @@ def run_setup_wizard(
                     )
                 )
 
+    scaffold_ci = prompter.confirm(
+        f"Scaffold GitHub Actions verification workflow ({DEFAULT_WORKFLOW_REL_PATH.as_posix()})?",
+        default=False,
+    )
+    if scaffold_ci:
+        ci_target = resolved_cwd / DEFAULT_WORKFLOW_REL_PATH
+        ci_overwrite = False
+        ci_skip = False
+        if ci_target.exists():
+            _emit(f"  Found existing {DEFAULT_WORKFLOW_REL_PATH.as_posix()}.")
+            ci_overwrite = prompter.confirm(
+                f"Overwrite existing {DEFAULT_WORKFLOW_REL_PATH.as_posix()}?",
+                default=False,
+            )
+            if not ci_overwrite:
+                ci_skip = True
+        if ci_skip:
+            actions.append(
+                WizardAction(
+                    step=6,
+                    action="skip_ci_workflow",
+                    detail=f"{DEFAULT_WORKFLOW_REL_PATH.as_posix()} (skipped)",
+                    applied=False,
+                )
+            )
+        else:
+            try:
+                write_ci_workflow(
+                    resolved_cwd,
+                    config=config,
+                    force=ci_overwrite,
+                    dry_run=dry_run,
+                )
+                actions.append(
+                    WizardAction(
+                        step=6,
+                        action="create_ci_workflow",
+                        detail=(
+                            f"Would write {DEFAULT_WORKFLOW_REL_PATH.as_posix()}"
+                            if dry_run
+                            else DEFAULT_WORKFLOW_REL_PATH.as_posix()
+                        ),
+                        applied=not dry_run,
+                    )
+                )
+            except CIInitError as exc:
+                _emit(f"  Warning: could not write CI workflow: {exc}")
+                actions.append(
+                    WizardAction(
+                        step=6,
+                        action="create_ci_workflow_warning",
+                        detail=str(exc),
+                        applied=False,
+                    )
+                )
+
     # ── Step 7: Summary & Local Health Check ─────────────────────────────────
     _emit("\n[7/7] Summary & Local Health Check")
     doctor_passed: bool | None = None
@@ -1113,12 +1184,13 @@ def run_setup_wizard(
         _emit(f"  {prefix} Step {act.step}: {act.action} — {act.detail}")
 
     _emit("\nNext steps:")
-    _emit("  1. spechatch status                  # Check repo health & active specs")
-    _emit('  2. spechatch new spec "First Feature" # Create your first specification')
-    _emit("  3. spechatch verify --staged         # Catch drift before committing")
+    _emit("  1. /spechatch-checkpoint             # Start-of-session IDE readiness check")
+    _emit("  2. spechatch status                  # Check repo health & active specs")
+    _emit("  3. spechatch board --local           # Open the interactive Live Spec Board")
+    _emit("  4. spechatch verify --staged         # Catch drift before committing")
     if brownfield_candidates_found > 0 and hatched_specs_count == 0:
         _emit(
-            f"  4. spechatch hatch --dry-run         # Preview {brownfield_candidates_found} brownfield starter-spec candidate(s) (or -i to hatch)"
+            f"  5. spechatch hatch --dry-run         # Preview {brownfield_candidates_found} brownfield starter-spec candidate(s) (or -i to hatch)"
         )
 
     return WizardResult(

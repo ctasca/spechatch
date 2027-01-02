@@ -189,6 +189,7 @@
 | `000162` | [Zero-CLI Workspace and Spec-Ops Skills with Core Rule Reflexes](000162-zero-cli-workspace-and-spec-ops-skills-with-core-rule-reflex/specification.md) | `done` | `E-0015` | `5` | `0.145.0` | 3/3 | 2027-01-02 11:41 |
 | `000163` | [Opt-In Incubator Ops Skill and Safe Secret-Hygiene Guardrail](000163-opt-in-incubator-ops-skill-and-safe-secret-hygiene-guardrail/specification.md) | `done` | `E-0015` | `3` | `0.146.0` | 3/3 | 2027-01-02 11:46 |
 | `000164` | [Zero-CLI Default Skill Set Refresh and Dogfooding](000164-zero-cli-default-skill-set-refresh-and-dogfooding/specification.md) | `done` | `E-0015` | `3` | `0.147.0` | 3/3 | 2027-01-02 11:55 |
+| `000165` | [Sync Setup Wizard CLI and Skill via Shared SSOT](000165-sync-setup-wizard-cli-and-skill-via-shared-ssot/specification.md) | `done` | - | - | `0.148.0` | 5/5 | 2027-01-02 15:50 |
 
 ## Bugfixes
 

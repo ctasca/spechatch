@@ -712,7 +712,7 @@ def test_v0143_refreshed_skills_rules_constitution_and_blueprint() -> None:
 
         wizard = render_skill("spechatch-setup-wizard", cfg, locale=loc)
         assert "spechatch-hatch" in wizard
-        assert "spechatch-ask" in wizard
+        assert "spechatch-retro" in wizard
 
         core_rules = render_rule_pack("spechatch-core", cfg, locale=loc)
         lifecycle_rule = core_rules["spechatch-incubator-lifecycle.md"]

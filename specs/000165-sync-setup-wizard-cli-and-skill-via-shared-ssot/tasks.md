@@ -1,0 +1,7 @@
+# Tasks — 000165: Sync Setup Wizard CLI and Skill via Shared SSOT
+
+- [x] **T1 — Create shared SSOT module (`src/spechatch/wizard_steps.py`):** Implement dynamic helpers for locales, modes, IDE targets, default vs optional skills/rule packs, and `wizard_skill_template_vars()` with strict type annotations.
+- [x] **T2 — Refactor `src/spechatch/wizard.py` to use SSOT & add `verify.coverage` + `ci init`:** Replace hardcoded option lists with `wizard_steps`, add opt-in `verify.coverage` (Step 5) and GitHub Actions CI scaffolding (Step 6, dry-run & overwrite safe), and update Step 7 next steps.
+- [x] **T3 — Wire SSOT into `render_skill` and rewrite `skill.spechatch-setup-wizard.body` across all 5 locales:** Inject SSOT variables in `src/spechatch/agents.py` and update `en-US`, `it-IT`, `es-ES`, `fr-FR`, and `de-DE` locale templates with the deterministic Q1–Q6 interview, 1-to-1 commands, and secret-hygiene guardrail.
+- [x] **T4 — Update & expand unit/integration tests:** Update `tests/test_setup_wizard.py` and `tests/test_setup_wizard_skill.py` with SSOT sync-guard assertions, `verify.coverage` & `ci init` coverage, and all-locale deterministic rendering checks.
+- [x] **T5 — Verify, sync roadmap/README badge, and refresh global skill:** Run `make lint`, `make typecheck`, `make test`, `spechatch verify`, `spechatch roadmap sync`, update `README.md` verified spec count (`DEC-0002`), and refresh global `spechatch-setup-wizard` skill.
