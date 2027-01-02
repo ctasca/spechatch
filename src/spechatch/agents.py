@@ -734,6 +734,11 @@ def render_skill(
         active_locale = locale or config.locale
         bump_cmd, _ = _find_entrypoint_command(config, "bump-version", "make bump-version")
         check_cmd, _ = _find_entrypoint_command(config, "check", "make check")
+        extra_vars: dict[str, object] = {}
+        if name == "spechatch-setup-wizard":
+            from spechatch.wizard_steps import wizard_skill_template_vars
+
+            extra_vars.update(wizard_skill_template_vars())
         body = t(
             f"skill.{name}.body",
             locale=active_locale,
@@ -745,6 +750,7 @@ def render_skill(
             decisions_dir=config.resolved_decisions_dir(),
             lessons_dir=config.resolved_lessons_dir(),
             roadmap_file=config.paths.roadmap_file,
+            **extra_vars,
         )
         description = _LOCALIZED_SKILLS.get(
             name,

@@ -149,6 +149,7 @@ def test_setup_wizard_incubator_secrets_stored_and_redacted(tmp_path: Path) -> N
             False,  # enable compiler
             False,  # install git hooks
             False,  # enable live_spec_drift
+            False,  # enable verify.coverage
             True,  # configure incubator
             True,  # enable auto_sync
         ],
@@ -264,6 +265,7 @@ def test_setup_wizard_incubator_superuser_bootstrap_idempotent(tmp_path: Path) -
             False,  # enable compiler
             False,  # install git hooks
             False,  # enable live_spec_drift
+            False,  # enable verify.coverage
             True,  # configure incubator
             False,  # auto_sync
             True,  # create superuser
@@ -294,6 +296,7 @@ def test_setup_wizard_incubator_superuser_bootstrap_idempotent(tmp_path: Path) -
             False,  # enable compiler
             False,  # install git hooks
             False,  # enable live_spec_drift
+            False,  # enable verify.coverage
             True,  # configure incubator
             False,  # auto_sync
             True,  # create superuser -> exists, skipped cleanly
@@ -467,6 +470,7 @@ def test_setup_wizard_brownfield_hatch_tip_and_interactive_confirm(tmp_path: Pat
             False,  # enable compiler
             False,  # install git hooks
             False,  # enable live_spec_drift
+            False,  # enable verify.coverage
             False,  # configure incubator
             True,  # hatch brownfield starter specs
         ],
@@ -507,6 +511,7 @@ def test_wizard_warns_when_incubator_already_running_before_superuser_init(
             False,  # enable compiler
             False,  # install git hooks
             False,  # enable live_spec_drift
+            False,  # enable verify.coverage
             True,  # configure incubator
             False,  # auto_sync
             False,  # decline superuser init after seeing warning
@@ -542,6 +547,7 @@ def test_setup_wizard_optional_sandbox_policy_compile_and_dry_run(tmp_path: Path
             False,  # scaffold blueprint
             False,  # enable compiler
             False,  # enable live_spec_drift
+            False,  # enable verify.coverage
             False,  # configure incubator
             True,  # configure sandbox
         ],
@@ -572,6 +578,7 @@ def test_setup_wizard_optional_sandbox_policy_compile_and_dry_run(tmp_path: Path
             False,  # scaffold blueprint
             False,  # enable compiler
             False,  # enable live_spec_drift
+            False,  # enable verify.coverage
             False,  # configure incubator
             True,  # configure sandbox
         ],
@@ -613,6 +620,7 @@ def test_setup_wizard_makefile_append_overwrite_skip_and_dry_run(tmp_path: Path)
             False,  # scaffold blueprint
             False,  # enable compiler
             False,  # enable live_spec_drift
+            False,  # enable verify.coverage
             False,  # configure incubator
             False,  # configure sandbox
             True,  # generate/append shortcuts
@@ -640,7 +648,7 @@ def test_setup_wizard_makefile_append_overwrite_skip_and_dry_run(tmp_path: Path)
     (repo / "Makefile").write_text(orig_mk, encoding="utf-8")
     prompter_append = _ScriptedPrompter(
         texts=["mkappend"],
-        confirms=[True, False, False, False, False, False, True],
+        confirms=[True, False, False, False, False, False, False, True],
         selects=["en-US", "strict", "full", "both", "append"],
         multi_selects=[["antigravity"], []],
     )
@@ -671,7 +679,7 @@ def test_setup_wizard_makefile_append_overwrite_skip_and_dry_run(tmp_path: Path)
     (skip_repo / "Makefile").write_text(orig_mk, encoding="utf-8")
     prompter_skip = _ScriptedPrompter(
         texts=["mkskip"],
-        confirms=[True, False, False, False, False, False, True],
+        confirms=[True, False, False, False, False, False, False, True],
         selects=["en-US", "strict", "full", "makefile", "skip"],
         multi_selects=[["antigravity"], []],
     )
@@ -692,7 +700,7 @@ def test_setup_wizard_makefile_append_overwrite_skip_and_dry_run(tmp_path: Path)
     (ov_repo / "Makefile").write_text(orig_mk, encoding="utf-8")
     prompter_ov = _ScriptedPrompter(
         texts=["mkoverwrite"],
-        confirms=[True, False, False, False, False, False, True],
+        confirms=[True, False, False, False, False, False, False, True],
         selects=["en-US", "strict", "full", "makefile", "overwrite"],
         multi_selects=[["antigravity"], []],
     )
@@ -722,7 +730,7 @@ def test_setup_wizard_makefile_malformed_markers_warns_without_crashing(tmp_path
 
     prompter = _ScriptedPrompter(
         texts=["mkbad"],
-        confirms=[True, False, False, False, False, False, True],
+        confirms=[True, False, False, False, False, False, False, True],
         selects=["en-US", "strict", "full", "makefile", "append"],
         multi_selects=[["antigravity"], []],
     )
@@ -787,3 +795,144 @@ def test_setup_wizard_opt_in_live_spec_drift_prompt(tmp_path: Path) -> None:
     )
     assert any(a.action == "configure_live_spec_drift" and a.applied for a in res.actions)
     assert load_project_config(repo_opt_in / "spechatch.project.yml").verify.live_spec_drift is True
+
+
+def test_setup_wizard_ssot_optional_packs_include_non_default_core_packs() -> None:
+    """000165 (AC-1, AC-2): wizard.py uses wizard_steps SSOT so non-default core packs are selectable."""
+    from spechatch import wizard as wizard_mod
+    from spechatch.wizard_steps import (
+        wizard_default_skills,
+        wizard_optional_pack_options,
+        wizard_optional_rule_pack_names,
+        wizard_optional_skill_names,
+    )
+
+    assert wizard_optional_pack_options() == wizard_mod._OPTIONAL_PACK_OPTIONS
+    opt_skills = wizard_optional_skill_names()
+    opt_rules = wizard_optional_rule_pack_names()
+    default_skills = set(wizard_default_skills())
+
+    # Zero default skills appear as optional; global-only setup wizard is excluded
+    assert opt_skills.isdisjoint(default_skills)
+    assert "spechatch-setup-wizard" not in opt_skills
+
+    # Non-default core-tier packs are now selectable
+    assert "spechatch-retro" in opt_skills
+    assert "spechatch-incubator-ops" in opt_skills
+    assert "gitflow" in opt_rules
+    assert "quality-gate" in opt_rules
+    assert "release" in opt_rules
+    assert "typed-config" in opt_rules
+
+
+def test_setup_wizard_opt_in_verify_coverage_and_ci_init(tmp_path: Path) -> None:
+    """000165 (AC-4): Setup wizard supports opt-in verify.coverage and GitHub Actions ci init."""
+    from spechatch.config import load_project_config
+
+    # 1. --yes leaves both verify.coverage and CI workflow disabled by default
+    repo_yes = tmp_path / "cov_yes"
+    repo_yes.mkdir()
+    run_setup_wizard(
+        repo_yes,
+        prompter=_ScriptedPrompter(),
+        yes=True,
+        dry_run=False,
+        global_env=tmp_path / "empty.env",
+        output=io.StringIO(),
+    )
+    assert load_project_config(repo_yes / "spechatch.project.yml").verify.coverage == "off"
+    assert not (repo_yes / ".github" / "workflows" / "spechatch-verify.yml").exists()
+
+    # 2. Dry-run opting into verify.coverage and ci init writes zero files
+    repo_dry = tmp_path / "cov_dry"
+    repo_dry.mkdir()
+    prompter_dry = _ScriptedPrompter(
+        texts=["cov-dry"],
+        confirms=[
+            True,  # generate constitution
+            False,  # scaffold blueprint
+            False,  # enable compiler
+            False,  # enable live_spec_drift
+            True,  # enable verify.coverage
+            False,  # configure incubator
+            False,  # configure sandbox
+            False,  # shortcuts
+            True,  # scaffold CI workflow
+        ],
+        selects=["en-US", "strict", "full"],
+        multi_selects=[["antigravity"], []],
+    )
+    dry_res = run_setup_wizard(
+        repo_dry,
+        prompter=prompter_dry,
+        dry_run=True,
+        yes=False,
+        global_env=tmp_path / "empty.env",
+        output=io.StringIO(),
+    )
+    assert any(a.action == "configure_verify_coverage" and not a.applied for a in dry_res.actions)
+    assert any(a.action == "create_ci_workflow" and not a.applied for a in dry_res.actions)
+    assert not (repo_dry / ".github" / "workflows" / "spechatch-verify.yml").exists()
+
+    # 3. Real opt-in persists verify.coverage=true and scaffolds .github/workflows/spechatch-verify.yml
+    repo_real = tmp_path / "cov_real"
+    repo_real.mkdir()
+    prompter_real = _ScriptedPrompter(
+        texts=["cov-real"],
+        confirms=[
+            True,  # generate constitution
+            False,  # scaffold blueprint
+            False,  # enable compiler
+            False,  # enable live_spec_drift
+            True,  # enable verify.coverage
+            False,  # configure incubator
+            False,  # configure sandbox
+            False,  # shortcuts
+            True,  # scaffold CI workflow
+        ],
+        selects=["en-US", "strict", "full"],
+        multi_selects=[["antigravity"], []],
+    )
+    res_real = run_setup_wizard(
+        repo_real,
+        prompter=prompter_real,
+        dry_run=False,
+        yes=False,
+        global_env=tmp_path / "empty.env",
+        output=io.StringIO(),
+    )
+    assert any(a.action == "configure_verify_coverage" and a.applied for a in res_real.actions)
+    assert any(a.action == "create_ci_workflow" and a.applied for a in res_real.actions)
+    assert load_project_config(repo_real / "spechatch.project.yml").verify.coverage == "warn"
+    wf = repo_real / ".github" / "workflows" / "spechatch-verify.yml"
+    assert wf.is_file()
+
+    # 4. Existing workflow preserved when overwrite declined
+    wf.write_text("# custom workflow\n", encoding="utf-8")
+    prompter_keep = _ScriptedPrompter(
+        confirms=[
+            True,  # keep existing config
+            False,  # overwrite constitution
+            False,  # scaffold blueprint
+            False,  # enable compiler
+            False,  # enable live_spec_drift
+            True,  # keep verify.coverage=True
+            False,  # configure incubator
+            False,  # configure sandbox
+            False,  # shortcuts
+            True,  # scaffold CI workflow
+            False,  # decline overwrite
+        ],
+        selects=["full"],
+        multi_selects=[["antigravity"], []],
+    )
+    res_keep = run_setup_wizard(
+        repo_real,
+        prompter=prompter_keep,
+        dry_run=False,
+        yes=False,
+        global_env=tmp_path / "empty.env",
+        output=io.StringIO(),
+    )
+    assert any(a.action == "skip_ci_workflow" and not a.applied for a in res_keep.actions)
+    assert wf.read_text(encoding="utf-8") == "# custom workflow\n"

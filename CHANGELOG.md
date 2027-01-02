@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.148.0] - 2027-01-02
+
+### Features
+
+- **000165**: Sync Setup Wizard CLI and Skill via Shared SSOT ([000165](specs/000165-sync-setup-wizard-cli-and-skill-via-shared-ssot/specification.md))
+
 ## [0.147.0] - 2027-01-02
 
 ### Features
