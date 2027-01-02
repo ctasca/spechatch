@@ -2,11 +2,11 @@
 id: '000163'
 kind: spec
 title: Opt-In Incubator Ops Skill and Safe Secret-Hygiene Guardrail
-status: clarified
+status: done
 epic_id: E-0015
 version: 0.146.0
 created: 2027-01-02 11:15
-updated: 2027-01-02 11:27
+updated: '2027-01-02 11:46'
 scope:
 - src/spechatch/agents.py
 - src/spechatch/locales/en-US.json
@@ -48,9 +48,9 @@ Adding an opt-in **`spechatch-incubator-ops`** skill across all 5 locales — pa
 
 ## 3. Acceptance Criteria
 
-- [ ] **AC-1:** **GIVEN** `SKILL_CATALOG` and all 5 locale bundles (`en-US`, `it-IT`, `es-ES`, `fr-FR`, `de-DE`), **WHEN** `render_skill("spechatch-incubator-ops", cfg, locale=loc)` runs for every locale, **THEN** it renders valid YAML frontmatter with `{{project}}`, covers `spechatch incubator`, `spechatch admin`, `spechatch webhook`, `spechatch healthcheck`, and safe masked `spechatch secret list` guidance (forbidding pasting secrets into chat), and remains opt-in (absent from `AgentsConfig().skills`).
-- [ ] **AC-2:** **GIVEN** `render_rule_pack("security-hygiene", cfg, locale=loc)` across all 5 locales, **WHEN** rendered, **THEN** `spechatch-security-hygiene.md` prohibits asking users to paste secrets/tokens into chat and preserves 100% key/placeholder parity (`tests/test_i18n.py`).
-- [ ] **AC-3:** **GIVEN** `tests/test_agent_catalog.py` and `tests/test_i18n.py`, **WHEN** `make lint`, `make typecheck`, `spechatch_test_run`, and `spechatch_verify` run, **THEN** all checks pass with 0 regressions.
+- [x] **AC-1:** **GIVEN** `SKILL_CATALOG` and all 5 locale bundles (`en-US`, `it-IT`, `es-ES`, `fr-FR`, `de-DE`), **WHEN** `render_skill("spechatch-incubator-ops", cfg, locale=loc)` runs for every locale, **THEN** it renders valid YAML frontmatter with `{{project}}`, covers `spechatch incubator`, `spechatch admin`, `spechatch webhook`, `spechatch healthcheck`, and safe masked `spechatch secret list` guidance (forbidding pasting secrets into chat), and remains opt-in (absent from `AgentsConfig().skills`).
+- [x] **AC-2:** **GIVEN** `render_rule_pack("security-hygiene", cfg, locale=loc)` across all 5 locales, **WHEN** rendered, **THEN** `spechatch-security-hygiene.md` prohibits asking users to paste secrets/tokens into chat and preserves 100% key/placeholder parity (`tests/test_i18n.py`).
+- [x] **AC-3:** **GIVEN** `tests/test_agent_catalog.py` and `tests/test_i18n.py`, **WHEN** `make lint`, `make typecheck`, `spechatch_test_run`, and `spechatch_verify` run, **THEN** all checks pass with 0 regressions.
 
 ## 4. Edge Cases, Empty States & Error Handling
 

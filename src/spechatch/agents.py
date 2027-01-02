@@ -169,6 +169,12 @@ SKILL_CATALOG: tuple[CatalogEntry, ...] = (
         summary="Zero-CLI spec maintenance & recovery: promote BS-*/NTH-* specs, open living revisions (revise), clear needs_revalidation (revalidate), resolve duplicate ID/ROADMAP merge conflicts (resolve), and sync offline DRAFT-* specs.",
     ),
     CatalogEntry(
+        name="spechatch-incubator-ops",
+        kind="skill",
+        tier="core",
+        summary="Opt-in Team Incubator ops: self-host setup (incubator init, healthcheck/ping), RBAC & admin (user/project/member/key/audit, admin), actionable webhooks (webhook add/test/deliveries), and safe masked secret inspection (secret list).",
+    ),
+    CatalogEntry(
         name="spechatch-code-review",
         kind="skill",
         tier="methodology",
@@ -721,6 +727,7 @@ def render_skill(
             "spechatch-setup-wizard",
             "spechatch-workspace",
             "spechatch-spec-ops",
+            "spechatch-incubator-ops",
         )
         or name in _LOCALIZED_SKILLS
     ):

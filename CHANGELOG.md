@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.146.0] - 2027-01-02
+
+### Features
+
+- **000163** ([E-0015](specs/epics/E-0015-zero-cli-ide-experience-counterpart-skills-and-rule-reflexes/EPIC.md)): Opt-In Incubator Ops Skill and Safe Secret-Hygiene Guardrail ([000163](specs/000163-opt-in-incubator-ops-skill-and-safe-secret-hygiene-guardrail/specification.md))
+
 ## [0.145.0] - 2027-01-02
 
 ### Features

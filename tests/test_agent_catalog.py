@@ -29,12 +29,13 @@ from spechatch.i18n import SUPPORTED_LOCALES
 
 
 def test_catalog_contains_all_core_methodology_and_tooling_entries() -> None:
-    assert len(SKILL_CATALOG) == 33
+    assert len(SKILL_CATALOG) == 34
     assert len(RULE_PACK_CATALOG) == 20
-    assert len(list_catalog(kind_filter="all")) == 53
+    assert len(list_catalog(kind_filter="all")) == 54
     assert "spechatch-setup-wizard" in AVAILABLE_SKILLS
     assert "spechatch-workspace" in AVAILABLE_SKILLS
     assert "spechatch-spec-ops" in AVAILABLE_SKILLS
+    assert "spechatch-incubator-ops" in AVAILABLE_SKILLS
     assert "spechatch-checkpoint" in AVAILABLE_SKILLS
     assert "spechatch-retro" in AVAILABLE_SKILLS
     assert "spechatch-pull-request" in AVAILABLE_SKILLS
@@ -795,3 +796,27 @@ def test_zero_cli_workspace_and_spec_ops_skills_all_locales() -> None:
         ]
         assert "spechatch resolve" in lifecycle
         assert "spechatch revalidate" in lifecycle
+
+
+def test_incubator_ops_skill_and_security_hygiene_secret_guardrail_all_locales() -> None:
+    """000163 (AC-1..AC-3): Opt-in spechatch-incubator-ops & secret-hygiene guardrail across all 5 locales."""
+    from spechatch.config import AgentsConfig
+
+    assert "spechatch-incubator-ops" not in AgentsConfig().skills
+    for loc in SUPPORTED_LOCALES:
+        cfg = default_project_config("teamapp", locale=loc)
+
+        ops = render_skill("spechatch-incubator-ops", cfg, locale=loc)
+        assert "name: spechatch-incubator-ops" in ops
+        assert "teamapp" in ops
+        assert "spechatch incubator" in ops
+        assert "spechatch admin" in ops
+        assert "spechatch webhook" in ops
+        assert "spechatch healthcheck" in ops
+        assert "spechatch secret list" in ops
+        assert "spechatch secret put" in ops
+        assert "skill.spechatch-incubator-ops.body" not in ops
+
+        sec = render_rule_pack("security-hygiene", cfg, locale=loc)["spechatch-security-hygiene.md"]
+        assert "spechatch secret list" in sec
+        assert "spechatch secret put" in sec
