@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.144.0] - 2027-01-02
+
+### Features
+
+- **000161**: Enhance Bundled Rule Packs, Add typed-config Pack, and Dogfood Clean .agents/ Rules ([000161](specs/000161-enhance-bundled-rule-packs-add-typed-config-pack-and-dogfood/specification.md))
+
 ## [0.143.2] - 2027-01-02
 
 ### Bug Fixes

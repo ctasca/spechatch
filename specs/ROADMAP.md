@@ -184,6 +184,7 @@
 | `000158` | [Interactive spechatch-setup-wizard Skill and Global User Skill Installation](000158-interactive-spechatch-setup-wizard-skill-and-global-user-ski/specification.md) | `done` | - | - | `0.142.0` | 3/3 | 2027-01-01 12:40 |
 | `000159` | [Orphan and Unspecced Code Coverage Detector (spechatch verify --coverage)](000159-orphan-and-unspecced-code-coverage-detector-spechatch-verify/specification.md) | `done` | - | `8` | `0.143.0` | 4/4 | 2027-01-02 09:31 |
 | `000160` | [Refresh Bundled Skills, Constitution, and Repo Templates for v0.143.0](000160-refresh-bundled-skills-constitution-and-repo-templates-for-v/specification.md) | `done` | - | `5` | `0.143.1` | 3/3 | 2027-01-02 10:19 |
+| `000161` | [Enhance Bundled Rule Packs, Add typed-config Pack, and Dogfood Clean .agents/ Rules](000161-enhance-bundled-rule-packs-add-typed-config-pack-and-dogfood/specification.md) | `done` | - | - | `0.144.0` | 3/3 | 2027-01-02 11:00 |
 
 ## Bugfixes
 

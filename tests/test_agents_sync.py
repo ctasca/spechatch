@@ -321,7 +321,7 @@ def test_modernized_sync_cursor_release_and_spec_first() -> None:
 
     # AC-3: release rule is language-agnostic and references spechatch_version MCP tool
     release_rule = render_rule_pack("release", cfg)["spechatch-release.md"]
-    assert 'spechatch_version(action="bump")' in release_rule
+    assert 'spechatch_version(action="bump", changelog=True)' in release_rule
     assert "package.json" in release_rule
     assert "Cargo.toml" in release_rule
     assert "lockfiles" in release_rule
