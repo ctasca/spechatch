@@ -667,3 +667,61 @@ def test_all_rendered_skills_and_rules_have_valid_yaml_frontmatter(tmp_path: Pat
     )
     assert run_cli(["agents", "sync"], cwd=tmp_path, global_env=empty_env) == 0
     assert run_cli(["agents", "sync", "--dry-run"], cwd=tmp_path, global_env=empty_env) == 0
+
+
+def test_v0143_refreshed_skills_rules_constitution_and_blueprint() -> None:
+    """000160 (AC-2): Refreshed v0.143.0 capabilities render cleanly across all 5 locales."""
+    from spechatch.blueprint import render_builtin_blueprint
+    from spechatch.constitution import render_constitution_markdown
+
+    for loc in SUPPORTED_LOCALES:
+        cfg = default_project_config("refreshapp", locale=loc)
+
+        sdd = render_skill("spechatch-driven-development", cfg, locale=loc)
+        assert "/spechatch-planning-poker" in sdd
+        assert "spechatch ci pr-comment" in sdd
+        assert "--coverage" in sdd
+        assert "changelog=True" in sdd
+
+        review = render_skill("spechatch-review", cfg, locale=loc)
+        assert "--coverage" in review
+        assert "spechatch lessons list" in review
+        assert "spechatch ci pr-comment" in review
+
+        release = render_skill("spechatch-release", cfg, locale=loc)
+        assert "--coverage" in release
+        assert "changelog=True" in release
+
+        onboard = render_skill("spechatch-onboard", cfg, locale=loc)
+        assert "Reports Hub" in onboard
+        assert "/spechatch-planning-poker" in onboard
+        assert "/spechatch-setup-wizard" in onboard
+
+        triage = render_skill("spechatch-triage", cfg, locale=loc)
+        assert "spechatch lessons list" in triage
+        assert "error_signature" in triage
+        assert "spechatch_spec_lifecycle" in triage
+
+        pr_skill = render_skill("spechatch-pull-request", cfg, locale=loc)
+        assert "--coverage" in pr_skill
+        assert "spechatch ci pr-comment" in pr_skill
+
+        wizard = render_skill("spechatch-setup-wizard", cfg, locale=loc)
+        assert "spechatch-hatch" in wizard
+        assert "spechatch-ask" in wizard
+
+        core_rules = render_rule_pack("spechatch-core", cfg, locale=loc)
+        lifecycle_rule = core_rules["spechatch-incubator-lifecycle.md"]
+        assert "changelog=True" in lifecycle_rule
+        assert "lazy-loaded" in lifecycle_rule
+
+        const_md = render_constitution_markdown(cfg)
+        assert "LL-*" in const_md
+        assert "/spechatch-planning-poker" in const_md
+        assert "--coverage" in const_md
+        assert "spechatch ci pr-comment" in const_md
+
+        bp_md = render_builtin_blueprint(locale=loc)
+        assert "lessons/" in bp_md
+        assert "--coverage" in bp_md
+        assert "spechatch ci pr-comment" in bp_md

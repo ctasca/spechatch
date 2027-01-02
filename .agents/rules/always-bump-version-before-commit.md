@@ -9,8 +9,8 @@ Always bump the application version number before making any git commit.
   - **PATCH** (`x.y.Z`): Bug fixes, styling adjustments, refactors, responsive fixes, type fixes.
   - **MINOR** (`x.Y.0`): New features, new endpoints, new components, backward-compatible additions.
   - **MAJOR** (`X.0.0`): Incompatible API or architectural breaking changes.
-- Synchronize the new version across all project manifests and Incubator at once:
-  - **Preferred (when the `spechatch` MCP server is available):** call `spechatch_version(action="bump", target="patch" | "minor" | "major" | "x.y.z")` so Incubator `auto_sync` succeeds reliably even from sandboxed terminals.
+- Synchronize the new version across all project manifests, `CHANGELOG.md`, and Incubator at once:
+  - **Preferred (when the `spechatch` MCP server is available):** call `spechatch_version(action="bump", target="patch" | "minor" | "major" | "x.y.z", changelog=True)` so `CHANGELOG.md` and Incubator `auto_sync` update together reliably even from sandboxed terminals.
   - **CLI fallback (when MCP is unavailable):**
     - `make bump-version` or `make bump-version PART=patch` (for patch bumps)
     - `make bump-version PART=minor` (for minor bumps)
