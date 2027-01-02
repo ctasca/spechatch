@@ -2,13 +2,14 @@
 id: BS-0017
 kind: brainstorm
 title: Orphan and Unspecced Code Coverage Detector (spechatch verify --coverage)
-status: draft
+status: done
 created: 2026-12-29 10:42
-updated: 2026-12-29 10:42
+updated: 2027-01-02 09:16
 tests:
   required: false
+estimate: 8
+promoted_to: 000159
 ---
-
 # BS-0017 — Orphan and Unspecced Code Coverage Detector (`spechatch verify --coverage`)
 
 ## 1. Problem
@@ -48,3 +49,5 @@ Pursue **Option A** (with optional `--all` repo-wide audit mode later):
 - What default `verify.coverage_ignore` patterns make sense across polyglot repos (Python, JS/TS, Go, Rust, PHP)?
 - Should `spechatch verify --coverage` allow an inline PR/commit opt-out (e.g. `chore(deps):` or `--allow-orphan`) for Dependabot / formatting PRs?
 - Should `spechatch_verify` MCP tool expose `coverage: bool = False` (keeping within the 11-tool / 18,500-char MCP budget)?
+
+> Promoted to `000159` ([specs/000159-orphan-and-unspecced-code-coverage-detector-spechatch-verify/specification.md](specs/000159-orphan-and-unspecced-code-coverage-detector-spechatch-verify/specification.md)) on 2027-01-02 09:16.

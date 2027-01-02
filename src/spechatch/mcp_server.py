@@ -697,6 +697,7 @@ class SpechatchMCPToolset:
         strict_scope: bool = False,
         run_linked: bool = False,
         check_roadmap: bool = True,
+        coverage: bool = False,
     ) -> dict[str, Any]:
         """Run repository spec validation, roadmap drift, and optional staged/diff drift checks."""
         try:
@@ -712,6 +713,7 @@ class SpechatchMCPToolset:
                 run_linked=run_linked,
                 check_roadmap=check_roadmap,
                 locale=active_locale,
+                coverage=True if coverage else None,
             )
             payload = report.model_dump(mode="json")
             if spec_id is not None:
@@ -1747,6 +1749,10 @@ def create_mcp_server(
             bool,
             Field(description="(verify) Assert specs/ROADMAP.md has zero drift."),
         ] = True,
+        coverage: Annotated[
+            bool,
+            Field(description="(verify) Detect orphan unspecced code edits."),
+        ] = False,
         spec_id: Annotated[
             str | None,
             Field(description="Single spec ID for verify/inspect; omit=all."),
@@ -1777,6 +1783,7 @@ def create_mcp_server(
                 strict_scope=strict_scope,
                 run_linked=run_linked,
                 check_roadmap=check_roadmap,
+                coverage=coverage,
             )
         if mode == "inspect":
             return toolset.inspect(
@@ -1794,6 +1801,7 @@ def create_mcp_server(
                 strict_scope=strict_scope,
                 run_linked=run_linked,
                 check_roadmap=check_roadmap,
+                coverage=coverage,
             )
             inspect_res = toolset.inspect(
                 spec_id=spec_id,

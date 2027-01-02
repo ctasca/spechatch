@@ -19,7 +19,7 @@ from spechatch.decisions import collect_decisions, scope_matches_path
 from spechatch.lessons import collect_lessons
 from spechatch.security_audit import SecurityFinding, run_security_audit
 from spechatch.specs import discover_specs
-from spechatch.verify import VerifyFinding, verify_repository
+from spechatch.verify import CoverageSummary, VerifyFinding, verify_repository
 
 STICKY_PR_COMMENT_MARKER = "<!-- spechatch:pr-comment -->"
 
@@ -96,6 +96,7 @@ class PRCommentReport(BaseModel):
     touched_specs: list[PRCommentSpecRow] = Field(default_factory=list)
     error_count: int = 0
     warning_count: int = 0
+    coverage: CoverageSummary | None = None
     findings: list[VerifyFinding] = Field(default_factory=list)
     decisions: list[PRCommentDecisionRow] = Field(default_factory=list)
     lessons: list[PRCommentLessonRow] = Field(default_factory=list)
@@ -113,6 +114,8 @@ def build_pr_comment_report(
     include_security: bool = False,
     locale: str | None = None,
     global_env: Path | None = None,
+    coverage: bool | None = None,
+    allow_orphan: bool = False,
 ) -> PRCommentReport:
     """Run offline verification and assemble a deterministic PR comment report."""
     report = verify_repository(
@@ -124,6 +127,8 @@ def build_pr_comment_report(
         check_roadmap=check_roadmap,
         lint_tests=lint_tests,
         locale=locale,
+        coverage=coverage,
+        allow_orphan=allow_orphan,
     )
     changed_files = get_changed_files_since(cwd, diff_base) if diff_base else []
 
@@ -229,6 +234,7 @@ def build_pr_comment_report(
         touched_specs=touched_rows,
         error_count=error_count,
         warning_count=warning_count,
+        coverage=report.coverage,
         findings=list(report.findings),
         decisions=matched_decisions,
         lessons=matched_lessons,
@@ -261,6 +267,12 @@ def render_pr_comment_markdown(report: PRCommentReport, *, include_footer: bool 
         f"- **Verification:** `{report.specs_checked}` spec(s) checked · "
         f"`{report.error_count}` error(s) · `{report.warning_count}` warning(s)"
     )
+    if report.coverage is not None:
+        cov = report.coverage
+        lines.append(
+            f"- **Spec Coverage:** `{cov.covered_count}/{cov.total_source_files}` modified source "
+            f"files governed (`{cov.coverage_pct:.1f}%`) · `{cov.orphan_count}` orphan file(s)"
+        )
     lines.append("")
 
     if report.touched_specs:

@@ -887,6 +887,18 @@ def register_core_parsers(subparsers: Any) -> None:
         ),
     )
     verify_parser.add_argument(
+        "--coverage",
+        dest="coverage",
+        action="store_true",
+        help="Detect orphan/unspecced source file edits across --staged or --diff changes (000159).",
+    )
+    verify_parser.add_argument(
+        "--allow-orphan",
+        dest="allow_orphan",
+        action="store_true",
+        help="Suppress unspecced_code_change findings for chore/Dependabot PRs while still reporting coverage.",
+    )
+    verify_parser.add_argument(
         "--run-linked",
         action="store_true",
         help="Execute linked test commands declared in spec frontmatter.",

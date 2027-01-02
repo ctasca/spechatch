@@ -182,6 +182,7 @@
 | `000156` | [Deterministic PR Summary Comment and GitHub Action (spechatch ci pr-comment)](000156-deterministic-pr-summary-comment-and-github-action-spechatch/specification.md) | `done` | - | - | `0.140.0` | 3/3 | 2027-01-01 10:57 |
 | `000157` | [Sliding Live Spec Board Sessions and Re-Auth Expired Session Banner](000157-sliding-live-spec-board-sessions-and-re-auth-expired-session/specification.md) | `done` | - | - | `0.141.0` | 4/4 | 2027-01-01 11:17 |
 | `000158` | [Interactive spechatch-setup-wizard Skill and Global User Skill Installation](000158-interactive-spechatch-setup-wizard-skill-and-global-user-ski/specification.md) | `done` | - | - | `0.142.0` | 3/3 | 2027-01-01 12:40 |
+| `000159` | [Orphan and Unspecced Code Coverage Detector (spechatch verify --coverage)](000159-orphan-and-unspecced-code-coverage-detector-spechatch-verify/specification.md) | `done` | - | `8` | `0.143.0` | 4/4 | 2027-01-02 09:31 |
 
 ## Bugfixes
 
@@ -272,7 +273,7 @@
 | `BS-0014` | [Deterministic PR Summary Comment and GitHub Action (spechatch ci pr-comment)](brainstorms/BS-0014-deterministic-pr-summary-comment-and-github-action-spechatch.md) | `done` | - | 2027-01-01 10:39 |
 | `BS-0015` | [Spec Context and Token-Budget Estimator (spechatch context --budget)](brainstorms/BS-0015-spec-context-and-token-budget-estimator-spechatch-context-bu.md) | `draft` | - | 2026-12-29 10:39 |
 | `BS-0016` | [Incubator Multi-Project Portfolio Dashboard (/ui/portfolio)](brainstorms/BS-0016-incubator-multi-project-portfolio-dashboard-ui-portfolio.md) | `draft` | - | 2026-12-29 10:40 |
-| `BS-0017` | [Orphan and Unspecced Code Coverage Detector (spechatch verify --coverage)](brainstorms/BS-0017-orphan-and-unspecced-code-coverage-detector-spechatch-verify.md) | `draft` | - | 2026-12-29 10:42 |
+| `BS-0017` | [Orphan and Unspecced Code Coverage Detector (spechatch verify --coverage)](brainstorms/BS-0017-orphan-and-unspecced-code-coverage-detector-spechatch-verify.md) | `done` | `8` | 2027-01-02 09:16 |
 | `BS-0018` | [Live Spec Board Reports Hub (Roadmap Summaries, Retrospectives, Changelogs, and Spec Briefs)](brainstorms/BS-0018-live-spec-board-reports-hub-roadmap-summaries-retrospectives.md) | `done` | `13` | 2026-12-29 13:45 |
 
 ## Nice-to-Have
