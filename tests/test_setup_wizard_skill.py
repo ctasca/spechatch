@@ -19,18 +19,44 @@ from spechatch.config import default_project_config
 
 @pytest.mark.parametrize("locale", ["en-US", "it-IT", "es-ES", "fr-FR", "de-DE"])
 def test_render_setup_wizard_skill_all_locales(locale: str) -> None:
-    """AC-1: spechatch-setup-wizard renders valid SKILL.md across all 5 locales."""
+    """AC-1 / 000165 AC-3: spechatch-setup-wizard renders valid, deterministic SKILL.md across all 5 locales."""
+    from spechatch.wizard_steps import wizard_default_skills, wizard_skill_template_vars
+
     cfg = default_project_config(project="demo", locale=locale)
     rendered = render_skill("spechatch-setup-wizard", cfg, locale=locale)
 
     assert rendered.startswith("---\nname: spechatch-setup-wizard\n")
     assert "description:" in rendered
     assert MANAGED_MARKER in rendered
-    assert "spechatch init" in rendered
-    assert "spechatch constitute" in rendered
-    assert "spechatch hatch --dry-run" in rendered
-    assert "spechatch ci init" in rendered
-    assert "spechatch doctor" in rendered
+    # Zero unresolved template placeholders
+    assert "{{" not in rendered
+    assert "}}" not in rendered
+    # Deterministic Q1-Q6 interview structure + secret-hygiene guardrail
+    for marker in ("Q1.", "Q2.", "Q3.", "Q4.", "Q5.", "Q6.", "SPECHATCH_API_KEY"):
+        assert marker in rendered
+    # 1-to-1 Step 3 commands
+    for cmd in (
+        "spechatch init",
+        "--lang",
+        "spechatch config set",
+        "spechatch constitute",
+        "spechatch agents sync",
+        "spechatch install-hooks",
+        "spechatch hatch --dry-run",
+        "spechatch ci init",
+        "spechatch doctor",
+    ):
+        assert cmd in rendered
+    # SSOT sync-guard: dynamic default count & truly optional packs injected
+    ssot_vars = wizard_skill_template_vars()
+    assert str(ssot_vars["wizard_default_skills_count"]) in rendered
+    assert "spechatch-retro" in rendered
+    assert "spechatch-incubator-ops" in rendered
+    assert "typed-config" in rendered
+    # Zero default skills appear in the SSOT optional skills string
+    opt_skills_str = str(ssot_vars["wizard_optional_skills"])
+    for default_skill in wizard_default_skills():
+        assert f"`{default_skill}`" not in opt_skills_str
 
 
 def test_cli_global_install_without_project_config(
