@@ -4,6 +4,25 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.147.0] - 2027-01-02
+
+### Features
+
+- **000164** ([E-0015](specs/epics/E-0015-zero-cli-ide-experience-counterpart-skills-and-rule-reflexes/EPIC.md)): Zero-CLI Default Skill Set Refresh and Dogfooding ([000164](specs/000164-zero-cli-default-skill-set-refresh-and-dogfooding/specification.md))
+- **E-0015**: Zero-CLI IDE Experience: Counterpart Skills and Rule Reflexes ([E-0015](specs/epics/E-0015-zero-cli-ide-experience-counterpart-skills-and-rule-reflexes/EPIC.md))
+
+## [0.146.0] - 2027-01-02
+
+### Features
+
+- **000163** ([E-0015](specs/epics/E-0015-zero-cli-ide-experience-counterpart-skills-and-rule-reflexes/EPIC.md)): Opt-In Incubator Ops Skill and Safe Secret-Hygiene Guardrail ([000163](specs/000163-opt-in-incubator-ops-skill-and-safe-secret-hygiene-guardrail/specification.md))
+
+## [0.145.0] - 2027-01-02
+
+### Features
+
+- **000162** ([E-0015](specs/epics/E-0015-zero-cli-ide-experience-counterpart-skills-and-rule-reflexes/EPIC.md)): Zero-CLI Workspace and Spec-Ops Skills with Core Rule Reflexes ([000162](specs/000162-zero-cli-workspace-and-spec-ops-skills-with-core-rule-reflex/specification.md))
+
 ## [0.144.0] - 2027-01-02
 
 ### Features

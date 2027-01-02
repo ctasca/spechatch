@@ -29,10 +29,13 @@ from spechatch.i18n import SUPPORTED_LOCALES
 
 
 def test_catalog_contains_all_core_methodology_and_tooling_entries() -> None:
-    assert len(SKILL_CATALOG) == 31
+    assert len(SKILL_CATALOG) == 34
     assert len(RULE_PACK_CATALOG) == 20
-    assert len(list_catalog(kind_filter="all")) == 51
+    assert len(list_catalog(kind_filter="all")) == 54
     assert "spechatch-setup-wizard" in AVAILABLE_SKILLS
+    assert "spechatch-workspace" in AVAILABLE_SKILLS
+    assert "spechatch-spec-ops" in AVAILABLE_SKILLS
+    assert "spechatch-incubator-ops" in AVAILABLE_SKILLS
     assert "spechatch-checkpoint" in AVAILABLE_SKILLS
     assert "spechatch-retro" in AVAILABLE_SKILLS
     assert "spechatch-pull-request" in AVAILABLE_SKILLS
@@ -759,3 +762,77 @@ def test_typed_config_and_enhanced_rule_packs_across_locales() -> None:
 
         spec_first = render_rule_pack("spechatch-core", cfg, locale=loc)["spechatch-spec-first.md"]
         assert "spechatch lessons list" in spec_first
+
+
+def test_zero_cli_workspace_and_spec_ops_skills_all_locales() -> None:
+    """000162 (AC-1..AC-3): spechatch-workspace, spechatch-spec-ops & core reflexes render across all 5 locales."""
+    for loc in SUPPORTED_LOCALES:
+        cfg = default_project_config("zerocli", locale=loc)
+
+        ws = render_skill("spechatch-workspace", cfg, locale=loc)
+        assert "name: spechatch-workspace" in ws
+        assert "zerocli" in ws
+        assert "spechatch config" in ws
+        assert "spechatch agents" in ws
+        assert "spechatch board" in ws
+        assert "spechatch install-hooks" in ws
+        assert "spechatch create makefile" in ws
+        assert "spechatch setup self-update" in ws
+        assert "skill.spechatch-workspace.body" not in ws
+
+        ops = render_skill("spechatch-spec-ops", cfg, locale=loc)
+        assert "name: spechatch-spec-ops" in ops
+        assert "zerocli" in ops
+        assert "spechatch promote" in ops
+        assert "spechatch revise" in ops
+        assert "spechatch revalidate" in ops
+        assert "spechatch resolve" in ops
+        assert "spechatch sync" in ops
+        assert "spechatch bootstrap" in ops
+        assert "skill.spechatch-spec-ops.body" not in ops
+
+        lifecycle = render_rule_pack("spechatch-core", cfg, locale=loc)[
+            "spechatch-incubator-lifecycle.md"
+        ]
+        assert "spechatch resolve" in lifecycle
+        assert "spechatch revalidate" in lifecycle
+
+
+def test_incubator_ops_skill_and_security_hygiene_secret_guardrail_all_locales() -> None:
+    """000163 (AC-1..AC-3): Opt-in spechatch-incubator-ops & secret-hygiene guardrail across all 5 locales."""
+    from spechatch.config import AgentsConfig
+
+    assert "spechatch-incubator-ops" not in AgentsConfig().skills
+    for loc in SUPPORTED_LOCALES:
+        cfg = default_project_config("teamapp", locale=loc)
+
+        ops = render_skill("spechatch-incubator-ops", cfg, locale=loc)
+        assert "name: spechatch-incubator-ops" in ops
+        assert "teamapp" in ops
+        assert "spechatch incubator" in ops
+        assert "spechatch admin" in ops
+        assert "spechatch webhook" in ops
+        assert "spechatch healthcheck" in ops
+        assert "spechatch secret list" in ops
+        assert "spechatch secret put" in ops
+        assert "skill.spechatch-incubator-ops.body" not in ops
+
+        sec = render_rule_pack("security-hygiene", cfg, locale=loc)["spechatch-security-hygiene.md"]
+        assert "spechatch secret list" in sec
+        assert "spechatch secret put" in sec
+
+
+def test_zero_cli_default_skills_refresh() -> None:
+    """000164 (AC-1): AgentsConfig().skills includes Zero-CLI core skills and demotes sync-cursor."""
+    from spechatch.config import AgentsConfig
+
+    defaults = AgentsConfig().skills
+    for skill in (
+        "spechatch-workspace",
+        "spechatch-spec-ops",
+        "spechatch-pull-request",
+        "spechatch-lessons",
+    ):
+        assert skill in defaults
+    assert "spechatch-sync-cursor" not in defaults
+    assert "spechatch-sync-cursor" in AVAILABLE_SKILLS

@@ -186,6 +186,8 @@ agents:
   - spechatch-retro
   - spechatch-pull-request
   - spechatch-planning-poker
+  - spechatch-workspace
+  - spechatch-spec-ops
   rule_packs:
   - spechatch-core
   - acceptance-criteria

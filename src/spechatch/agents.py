@@ -157,6 +157,24 @@ SKILL_CATALOG: tuple[CatalogEntry, ...] = (
         summary="Interactive zero-CLI setup wizard for new or brownfield repos: scans stack, generates constitution, syncs IDE skills/rules, optionally hatches starter specs & CI, and runs doctor.",
     ),
     CatalogEntry(
+        name="spechatch-workspace",
+        kind="skill",
+        tier="core",
+        summary="Zero-CLI workspace & pack manager: edit spechatch.project.yml via spechatch config, manage/import/market skills & rules via spechatch agents, launch spechatch board, install hooks, scaffold Makefile/justfile, and self-update.",
+    ),
+    CatalogEntry(
+        name="spechatch-spec-ops",
+        kind="skill",
+        tier="core",
+        summary="Zero-CLI spec maintenance & recovery: promote BS-*/NTH-* specs, open living revisions (revise), clear needs_revalidation (revalidate), resolve duplicate ID/ROADMAP merge conflicts (resolve), and sync offline DRAFT-* specs.",
+    ),
+    CatalogEntry(
+        name="spechatch-incubator-ops",
+        kind="skill",
+        tier="core",
+        summary="Opt-in Team Incubator ops: self-host setup (incubator init, healthcheck/ping), RBAC & admin (user/project/member/key/audit, admin), actionable webhooks (webhook add/test/deliveries), and safe masked secret inspection (secret list).",
+    ),
+    CatalogEntry(
         name="spechatch-code-review",
         kind="skill",
         tier="methodology",
@@ -707,6 +725,9 @@ def render_skill(
             "spechatch-triage",
             "spechatch-onboard",
             "spechatch-setup-wizard",
+            "spechatch-workspace",
+            "spechatch-spec-ops",
+            "spechatch-incubator-ops",
         )
         or name in _LOCALIZED_SKILLS
     ):
@@ -813,6 +834,7 @@ Follow the `spechatch` spec lifecycle for `{config.project}` (enforcement mode: 
 - Prefer `spechatch_*` MCP tools over shell CLI commands whenever the MCP server is available — including lazy-loaded MCP servers invoked via `call_mcp_tool` — (especially `spechatch_new_spec`, `spechatch_clarify`, `spechatch_spec_lifecycle`, `spechatch_roadmap_sync`, `spechatch_test_run`, and `spechatch_version(action="bump", changelog=True)`) so Incubator sync works reliably even from sandboxed terminals, and never invent ad-hoc IDs or edit generated tables by hand.
 - Always transition spec statuses via `spechatch_spec_lifecycle(action="transition", spec_id=..., status=...)` (or `spechatch transition <id> <status>`) — never hand-edit `status:` in frontmatter without syncing — so `{config.paths.roadmap_file}`, Incubator, and the Live Spec Board stay in sync in real time.
 - Respect human approval checkpoints before transitioning specs into human-gated statuses ({human_list}).
+- If a git merge creates duplicate spec IDs or `{config.paths.roadmap_file}` conflicts, run `spechatch resolve` instead of hand-editing; if a spec is flagged `needs_revalidation`, inspect upstream changes and run `spechatch revalidate <id>` once verified.
 - Keep `spechatch.project.yml` as the single source of truth for paths, counters, statuses, and canonical commands.
 """
 
