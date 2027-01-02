@@ -292,6 +292,7 @@
 | `NTH-0003` | [AC-Level Test Traceability and Acceptance Criteria Coverage Matrix](nice-to-have/NTH-0003-ac-level-test-traceability-and-acceptance-criteria-coverage.md) | `wont_fix` | - | 2026-12-19 10:50 |
 | `NTH-0004` | [Spec-to-Code Scope Guard and Living-Spec Drift Detection](nice-to-have/NTH-0004-spec-to-code-scope-guard-and-living-spec-drift-detection.md) | `done` | - | 2026-12-20 12:02 |
 | `NTH-0005` | [Opt-In Automatic CHANGELOG.md Sync on Roadmap Sync and Version Bump](nice-to-have/NTH-0005-opt-in-automatic-changelog-md-sync-on-roadmap-sync-and-versi.md) | `done` | `5` | 2026-12-29 12:37 |
+| `NTH-0006` | [Expand Opt-In Methodology and Tooling Catalog Packs (API Design, Migrations, Docker, Observability, Enterprise Stacks)](nice-to-have/NTH-0006-expand-opt-in-methodology-and-tooling-catalog-packs-api-desi.md) | `draft` | - | 2027-01-02 12:41 |
 
 ## Code Reviews
 
