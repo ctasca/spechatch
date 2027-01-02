@@ -820,3 +820,19 @@ def test_incubator_ops_skill_and_security_hygiene_secret_guardrail_all_locales()
         sec = render_rule_pack("security-hygiene", cfg, locale=loc)["spechatch-security-hygiene.md"]
         assert "spechatch secret list" in sec
         assert "spechatch secret put" in sec
+
+
+def test_zero_cli_default_skills_refresh() -> None:
+    """000164 (AC-1): AgentsConfig().skills includes Zero-CLI core skills and demotes sync-cursor."""
+    from spechatch.config import AgentsConfig
+
+    defaults = AgentsConfig().skills
+    for skill in (
+        "spechatch-workspace",
+        "spechatch-spec-ops",
+        "spechatch-pull-request",
+        "spechatch-lessons",
+    ):
+        assert skill in defaults
+    assert "spechatch-sync-cursor" not in defaults
+    assert "spechatch-sync-cursor" in AVAILABLE_SKILLS

@@ -2,13 +2,13 @@
 id: '000164'
 kind: spec
 title: Zero-CLI Default Skill Set Refresh and Dogfooding
-status: clarified
+status: done
 epic_id: E-0015
 depends_on:
 - '000162'
 version: 0.147.0
 created: 2027-01-02 11:15
-updated: 2027-01-02 11:27
+updated: '2027-01-02 11:55'
 scope:
 - src/spechatch/config.py
 - src/spechatch/locales/en-US.json
@@ -29,6 +29,8 @@ tests:
   - tests/test_agent_catalog.py
   - tests/test_config.py
 estimate: 3
+upstream_hashes:
+  '000162': 84bcb2b2208b7c1d
 ---
 # 000164 — Zero-CLI Default Skill Set Refresh and Dogfooding
 
@@ -57,9 +59,9 @@ Refreshing `AgentsConfig().skills` defaults, updating `spechatch-setup-wizard` a
 
 ## 3. Acceptance Criteria
 
-- [ ] **AC-1:** **GIVEN** `AgentsConfig().skills` in `src/spechatch/config.py`, **WHEN** a new project runs `spechatch init`, **THEN** `spechatch-workspace`, `spechatch-spec-ops`, `spechatch-pull-request`, and `spechatch-lessons` are included in the default skills list and `spechatch-sync-cursor` is optional (still installable via `spechatch agents add spechatch-sync-cursor`).
-- [ ] **AC-2:** **GIVEN** `spechatch.project.yml`, `.gitignore`, and `.agents/skills/` in this repository, **WHEN** `uv run spechatch agents sync` and `git status` run, **THEN** `spechatch-workspace` and `spechatch-spec-ops` are synced, tracked cleanly via `.gitignore` whitelist (`LL-0002`), and `spechatch agents list` reports all managed files `synced`.
-- [ ] **AC-3:** **GIVEN** the refreshed defaults and updated tests, **WHEN** `make lint`, `make typecheck`, `spechatch_test_run`, `spechatch_verify`, and `spechatch doctor --tokens --skip-remote` run, **THEN** all checks pass with 0 regressions and the always-on workspace token footprint remains under the `4,000`-token budget.
+- [x] **AC-1:** **GIVEN** `AgentsConfig().skills` in `src/spechatch/config.py`, **WHEN** a new project runs `spechatch init`, **THEN** `spechatch-workspace`, `spechatch-spec-ops`, `spechatch-pull-request`, and `spechatch-lessons` are included in the default skills list and `spechatch-sync-cursor` is optional (still installable via `spechatch agents add spechatch-sync-cursor`).
+- [x] **AC-2:** **GIVEN** `spechatch.project.yml`, `.gitignore`, and `.agents/skills/` in this repository, **WHEN** `uv run spechatch agents sync` and `git status` run, **THEN** `spechatch-workspace` and `spechatch-spec-ops` are synced, tracked cleanly via `.gitignore` whitelist (`LL-0002`), and `spechatch agents list` reports all managed files `synced`.
+- [x] **AC-3:** **GIVEN** the refreshed defaults and updated tests, **WHEN** `make lint`, `make typecheck`, `spechatch_test_run`, `spechatch_verify`, and `spechatch doctor --tokens --skip-remote` run, **THEN** all checks pass with 0 regressions and the always-on workspace token footprint remains under the `4,000`-token budget.
 
 ## 4. Edge Cases, Empty States & Error Handling
 

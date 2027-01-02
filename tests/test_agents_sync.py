@@ -113,7 +113,7 @@ def test_sync_skills_non_destructive_and_dry_run(tmp_path: Path) -> None:
 
     # Dry run writes nothing
     dry_report = sync_skills(cfg, tmp_path, dry_run=True, show_diff=True)
-    assert len(dry_report.items) == 15
+    assert len(dry_report.items) == 18
     assert all(item.action == "create" for item in dry_report.items)
     assert all(item.diff for item in dry_report.items)
     assert not (tmp_path / ".agents").exists()
@@ -126,7 +126,8 @@ def test_sync_skills_non_destructive_and_dry_run(tmp_path: Path) -> None:
     report = sync_skills(cfg, tmp_path)
     actions = {item.path.parent.name: item.action for item in report.items}
     assert actions["spechatch-driven-development"] == "create"
-    assert actions["spechatch-sync-cursor"] == "create"
+    assert actions["spechatch-workspace"] == "create"
+    assert actions["spechatch-spec-ops"] == "create"
     assert actions["spechatch-context"] == "skipped_unmanaged"
     assert custom_path.read_text(encoding="utf-8") == "# My custom context skill\n"
 
@@ -391,7 +392,7 @@ def test_core_security_triage_and_onboard_skills_all_locales_and_sync(tmp_path: 
     assert catalog_by_name["spechatch-bug-triage"].tier == "methodology"
 
     defaults = AgentsConfig().skills
-    assert len(defaults) == 15
+    assert len(defaults) == 18
     for name in ("spechatch-security", "spechatch-triage", "spechatch-onboard"):
         assert name in defaults
 

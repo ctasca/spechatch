@@ -4,6 +4,13 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.147.0] - 2027-01-02
+
+### Features
+
+- **000164** ([E-0015](specs/epics/E-0015-zero-cli-ide-experience-counterpart-skills-and-rule-reflexes/EPIC.md)): Zero-CLI Default Skill Set Refresh and Dogfooding ([000164](specs/000164-zero-cli-default-skill-set-refresh-and-dogfooding/specification.md))
+- **E-0015**: Zero-CLI IDE Experience: Counterpart Skills and Rule Reflexes ([E-0015](specs/epics/E-0015-zero-cli-ide-experience-counterpart-skills-and-rule-reflexes/EPIC.md))
+
 ## [0.146.0] - 2027-01-02
 
 ### Features

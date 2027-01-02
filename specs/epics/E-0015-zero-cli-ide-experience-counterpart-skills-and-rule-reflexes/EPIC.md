@@ -2,10 +2,10 @@
 id: E-0015
 kind: epic
 title: 'Zero-CLI IDE Experience: Counterpart Skills and Rule Reflexes'
-status: in_progress
+status: done
 version: 0.147.0
 created: 2027-01-02 11:15
-updated: '2027-01-02 11:36'
+updated: '2027-01-02 11:55'
 tests:
   required: true
   paths:
@@ -40,5 +40,5 @@ Close the remaining CLI-to-Agent-Skill gap across SpecHatch's 56 top-level CLI c
 
 ## 4. Integration Acceptance Criteria
 
-- [ ] **AC-1:** **GIVEN** child specs `000162`, `000163`, and `000164` are implemented, **WHEN** `render_skill()`, `render_rule_pack()`, and `spechatch agents sync` execute across all 5 locales, **THEN** `spechatch-workspace`, `spechatch-spec-ops`, and `spechatch-incubator-ops` render cleanly with 100% locale placeholder parity, zero `BUG-0019` path/branch regressions, and valid YAML frontmatter.
-- [ ] **AC-2:** **GIVEN** a newly initialized repository or `spechatch` itself after `000164`, **WHEN** `spechatch doctor --tokens --skip-remote`, `make lint`, `make typecheck`, `spechatch_test_run`, and `spechatch_verify` run, **THEN** all checks pass with 0 regressions and the always-on workspace token footprint stays well within the `4,000`-token budget.
+- [x] **AC-1:** **GIVEN** child specs `000162`, `000163`, and `000164` are implemented, **WHEN** `render_skill()`, `render_rule_pack()`, and `spechatch agents sync` execute across all 5 locales, **THEN** `spechatch-workspace`, `spechatch-spec-ops`, and `spechatch-incubator-ops` render cleanly with 100% locale placeholder parity, zero `BUG-0019` path/branch regressions, and valid YAML frontmatter.
+- [x] **AC-2:** **GIVEN** a newly initialized repository or `spechatch` itself after `000164`, **WHEN** `spechatch doctor --tokens --skip-remote`, `make lint`, `make typecheck`, `spechatch_test_run`, and `spechatch_verify` run, **THEN** all checks pass with 0 regressions and the always-on workspace token footprint stays well within the `4,000`-token budget.
