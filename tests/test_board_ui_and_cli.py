@@ -647,3 +647,42 @@ def test_board_ui_expired_session_banner_and_sse_shutdown() -> None:
     assert '"Retry"' in js_text
     assert ".sh-live-dot.expired" in css_text
     assert ".sh-expired-banner" in css_text
+
+
+def test_board_reports_pdf_print_pagination_and_nowrap_columns() -> None:
+    """BUG-0023 (AC-1, AC-2, AC-3): Print CSS avoids blank pages, hides raw Markdown, and prevents metadata wrapping."""
+    js_text = (STATIC_DIR / "board.js").read_text(encoding="utf-8")
+    css_text = (STATIC_DIR / "board.css").read_text(encoding="utf-8")
+
+    # AC-1: Extract @media print block and verify multi-page containers allow breaking
+    print_idx = css_text.index("@media print")
+    print_css = css_text[print_idx:]
+
+    # Multi-page containers must break naturally (no break-inside: avoid)
+    container_block = re.search(
+        r"\.sh-report-section,\s*\.sh-report-table-wrap,\s*\.sh-report-list,\s*\.sh-report-md\s*\{([^}]+)\}",
+        print_css,
+    )
+    assert container_block is not None, "Missing multi-page container print rule"
+    assert "break-inside: auto" in container_block.group(1)
+    assert "break-inside: avoid" not in container_block.group(1)
+
+    # Compact atomic elements keep break-inside: avoid, headings keep break-after: avoid
+    kpi_block = re.search(r"\.sh-report-kpi\s*\{([^}]+)\}", print_css)
+    assert kpi_block is not None and "break-inside: avoid" in kpi_block.group(1)
+    row_block = re.search(r"\.sh-report-table tr,\s*\.sh-report-list li\s*\{([^}]+)\}", print_css)
+    assert row_block is not None and "break-inside: avoid" in row_block.group(1)
+    h3_block = re.search(r"\.sh-report-section h3\s*\{([^}]+)\}", print_css)
+    assert h3_block is not None and "break-after: avoid" in h3_block.group(1)
+    assert "display: table-header-group" in print_css
+
+    # AC-2: Raw Markdown Preview section is tagged and hidden in print
+    assert "sh-report-section sh-report-md-section" in js_text
+    assert ".sh-report-md-section" in print_css
+
+    # AC-3: Compact metadata columns receive .sh-col-nowrap (white-space: nowrap)
+    nowrap_rule = re.search(r"\.sh-col-nowrap\s*\{([^}]+)\}", css_text)
+    assert nowrap_rule is not None and "white-space: nowrap" in nowrap_rule.group(1)
+    assert "REPORT_NOWRAP_HEADERS" in js_text
+    assert '"sh-col-nowrap"' in js_text
+    assert "innerHTML" not in js_text

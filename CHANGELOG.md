@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.143.2] - 2027-01-02
+
+### Bug Fixes
+
+- **BUG-0023**: Fix Live Spec Board PDF Print Whitespace and Pagination ([BUG-0023](specs/bugfixes/BUG-0023-fix-live-spec-board-pdf-print-whitespace-and-pagination.md))
+
 ## [0.143.1] - 2027-01-02
 
 ### Features

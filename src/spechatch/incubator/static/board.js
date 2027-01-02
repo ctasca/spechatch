@@ -941,21 +941,34 @@
     return grid;
   }
 
+  const REPORT_NOWRAP_HEADERS = new Set([
+    "id",
+    "spec id",
+    "kind",
+    "version",
+    "updated",
+    "date",
+    "status",
+    "tasks",
+    "card",
+  ]);
+
   function makeReportTable(headers, rows) {
     const wrap = el("div", "sh-report-table-wrap");
     const table = el("table", "sh-report-table");
     const thead = el("thead");
     const trHead = el("tr");
-    for (const h of headers) {
-      trHead.appendChild(el("th", "", h));
+    const nowrapCols = headers.map((h) => REPORT_NOWRAP_HEADERS.has(String(h || "").toLowerCase()));
+    for (let i = 0; i < headers.length; i += 1) {
+      trHead.appendChild(el("th", nowrapCols[i] ? "sh-col-nowrap" : "", headers[i]));
     }
     thead.appendChild(trHead);
     table.appendChild(thead);
     const tbody = el("tbody");
     for (const row of rows) {
       const tr = el("tr");
-      for (const cell of row) {
-        tr.appendChild(el("td", "", cell));
+      for (let i = 0; i < row.length; i += 1) {
+        tr.appendChild(el("td", nowrapCols[i] ? "sh-col-nowrap" : "", row[i]));
       }
       tbody.appendChild(tr);
     }
@@ -1459,7 +1472,7 @@
       const body = el("div", "sh-report-body");
       renderStructuredReportBody(body, res);
 
-      const mdSec = el("section", "sh-report-section");
+      const mdSec = el("section", "sh-report-section sh-report-md-section");
       mdSec.appendChild(el("h3", "", "Markdown Preview"));
       mdSec.appendChild(el("pre", "sh-report-md", res.markdown || ""));
       body.appendChild(mdSec);

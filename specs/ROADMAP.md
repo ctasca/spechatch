@@ -211,6 +211,7 @@
 | `BUG-0020` | [Align Local and Live Spec Board Columns and Make Non-Workflow Columns Collapsible](bugfixes/BUG-0020-align-local-and-live-spec-board-columns-and-make-non-workflo.md) | `done` | - | `0.134.4` | 2026-12-28 12:38 |
 | `BUG-0021` | [Protect Actual SpecHatch Secret Env Paths in Default Sandbox deny_read and Security Audit](bugfixes/BUG-0021-protect-actual-spechatch-secret-env-paths-in-default-sandbox.md) | `done` | - | `0.134.6` | 2026-12-28 15:22 |
 | `BUG-0022` | [Reject Duplicate YAML Frontmatter Keys and Support Atomic Version on Transition](bugfixes/BUG-0022-reject-duplicate-yaml-frontmatter-keys-and-support-atomic-ve.md) | `done` | - | `0.139.3` | 2026-12-31 10:54 |
+| `BUG-0023` | [Fix Live Spec Board PDF Print Whitespace and Pagination](bugfixes/BUG-0023-fix-live-spec-board-pdf-print-whitespace-and-pagination.md) | `done` | - | `0.143.2` | 2027-01-02 10:33 |
 
 ## Hotfixes
 

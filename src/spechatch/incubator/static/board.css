@@ -1184,6 +1184,10 @@ body {
   overflow-y: auto;
 }
 
+.sh-col-nowrap {
+  white-space: nowrap;
+}
+
 @media print {
   body,
   .sh-app,
@@ -1202,11 +1206,15 @@ body {
   .sh-run-strip,
   .sh-report-controls,
   .sh-report-actions,
+  .sh-report-md-section,
   .sh-drawer {
     display: none !important;
   }
 
-  .sh-report-kpi,
+  .sh-report-body {
+    gap: 10px !important;
+  }
+
   .sh-report-section,
   .sh-report-table-wrap,
   .sh-report-list,
@@ -1216,7 +1224,37 @@ body {
     border-color: #d1d5db !important;
     max-height: none !important;
     overflow: visible !important;
+    break-inside: auto;
+    page-break-inside: auto;
+  }
+
+  .sh-report-kpi {
+    background: #ffffff !important;
+    color: #111827 !important;
+    border-color: #d1d5db !important;
     break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .sh-report-section h3 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .sh-report-table thead {
+    display: table-header-group;
+  }
+
+  .sh-report-table tr,
+  .sh-report-list li {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .sh-report-table th,
+  .sh-report-table td {
+    padding: 4px 8px !important;
+    font-size: 11px !important;
   }
 
   .sh-report-title,
