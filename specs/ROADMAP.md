@@ -19,6 +19,7 @@
 | `E-0011` | [Human-AI Agile Planning Poker Skill and Fibonacci Estimation](epics/E-0011-human-ai-agile-planning-poker-skill-and-fibonacci-estimation/EPIC.md) | 2/2 done | - | `done` | - | 2026-12-26 13:02 |
 | `E-0013` | [Modularize Monolithic cli.py into Focused Subcommand Modules](epics/E-0013-modularize-monolithic-cli-py-into-focused-subcommand-modules/EPIC.md) | 3/3 done | `13` | `done` | - | 2026-12-29 13:38 |
 | `E-0014` | [Live Spec Board Reports Hub (Roadmap Summaries, Retrospectives, Changelogs, and Spec Briefs)](epics/E-0014-live-spec-board-reports-hub-roadmap-summaries-retrospectives/EPIC.md) | 6/6 done | `13` | `done` | - | 2026-12-29 15:47 |
+| `E-0015` | [Zero-CLI IDE Experience: Counterpart Skills and Rule Reflexes](epics/E-0015-zero-cli-ide-experience-counterpart-skills-and-rule-reflexes/EPIC.md) | 1/3 done | `11` | `in_progress` | `0.147.0` | 2027-01-02 11:36 |
 
 ## Specs
 
@@ -185,6 +186,9 @@
 | `000159` | [Orphan and Unspecced Code Coverage Detector (spechatch verify --coverage)](000159-orphan-and-unspecced-code-coverage-detector-spechatch-verify/specification.md) | `done` | - | `8` | `0.143.0` | 4/4 | 2027-01-02 09:31 |
 | `000160` | [Refresh Bundled Skills, Constitution, and Repo Templates for v0.143.0](000160-refresh-bundled-skills-constitution-and-repo-templates-for-v/specification.md) | `done` | - | `5` | `0.143.1` | 3/3 | 2027-01-02 10:19 |
 | `000161` | [Enhance Bundled Rule Packs, Add typed-config Pack, and Dogfood Clean .agents/ Rules](000161-enhance-bundled-rule-packs-add-typed-config-pack-and-dogfood/specification.md) | `done` | - | - | `0.144.0` | 3/3 | 2027-01-02 11:00 |
+| `000162` | [Zero-CLI Workspace and Spec-Ops Skills with Core Rule Reflexes](000162-zero-cli-workspace-and-spec-ops-skills-with-core-rule-reflex/specification.md) | `done` | `E-0015` | `5` | `0.145.0` | 3/3 | 2027-01-02 11:41 |
+| `000163` | [Opt-In Incubator Ops Skill and Safe Secret-Hygiene Guardrail](000163-opt-in-incubator-ops-skill-and-safe-secret-hygiene-guardrail/specification.md) | `clarified` | `E-0015` | `3` | `0.146.0` | 0/3 | 2027-01-02 11:27 |
+| `000164` | [Zero-CLI Default Skill Set Refresh and Dogfooding](000164-zero-cli-default-skill-set-refresh-and-dogfooding/specification.md) | `clarified` | `E-0015` | `3` | `0.147.0` | 0/3 | 2027-01-02 11:27 |
 
 ## Bugfixes
 
