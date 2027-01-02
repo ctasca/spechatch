@@ -4,6 +4,12 @@
 
 All notable changes to **spechatch** are documented in this file (generated from `spechatch` specifications).
 
+## [0.143.1] - 2027-01-02
+
+### Features
+
+- **000160**: Refresh Bundled Skills, Constitution, and Repo Templates for v0.143.0 ([000160](specs/000160-refresh-bundled-skills-constitution-and-repo-templates-for-v/specification.md))
+
 ## [0.143.0] - 2027-01-02
 
 ### Features

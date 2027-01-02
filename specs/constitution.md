@@ -16,8 +16,9 @@
   automated tests before marking work `done`.
 - **Human Orchestration:** AI agents draft and execute bounded tasks; humans review and
   approve phase checkpoints (`approved`, `done`).
-- **Architectural Decisions (`DEC-*`):** Review active decisions and rejected alternatives
-  (`specs/decisions` / `spechatch decisions list`) before editing governed modules.
+- **Architectural Decisions (`DEC-*`) & Lessons (`LL-*`):** Review active decisions, rejected
+  alternatives (`specs/decisions` / `spechatch decisions list`), and scoped retrospective lessons
+  (`specs/lessons` / `spechatch lessons list`) before editing governed modules.
 - **Living Specifications:** Post-merge behavioral changes start by revising the spec first.
 
 ## 2. Technology Stack & Tooling
@@ -36,8 +37,8 @@
 - Keep modules focused, strongly typed (`mypy` clean), and covered by automated tests.
 - Prefer explicit Pydantic contracts and schemas over ad-hoc dictionaries or untyped payloads.
 - **Offline-First Core CLI:** Local SDD commands (`search`, `understand`, `ask`, `hatch`,
-  `verify`, `decisions`, `sandbox`, `doctor`) must work offline with zero LLM API keys and
-  zero optional extras installed.
+  `verify`, `decisions`, `lessons`, `retro`, `estimate`, `git pr`, `ci pr-comment`, `sandbox`,
+  `doctor`) must work offline with zero LLM API keys and zero optional extras installed.
 - **Cross-Platform Hygiene:** Normalize repo-relative paths to POSIX (`as_posix()`) and handle
   Windows stdio/encodings cleanly.
 - **MCP Surface & Token Budget Guard (`000077`, `000094`, `HF-0016`):** Keep the native MCP
@@ -50,7 +51,8 @@
 - Never hardcode secrets, tokens, or credentials in source code, tests, or spec files.
 - **Typed Settings Only:** Read all `SPECHATCH_*` runtime environment variables through
   `SpechatchSettings` (`get_settings()` / `load_settings()` in `src/spechatch/settings.py`) —
-  never via raw `os.environ` or `os.getenv` — and keep `.env.example` and `README.md` in sync.
+  never via raw `os.environ` or `os.getenv` — and keep `.env.example` and
+  `docs/project-config-reference.md` in sync.
 - Validate all external inputs at system boundaries (strict Pydantic frontmatter & CLI validation).
 - Mask/redact secrets in security audit, scan, and diagnostic outputs; keep SQLite health pings
   strictly read-only without mutating WAL files or creating databases.
@@ -76,9 +78,11 @@
 - **Enforcement Mode:** `strict`
 - **Specs Directory:** `specs`
 - **Decisions Directory:** `specs/decisions`
+- **Lessons Directory:** `specs/lessons`
 - **Roadmap File:** `specs/ROADMAP.md`
 - **Constitution File:** `specs/constitution.md`
 - **Test-Required Kinds:** `epic`, `spec`, `bugfix`, `hotfix`, `code-review`
 - **Gitflow & SemVer:** Never work directly on `main` or `develop`; always branch from
-  `develop`, bump SemVer via `make bump-version` before committing, and end commit and
-  `--no-ff` merge subjects with `(spec <id>, v<version>)` / `(v<version>)`.
+  `develop`, bump SemVer via `spechatch_version(action="bump", changelog=True)` (or
+  `make bump-version`) before committing, and end commit and `--no-ff` merge subjects with
+  `(spec <id>, v<version>)` / `(v<version>)`.

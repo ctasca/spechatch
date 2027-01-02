@@ -183,6 +183,7 @@
 | `000157` | [Sliding Live Spec Board Sessions and Re-Auth Expired Session Banner](000157-sliding-live-spec-board-sessions-and-re-auth-expired-session/specification.md) | `done` | - | - | `0.141.0` | 4/4 | 2027-01-01 11:17 |
 | `000158` | [Interactive spechatch-setup-wizard Skill and Global User Skill Installation](000158-interactive-spechatch-setup-wizard-skill-and-global-user-ski/specification.md) | `done` | - | - | `0.142.0` | 3/3 | 2027-01-01 12:40 |
 | `000159` | [Orphan and Unspecced Code Coverage Detector (spechatch verify --coverage)](000159-orphan-and-unspecced-code-coverage-detector-spechatch-verify/specification.md) | `done` | - | `8` | `0.143.0` | 4/4 | 2027-01-02 09:31 |
+| `000160` | [Refresh Bundled Skills, Constitution, and Repo Templates for v0.143.0](000160-refresh-bundled-skills-constitution-and-repo-templates-for-v/specification.md) | `done` | - | `5` | `0.143.1` | 3/3 | 2027-01-02 10:19 |
 
 ## Bugfixes
 
