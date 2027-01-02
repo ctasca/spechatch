@@ -30,8 +30,8 @@ from spechatch.i18n import SUPPORTED_LOCALES
 
 def test_catalog_contains_all_core_methodology_and_tooling_entries() -> None:
     assert len(SKILL_CATALOG) == 31
-    assert len(RULE_PACK_CATALOG) == 19
-    assert len(list_catalog(kind_filter="all")) == 50
+    assert len(RULE_PACK_CATALOG) == 20
+    assert len(list_catalog(kind_filter="all")) == 51
     assert "spechatch-setup-wizard" in AVAILABLE_SKILLS
     assert "spechatch-checkpoint" in AVAILABLE_SKILLS
     assert "spechatch-retro" in AVAILABLE_SKILLS
@@ -62,6 +62,7 @@ def test_catalog_contains_all_core_methodology_and_tooling_entries() -> None:
     assert "design-patterns" in AVAILABLE_RULE_PACKS
     assert "accessibility" in AVAILABLE_RULE_PACKS
     assert "domain-driven-design" in AVAILABLE_RULE_PACKS
+    assert "typed-config" in AVAILABLE_RULE_PACKS
     assert len(list_catalog(tier_filter="tooling")) == 4
     assert {e.name for e in list_catalog(tier_filter="tooling")} == {
         "python-uv",
@@ -725,3 +726,36 @@ def test_v0143_refreshed_skills_rules_constitution_and_blueprint() -> None:
         assert "lessons/" in bp_md
         assert "--coverage" in bp_md
         assert "spechatch ci pr-comment" in bp_md
+
+
+def test_typed_config_and_enhanced_rule_packs_across_locales() -> None:
+    """000161 (AC-1): typed-config and enhanced rule packs render cleanly across all 5 locales."""
+    for loc in SUPPORTED_LOCALES:
+        cfg = default_project_config("cfgapp", locale=loc)
+
+        typed = render_rule_pack("typed-config", cfg, locale=loc)
+        assert "spechatch-typed-config.md" in typed
+        typed_body = typed["spechatch-typed-config.md"]
+        assert "cfgapp" in typed_body
+        assert "os.environ" in typed_body and "process.env" in typed_body
+        assert ".env.example" in typed_body
+        assert "rule.typed-config.body" not in typed_body
+
+        uv_body = render_rule_pack("python-uv", cfg, locale=loc)["spechatch-python-uv.md"]
+        assert "uv add" in uv_body and "pyproject.toml" in uv_body
+
+        semver_body = render_rule_pack("always-bump-semver", cfg, locale=loc)[
+            "spechatch-always-bump-semver-version.md"
+        ]
+        assert "changelog=True" in semver_body
+        assert "spechatch verify" in semver_body
+
+        tdd_body = render_rule_pack("tdd-first", cfg, locale=loc)["spechatch-tdd-first.md"]
+        assert "gitignored" in tdd_body
+
+        rel_body = render_rule_pack("release", cfg, locale=loc)["spechatch-release.md"]
+        assert "changelog=True" in rel_body
+        assert "spechatch verify" in rel_body
+
+        spec_first = render_rule_pack("spechatch-core", cfg, locale=loc)["spechatch-spec-first.md"]
+        assert "spechatch lessons list" in spec_first

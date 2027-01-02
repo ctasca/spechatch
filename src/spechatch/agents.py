@@ -322,6 +322,12 @@ RULE_PACK_CATALOG: tuple[CatalogEntry, ...] = (
         summary="DDD guardrails (Ubiquitous Language, Bounded Contexts/ACLs, small Aggregates by ID, immutable Value Objects, framework-free domain core).",
     ),
     CatalogEntry(
+        name="typed-config",
+        kind="rule_pack",
+        tier="methodology",
+        summary="Centralize runtime env vars in typed settings (no scattered os.getenv/process.env); keep .env.example and config docs in sync.",
+    ),
+    CatalogEntry(
         name="python-uv",
         kind="rule_pack",
         tier="tooling",
@@ -743,6 +749,7 @@ def _render_rule_spec_first(config: ProjectConfig) -> str:
         return f"{config.paths.specs_dir}/{clean}"
 
     decisions_dir = config.resolved_decisions_dir()
+    lessons_dir = config.resolved_lessons_dir()
     kinds_lines = "\n".join(
         f"- `{kind}` → `{_format_kind_path(subdir)}` (artifacts: {', '.join(config.artifacts.get(kind, ['single']))})"
         for kind, subdir in config.paths.kinds.items()
@@ -755,7 +762,7 @@ trigger: always_on
 Author and revise specifications under `{config.paths.specs_dir}` before implementing code changes in `{config.project}`.
 
 ## Rules:
-- Always read `{config.paths.constitution_file}` and review active Architectural Decisions (`{decisions_dir}` / `spechatch decisions list`) before drafting a new spec or architectural plan.
+- Always read `{config.paths.constitution_file}` and review active Architectural Decisions (`{decisions_dir}` / `spechatch decisions list`) and Lessons Learned (`{lessons_dir}` / `spechatch lessons list`) before drafting a new spec or architectural plan.
 - Place each spec in its configured folder under `{config.paths.specs_dir}`:
 {kinds_lines}
 - Resolve ambiguities, edge cases, and error handling before starting implementation.
@@ -855,8 +862,9 @@ trigger: always_on
 Keep the application SemVer version synchronized across manifests before committing releases in `{config.project}`.
 
 ## Rules:
-- Determine the SemVer bump (`patch`, `minor`, or `major`) and prefer `spechatch_version(action="bump")` via MCP when available (or run `{bump_cmd}`) before committing.
-- Stage all updated version manifests (e.g., `pyproject.toml`, `package.json`, `Cargo.toml`, lockfiles, `README.md`) together in the commit.
+- Determine the SemVer bump (`patch`, `minor`, or `major`) and prefer `spechatch_version(action="bump", changelog=True)` via MCP when available (or run `{bump_cmd}`) before committing.
+- If tests already passed after the final code/test edit, do not re-run the full test suite after a manifest/docs-only version bump — run `spechatch verify` instead.
+- Stage all updated version manifests (e.g., `pyproject.toml`, `package.json`, `Cargo.toml`, lockfiles, `README.md`, `CHANGELOG.md`) together in the commit.
 """
 
 

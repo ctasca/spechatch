@@ -6,7 +6,7 @@ trigger: always_on
 Author and revise specifications under `specs` before implementing code changes in `spechatch`.
 
 ## Rules:
-- Always read `specs/constitution.md` and review active Architectural Decisions (`specs/decisions` / `spechatch decisions list`) before drafting a new spec or architectural plan.
+- Always read `specs/constitution.md` and review active Architectural Decisions (`specs/decisions` / `spechatch decisions list`) and Lessons Learned (`specs/lessons` / `spechatch lessons list`) before drafting a new spec or architectural plan.
 - Place each spec in its configured folder under `specs`:
 - `epic` → `specs/epics` (artifacts: EPIC.md)
 - `spec` → `specs/` (artifacts: specification.md, plan.md, tasks.md)
